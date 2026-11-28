@@ -8,12 +8,13 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "vue-tsc --build --force && vite build",
+    "build": "vue-tsc --build --force && npm run verificar:diseno && vite build",
     "preview": "vite preview",
     "typecheck": "vue-tsc --build --force",
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint .",
+    "verificar:diseno": "node scripts/verificar-diseno.mjs",
     "api:types": "openapi-typescript ../backend/tests/contract/openapi.json -o src/api/types.ts",
     "postinstall": "echo 'Ver README.md: openapi-typescript declara peer typescript ^5.x y el proyecto usa 6.0.3'"
   },

@@ -1,4 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -24,7 +25,11 @@ async function montarLogin() {
   })
   await router.push('/login')
   await router.isReady()
-  const wrapper = mount(LoginView, { global: { plugins: [router] } })
+  // La vista usa el store del tema (el interruptor de modo), asi que la prueba
+  // necesita Pinia, como la aplicacion real.
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  const wrapper = mount(LoginView, { global: { plugins: [router, pinia] } })
   return { wrapper, router }
 }
 

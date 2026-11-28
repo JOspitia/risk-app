@@ -2,6 +2,8 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 
+import Boton from '@/components/Boton.vue'
+import CampoTexto from '@/components/CampoTexto.vue'
 import { useSesionStore } from '@/stores/sesion'
 
 const sesion = useSesionStore()
@@ -38,74 +40,63 @@ async function enviar(): Promise<void> {
 </script>
 
 <template>
-  <main class="mx-auto max-w-sm p-8">
-    <h1 class="text-2xl font-semibold">
-      Cambiar la contrasena
-    </h1>
-    <p class="mt-2 text-gray-600">
-      Tu credencial es temporal. Elige una contrasena nueva para seguir.
-    </p>
+  <main class="flex min-h-screen items-start justify-center px-6 py-16">
+    <div class="w-full max-w-sm">
+      <h1 class="text-xl font-semibold text-texto">
+        Cambiar la contrasena
+      </h1>
+      <p class="mt-1 text-sm text-texto-3">
+        La credencial es temporal. Elija una contrasena nueva para seguir.
+      </p>
 
-    <form
-      class="mt-6 space-y-4"
-      @submit.prevent="enviar"
-    >
-      <div>
-        <label
-          class="block text-sm font-medium"
-          for="nueva"
-        >Contrasena nueva</label>
-        <input
+      <form
+        class="mt-6 flex flex-col gap-4"
+        @submit.prevent="enviar"
+      >
+        <CampoTexto
           id="nueva"
           v-model="nueva"
-          class="mt-1 w-full rounded border border-gray-300 px-3 py-2"
-          type="password"
-          name="nueva"
+          etiqueta="Contrasena nueva"
+          tipo="password"
           autocomplete="new-password"
-          required
-        >
-      </div>
+          :requerido="true"
+        />
 
-      <div>
-        <label
-          class="block text-sm font-medium"
-          for="repeticion"
-        >Repite la contrasena</label>
-        <input
+        <CampoTexto
           id="repeticion"
           v-model="repeticion"
-          class="mt-1 w-full rounded border border-gray-300 px-3 py-2"
-          type="password"
-          name="repeticion"
+          etiqueta="Repite la contrasena"
+          tipo="password"
           autocomplete="new-password"
-          required
+          :requerido="true"
+        />
+
+        <p
+          v-if="mensaje"
+          class="border-l-3 border-error bg-error-tenue px-3 py-2 text-sm text-error-texto"
+          role="alert"
         >
-      </div>
+          {{ mensaje }}
+        </p>
 
-      <p
-        v-if="mensaje"
-        class="text-sm text-red-600"
-        role="alert"
-      >
-        {{ mensaje }}
-      </p>
+        <p
+          v-if="aviso"
+          class="border-l-3 border-alerta bg-alerta-tenue px-3 py-2 text-sm text-alerta-texto"
+          role="status"
+        >
+          {{ aviso }}
+        </p>
 
-      <p
-        v-if="aviso"
-        class="text-sm text-amber-700"
-        role="status"
-      >
-        {{ aviso }}
-      </p>
-
-      <button
-        id="guardar"
-        class="w-full rounded bg-gray-900 px-3 py-2 text-white disabled:opacity-60"
-        type="submit"
-        :disabled="sesion.cargando"
-      >
-        {{ sesion.cargando ? 'Guardando...' : 'Guardar la contrasena' }}
-      </button>
-    </form>
+        <Boton
+          id="guardar"
+          type="submit"
+          variante="primario"
+          :deshabilitado="sesion.cargando"
+          class="w-full"
+        >
+          {{ sesion.cargando ? 'Guardando...' : 'Guardar la contrasena' }}
+        </Boton>
+      </form>
+    </div>
   </main>
 </template>
