@@ -53,6 +53,10 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY package.json package-lock.json ./
 COPY index.html tsconfig*.json vite.config.ts ./
 COPY src ./src
+# El verificador del diseno (`scripts/verificar-diseno.mjs`) corre dentro de
+# `npm run build`. Sin esta copia, el build de la imagen falla con
+# "Cannot find module '/app/scripts/verificar-diseno.mjs'".
+COPY scripts ./scripts
 COPY public ./public
 EXPOSE 5173
 CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
@@ -69,6 +73,10 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY package.json package-lock.json ./
 COPY index.html tsconfig*.json vite.config.ts ./
 COPY src ./src
+# El verificador del diseno (`scripts/verificar-diseno.mjs`) corre dentro de
+# `npm run build`. Sin esta copia, el build de la imagen falla con
+# "Cannot find module '/app/scripts/verificar-diseno.mjs'".
+COPY scripts ./scripts
 COPY public ./public
 ARG VITE_SUPABASE_URL
 ARG VITE_SUPABASE_PUBLISHABLE_KEY
