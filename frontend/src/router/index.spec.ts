@@ -23,6 +23,19 @@ vi.mock('@/stores/sesion', () => ({
   useSesionStore: () => tienda,
 }))
 
+const permisos = vi.hoisted(() => ({
+  permisos: [] as string[],
+  cargados: true,
+  cargando: false,
+  error: null as string | null,
+  cargar: vi.fn(async () => {}),
+  tiene: vi.fn((_permiso: string): boolean => false),
+}))
+
+vi.mock('@/stores/permisos', () => ({
+  usePermisosStore: () => permisos,
+}))
+
 import { crearRouter } from '@/router'
 
 describe('guard de navegacion', () => {
@@ -32,6 +45,10 @@ describe('guard de navegacion', () => {
     tienda.debeCambiarContrasena = false
     tienda.restaurar.mockClear()
     tienda.limpiar.mockClear()
+    permisos.permisos = []
+    permisos.cargar.mockClear()
+    permisos.tiene.mockReset()
+    permisos.tiene.mockReturnValue(false)
   })
 
   it('deja pasar una ruta publica sin sesion', async () => {
@@ -107,5 +124,43 @@ describe('guard de navegacion', () => {
 
     expect(tienda.limpiar).toHaveBeenCalled()
     expect(router.currentRoute.value.name).toBe('login')
+  })
+
+  it('la pantalla de la organizacion se abre con el permiso de gestionarla', async () => {
+    tienda.autenticado = true
+    permisos.tiene.mockImplementation(
+      (permiso: string) => permiso === 'organizacion.gestionar',
+    )
+    const router = crearRouter(createMemoryHistory())
+
+    await router.push('/organizacion')
+
+    expect(permisos.cargar).toHaveBeenCalled()
+    expect(router.currentRoute.value.name).toBe('organizacion')
+  })
+
+  it('sin el permiso, la pantalla de la organizacion devuelve al inicio', async () => {
+    tienda.autenticado = true
+    permisos.tiene.mockImplementation(
+      (permiso: string) => permiso === 'documentos.ver',
+    )
+    const router = crearRouter(createMemoryHistory())
+
+    await router.push('/organizacion')
+
+    expect(router.currentRoute.value.name).toBe('inicio')
+  })
+
+  it('la pantalla de la organizacion no salta el cambio de credencial', async () => {
+    tienda.autenticado = true
+    tienda.debeCambiarContrasena = true
+    permisos.tiene.mockImplementation(
+      (permiso: string) => permiso === 'organizacion.gestionar',
+    )
+    const router = crearRouter(createMemoryHistory())
+
+    await router.push('/organizacion')
+
+    expect(router.currentRoute.value.name).toBe('cambiar-contrasena')
   })
 })

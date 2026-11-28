@@ -60,6 +60,36 @@ medida que se implemente cada modulo, en la misma tabla y con el mismo procedimi
 | 7 | Aprobaciones o flujos de trabajo | Fuera de alcance |
 | 8 | Multi-organizacion para un mismo usuario | `[PENDIENTE]` Ver EC-06 de HU-01 |
 
+### Nota sobre el alcance
+
+La tabla de arriba no menciona la **escritura** del catalogo de roles, pero
+CA-09 y los caminos SP-05, SP-06 y SP-07 la exigen: crear, modificar y
+eliminar roles, con los roles `is_system` intocables. Es parte de esta HU.
+
+Lo que esta HU entrega (el backend; la pantalla de la matriz es de otra HU):
+
+| Endpoint | Que hace | Permiso |
+|---|---|---|
+| `GET /api/v1/roles` | El catalogo de roles y permisos, con los permisos efectivos del usuario | `organizacion.gestionar` |
+| `POST /api/v1/roles` | Crea un rol y lo deja en la matriz | `usuarios.gestionar` |
+| `PATCH /api/v1/roles/{clave}` | Cambia el nombre o la matriz de un rol | `usuarios.gestionar` |
+| `DELETE /api/v1/roles/{clave}` | Elimina un rol y su matriz | `usuarios.gestionar` |
+| `GET /api/v1/permisos` | Los permisos efectivos del usuario autenticado | ninguno: son los suyos |
+| `GET /api/v1/usuarios/{usuario_id}` | El perfil de un miembro de la organizacion | `usuarios.gestionar` |
+
+**Supuesto explicito.** Los permisos de estas operaciones son un supuesto, no
+un dato del cliente: el de escritura es `usuarios.gestionar` (el permiso de
+administracion que ya existe en la matriz) y el de lectura del catalogo es
+`organizacion.gestionar`, que es el que nombra la seccion 7.3. Si el cliente
+discrepa, se anota en `docs/DECISIONES-PENDIENTES.md` (PP-16).
+
+**La gestion del catalogo se escribe en la base, no con tres peticiones.**
+`public.crear_rol`, `public.actualizar_rol` y `public.eliminar_rol`
+(migracion 015) son funciones `security definer` que escriben el rol y su
+matriz **juntos o no se escriben**, y que comprueban el permiso y el
+`is_system` en su propio cuerpo: son la unica via de escritura del catalogo,
+porque `roles` y `rol_permisos` no tienen politica de escritura.
+
 ---
 
 ## 3. Bloqueos y dependencias
@@ -276,6 +306,25 @@ async def ejecutar(self, cmd, ctx: AuditContext) -> list[Documento]:
 | SP-09 | Permiso solicitado que no existe en el catalogo | El resolver lo ignora. La operacion se deniega. **Nunca se "permite por ausencia"** | 403 |
 | SP-10 | Usuario con `organizacion.gestionar` intenta quitarse a si mismo su propio rol | Se rechaza: un administrador no puede dejar la organizacion sin administrador | 422 |
 
+### Nota sobre los caminos
+
+- **SP-08** (asignar un rol a un usuario de otra organizacion) y **SP-10** (un
+  administrador no puede quitarse su propio rol) son de **HU-03**: son
+  gestion de usuarios, que la seccion 2 deja fuera de alcance. La mecanica que
+  los haria posibles ya esta: el rol sale de `organizaciones_miembros` y el
+  permiso se comprueba en el caso de uso.
+- **SP-04** (rol desconocido en `organizaciones_miembros`): la FK
+  `organizaciones_miembros.rol -> roles(clave)` hace que ese rol **no se pueda
+  guardar**. El caso reachable mas cercano es un rol que existe y no tiene
+  permisos en la matriz, y para el resolutor es **el mismo**: el `join` con
+  `rol_permisos` no encuentra filas, el conjunto sale vacio y la operacion se
+  deniega con 403. **Nunca** un 500.
+- **SP-05, SP-06 y SP-07** los resuelve el caso de uso (422 y 409) y la base
+  los repite: las funciones del catalogo comprueban el `is_system` y la clave
+  duplicada dentro de la misma operacion.
+- **SP-01, SP-02 y SP-09** los resuelve `AuditContext.exige()`: 403 con el
+  codigo `prohibido`, y con el motivo cuando lo que falta es la organizacion.
+
 ---
 
 ## 9. Casos limite y casos "estupidos"
@@ -306,25 +355,41 @@ async def ejecutar(self, cmd, ctx: AuditContext) -> list[Documento]:
 
 ## 10. Criterios de aceptacion
 
+### Nota sobre el recurso de estos criterios
+
+CA-04, CA-04b, CA-10 y CA-11 hablan de **documentos**, y los documentos son de
+HU-06 y HU-09, que todavia no existen. El **mecanismo** de esta HU se valida
+contra **`perfiles`**, que es el recurso con RLS por organizacion que ya existe:
+
+- El perfil de un usuario de **otra** organizacion responde **404**: la fila no
+  aparece (RLS la filtra) y el caso de uso responde `no_encontrado`.
+- El perfil de un miembro de la **misma** organizacion, sin el permiso de la
+  accion, responde **403** y la fila ni se consulta.
+- El usuario sigue viendo **su propio** perfil aunque le falte un permiso: el
+  permiso decide la **accion**, no la **propiedad**.
+
+El recurso concreto de cada modulo llega con su HU. Lo que esta HU entrega es
+el mecanismo, no el documento.
+
 ### CA-01: La matriz vive en datos
 **Dado** el esquema de la base
 **Cuando** se inspecciona
 **Entonces** los roles y permisos estan en tablas, y la matriz en `rol_permisos`
 **Y** agregar un permiso no requiere cambiar codigo
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** -- `supabase/migrations/003_permisos_y_roles.sql` (la matriz es una tabla) y `backend/tests/integration/test_permisos.py::TestPermisosDelUsuario::test_un_rol_nuevo_se_resuelve_sin_desplegar` (un rol y un permiso se anaden en caliente)
 
 ### CA-02: Deny by default
 **Dado** un permiso que no esta en la matriz del rol del usuario
 **Cuando** el usuario intenta la operacion
 **Entonces** se deniega
 **Y** **no** hay ninguna rama de codigo que conceda por ausencia
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** -- `backend/tests/unit/test_permisos.py::TestPermisos::test_el_permiso_ausente_se_deniega`
 
 ### CA-03: El permiso se comprueba en el caso de uso
 **Dado** el codigo de los casos de uso
 **Cuando** se busca una comprobacion de permiso
 **Entonces** esta **dentro del caso de uso**, no solo en el router
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** -- `backend/tests/unit/test_gestionar_roles.py::TestComprobacionDelPermiso::test_sin_el_permiso_no_se_consulta_la_fila` (el permiso se comprueba en el caso de uso y la fila ni se consulta)
 
 ### CA-04: 403 cuando falta el permiso, 404 cuando la fila no existe
 **Dado** un documento de la organizacion del usuario sobre el que no tiene el permiso de la accion
@@ -332,68 +397,68 @@ async def ejecutar(self, cmd, ctx: AuditContext) -> list[Documento]:
 **Entonces** responde 403 con el codigo `prohibido`
 **Y** la respuesta **no** revela el contenido ni el nombre del recurso
 **Y** el permiso se comprueba **antes** de consultar la fila
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** -- `backend/tests/integration/test_aislamiento.py::TestOrdenDeLasComprobaciones::test_sin_el_permiso_no_se_ve_el_perfil_de_un_miembro` (403 `prohibido`, sin datos del recurso) y `backend/tests/unit/test_gestionar_roles.py::TestRolInexistente::test_un_rol_inexistente_es_404` (la fila que no aparece es 404)
 
 ### CA-04b: 404 para un recurso de otra organizacion
 **Dado** un documento que pertenece a otra organizacion
 **Cuando** se pide su detalle con un JWT valido
 **Entonces** responde 404 con el codigo `no_encontrado`
 **Y** la respuesta no confirma que ese identificador exista
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** -- `backend/tests/integration/test_aislamiento.py::TestAislamientoEntreOrganizaciones::test_el_perfil_de_otra_organizacion_responde_404`
 
 ### CA-05: Un usuario desactivado no hace nada
 **Dado** un usuario `admin` desactivado
 **Cuando** intenta cualquier operacion
 **Entonces** responde 403 en todas, sin excepcion
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** -- `backend/tests/integration/test_permisos.py::TestPermisosDelUsuario::test_un_usuario_desactivado_recibe_403`
 
 ### CA-06: El rol no viene de la peticion
 **Dado** una peticion que incluye `rol` en el cuerpo o en un header
 **Cuando** se procesa
 **Entonces** ese valor se ignora. El rol sale de `organizaciones_miembros`
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** -- `backend/tests/integration/test_permisos.py::TestPermisosDelUsuario::test_los_permisos_salen_del_rol_del_usuario_y_no_de_la_peticion` (con `?rol=admin` y `X-Role: admin` los permisos son los del rol del usuario). Los cuerpos de la API son `extra = "forbid"`: un `rol` en el cuerpo es 422, nunca un permiso concedido
 
 ### CA-07: El JWT no se puede escalar
 **Dado** un token con el payload modificado
 **Cuando** se envia
 **Entonces** la firma no verifica y responde 401
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** -- `backend/tests/unit/test_validacion_token.py` (HU-01). La migracion 014 impide ademas que un usuario se cambie su propio rol, estado u organizacion
 
 ### CA-08: Rol desconocido
 **Dado** un rol que no existe en el catalogo
 **Cuando** se resuelve el contexto
 **Entonces** responde 403 con un mensaje util
 **Y** **nunca** 500
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** -- `backend/tests/integration/test_permisos.py::TestPermisosDelUsuario::test_un_rol_sin_permisos_se_deniega_y_no_produce_500` (el caso reachable mas cercano; ver la nota de SP-04: la FK del rol hace que un rol desconocido no se pueda guardar)
 
 ### CA-09: Los roles de sistema no se tocan desde la aplicacion
 **Dado** un rol con `is_system = true`
 **Cuando** se intenta modificar sus permisos o eliminarlo
 **Entonces** la operacion se rechaza con 422
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** -- `backend/tests/integration/test_catalogo_roles.py::TestRolesDelSistema` (422 `rol_de_sistema` al modificar y al eliminar). La base lo repite: `public.actualizar_rol` y `public.eliminar_rol` rechazan los roles del sistema
 
 ### CA-10: El permiso no decide la propiedad
 **Dado** un documento propio de un usuario que pierde el permiso `documentos.borrar`
 **Cuando** el usuario lista sus documentos
 **Entonces** el documento sigue apareciendo en su listado
 **Y** el permiso gobierna lo que puede **hacer** con el, no si es suyo
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** -- `backend/tests/integration/test_aislamiento.py::TestOrdenDeLasComprobaciones::test_sin_permiso_sigue_viendo_su_propio_perfil` (sin `usuarios.gestionar` el usuario sigue viendo su propio perfil)
 
 ### CA-11: Aislamiento entre organizaciones
 **Dado** un usuario de la organizacion A
 **Cuando** intenta ver un recurso de la organizacion B
 **Entonces** no lo obtiene: 403 o 404 segun la politica
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** -- `backend/tests/integration/test_aislamiento.py::TestAislamientoEntreOrganizaciones::test_el_perfil_de_otra_organizacion_responde_404`
 
 ### CA-12: La matriz inicial esta sembrada
 **Dado** una base recien migrada
 **Cuando** se consulta `rol_permisos`
 **Entonces** los tres roles base (`admin`, `analista`, `auditor`) tienen sus permisos
 **Y** la migracion es la que los creo, de forma versionada
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** -- `supabase/migrations/003_permisos_y_roles.sql` (14 permisos, 3 roles base, versionados). Verificado en la base local: `admin` 14, `analista` 9, `auditor` 6
 
 ### CA-13: Un rol nuevo no rompe nada
 **Dado** un rol anadido en la matriz
 **Cuando** un usuario con ese rol inicia sesion
 **Entonces** sus permisos se resuelven sin necesidad de desplegar codigo
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** -- `backend/tests/integration/test_permisos.py::TestPermisosDelUsuario::test_un_rol_nuevo_se_resuelve_sin_desplegar`

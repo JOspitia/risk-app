@@ -26,16 +26,40 @@ from typing import Any
 import httpx
 
 from app.domain.errors import (
+    ConflictoError,
+    ErrorDominio,
     ErrorInesperado,
     NoAutenticadoError,
     NoEncontradoError,
     ProhibidoError,
+    RolDeSistemaError,
+    RolDuplicadoError,
     SesionNoRevocableError,
+    ValidacionError,
 )
 
 # Codigo SQLState con el que las funciones de Postgres rechazan una operacion
 # por falta de pertenencia. PostgREST lo devuelve en el cuerpo del error.
 CODIGO_SIN_PERMISO = "42501"
+
+# Los codigos con que las funciones del catalogo de roles rechazan una
+# operacion. Cada uno tiene su error de dominio, con su propio status: la
+# funcion dice que paso, y aqui se traduce a la respuesta de la API.
+CODIGO_ROL_DUPLICADO = "P0400"
+CODIGO_ROL_DE_SISTEMA = "P0401"
+CODIGO_PERMISO_DESCONOCIDO = "P0402"
+CODIGO_SIN_PERMISO_CATALOGO = "P0403"
+CODIGO_ROL_INEXISTENTE = "P0404"
+CODIGO_ROL_EN_USO = "P0405"
+
+ERRORES_DE_FUNCION: dict[str, type[ErrorDominio]] = {
+    CODIGO_ROL_DUPLICADO: RolDuplicadoError,
+    CODIGO_ROL_DE_SISTEMA: RolDeSistemaError,
+    CODIGO_PERMISO_DESCONOCIDO: ValidacionError,
+    CODIGO_SIN_PERMISO_CATALOGO: ProhibidoError,
+    CODIGO_ROL_INEXISTENTE: NoEncontradoError,
+    CODIGO_ROL_EN_USO: ConflictoError,
+}
 
 
 def crear_cliente_http(url_supabase: str, llave_anonima: str) -> httpx.AsyncClient:
@@ -187,6 +211,10 @@ def _verificar(respuesta: httpx.Response) -> None:
     cuerpo = _cuerpo_de_error(respuesta)
     codigo = str(cuerpo.get("code", ""))
     detalle = str(cuerpo.get("message", respuesta.text))[:500]
+
+    error_de_funcion = ERRORES_DE_FUNCION.get(codigo)
+    if error_de_funcion is not None:
+        raise error_de_funcion(detalle)
 
     if codigo == CODIGO_SIN_PERMISO:
         raise SesionNoRevocableError(detalle)

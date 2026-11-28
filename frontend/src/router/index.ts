@@ -10,13 +10,14 @@ import type {
 } from 'vue-router'
 
 import { registrarManejadorNoAutenticado } from '@/api/cliente'
+import { usePermisosStore } from '@/stores/permisos'
 import { useSesionStore } from '@/stores/sesion'
 
 /*
  * Enrutado.
  *
  * Las guardas de permiso se resuelven contra los permisos efectivos que
- * entrega `GET /api/v1/auth/me`. El router **no** es la autoridad: oculta
+ * entrega `GET /api/v1/permisos`. El router **no** es la autoridad: oculta
  * botones y rutas, pero el permiso se comprueba en el caso de uso del backend
  * (regla 2.2 de AGENTS.md). Un permiso ausente en el backend se deniega, aunque
  * la ruta exista en el frontend.
@@ -26,15 +27,20 @@ declare module 'vue-router' {
   interface RouteMeta {
     /** La ruta se puede abrir sin sesion. */
     publico?: boolean
+    /** El permiso que exige la ruta. Sin el, la ruta solo pide sesion. */
+    permiso?: string
   }
 }
 
 /**
  * Guard de navegacion.
  *
- * El orden es el de HU-01: primero las rutas publicas, despues la sesion, y
- * al final el cambio de credencial obligatorio (CA-12). Sin bucles: la pantalla
- * de cambio de credencial no se redirige a si misma.
+ * El orden es el de HU-01: primero las rutas publicas, despues la sesion, el
+ * cambio de credencial obligatorio (CA-12) y, al final, el permiso de la ruta.
+ * Sin bucles: la pantalla de cambio de credencial no se redirige a si misma.
+ *
+ * **El cambio de credencial va antes que el permiso**: una pantalla que exige
+ * un permiso no salta un cambio de credencial obligatorio (HU-01 CA-12).
  */
 export async function guardDeSesion(
   to: RouteLocationNormalized,
@@ -58,6 +64,16 @@ export async function guardDeSesion(
 
   if (sesion.debeCambiarContrasena && to.name !== 'cambiar-contrasena') {
     return { name: 'cambiar-contrasena' }
+  }
+
+  const permiso = to.meta.permiso
+  if (permiso !== undefined) {
+    const permisos = usePermisosStore()
+    await permisos.cargar()
+    if (!permisos.tiene(permiso)) {
+      // Sin el permiso, la ruta no se abre: la persona vuelve al inicio.
+      return { name: 'inicio' }
+    }
   }
 
   return true
@@ -99,6 +115,12 @@ export function crearRouter(
         path: '/motor',
         name: 'motor-config',
         component: () => import('@/views/MotorConfigView.vue'),
+      },
+      {
+        path: '/organizacion',
+        name: 'organizacion',
+        component: () => import('@/views/OrganizacionView.vue'),
+        meta: { permiso: 'organizacion.gestionar' },
       },
     ],
   })

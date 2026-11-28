@@ -17,6 +17,8 @@ from app.domain.errors import (
     NoEncontradoError,
     PerfilInexistenteError,
     ProhibidoError,
+    RolDeSistemaError,
+    RolDuplicadoError,
     SesionNoRevocableError,
     ValidacionError,
 )
@@ -37,6 +39,8 @@ class TestSemanticaHttp:
             (SesionNoRevocableError(), 403),
             (NoEncontradoError(), 404),
             (ConflictoError(), 409),
+            (RolDuplicadoError(), 409),
+            (RolDeSistemaError(), 422),
             (ErrorInesperado(), 500),
         ],
     )
@@ -53,6 +57,8 @@ class TestSemanticaHttp:
         assert ProhibidoError().codigo == "prohibido"
         assert ValidacionError().codigo == "validacion"
         assert ConflictoError().codigo == "conflicto"
+        assert RolDuplicadoError().codigo == "rol_duplicado"
+        assert RolDeSistemaError().codigo == "rol_de_sistema"
         assert ErrorInesperado().codigo == "error_inesperado"
 
     def test_todos_heredan_de_la_base(self) -> None:

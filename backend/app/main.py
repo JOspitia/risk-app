@@ -21,6 +21,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.adapters.http.error_handlers import registrar_manejadores
 from app.adapters.http.middleware import ContextoAuditoriaMiddleware
 from app.adapters.http.routers.auth import router as router_auth
+from app.adapters.http.routers.permisos import router as router_permisos
+from app.adapters.http.routers.roles import router as router_roles
+from app.adapters.http.routers.usuarios import router as router_usuarios
 from app.adapters.http.salud import router as router_salud
 from app.adapters.supabase.cliente import crear_cliente_http
 from app.config import Config, obtener_config
@@ -103,6 +106,9 @@ def crear_app(
     # en un solo lugar, y por eso se puede responder "que endpoints existen".
     app.include_router(router_salud)
     app.include_router(router_auth)
+    app.include_router(router_roles)
+    app.include_router(router_permisos)
+    app.include_router(router_usuarios)
 
     return app
 

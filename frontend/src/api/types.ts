@@ -84,6 +84,113 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/permisos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consultar Permisos
+         * @description Los permisos efectivos del usuario autenticado.
+         *
+         *     No exige ningun permiso en particular: son **los suyos**. Un usuario
+         *     desactivado no tiene perfil y recibe 403, como en el resto de las rutas
+         *     (SP-03).
+         */
+        get: operations["consultar_permisos_api_v1_permisos_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consultar Catalogo
+         * @description El catalogo de roles, con los permisos efectivos del usuario.
+         *
+         *     Exige `organizacion.gestionar`: sin el, la respuesta es 403.
+         */
+        get: operations["consultar_catalogo_api_v1_roles_get"];
+        put?: never;
+        /**
+         * Crear Rol
+         * @description Crea un rol del catalogo.
+         *
+         *     Exige `usuarios.gestionar`. Si la clave ya existe, la respuesta es 409
+         *     (SP-07). Los roles del sistema no se crean aqui: vienen con el sistema.
+         */
+        post: operations["crear_rol_api_v1_roles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/roles/{clave}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Eliminar Rol
+         * @description Elimina un rol del catalogo y su matriz de permisos.
+         *
+         *     Exige `usuarios.gestionar`. Un rol del sistema es 422 (SP-06) y un rol
+         *     que no existe es 404.
+         */
+        delete: operations["eliminar_rol_api_v1_roles__clave__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Actualizar Rol
+         * @description Modifica un rol del catalogo: su nombre o su matriz de permisos.
+         *
+         *     Exige `usuarios.gestionar`. Un rol del sistema es 422 (SP-05) y un rol
+         *     que no existe es 404.
+         */
+        patch: operations["actualizar_rol_api_v1_roles__clave__patch"];
+        trace?: never;
+    };
+    "/api/v1/usuarios/{usuario_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener Miembro
+         * @description El perfil de un miembro de la organizacion.
+         *
+         *     Exige `usuarios.gestionar`: sin el, la respuesta es 403 y la fila ni se
+         *     consulta. Con el permiso pero sin fila visible (otra organizacion), la
+         *     respuesta es 404.
+         */
+        get: operations["obtener_miembro_api_v1_usuarios__usuario_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -173,6 +280,21 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * ActualizarRolRequest
+         * @description Modificacion de un rol del catalogo.
+         *
+         *     Lo que no viene, se queda. `permisos` es el conjunto **completo**: la
+         *     modificacion reemplaza la matriz, no la fusiona.
+         */
+        ActualizarRolRequest: {
+            /** Descripcion */
+            descripcion?: string | null;
+            /** Nombre */
+            nombre?: string | null;
+            /** Permisos */
+            permisos?: string[] | null;
+        };
+        /**
          * CambioContrasenaResource
          * @description Confirmacion del cambio de credencial.
          *
@@ -191,6 +313,19 @@ export interface components {
             usuario_id: string;
         };
         /**
+         * CatalogoResource
+         * @description El catalogo de roles, con los permisos efectivos del usuario.
+         *
+         *     `permisos_efectivos` es lo que el usuario puede hacer hoy. No sale de la
+         *     peticion: sale de `organizaciones_miembros` (CA-06).
+         */
+        CatalogoResource: {
+            /** Permisos Efectivos */
+            permisos_efectivos: string[];
+            /** Roles */
+            roles: components["schemas"]["RolResource"][];
+        };
+        /**
          * CierreSesionResource
          * @description Confirmacion del cierre de sesion.
          */
@@ -202,6 +337,26 @@ export interface components {
              * @description Sesion revocada
              */
             session_id: string;
+        };
+        /**
+         * CrearRolRequest
+         * @description Alta de un rol del catalogo.
+         */
+        CrearRolRequest: {
+            /**
+             * Clave
+             * @description Clave de rol o permiso
+             */
+            clave: string;
+            /** Descripcion */
+            descripcion?: string | null;
+            /** Nombre */
+            nombre: string;
+            /**
+             * Permisos
+             * @description Permisos del rol. Deben existir en el catalogo de permisos.
+             */
+            permisos?: string[];
         };
         /**
          * DetalleError
@@ -236,6 +391,11 @@ export interface components {
              * @description Roles cargados en el esquema
              */
             roles_cargados: number;
+        };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
         };
         /**
          * PerfilResource
@@ -275,9 +435,29 @@ export interface components {
              */
             rol: string;
         };
+        /**
+         * PermisosResource
+         * @description Los permisos efectivos del usuario autenticado.
+         */
+        PermisosResource: {
+            /** Permisos */
+            permisos: string[];
+        };
         /** Respuesta[CambioContrasenaResource] */
         Respuesta_CambioContrasenaResource_: {
             data?: components["schemas"]["CambioContrasenaResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["DetalleError"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** Respuesta[CatalogoResource] */
+        Respuesta_CatalogoResource_: {
+            data?: components["schemas"]["CatalogoResource"] | null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
             /** Message */
@@ -323,6 +503,30 @@ export interface components {
             /** Timestamp */
             timestamp: string;
         };
+        /** Respuesta[PermisosResource] */
+        Respuesta_PermisosResource_: {
+            data?: components["schemas"]["PermisosResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["DetalleError"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** Respuesta[RolResource] */
+        Respuesta_RolResource_: {
+            data?: components["schemas"]["RolResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["DetalleError"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
         /** Respuesta[dict[str, Union[str, bool]]] */
         Respuesta_dict_str__Union_str__bool___: {
             /** Data */
@@ -352,6 +556,38 @@ export interface components {
             success: boolean;
             /** Timestamp */
             timestamp: string;
+        };
+        /**
+         * RolResource
+         * @description Un rol del catalogo, con los permisos que tiene concedidos.
+         */
+        RolResource: {
+            /** Clave */
+            clave: string;
+            /** Descripcion */
+            descripcion?: string | null;
+            /**
+             * Is System
+             * @description True cuando el rol viene con el sistema: no se puede tocar.
+             */
+            is_system: boolean;
+            /** Nombre */
+            nombre: string;
+            /** Permisos */
+            permisos: string[];
+        };
+        /** ValidationError */
+        ValidationError: {
+            /** Context */
+            ctx?: Record<string, never>;
+            /** Input */
+            input?: unknown;
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
         };
     };
     responses: never;
@@ -418,6 +654,176 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Respuesta_PerfilResource_"];
+                };
+            };
+        };
+    };
+    consultar_permisos_api_v1_permisos_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_PermisosResource_"];
+                };
+            };
+        };
+    };
+    consultar_catalogo_api_v1_roles_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_CatalogoResource_"];
+                };
+            };
+        };
+    };
+    crear_rol_api_v1_roles_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CrearRolRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_RolResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    eliminar_rol_api_v1_roles__clave__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clave: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_RolResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    actualizar_rol_api_v1_roles__clave__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clave: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActualizarRolRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_RolResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    obtener_miembro_api_v1_usuarios__usuario_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                usuario_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_PerfilResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

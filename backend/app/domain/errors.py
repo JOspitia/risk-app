@@ -85,6 +85,43 @@ class ConflictoError(ErrorDominio):
     mensaje = "La operacion entra en conflicto con el estado actual"
 
 
+class RolDeSistemaError(ErrorDominio):
+    """Se intenta tocar un rol que viene con el sistema.
+
+    Los roles `is_system` son intocables desde la aplicacion: no se modifican
+    ni se eliminan. Se cambian con una migracion, no con un click (CA-09,
+    SP-05 y SP-06 de la HU-02).
+
+    No es 403: el actor **si** tiene permiso para gestionar el catalogo. Lo
+    que no se puede es tocar un rol del sistema, y eso es una regla del
+    catalogo, no una denegacion de permisos.
+    """
+
+    codigo = "rol_de_sistema"
+    status_http = 422
+    mensaje = "El rol es del sistema y no se puede modificar"
+
+    def __init__(self, mensaje: str | None = None, clave: str | None = None) -> None:
+        if mensaje is None and clave is not None:
+            mensaje = f"El rol '{clave}' es del sistema y no se puede modificar"
+        super().__init__(mensaje)
+        self.clave = clave
+
+
+class RolDuplicadoError(ErrorDominio):
+    """Ya existe un rol con esa clave (SP-07 de la HU-02)."""
+
+    codigo = "rol_duplicado"
+    status_http = 409
+    mensaje = "El rol ya existe"
+
+    def __init__(self, mensaje: str | None = None, clave: str | None = None) -> None:
+        if mensaje is None and clave is not None:
+            mensaje = f"El rol '{clave}' ya existe"
+        super().__init__(mensaje)
+        self.clave = clave
+
+
 class ServicioNoDisponibleError(ErrorDominio):
     """El servicio no puede atender peticiones en este momento.
 

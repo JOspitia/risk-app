@@ -11,7 +11,8 @@ pasos, en este orden (`SKILL.md` 5.2):
    `{SUPABASE_URL}/auth/v1`, no una cadena inventada por la aplicacion.
 4. Verificar que el `session_id` no este revocado.
 5. Resolver el perfil (rol, organizacion) desde `perfiles`.
-6. Construir el `AuditContext`.
+6. Construir el `AuditContext` y resolver los **permisos efectivos** del
+   actor, una vez por peticion.
 7. Si algo falla -> **contexto anonimo**. Los endpoints protegidos llaman a un
    guard, y el guard levanta el 401.
 
@@ -30,7 +31,7 @@ import asyncio
 import base64
 import json
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
@@ -45,10 +46,12 @@ from starlette.responses import Response
 from app.adapters.supabase.auditoria import AuditoriaRepositorySupabase
 from app.adapters.supabase.cliente import ClienteDatos
 from app.adapters.supabase.perfiles import PerfilRepositorySupabase
+from app.adapters.supabase.permisos import PermisosRepositorySupabase
 from app.adapters.supabase.sesiones import SesionRevocadaRepositorySupabase
 from app.application.audit.contexto import AuditContext
 from app.application.dto.perfil import PerfilDTO
 from app.application.use_cases.obtener_perfil import ObtenerPerfil
+from app.application.use_cases.obtener_permisos import ObtenerPermisos
 from app.config import Config
 from app.domain.entities.auditoria import EventoAuditoria
 from app.domain.entities.credencial import CredencialSesion
@@ -294,7 +297,12 @@ class ContextoAuditoriaMiddleware(BaseHTTPMiddleware):
         request.state.cliente_datos = cliente
         request.state.credencial = credencial
         request.state.perfil = perfil
-        request.state.auditoria = _construir_contexto(request, credencial, perfil)
+        request.state.auditoria = await self._construir_contexto(
+            request,
+            credencial,
+            perfil,
+            cliente,
+        )
 
         if extraido.header_repetido:
             await self._registrar_anomalia(request, credencial, cliente)
@@ -376,22 +384,35 @@ class ContextoAuditoriaMiddleware(BaseHTTPMiddleware):
             logger.exception("No se pudo registrar la anomalia de autorizacion")
 
 
-def _construir_contexto(
-    request: Request,
-    credencial: CredencialSesion | None,
-    perfil: PerfilDTO | None,
-) -> AuditContext:
-    """Paso 6: el `AuditContext` que reciben los casos de uso."""
-    return AuditContext(
-        usuario_id=credencial.usuario_id if credencial else None,
-        nombre=_nombre_del_actor(credencial, perfil),
-        session_id=credencial.session_id if credencial else None,
-        rol=perfil.rol if perfil else None,
-        organizacion_id=perfil.organizacion_id if perfil else None,
-        accion=None,
-        ip=request.client.host if request.client else None,
-        user_agent=request.headers.get("user-agent"),
-    )
+    async def _construir_contexto(
+        self,
+        request: Request,
+        credencial: CredencialSesion | None,
+        perfil: PerfilDTO | None,
+        cliente: ClienteDatos | None,
+    ) -> AuditContext:
+        """Paso 6: el `AuditContext` que reciben los casos de uso.
+
+        Los **permisos efectivos** se resuelven aqui, una vez por peticion:
+        el caso de uso comprueba el permiso, no lo resuelve. Sin perfil no hay
+        permisos: un usuario desactivado no tiene ninguno (SP-03).
+        """
+        contexto = AuditContext(
+            usuario_id=credencial.usuario_id if credencial else None,
+            nombre=_nombre_del_actor(credencial, perfil),
+            session_id=credencial.session_id if credencial else None,
+            rol=perfil.rol if perfil else None,
+            organizacion_id=perfil.organizacion_id if perfil else None,
+            accion=None,
+            ip=request.client.host if request.client else None,
+            user_agent=request.headers.get("user-agent"),
+        )
+
+        if credencial is None or perfil is None or cliente is None:
+            return contexto
+
+        permisos = await ObtenerPermisos(PermisosRepositorySupabase(cliente)).ejecutar(contexto)
+        return replace(contexto, permisos=permisos)
 
 
 def _nombre_del_actor(credencial: CredencialSesion | None, perfil: PerfilDTO | None) -> str | None:
