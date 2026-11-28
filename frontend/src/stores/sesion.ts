@@ -17,6 +17,47 @@ export type Perfil = components['schemas']['PerfilResource']
  */
 export const MENSAJE_CREDENCIALES_INVALIDAS = 'Correo o contrasena incorrectos'
 
+/**
+ * El mensaje de una cuenta sin confirmar (SP-13 de la HU-03).
+ *
+ * Supabase responde "Email not confirmed": la credencial es **valida**, lo
+ * que falta es el enlace del correo. **No es un error de contrasena**, asi
+ * que el mensaje es distinto del de las credenciales invalidas: revisar el
+ * correo, no escribir la clave otra vez.
+ */
+export const MENSAJE_CORREO_NO_CONFIRMADO =
+  'El correo de la cuenta no esta confirmado. Revise el correo recibido y use el enlace de confirmacion para entrar.'
+
+/** El codigo que Auth devuelve para una cuenta sin confirmar. */
+const CODIGO_CORREO_NO_CONFIRMADO = 'email_not_confirmed'
+
+/** Lo que dice Auth cuando el acceso no fue posible. */
+type ErrorDeAcceso = {
+  code?: string | undefined
+  message?: string | undefined
+}
+
+/**
+ * El mensaje del acceso fallido.
+ *
+ * Todo lo que no sea una cuenta sin confirmar recibe el mismo mensaje: no se
+ * le dice a la persona si su correo existe (HU-01 CA-02).
+ */
+function mensajeDeAcceso(error: ErrorDeAcceso | null): string {
+  if (error === null) {
+    return MENSAJE_CREDENCIALES_INVALIDAS
+  }
+  const codigo = error.code ?? ''
+  const mensaje = error.message ?? ''
+  if (
+    codigo === CODIGO_CORREO_NO_CONFIRMADO ||
+    /email not confirmed/i.test(mensaje)
+  ) {
+    return MENSAJE_CORREO_NO_CONFIRMADO
+  }
+  return MENSAJE_CREDENCIALES_INVALIDAS
+}
+
 export type ResultadoInicioSesion = { ok: true } | { ok: false; mensaje: string }
 
 export type ResultadoCambioContrasena =
@@ -157,7 +198,7 @@ export const useSesionStore = defineStore('sesion', () => {
         password: contrasena,
       })
       if (error !== null || data.session === null) {
-        return { ok: false, mensaje: MENSAJE_CREDENCIALES_INVALIDAS }
+        return { ok: false, mensaje: mensajeDeAcceso(error) }
       }
       aplicarSesion(data.session)
       try {
