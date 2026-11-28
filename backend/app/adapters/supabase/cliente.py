@@ -26,6 +26,7 @@ from typing import Any
 import httpx
 
 from app.domain.errors import (
+    ConfiguracionInvalidaError,
     ConflictoError,
     ErrorDominio,
     ErrorInesperado,
@@ -52,6 +53,11 @@ CODIGO_SIN_PERMISO_CATALOGO = "P0403"
 CODIGO_ROL_INEXISTENTE = "P0404"
 CODIGO_ROL_EN_USO = "P0405"
 
+# Los codigos con que las funciones de la configuracion del motor rechazan una
+# operacion. Cada uno tiene su error de dominio, con su propio status.
+CODIGO_CONFIGURACION_INVALIDA = "P0500"
+CODIGO_CONFIGURACION_PROHIBIDA = "P0501"
+
 ERRORES_DE_FUNCION: dict[str, type[ErrorDominio]] = {
     CODIGO_ROL_DUPLICADO: RolDuplicadoError,
     CODIGO_ROL_DE_SISTEMA: RolDeSistemaError,
@@ -59,6 +65,8 @@ ERRORES_DE_FUNCION: dict[str, type[ErrorDominio]] = {
     CODIGO_SIN_PERMISO_CATALOGO: ProhibidoError,
     CODIGO_ROL_INEXISTENTE: NoEncontradoError,
     CODIGO_ROL_EN_USO: ConflictoError,
+    CODIGO_CONFIGURACION_INVALIDA: ConfiguracionInvalidaError,
+    CODIGO_CONFIGURACION_PROHIBIDA: ProhibidoError,
 }
 
 
