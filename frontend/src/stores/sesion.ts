@@ -5,6 +5,7 @@ import { computed, ref } from 'vue'
 import { cliente, errorDeLaRespuesta, fijarToken } from '@/api/cliente'
 import { supabase } from '@/api/supabase'
 import type { components } from '@/api/types'
+import { usePermisosStore } from '@/stores/permisos'
 
 export type Perfil = components['schemas']['PerfilResource']
 
@@ -43,11 +44,14 @@ export const useSesionStore = defineStore('sesion', () => {
     fijarToken(nueva?.access_token ?? null)
   }
 
-  /** Deja la sesion limpia: sin token, sin perfil. */
+  /** Deja la sesion limpia: sin token, sin perfil y sin permisos. */
   function limpiar(): void {
     sesion.value = null
     perfil.value = null
     fijarToken(null)
+    // Los permisos son de la sesion que se acaba de cerrar. Si se quedan, la
+    // siguiente persona que entre en este navegador hereda los de la otra.
+    usePermisosStore().limpiar()
   }
 
   async function cargarPerfil(): Promise<Perfil | null> {
