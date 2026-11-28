@@ -434,6 +434,7 @@ que son documentos de trabajo y no la fuente de verdad.
 | PP-18 | **403 o 404 para un usuario de otra organizacion**: la lectura responde 404 (ADR-30) y la escritura 403 (HU-03 SP-11) | HU-03 (implementacion, seccion 11.2) | Medio. Hoy conviven los dos: el 403 dice "existe, pero no es tuyo" y el 404 no confirma nada. **Pregunta para el cliente:** ¿se unifica en 404 (la politica de no confirmar existencia) o se unifica en 403 (la distincion que quiere la HU-03)? |
 | PP-19 | **Paginacion del listado de usuarios**: hoy devuelve la lista completa | HU-03 (implementacion, seccion 11.5) | Bajo. `SKILL.md` 8 pide `(page, size)` con metadatos, y el envelope (`success`, `message`, `data`, `errors`, `timestamp`) no tiene donde ponerlos. Con ~200 usuarios por organizacion la lista completa cabe. Cuando se decida la forma del envelope paginado, se aplica aqui y en el resto de listas |
 | PP-20 | **El puerto SMTP del stack local**: el CLI de Supabase 3.4.0 publica el puerto HTTP de Mailpit (8025) en el 1025 del host, y su SMTP no se publica | HU-03 (implementacion, seccion 4.1) | Bajo, pero bloquea el flujo local. El buzon esta en `http://127.0.0.1:1025`; para enviar por SMTP hay que publicar el puerto SMTP del contenedor (un relé en la red de Supabase) y apuntar `EMAIL_SMTP_PORT` ahi. Las pruebas no dependen de eso: levantan su propio servidor SMTP |
+| PP-21 | **Quien puede cambiar la configuracion del motor de la organizacion**: con la regla de SP-01, el permiso `configuracion.editar` concede el ambito de organizacion, y la migracion 003 lo da tambien al rol `analista` | HU-04 (implementacion, seccion 11.2) | Medio. La matriz de `ARQUITECTURA.md` 5.5 dice para el analista "si (propia)", y con la regla de SP-01 el analista puede cambiar **la politica del equipo**. Si lo que se quiere es que solo el administrador lo haga, es la **matriz** (que vive en datos) la que hay que cambiar: `delete from rol_permisos where rol = 'analista' and permiso = 'configuracion.editar'` |
 | PP-14 | **Como se comparte el algoritmo de troceado** entre Python y TypeScript | ARQUITECTURA.md 1.2, `shared/chunking-casos.json` | Medio. La estructura de carpetas ya esta decidida; falta el mecanismo |
 | PP-15 | Si el **resultado del analisis tiene ciclo de vida** (estado, responsable, fecha, decision) o es solo una consulta | Analisis de referencia §6.2, `docs/CONTRATO-RESULTADO-ANALISIS.md` | **Alto.** Depende del cliente. Si es si, cambia el modelo de datos y exige ADR |
 
@@ -617,6 +618,38 @@ PostgREST, con el JWT del actor, un administrador con `usuarios.gestionar`
 sigue pudiendo escribir cualquier perfil. No es un camino que exista en la
 aplicacion, pero la politica deberia decirlo explicitamente en vez de
 depender de un efecto. Y hay que decidir **que** respuesta darle (PP-18).
+
+### PP-21 - Quien puede cambiar la politica del motor del equipo
+
+**Que se decide.** La configuracion del motor IA tiene dos ambitos: la
+**preferencia personal** de cada persona y la **politica del equipo**. La
+HU-04 (SP-01 y suposicion 7) deja claro que el permiso `configuracion.editar`
+es el de la politica del equipo, y que la preferencia personal es de cada
+persona.
+
+**Por que importa.** La matriz que vive en la base (migracion 003) da
+`configuracion.editar` a los roles `admin` y `analista`, y la matriz
+documentada en `ARQUITECTURA.md` 5.5 dice, para el analista, "si (propia)":
+la intencion es que el analista edite **la suya**, no la del equipo.
+
+**Lo que hay hoy (2026-11-28).** Con la regla de SP-01, un analista **puede**
+cambiar la politica del equipo, porque tiene `configuracion.editar`. La
+migracion 016 corrigio el otro extremo: antes, la politica de insercion de
+`configuracion_motor` no exigia **ningun** permiso para el ambito de
+organizacion, y cualquiera podia insertar la politica del equipo.
+
+**Lo que falta decidir.** Si `configuracion.editar` se deja solo en el rol
+`admin` (y entonces `analista` lo pierde, porque su ambito personal no lo
+necesita), o si se crea un permiso nuevo, `configuracion.editar_organizacion`,
+para el ambito de la organizacion.
+
+**Por que no se cierra aqui.** La matriz **vive en datos** (`rol_permisos`), y
+cambiarla es una decision de producto sobre quien puede cambiar la politica
+del equipo. La HU-04 implementa lo que la HU dice, y lo que la HU dice es
+que el permiso decide el ambito.
+
+**Que bloquea.** Nada: hoy el sistema es coherente con la HU. Lo que cambia es
+una fila de `rol_permisos`.
 
 ---
 

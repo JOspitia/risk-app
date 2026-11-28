@@ -55,3 +55,11 @@ COLUMNAS_PERMISO = "clave, nombre, descripcion"
 # `rol_permisos`: la matriz. Vive en datos: agregar un permiso es un
 # `insert`, no un despliegue (ADR-12).
 COLUMNAS_ROL_PERMISOS = "rol, permiso"
+
+# `configuracion_motor`: la parametrizacion del motor IA, por usuario o por
+# organizacion (HU-04). `eliminado_en` no se pide: es una columna interna de
+# la tabla, y las consultas filtran por ella.
+COLUMNAS_CONFIGURACION_MOTOR = (
+    "usuario_id, organizacion_id, ambito, modelo, modo_ejecucion, "
+    "tamano_chunk_paginas, overlap_paginas, ventana_contexto, temperatura"
+)

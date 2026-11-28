@@ -116,6 +116,81 @@
         "title": "CierreSesionResource",
         "type": "object"
       },
+      "ConfiguracionMotorResource": {
+        "description": "La configuracion efectiva del motor, con su origen.\n\n`origen_modelo` dice de donde sale cada valor: `usuario`, `organizacion`\no `default` (CA-01, SP-07).",
+        "properties": {
+          "modelo": {
+            "description": "Modelo del motor que se esta usando",
+            "title": "Modelo",
+            "type": "string"
+          },
+          "modelo_disponible": {
+            "description": "False cuando el modelo guardado ya no esta en el catalogo (SP-08)",
+            "title": "Modelo Disponible",
+            "type": "boolean"
+          },
+          "modelo_sugerido": {
+            "description": "Modelo que sugiere el sistema",
+            "title": "Modelo Sugerido",
+            "type": "string"
+          },
+          "modo_ejecucion": {
+            "description": "Donde corre el motor. En la v1, solo el navegador",
+            "title": "Modo Ejecucion",
+            "type": "string"
+          },
+          "origen_modelo": {
+            "description": "De donde sale el modelo: usuario | organizacion | default",
+            "title": "Origen Modelo",
+            "type": "string"
+          },
+          "overlap_paginas": {
+            "description": "Paginas de solapamiento entre bloques",
+            "title": "Overlap Paginas",
+            "type": "integer"
+          },
+          "puede_usar_sugerido": {
+            "description": "True cuando el modelo sugerido sigue disponible en el catalogo",
+            "title": "Puede Usar Sugerido",
+            "type": "boolean"
+          },
+          "tamano_chunk_paginas": {
+            "description": "Paginas por bloque. Derivado, no editable",
+            "title": "Tamano Chunk Paginas",
+            "type": "integer"
+          },
+          "tamano_chunk_paginas_calculado": {
+            "description": "True cuando el tamano de bloque es un valor derivado",
+            "title": "Tamano Chunk Paginas Calculado",
+            "type": "boolean"
+          },
+          "temperatura": {
+            "description": "Temperatura de la generacion",
+            "title": "Temperatura",
+            "type": "number"
+          },
+          "ventana_contexto": {
+            "description": "Tokens de contexto que se le piden al modelo",
+            "title": "Ventana Contexto",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "modelo",
+          "origen_modelo",
+          "modo_ejecucion",
+          "ventana_contexto",
+          "tamano_chunk_paginas",
+          "tamano_chunk_paginas_calculado",
+          "overlap_paginas",
+          "temperatura",
+          "modelo_disponible",
+          "modelo_sugerido",
+          "puede_usar_sugerido"
+        ],
+        "title": "ConfiguracionMotorResource",
+        "type": "object"
+      },
       "CrearRolRequest": {
         "additionalProperties": false,
         "description": "Alta de un rol del catalogo.",
@@ -264,6 +339,78 @@
         "title": "DisponibilidadResource",
         "type": "object"
       },
+      "GuardarConfiguracionMotorRequest": {
+        "additionalProperties": false,
+        "description": "Guardar la configuracion del motor.\n\n`ambito` decide si se guarda la preferencia personal o la politica de la\norganizacion. **El permiso decide si puede**: el cliente pide un ambito\ny el backend lo concede o lo niega (CE-04, SP-01).\n\n`ventana_contexto`, `temperatura` y `overlap_paginas` se validan en el\ndominio, no aqui: asi el error lleva el codigo que la pantalla distingue\n(`ventana_de_contexto_invalida`, `temperatura_fuera_de_rango`,\n`solapamiento_invalido`) y no el codigo generico de la validacion de\nforma.",
+        "properties": {
+          "ambito": {
+            "default": "usuario",
+            "description": "Ambito de la configuracion que se guarda",
+            "enum": [
+              "usuario",
+              "organizacion"
+            ],
+            "title": "Ambito",
+            "type": "string"
+          },
+          "modelo": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Modelo",
+            "type": "string"
+          },
+          "modo_ejecucion": {
+            "default": "navegador_local",
+            "description": "Solo 'navegador_local' existe en la v1 (CA-11)",
+            "maxLength": 40,
+            "title": "Modo Ejecucion",
+            "type": "string"
+          },
+          "overlap_paginas": {
+            "default": 1,
+            "description": "Paginas de solapamiento. Tiene que ser menor que el bloque derivado",
+            "title": "Overlap Paginas",
+            "type": "integer"
+          },
+          "tamano_chunk_paginas": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Se recibe y se IGNORA: el tamano de bloque es derivado de la ventana de contexto del modelo (CA-02, CE-01)",
+            "title": "Tamano Chunk Paginas"
+          },
+          "temperatura": {
+            "default": 0.1,
+            "description": "Temperatura de la generacion, entre 0 y el tope configurado",
+            "title": "Temperatura",
+            "type": "number"
+          },
+          "ventana_contexto": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Tokens de contexto. Si no viene, se usa la del modelo",
+            "title": "Ventana Contexto"
+          }
+        },
+        "required": [
+          "modelo"
+        ],
+        "title": "GuardarConfiguracionMotorRequest",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -275,6 +422,65 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "ModeloMotorResource": {
+        "description": "Un modelo del catalogo, con lo que el navegador necesita para decidir.",
+        "properties": {
+          "clave": {
+            "description": "Identificador del modelo en WebLLM",
+            "title": "Clave",
+            "type": "string"
+          },
+          "modo_thinking": {
+            "description": "True si el modelo genera tokens de razonamiento (familia Qwen3)",
+            "title": "Modo Thinking",
+            "type": "boolean"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "nota": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nota"
+          },
+          "recomendado_extraccion": {
+            "title": "Recomendado Extraccion",
+            "type": "boolean"
+          },
+          "requiere_shader_f16": {
+            "title": "Requiere Shader F16",
+            "type": "boolean"
+          },
+          "ventana_contexto": {
+            "description": "Tokens de contexto del modelo",
+            "title": "Ventana Contexto",
+            "type": "integer"
+          },
+          "vram_estimada_mb": {
+            "description": "Memoria de video estimada, en megabytes",
+            "title": "Vram Estimada Mb",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "clave",
+          "nombre",
+          "ventana_contexto",
+          "vram_estimada_mb",
+          "requiere_shader_f16",
+          "modo_thinking",
+          "recomendado_extraccion"
+        ],
+        "title": "ModeloMotorResource",
         "type": "object"
       },
       "ModificarUsuarioRequest": {
@@ -549,6 +755,53 @@
           "timestamp"
         ],
         "title": "Respuesta[CierreSesionResource]",
+        "type": "object"
+      },
+      "Respuesta_ConfiguracionMotorResource_": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConfiguracionMotorResource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DetalleError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "timestamp"
+        ],
+        "title": "Respuesta[ConfiguracionMotorResource]",
         "type": "object"
       },
       "Respuesta_DisponibilidadResource_": {
@@ -895,6 +1148,57 @@
         "title": "Respuesta[dict[str, str]]",
         "type": "object"
       },
+      "Respuesta_list_ModeloMotorResource__": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ModeloMotorResource"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DetalleError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "timestamp"
+        ],
+        "title": "Respuesta[list[ModeloMotorResource]]",
+        "type": "object"
+      },
       "Respuesta_list_UsuarioResource__": {
         "properties": {
           "data": {
@@ -1185,6 +1489,137 @@
         "summary": "Mi Perfil",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/configuracion/motor": {
+      "delete": {
+        "description": "Borra la configuracion personal y devuelve la que queda en vigor.\n\nEl borrado es **explicito**: al borrar, vuelve a aplicar la de la\norganizacion, si la hay (CA-04, EC-06).",
+        "operationId": "eliminar_configuracion_personal_api_v1_configuracion_motor_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Respuesta_ConfiguracionMotorResource_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Eliminar Configuracion Personal",
+        "tags": [
+          "configuracion"
+        ]
+      },
+      "get": {
+        "description": "La configuracion efectiva del motor.\n\nSin configuracion guardada, devuelve los valores por defecto con\n`origen_modelo = default` (SP-07). Con las dos, gana la personal (CA-01).",
+        "operationId": "consultar_configuracion_motor_api_v1_configuracion_motor_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "ambito",
+            "required": false,
+            "schema": {
+              "default": "efectivo",
+              "enum": [
+                "efectivo",
+                "usuario",
+                "organizacion"
+              ],
+              "title": "Ambito",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Respuesta_ConfiguracionMotorResource_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Consultar Configuracion Motor",
+        "tags": [
+          "configuracion"
+        ]
+      },
+      "put": {
+        "description": "Guarda la configuracion del motor y devuelve la efectiva.\n\nEl ambito personal es preferencia propia; el de la organizacion exige\n`configuracion.editar` (SP-01). El tamano de bloque se **deriva**: si\nel cliente lo manda, se ignora (CA-02).",
+        "operationId": "guardar_configuracion_motor_api_v1_configuracion_motor_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuardarConfiguracionMotorRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Respuesta_ConfiguracionMotorResource_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Guardar Configuracion Motor",
+        "tags": [
+          "configuracion"
+        ]
+      }
+    },
+    "/api/v1/configuracion/motor/modelos": {
+      "get": {
+        "description": "El catalogo de modelos que se pueden elegir.\n\nLo pide el navegador y lo muestra. El modelo se valida **contra esta\nlista** cuando se guarda (SP-02), y el tamano de bloque se deriva de la\nventana de contexto que cada modelo declara (CA-02).",
+        "operationId": "consultar_modelos_api_v1_configuracion_motor_modelos_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Respuesta_list_ModeloMotorResource__"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Consultar Modelos",
+        "tags": [
+          "configuracion"
         ]
       }
     },

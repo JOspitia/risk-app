@@ -24,6 +24,7 @@ from app.adapters.supabase.admin import AdministradorUsuariosSupabase
 from app.adapters.supabase.auditoria import AuditoriaRepositorySupabase
 from app.adapters.supabase.catalogo_roles import CatalogoRolesRepositorySupabase
 from app.adapters.supabase.cliente import ClienteDatos
+from app.adapters.supabase.configuracion_motor import ConfiguracionMotorRepositorySupabase
 from app.adapters.supabase.membresias import MembresiaRepositorySupabase
 from app.adapters.supabase.perfiles import PerfilRepositorySupabase
 from app.adapters.supabase.sesiones import SesionRevocadaRepositorySupabase
@@ -34,6 +35,12 @@ from app.application.use_cases.cambiar_contrasena import (
     CambiarContrasena,
 )
 from app.application.use_cases.cerrar_sesion import ACCION_CIERRE_SESION, CerrarSesion
+from app.application.use_cases.configuracion_motor import (
+    ConsultarCatalogoModelos,
+    ConsultarConfiguracionMotor,
+    EliminarConfiguracionPersonal,
+    GuardarConfiguracionMotor,
+)
 from app.application.use_cases.consultar_catalogo import ConsultarCatalogo
 from app.application.use_cases.crear_usuario import ACCION_USUARIO_CREADO, CrearUsuario
 from app.application.use_cases.gestionar_roles import (
@@ -255,3 +262,51 @@ def contexto_de_creacion_usuario(request: Request) -> AuditContext:
 def contexto_de_reenvio_de_credencial(request: Request) -> AuditContext:
     """El contexto de auditoria con la accion del reenvio de la credencial."""
     return replace(contexto_auditoria(request), accion=ACCION_CREDENCIAL_REENVIADA)
+
+
+def _modelos_permitidos(request: Request) -> tuple[str, ...] | None:
+    """El recorte del catalogo de modelos, si la configuracion lo recorta.
+
+    `None` significa "sin recorte": todos los modelos del catalogo. La
+    variable de entorno `MODELOS_DISPONIBLES` acota el catalogo en equipos
+    restringidos (HU-04, seccion 4).
+    """
+    config = cast(Config, request.app.state.config)
+    return tuple(config.modelos_disponibles) or None
+
+
+def caso_consultar_configuracion_motor(request: Request) -> ConsultarConfiguracionMotor:
+    """El caso de uso de la configuracion efectiva del motor."""
+    cliente = cliente_datos(request)
+    config = cast(Config, request.app.state.config)
+    return ConsultarConfiguracionMotor(
+        configuracion=ConfiguracionMotorRepositorySupabase(cliente),
+        modelos_permitidos=_modelos_permitidos(request),
+        maximo_temperatura=config.maximo_temperatura,
+    )
+
+
+def caso_guardar_configuracion_motor(request: Request) -> GuardarConfiguracionMotor:
+    """El caso de uso del guardado de la configuracion del motor."""
+    cliente = cliente_datos(request)
+    config = cast(Config, request.app.state.config)
+    return GuardarConfiguracionMotor(
+        configuracion=ConfiguracionMotorRepositorySupabase(cliente),
+        auditoria=AuditoriaRepositorySupabase(cliente),
+        modelos_permitidos=_modelos_permitidos(request),
+        maximo_temperatura=config.maximo_temperatura,
+    )
+
+
+def caso_consultar_catalogo_modelos(request: Request) -> ConsultarCatalogoModelos:
+    """El caso de uso del catalogo de modelos del navegador."""
+    return ConsultarCatalogoModelos(modelos_permitidos=_modelos_permitidos(request))
+
+
+def caso_eliminar_configuracion_personal(request: Request) -> EliminarConfiguracionPersonal:
+    """El caso de uso del borrado de la configuracion personal."""
+    cliente = cliente_datos(request)
+    return EliminarConfiguracionPersonal(
+        configuracion=ConfiguracionMotorRepositorySupabase(cliente),
+        modelos_permitidos=_modelos_permitidos(request),
+    )

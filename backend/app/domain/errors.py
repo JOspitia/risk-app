@@ -211,6 +211,85 @@ class NotificacionFallidaError(ErrorDominio):
     )
 
 
+class ConfiguracionInvalidaError(OperacionInvalidaError):
+    """La configuracion del motor no es valida.
+
+    Es 422: la peticion esta bien formada, pero los **valores** no describen
+    una configuracion posible. Todos los errores de la configuracion del
+    motor cuelgan de este, para que el cliente pueda distinguirlos por su
+    codigo y no por el texto del mensaje (HU-04, SP-02 y SP-04 a SP-06).
+    """
+
+    codigo = "configuracion_invalida"
+    mensaje = "La configuracion del motor no es valida"
+
+
+class ModeloDesconocidoError(ConfiguracionInvalidaError):
+    """El modelo no esta en el catalogo vigente (SP-02 y SP-08).
+
+    No se guarda nada: el modelo se valida **antes** de escribir, contra una
+    lista cerrada. Un modelo que se retiro del catalogo tambien se rechaza
+    al guardar, pero la configuracion que ya estaba guardada se sigue
+    leyendo (SP-08).
+    """
+
+    codigo = "modelo_desconocido"
+    mensaje = "El modelo no existe en el catalogo"
+
+    def __init__(self, mensaje: str | None = None, clave: str | None = None) -> None:
+        if mensaje is None and clave is not None:
+            mensaje = f"El modelo '{clave}' no existe en el catalogo"
+        super().__init__(mensaje)
+        self.clave = clave
+
+
+class ModoEjecucionInvalidoError(ConfiguracionInvalidaError):
+    """El modo de ejecucion no existe en la v1 (CA-11, CE-08).
+
+    En la v1 el motor corre en el navegador: no hay servidor de modelos
+    (ADR-06, ADR-19). `servidor_python` no describe nada real, asi que se
+    rechaza.
+    """
+
+    codigo = "modo_ejecucion_invalido"
+    mensaje = "El modo de ejecucion no es valido"
+
+    def __init__(self, mensaje: str | None = None, valor: str | None = None) -> None:
+        if mensaje is None and valor is not None:
+            mensaje = f"El modo de ejecucion '{valor}' no existe en esta version"
+        super().__init__(mensaje)
+        self.valor = valor
+
+
+class TemperaturaFueraDeRangoError(ConfiguracionInvalidaError):
+    """La temperatura esta fuera del rango permitido (SP-04)."""
+
+    codigo = "temperatura_fuera_de_rango"
+    mensaje = "La temperatura esta fuera de rango"
+
+
+class VentanaDeContextoInvalidaError(ConfiguracionInvalidaError):
+    """La ventana de contexto no es compatible con el modelo (SP-06, EC-02).
+
+    La ventana **pertenece al modelo**: no se le puede pedir a un modelo de
+    4K una ventana de 200.000 tokens.
+    """
+
+    codigo = "ventana_de_contexto_invalida"
+    mensaje = "La ventana de contexto no es compatible con el modelo"
+
+
+class SolapamientoInvalidoError(ConfiguracionInvalidaError):
+    """El solapamiento no permite dividir el documento (SP-05, CE-07).
+
+    El solapamiento tiene que ser menor que el tamano de bloque derivado: si
+    no, el troceador no avanza y el chunking falla en tiempo de ejecucion.
+    """
+
+    codigo = "solapamiento_invalido"
+    mensaje = "El solapamiento no es valido para el tamano de bloque derivado"
+
+
 class ServicioNoDisponibleError(ErrorDominio):
     """El servicio no puede atender peticiones en este momento.
 

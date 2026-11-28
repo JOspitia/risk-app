@@ -102,6 +102,34 @@ class Config(BaseSettings):
         description="Negociar TLS con el servidor SMTP antes de enviar.",
     )
 
+    # --- Motor IA -------------------------------------------------------
+
+    maximo_temperatura: float = Field(
+        default=1.0,
+        ge=0.0,
+        le=1.0,
+        description="Tope del parametro de temperatura del motor (HU-04, seccion 4).",
+    )
+    modelos_disponibles: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Recorte del catalogo de modelos del navegador. Vacio significa "
+            "todos los del catalogo (HU-04, seccion 4)."
+        ),
+    )
+
+    @field_validator("modelos_disponibles", mode="before")
+    @classmethod
+    def _separar_modelos(cls, valor: object) -> object:
+        """Acepta la lista separada por comas que llega del `.env`.
+
+        Sin este validador, pydantic-settings intenta parsear el texto como
+        JSON y falla antes de que el validador vea el valor.
+        """
+        if isinstance(valor, str):
+            return [modelo.strip() for modelo in valor.split(",") if modelo.strip()]
+        return valor
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _partir_origenes(cls, valor: object) -> object:

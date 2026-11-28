@@ -117,6 +117,7 @@ class AdministracionSupabase:
         """
         self.borrar("auditoria", {"usuario_id": f"eq.{usuario_id}"})
         self.borrar("sesiones_revocadas", {"usuario_id": f"eq.{usuario_id}"})
+        self.borrar("configuracion_motor", {"usuario_id": f"eq.{usuario_id}"})
         self.borrar("perfiles", {"id": f"eq.{usuario_id}"})
         self.borrar("organizaciones_miembros", {"usuario_id": f"eq.{usuario_id}"})
         self.eliminar_usuario(usuario_id)
@@ -290,6 +291,12 @@ def usuario_de_prueba(
     for usuario_id in usuarios:
         admin.limpiar_usuario(usuario_id)
     if organizaciones:
+        # La configuracion del motor apunta a la organizacion y no admite
+        # `on delete cascade`: sus filas bloquean el borrado.
+        admin.borrar(
+            "configuracion_motor",
+            {"organizacion_id": f"in.({','.join(organizaciones)})"},
+        )
         admin.borrar("organizaciones", {"id": f"in.({','.join(organizaciones)})"})
 
 

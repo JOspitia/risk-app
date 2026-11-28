@@ -90,6 +90,11 @@ class BaseDeDatosFalsa:
     )
     # Los cambios que se le pidieron a `perfiles`.
     cambios_de_perfil: list[dict[str, Any]] = field(default_factory=list)
+    # Las filas de `configuracion_motor`: una por ambito, como en la base.
+    configuraciones: list[dict[str, Any]] = field(default_factory=list)
+    # Los guardados de la configuracion, y los borrados de la personal.
+    guardados_de_configuracion: list[dict[str, Any]] = field(default_factory=list)
+    eliminaciones_de_configuracion: list[dict[str, Any]] = field(default_factory=list)
     # Cuando es True, la base no responde: se simula que Supabase no esta.
     caida: bool = False
 
@@ -126,10 +131,68 @@ class BaseDeDatosFalsa:
             return httpx.Response(204)
         if ruta.endswith("/rpc/mis_permisos"):
             return _json(self.permisos)
+        if ruta.endswith("/rpc/guardar_configuracion_motor"):
+            cuerpo = _cuerpo(request)
+            self.guardados_de_configuracion.append(cuerpo)
+            self._guardar_configuracion(cuerpo)
+            return httpx.Response(204)
+        if ruta.endswith("/rpc/eliminar_configuracion_motor"):
+            self.eliminaciones_de_configuracion.append(_cuerpo(request))
+            self.configuraciones = [
+                fila
+                for fila in self.configuraciones
+                if not (
+                    fila["ambito"] == "usuario"
+                    and fila.get("usuario_id") == USUARIO_ID
+                )
+            ]
+            return httpx.Response(204)
+        if ruta.endswith("/configuracion_motor"):
+            return _json(_filtrar(self.configuraciones, dict(request.url.params)))
         if ruta.endswith("/auditoria"):
             self.auditoria.append(_cuerpo(request))
             return httpx.Response(201)
         return httpx.Response(404, json={"code": "PGRST205", "message": "ruta desconocida"})
+
+    def _guardar_configuracion(self, cuerpo: dict[str, Any]) -> None:
+        """El `upsert` de la base: una fila por ambito.
+
+        La fila que ya existe de ese ambito **se actualiza**: nadie puede
+        tener dos configuraciones personales (HU-04, seccion 6).
+        """
+        ambito = str(cuerpo["p_ambito"])
+        columna = "usuario_id" if ambito == "usuario" else "organizacion_id"
+        valor = cuerpo.get(columna)
+        fila = {
+            "usuario_id": cuerpo.get("p_usuario_id"),
+            "organizacion_id": cuerpo.get("p_organizacion_id"),
+            "ambito": ambito,
+            "modelo": cuerpo["p_modelo"],
+            "modo_ejecucion": cuerpo["p_modo_ejecucion"],
+            "tamano_chunk_paginas": cuerpo["p_tamano_chunk_paginas"],
+            "overlap_paginas": cuerpo["p_overlap_paginas"],
+            "ventana_contexto": cuerpo["p_ventana_contexto"],
+            "temperatura": cuerpo["p_temperatura"],
+        }
+        for indice, existente in enumerate(self.configuraciones):
+            if existente["ambito"] == ambito and existente.get(columna) == valor:
+                self.configuraciones[indice] = fila
+                return
+        self.configuraciones.append(fila)
+
+
+def _filtrar(filas: list[dict[str, Any]], params: dict[str, str]) -> list[dict[str, Any]]:
+    """Los filtros de PostgREST que usa el repositorio: `eq.` y `is.null`."""
+    resultado = filas
+    for nombre, valor in params.items():
+        if nombre in {"select", "limit", "order"}:
+            continue
+        if valor.startswith("eq."):
+            esperado = valor[len("eq.") :]
+            resultado = [fila for fila in resultado if str(fila.get(nombre)) == esperado]
+        elif valor == "is.null":
+            resultado = [fila for fila in resultado if fila.get(nombre) is None]
+    return resultado
 
 
 def _json(cuerpo: Any) -> httpx.Response:
