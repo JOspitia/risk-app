@@ -163,4 +163,29 @@ describe('guard de navegacion', () => {
 
     expect(router.currentRoute.value.name).toBe('cambiar-contrasena')
   })
+
+  it('la pantalla de usuarios se abre con el permiso de gestionarlos', async () => {
+    tienda.autenticado = true
+    permisos.tiene.mockImplementation(
+      (permiso: string) => permiso === 'usuarios.gestionar',
+    )
+    const router = crearRouter(createMemoryHistory())
+
+    await router.push('/usuarios')
+
+    expect(permisos.cargar).toHaveBeenCalled()
+    expect(router.currentRoute.value.name).toBe('usuarios')
+  })
+
+  it('sin el permiso, la pantalla de usuarios devuelve al inicio', async () => {
+    tienda.autenticado = true
+    permisos.tiene.mockImplementation(
+      (permiso: string) => permiso === 'documentos.ver',
+    )
+    const router = crearRouter(createMemoryHistory())
+
+    await router.push('/usuarios')
+
+    expect(router.currentRoute.value.name).toBe('inicio')
+  })
 })
