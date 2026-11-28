@@ -2337,6 +2337,29 @@ Sin base de datos, sin red, sin LLM real.
 | Documento sin capa de texto | Se marca como error explicito, no como analisis vacio |
 | Calculo del hash | El mismo contenido produce el mismo hash; contenido distinto, otro hash |
 
+### 13.9 Cuantas pruebas
+
+**Una por criterio de aceptacion, y una por camino de error. Ni una mas.**
+
+Cada criterio de la HU (CA) tiene su prueba, y cada camino de error (SP) tiene la
+suya. Eso es lo que permite marcar el criterio en PASS, y con eso se cumple: un
+criterio sin prueba es una HU sin terminar.
+
+Lo que **no** se agrega:
+
+- Baterias de casos borde que ningun criterio nombra.
+- Pruebas que repiten lo que otra ya cubre.
+- Una prueba por cada combinacion de entradas de la misma capa.
+
+Una HU con catorce criterios y diez caminos de error tiene, con esta regla, del
+orden de veinticinco pruebas. **El numero importa**: la suite corre en cada cambio,
+y una suite de doscientas pruebas es una suite que nadie espera. El costo de esa
+suite no es el de escribirla: es el de mantenerla y el de esperarla.
+
+Un caso borde entra cuando un criterio o un camino de error lo nombra. Si al
+disenarlo aparece un caso que nadie nombro, ese caso no es una prueba: es una
+pregunta para la HU.
+
 ---
 
 ## 14. Checklist de verificacion
