@@ -54,6 +54,21 @@ MEMBRESIA_DE_PRUEBA: dict[str, Any] = {
     "rol": "analista",
 }
 
+# Los permisos que la base resuelve para el usuario de prueba. Es la matriz
+# del rol `analista` (migracion 003): la base los resuelve con
+# `public.mis_permisos()`, no el codigo.
+PERMISOS_DE_PRUEBA: list[str] = [
+    "documentos.ver",
+    "documentos.analizar",
+    "documentos.borrar",
+    "documentos.compartir",
+    "archivos.descargar",
+    "archivos.eliminar",
+    "plantillas.ver",
+    "configuracion.ver",
+    "configuracion.editar",
+]
+
 
 @dataclass
 class BaseDeDatosFalsa:
@@ -61,6 +76,8 @@ class BaseDeDatosFalsa:
 
     perfil: dict[str, Any] | None = field(default_factory=lambda: dict(PERFIL_DE_PRUEBA))
     membresia: dict[str, Any] | None = field(default_factory=lambda: dict(MEMBRESIA_DE_PRUEBA))
+    # Los permisos efectivos que resuelve la base para el usuario de prueba.
+    permisos: list[str] = field(default_factory=lambda: list(PERMISOS_DE_PRUEBA))
     sesiones_revocadas: list[dict[str, Any]] = field(default_factory=list)
     revocaciones: list[dict[str, Any]] = field(default_factory=list)
     auditoria: list[dict[str, Any]] = field(default_factory=list)
@@ -106,6 +123,8 @@ class BaseDeDatosFalsa:
         if ruta.endswith("/rpc/revocar_sesion"):
             self.revocaciones.append(_cuerpo(request))
             return httpx.Response(204)
+        if ruta.endswith("/rpc/mis_permisos"):
+            return _json(self.permisos)
         if ruta.endswith("/auditoria"):
             self.auditoria.append(_cuerpo(request))
             return httpx.Response(201)

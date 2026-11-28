@@ -160,8 +160,20 @@ class TestAdministracionDeUsuarios:
         config_local: Config,
         admin: AdministracionSupabase,
         administrador: UsuarioDePrueba,
-        usuario_normal: UsuarioDePrueba,
+        usuario_de_prueba: Any,
     ) -> None:
+        """El administrador administra **su** organizacion.
+
+        Los dos usuarios estan en el mismo equipo: el aislamiento por
+        organizacion (ADR-33) es lo que decide a quien se administra, y la
+        migracion 015 lo deja explicito en la politica de lectura de
+        `perfiles`. Antes de esa migracion, el administrador de una
+        organizacion podia ver y editar el perfil de un usuario de otra.
+        """
+        usuario_normal = usuario_de_prueba(
+            rol="analista",
+            organizacion_id=administrador.organizacion_id,
+        )
         respuesta = _cambiar(
             config_local,
             administrador.token,
@@ -177,8 +189,13 @@ class TestAdministracionDeUsuarios:
         config_local: Config,
         admin: AdministracionSupabase,
         administrador: UsuarioDePrueba,
-        usuario_normal: UsuarioDePrueba,
+        usuario_de_prueba: Any,
     ) -> None:
+        """El administrador desactiva a un miembro de su propia organizacion."""
+        usuario_normal = usuario_de_prueba(
+            rol="analista",
+            organizacion_id=administrador.organizacion_id,
+        )
         respuesta = _cambiar(
             config_local,
             administrador.token,

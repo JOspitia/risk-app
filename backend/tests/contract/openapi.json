@@ -1,6 +1,55 @@
 {
   "components": {
     "schemas": {
+      "ActualizarRolRequest": {
+        "additionalProperties": false,
+        "description": "Modificacion de un rol del catalogo.\n\nLo que no viene, se queda. `permisos` es el conjunto **completo**: la\nmodificacion reemplaza la matriz, no la fusiona.",
+        "properties": {
+          "descripcion": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "nombre": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          },
+          "permisos": {
+            "anyOf": [
+              {
+                "items": {
+                  "description": "Clave de rol o permiso",
+                  "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Permisos"
+          }
+        },
+        "title": "ActualizarRolRequest",
+        "type": "object"
+      },
       "CambioContrasenaResource": {
         "description": "Confirmacion del cambio de credencial.\n\nLa contrasena **no viaja**: la credencial vive en Supabase Auth y el\nbackend ni la ve ni la verifica. Lo que sale es que la bandera\n`debe_cambiar_contrasena` quedo limpia.",
         "properties": {
@@ -22,6 +71,31 @@
         "title": "CambioContrasenaResource",
         "type": "object"
       },
+      "CatalogoResource": {
+        "description": "El catalogo de roles, con los permisos efectivos del usuario.\n\n`permisos_efectivos` es lo que el usuario puede hacer hoy. No sale de la\npeticion: sale de `organizaciones_miembros` (CA-06).",
+        "properties": {
+          "permisos_efectivos": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Permisos Efectivos",
+            "type": "array"
+          },
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/RolResource"
+            },
+            "title": "Roles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "roles",
+          "permisos_efectivos"
+        ],
+        "title": "CatalogoResource",
+        "type": "object"
+      },
       "CierreSesionResource": {
         "description": "Confirmacion del cierre de sesion.",
         "properties": {
@@ -40,6 +114,52 @@
           "revocado"
         ],
         "title": "CierreSesionResource",
+        "type": "object"
+      },
+      "CrearRolRequest": {
+        "additionalProperties": false,
+        "description": "Alta de un rol del catalogo.",
+        "properties": {
+          "clave": {
+            "description": "Clave de rol o permiso",
+            "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$",
+            "title": "Clave",
+            "type": "string"
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "nombre": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Nombre",
+            "type": "string"
+          },
+          "permisos": {
+            "description": "Permisos del rol. Deben existir en el catalogo de permisos.",
+            "items": {
+              "description": "Clave de rol o permiso",
+              "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$",
+              "type": "string"
+            },
+            "title": "Permisos",
+            "type": "array"
+          }
+        },
+        "required": [
+          "clave",
+          "nombre"
+        ],
+        "title": "CrearRolRequest",
         "type": "object"
       },
       "DetalleError": {
@@ -86,6 +206,19 @@
           "permisos_cargados"
         ],
         "title": "DisponibilidadResource",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
         "type": "object"
       },
       "PerfilResource": {
@@ -160,6 +293,23 @@
         "title": "PerfilResource",
         "type": "object"
       },
+      "PermisosResource": {
+        "description": "Los permisos efectivos del usuario autenticado.",
+        "properties": {
+          "permisos": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Permisos",
+            "type": "array"
+          }
+        },
+        "required": [
+          "permisos"
+        ],
+        "title": "PermisosResource",
+        "type": "object"
+      },
       "Respuesta_CambioContrasenaResource_": {
         "properties": {
           "data": {
@@ -205,6 +355,53 @@
           "timestamp"
         ],
         "title": "Respuesta[CambioContrasenaResource]",
+        "type": "object"
+      },
+      "Respuesta_CatalogoResource_": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CatalogoResource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DetalleError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "timestamp"
+        ],
+        "title": "Respuesta[CatalogoResource]",
         "type": "object"
       },
       "Respuesta_CierreSesionResource_": {
@@ -348,6 +545,100 @@
         "title": "Respuesta[PerfilResource]",
         "type": "object"
       },
+      "Respuesta_PermisosResource_": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PermisosResource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DetalleError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "timestamp"
+        ],
+        "title": "Respuesta[PermisosResource]",
+        "type": "object"
+      },
+      "Respuesta_RolResource_": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RolResource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DetalleError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "timestamp"
+        ],
+        "title": "Respuesta[RolResource]",
+        "type": "object"
+      },
       "Respuesta_dict_str__Union_str__bool___": {
         "properties": {
           "data": {
@@ -456,6 +747,90 @@
         ],
         "title": "Respuesta[dict[str, str]]",
         "type": "object"
+      },
+      "RolResource": {
+        "description": "Un rol del catalogo, con los permisos que tiene concedidos.",
+        "properties": {
+          "clave": {
+            "title": "Clave",
+            "type": "string"
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "is_system": {
+            "description": "True cuando el rol viene con el sistema: no se puede tocar.",
+            "title": "Is System",
+            "type": "boolean"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "permisos": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Permisos",
+            "type": "array"
+          }
+        },
+        "required": [
+          "clave",
+          "nombre",
+          "is_system",
+          "permisos"
+        ],
+        "title": "RolResource",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
       }
     }
   },
@@ -529,6 +904,228 @@
         "summary": "Mi Perfil",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/permisos": {
+      "get": {
+        "description": "Los permisos efectivos del usuario autenticado.\n\nNo exige ningun permiso en particular: son **los suyos**. Un usuario\ndesactivado no tiene perfil y recibe 403, como en el resto de las rutas\n(SP-03).",
+        "operationId": "consultar_permisos_api_v1_permisos_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Respuesta_PermisosResource_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Consultar Permisos",
+        "tags": [
+          "permisos"
+        ]
+      }
+    },
+    "/api/v1/roles": {
+      "get": {
+        "description": "El catalogo de roles, con los permisos efectivos del usuario.\n\nExige `organizacion.gestionar`: sin el, la respuesta es 403.",
+        "operationId": "consultar_catalogo_api_v1_roles_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Respuesta_CatalogoResource_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Consultar Catalogo",
+        "tags": [
+          "roles"
+        ]
+      },
+      "post": {
+        "description": "Crea un rol del catalogo.\n\nExige `usuarios.gestionar`. Si la clave ya existe, la respuesta es 409\n(SP-07). Los roles del sistema no se crean aqui: vienen con el sistema.",
+        "operationId": "crear_rol_api_v1_roles_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CrearRolRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Respuesta_RolResource_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Crear Rol",
+        "tags": [
+          "roles"
+        ]
+      }
+    },
+    "/api/v1/roles/{clave}": {
+      "delete": {
+        "description": "Elimina un rol del catalogo y su matriz de permisos.\n\nExige `usuarios.gestionar`. Un rol del sistema es 422 (SP-06) y un rol\nque no existe es 404.",
+        "operationId": "eliminar_rol_api_v1_roles__clave__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "clave",
+            "required": true,
+            "schema": {
+              "title": "Clave",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Respuesta_RolResource_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Eliminar Rol",
+        "tags": [
+          "roles"
+        ]
+      },
+      "patch": {
+        "description": "Modifica un rol del catalogo: su nombre o su matriz de permisos.\n\nExige `usuarios.gestionar`. Un rol del sistema es 422 (SP-05) y un rol\nque no existe es 404.",
+        "operationId": "actualizar_rol_api_v1_roles__clave__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "clave",
+            "required": true,
+            "schema": {
+              "title": "Clave",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActualizarRolRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Respuesta_RolResource_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Actualizar Rol",
+        "tags": [
+          "roles"
+        ]
+      }
+    },
+    "/api/v1/usuarios/{usuario_id}": {
+      "get": {
+        "description": "El perfil de un miembro de la organizacion.\n\nExige `usuarios.gestionar`: sin el, la respuesta es 403 y la fila ni se\nconsulta. Con el permiso pero sin fila visible (otra organizacion), la\nrespuesta es 404.",
+        "operationId": "obtener_miembro_api_v1_usuarios__usuario_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "usuario_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Usuario Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Respuesta_PerfilResource_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Obtener Miembro",
+        "tags": [
+          "usuarios"
         ]
       }
     },

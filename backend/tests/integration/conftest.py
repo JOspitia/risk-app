@@ -213,17 +213,25 @@ def usuario_de_prueba(
         con_membresia: bool = True,
         apellido_2: str | None = "Integracion",
         rol: str = "analista",
+        organizacion_id: str | None = None,
     ) -> UsuarioDePrueba:
+        """Un usuario de prueba.
+
+        `organizacion_id` deja al usuario en una organizacion que ya existe:
+        por defecto cada usuario nace en la suya, y hay pruebas que necesitan
+        a dos personas **en el mismo equipo** (ADR-33).
+        """
         correo = f"prueba-{uuid.uuid4().hex[:10]}@ejemplo.co"
         usuario_id = admin.crear_usuario(correo, CLAVE_DE_PRUEBA)
         usuarios.append(usuario_id)
 
-        organizacion = admin.insertar(
-            "organizaciones",
-            {"nombre": f"Equipo de {nombres}"},
-        )
-        organizacion_id = str(organizacion["id"])
-        organizaciones.append(organizacion_id)
+        if organizacion_id is None:
+            organizacion = admin.insertar(
+                "organizaciones",
+                {"nombre": f"Equipo de {nombres}"},
+            )
+            organizacion_id = str(organizacion["id"])
+            organizaciones.append(organizacion_id)
 
         if con_perfil:
             admin.insertar(

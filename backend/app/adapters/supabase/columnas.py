@@ -36,3 +36,14 @@ COLUMNAS_AUDITORIA = (
     "usuario_id, organizacion_id, actor, accion, entidad, entidad_id, "
     "detalles, ip, user_agent"
 )
+
+# `roles`: el catalogo de roles. `is_system` si el rol viene con el sistema y
+# es intocable desde la aplicacion.
+COLUMNAS_ROL = "clave, nombre, descripcion, is_system"
+
+# `permisos`: el catalogo de permisos.
+COLUMNAS_PERMISO = "clave, nombre, descripcion"
+
+# `rol_permisos`: la matriz. Vive en datos: agregar un permiso es un
+# `insert`, no un despliegue (ADR-12).
+COLUMNAS_ROL_PERMISOS = "rol, permiso"

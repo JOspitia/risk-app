@@ -20,6 +20,7 @@ from typing import cast
 from fastapi import Request
 
 from app.adapters.supabase.auditoria import AuditoriaRepositorySupabase
+from app.adapters.supabase.catalogo_roles import CatalogoRolesRepositorySupabase
 from app.adapters.supabase.cliente import ClienteDatos
 from app.adapters.supabase.perfiles import PerfilRepositorySupabase
 from app.adapters.supabase.sesiones import SesionRevocadaRepositorySupabase
@@ -30,6 +31,17 @@ from app.application.use_cases.cambiar_contrasena import (
     CambiarContrasena,
 )
 from app.application.use_cases.cerrar_sesion import ACCION_CIERRE_SESION, CerrarSesion
+from app.application.use_cases.consultar_catalogo import ConsultarCatalogo
+from app.application.use_cases.gestionar_roles import (
+    ACCION_CREAR_ROL,
+    ACCION_ELIMINAR_ROL,
+    ACCION_MODIFICAR_ROL,
+    ActualizarRol,
+    CrearRol,
+    EliminarRol,
+)
+from app.application.use_cases.obtener_miembro import ObtenerMiembro
+from app.application.use_cases.obtener_permisos import ConsultarPermisos
 from app.domain.entities.credencial import CredencialSesion
 from app.domain.errors import NoAutenticadoError, PerfilInexistenteError
 
@@ -99,3 +111,66 @@ def caso_cambiar_contrasena(request: Request) -> CambiarContrasena:
 def contexto_de_cambio(request: Request) -> AuditContext:
     """El contexto de auditoria con la accion del cambio de credencial."""
     return replace(contexto_auditoria(request), accion=ACCION_CAMBIO_CONTRASENA)
+
+
+def caso_consultar_catalogo(request: Request) -> ConsultarCatalogo:
+    """El caso de uso del catalogo de roles, con los puertos de esta peticion."""
+    cliente = cliente_datos(request)
+    return ConsultarCatalogo(catalogo=CatalogoRolesRepositorySupabase(cliente))
+
+
+def caso_crear_rol(request: Request) -> CrearRol:
+    """El caso de uso de alta de un rol del catalogo."""
+    cliente = cliente_datos(request)
+    return CrearRol(
+        catalogo=CatalogoRolesRepositorySupabase(cliente),
+        auditoria=AuditoriaRepositorySupabase(cliente),
+    )
+
+
+def caso_actualizar_rol(request: Request) -> ActualizarRol:
+    """El caso de uso de modificacion de un rol del catalogo."""
+    cliente = cliente_datos(request)
+    return ActualizarRol(
+        catalogo=CatalogoRolesRepositorySupabase(cliente),
+        auditoria=AuditoriaRepositorySupabase(cliente),
+    )
+
+
+def caso_eliminar_rol(request: Request) -> EliminarRol:
+    """El caso de uso de eliminacion de un rol del catalogo."""
+    cliente = cliente_datos(request)
+    return EliminarRol(
+        catalogo=CatalogoRolesRepositorySupabase(cliente),
+        auditoria=AuditoriaRepositorySupabase(cliente),
+    )
+
+
+def caso_consultar_permisos(request: Request) -> ConsultarPermisos:
+    """El caso de uso de los permisos efectivos del actor.
+
+    No necesita puertos: los permisos ya estan resueltos en el contexto, que
+    es donde se resuelven una vez por peticion.
+    """
+    return ConsultarPermisos()
+
+
+def caso_obtener_miembro(request: Request) -> ObtenerMiembro:
+    """El caso de uso del perfil de un miembro de la organizacion."""
+    cliente = cliente_datos(request)
+    return ObtenerMiembro(perfiles=PerfilRepositorySupabase(cliente))
+
+
+def contexto_de_creacion_rol(request: Request) -> AuditContext:
+    """El contexto de auditoria con la accion del alta de un rol."""
+    return replace(contexto_auditoria(request), accion=ACCION_CREAR_ROL)
+
+
+def contexto_de_modificacion_rol(request: Request) -> AuditContext:
+    """El contexto de auditoria con la accion de la modificacion de un rol."""
+    return replace(contexto_auditoria(request), accion=ACCION_MODIFICAR_ROL)
+
+
+def contexto_de_eliminacion_rol(request: Request) -> AuditContext:
+    """El contexto de auditoria con la accion de la eliminacion de un rol."""
+    return replace(contexto_auditoria(request), accion=ACCION_ELIMINAR_ROL)
