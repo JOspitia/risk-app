@@ -105,7 +105,11 @@ class TestOrganizacionEfectiva:
 
     async def test_la_membresia_manda_sobre_el_perfil(self) -> None:
         perfil = _perfil(rol="analista", organizacion_id=ORGANIZACION_ID)
-        membresia = Membresia(organizacion_id=OTRA_ORGANIZACION_ID, rol="admin")
+        membresia = Membresia(
+            organizacion_id=OTRA_ORGANIZACION_ID,
+            usuario_id=USUARIO_ID,
+            rol="admin",
+        )
         caso = ObtenerPerfil(PerfilEnMemoria(perfil, membresia))
         resultado = await caso.ejecutar(USUARIO_ID)
         assert resultado.organizacion_id == OTRA_ORGANIZACION_ID

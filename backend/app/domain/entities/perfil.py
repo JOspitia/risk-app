@@ -48,7 +48,11 @@ class Membresia:
     El aislamiento se resuelve **desde aqui**, no desde `perfiles.organizacion_id`:
     un usuario puede pertenecer a varios equipos, y `perfiles` solo tiene uno
     (ADR-33). Ver el comentario de `001_esquema_inicial.sql`.
+
+    `usuario_id` esta porque la membresia es la que **lista** a los miembros de
+    una organizacion: sin el, una fila de membresia no dice de quien es.
     """
 
     organizacion_id: UUID
+    usuario_id: UUID
     rol: str

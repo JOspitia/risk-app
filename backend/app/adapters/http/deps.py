@@ -19,9 +19,12 @@ from typing import cast
 
 from fastapi import Request
 
+from app.adapters.correo.smtp import NotificadorCorreoSMTP
+from app.adapters.supabase.admin import AdministradorUsuariosSupabase
 from app.adapters.supabase.auditoria import AuditoriaRepositorySupabase
 from app.adapters.supabase.catalogo_roles import CatalogoRolesRepositorySupabase
 from app.adapters.supabase.cliente import ClienteDatos
+from app.adapters.supabase.membresias import MembresiaRepositorySupabase
 from app.adapters.supabase.perfiles import PerfilRepositorySupabase
 from app.adapters.supabase.sesiones import SesionRevocadaRepositorySupabase
 from app.application.audit.contexto import AuditContext
@@ -32,6 +35,7 @@ from app.application.use_cases.cambiar_contrasena import (
 )
 from app.application.use_cases.cerrar_sesion import ACCION_CIERRE_SESION, CerrarSesion
 from app.application.use_cases.consultar_catalogo import ConsultarCatalogo
+from app.application.use_cases.crear_usuario import ACCION_USUARIO_CREADO, CrearUsuario
 from app.application.use_cases.gestionar_roles import (
     ACCION_CREAR_ROL,
     ACCION_ELIMINAR_ROL,
@@ -40,8 +44,15 @@ from app.application.use_cases.gestionar_roles import (
     CrearRol,
     EliminarRol,
 )
+from app.application.use_cases.listar_usuarios import ListarUsuarios
+from app.application.use_cases.modificar_usuario import ModificarUsuario
 from app.application.use_cases.obtener_miembro import ObtenerMiembro
 from app.application.use_cases.obtener_permisos import ConsultarPermisos
+from app.application.use_cases.reenviar_credencial import (
+    ACCION_CREDENCIAL_REENVIADA,
+    ReenviarCredencial,
+)
+from app.config import Config
 from app.domain.entities.credencial import CredencialSesion
 from app.domain.errors import NoAutenticadoError, PerfilInexistenteError
 
@@ -174,3 +185,73 @@ def contexto_de_modificacion_rol(request: Request) -> AuditContext:
 def contexto_de_eliminacion_rol(request: Request) -> AuditContext:
     """El contexto de auditoria con la accion de la eliminacion de un rol."""
     return replace(contexto_auditoria(request), accion=ACCION_ELIMINAR_ROL)
+
+
+def _administrador_de_usuarios(request: Request) -> AdministradorUsuariosSupabase:
+    """El adaptador de administracion de cuentas.
+
+    Es el **unico** adaptador del backend que lleva la llave de servicio
+    (`SKILL.md` 9.2). Lo construye el gestor de dependencias, que es el unico
+    lugar que sabe de donde sale la llave.
+    """
+    config = cast(Config, request.app.state.config)
+    cliente = cliente_datos(request)
+    return AdministradorUsuariosSupabase(cliente.http, config)
+
+
+def caso_crear_usuario(request: Request) -> CrearUsuario:
+    """El caso de uso del alta de un usuario, con los puertos de esta peticion."""
+    cliente = cliente_datos(request)
+    config = cast(Config, request.app.state.config)
+    return CrearUsuario(
+        perfiles=PerfilRepositorySupabase(cliente),
+        membresias=MembresiaRepositorySupabase(cliente),
+        catalogo=CatalogoRolesRepositorySupabase(cliente),
+        administrador=_administrador_de_usuarios(request),
+        notificador=NotificadorCorreoSMTP(config),
+        auditoria=AuditoriaRepositorySupabase(cliente),
+    )
+
+
+def caso_listar_usuarios(request: Request) -> ListarUsuarios:
+    """El caso de uso del listado de los miembros de la organizacion."""
+    cliente = cliente_datos(request)
+    return ListarUsuarios(
+        perfiles=PerfilRepositorySupabase(cliente),
+        membresias=MembresiaRepositorySupabase(cliente),
+    )
+
+
+def caso_modificar_usuario(request: Request) -> ModificarUsuario:
+    """El caso de uso del cambio de rol, organizacion o estado de un usuario."""
+    cliente = cliente_datos(request)
+    return ModificarUsuario(
+        perfiles=PerfilRepositorySupabase(cliente),
+        membresias=MembresiaRepositorySupabase(cliente),
+        catalogo=CatalogoRolesRepositorySupabase(cliente),
+        administrador=_administrador_de_usuarios(request),
+        auditoria=AuditoriaRepositorySupabase(cliente),
+    )
+
+
+def caso_reenviar_credencial(request: Request) -> ReenviarCredencial:
+    """El caso de uso del reenvio de la credencial temporal."""
+    cliente = cliente_datos(request)
+    config = cast(Config, request.app.state.config)
+    return ReenviarCredencial(
+        perfiles=PerfilRepositorySupabase(cliente),
+        membresias=MembresiaRepositorySupabase(cliente),
+        administrador=_administrador_de_usuarios(request),
+        notificador=NotificadorCorreoSMTP(config),
+        auditoria=AuditoriaRepositorySupabase(cliente),
+    )
+
+
+def contexto_de_creacion_usuario(request: Request) -> AuditContext:
+    """El contexto de auditoria con la accion del alta de un usuario."""
+    return replace(contexto_auditoria(request), accion=ACCION_USUARIO_CREADO)
+
+
+def contexto_de_reenvio_de_credencial(request: Request) -> AuditContext:
+    """El contexto de auditoria con la accion del reenvio de la credencial."""
+    return replace(contexto_auditoria(request), accion=ACCION_CREDENCIAL_REENVIADA)

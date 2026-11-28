@@ -51,6 +51,7 @@ PERFIL_DE_PRUEBA: dict[str, Any] = {
 
 MEMBRESIA_DE_PRUEBA: dict[str, Any] = {
     "organizacion_id": ORGANIZACION_ID,
+    "usuario_id": USUARIO_ID,
     "rol": "analista",
 }
 

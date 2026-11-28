@@ -77,6 +77,31 @@ class Config(BaseSettings):
     )
     log_level: str = Field(default="INFO")
 
+    # --- Correo ---------------------------------------------------------
+    #
+    # El proveedor de correo se elige por entorno (HU-03, seccion 4). En local
+    # el servidor es Mailpit, que `supabase start` levanta en `localhost:1025`
+    # y sin autenticacion; en produccion es un SMTP con usuario y contrasena.
+
+    email_from: str = Field(
+        default="risk-app@localhost",
+        description="Remitente del correo de credenciales.",
+    )
+    email_smtp_host: str = Field(default="localhost", description="Servidor SMTP.")
+    email_smtp_port: int = Field(default=1025, ge=1, le=65535)
+    email_smtp_usuario: str | None = Field(
+        default=None,
+        description="Usuario del SMTP. Vacio = sin autenticacion (Mailpit en local).",
+    )
+    email_smtp_contrasena: str | None = Field(
+        default=None,
+        description="Contrasena del SMTP. Nunca tiene un valor por defecto.",
+    )
+    email_smtp_tls: bool = Field(
+        default=False,
+        description="Negociar TLS con el servidor SMTP antes de enviar.",
+    )
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _partir_origenes(cls, valor: object) -> object:

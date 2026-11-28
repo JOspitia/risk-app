@@ -34,6 +34,8 @@ from fastapi.testclient import TestClient
 from app.config import Config
 from app.main import crear_app
 
+from .smtp_de_prueba import ServidorSmtpDePrueba
+
 VARIABLES_DEL_ENTORNO = (
     "SUPABASE_URL",
     "SUPABASE_ANON_KEY",
@@ -167,7 +169,19 @@ def iniciar_sesion(
 
 
 @pytest.fixture(scope="session")
-def config_local() -> Config:
+def servidor_smtp() -> Iterator[ServidorSmtpDePrueba]:
+    """El buzon de la sesion: un servidor SMTP minimo, en un puerto libre.
+
+    El adaptador de correo habla SMTP de verdad, con `smtplib`: lo que se
+    comprueba es el mensaje que **llega**, no el que se compuso.
+    """
+    servidor = ServidorSmtpDePrueba()
+    yield servidor
+    servidor.cerrar()
+
+
+@pytest.fixture(scope="session")
+def config_local(servidor_smtp: ServidorSmtpDePrueba) -> Config:
     """La configuracion del stack local.
 
     Sin estas variables las pruebas se **saltan**, no fallan: una suite que
@@ -183,6 +197,8 @@ def config_local() -> Config:
         supabase_anon_key=ENTORNO["SUPABASE_ANON_KEY"] or "",
         supabase_service_role_key=ENTORNO["SUPABASE_SERVICE_ROLE_KEY"] or "",
         supabase_jwt_secret=ENTORNO["SUPABASE_JWT_SECRET"],
+        email_smtp_host="127.0.0.1",
+        email_smtp_port=servidor_smtp.puerto,
     )
 
 
