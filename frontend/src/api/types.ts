@@ -167,6 +167,37 @@ export interface paths {
         patch: operations["actualizar_rol_api_v1_roles__clave__patch"];
         trace?: never;
     };
+    "/api/v1/usuarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar Usuarios
+         * @description Los usuarios de la organizacion, con su rol y su estado.
+         *
+         *     Exige `usuarios.gestionar`: sin el, la respuesta es 403.
+         */
+        get: operations["listar_usuarios_api_v1_usuarios_get"];
+        put?: never;
+        /**
+         * Crear Usuario
+         * @description Crea un usuario y le envia la credencial temporal por correo.
+         *
+         *     Exige `usuarios.gestionar`. La contrasena la genera el sistema y **no
+         *     viaja de vuelta**: la respuesta es el recurso del usuario, sin credencial
+         *     (CA-02). Si el correo ya esta en uso, la respuesta es 409; si el rol no
+         *     existe, 422 y el usuario no se crea.
+         */
+        post: operations["crear_usuario_api_v1_usuarios_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/usuarios/{usuario_id}": {
         parameters: {
             query?: never;
@@ -185,6 +216,39 @@ export interface paths {
         get: operations["obtener_miembro_api_v1_usuarios__usuario_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Modificar Usuario
+         * @description Cambia el rol, la organizacion o el estado de un miembro.
+         *
+         *     Exige `usuarios.gestionar`. Lo que no viene, se queda. Un rol que no
+         *     existe es 422, un usuario de otra organizacion es 403 y desactivar al
+         *     ultimo administrador activo es 422.
+         */
+        patch: operations["modificar_usuario_api_v1_usuarios__usuario_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/usuarios/{usuario_id}/credencial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reenviar Credencial
+         * @description Reenvia la credencial temporal de un usuario existente.
+         *
+         *     Es el remedio de SP-08 (el correo no pudo enviarse) y de SP-14 (el correo
+         *     ya existia y no se creo un duplicado). La credencial anterior deja de
+         *     servir: se genera una nueva y se vuelve a pedir el cambio en el primer
+         *     inicio de sesion.
+         */
+        post: operations["reenviar_credencial_api_v1_usuarios__usuario_id__credencial_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -359,6 +423,28 @@ export interface components {
             permisos?: string[];
         };
         /**
+         * CrearUsuarioRequest
+         * @description El alta de un usuario de la organizacion.
+         */
+        CrearUsuarioRequest: {
+            /** Apellido 1 */
+            apellido_1: string;
+            /** Apellido 2 */
+            apellido_2?: string | null;
+            /** Correo */
+            correo: string;
+            /** Nombres */
+            nombres: string;
+            /**
+             * Organizacion Id
+             * Format: uuid
+             * @description Organizacion del usuario. Tiene que ser la del administrador.
+             */
+            organizacion_id: string;
+            /** Rol */
+            rol: string;
+        };
+        /**
          * DetalleError
          * @description Un error de la respuesta.
          *
@@ -396,6 +482,22 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * ModificarUsuarioRequest
+         * @description El cambio de rol, de organizacion o de estado de un usuario.
+         *
+         *     Lo que no viene, se queda. `rol` cambia el rol efectivo, `organizacion_id`
+         *     tiene que ser la del administrador (la organizacion la determina el
+         *     actor, no el cuerpo) y `activo` desactiva o reactiva la cuenta.
+         */
+        ModificarUsuarioRequest: {
+            /** Activo */
+            activo?: boolean | null;
+            /** Organizacion Id */
+            organizacion_id?: string | null;
+            /** Rol */
+            rol?: string | null;
         };
         /**
          * PerfilResource
@@ -527,6 +629,18 @@ export interface components {
             /** Timestamp */
             timestamp: string;
         };
+        /** Respuesta[UsuarioResource] */
+        Respuesta_UsuarioResource_: {
+            data?: components["schemas"]["UsuarioResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["DetalleError"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
         /** Respuesta[dict[str, Union[str, bool]]] */
         Respuesta_dict_str__Union_str__bool___: {
             /** Data */
@@ -557,6 +671,19 @@ export interface components {
             /** Timestamp */
             timestamp: string;
         };
+        /** Respuesta[list[UsuarioResource]] */
+        Respuesta_list_UsuarioResource__: {
+            /** Data */
+            data?: components["schemas"]["UsuarioResource"][] | null;
+            /** Errors */
+            errors?: components["schemas"]["DetalleError"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
         /**
          * RolResource
          * @description Un rol del catalogo, con los permisos que tiene concedidos.
@@ -575,6 +702,52 @@ export interface components {
             nombre: string;
             /** Permisos */
             permisos: string[];
+        };
+        /**
+         * UsuarioResource
+         * @description Lo que el cliente ve de un usuario de la organizacion.
+         *
+         *     No expone `auth.users`, ni el hash de la contrasena, ni la credencial
+         *     temporal, ni la llave de servicio.
+         */
+        UsuarioResource: {
+            /**
+             * Activo
+             * @description False = la cuenta esta desactivada
+             * @default true
+             */
+            activo: boolean;
+            /** Apellido 1 */
+            apellido_1: string;
+            /** Apellido 2 */
+            apellido_2?: string | null;
+            /** Correo */
+            correo: string;
+            /**
+             * Debe Cambiar Contrasena
+             * @default false
+             */
+            debe_cambiar_contrasena: boolean;
+            /** Display Name */
+            display_name?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             * @description Identificador del usuario
+             */
+            id: string;
+            /** Nombres */
+            nombres: string;
+            /**
+             * Organizacion Id
+             * @description Organizacion efectiva del usuario. Nula si no pertenece a ninguna.
+             */
+            organizacion_id?: string | null;
+            /**
+             * Rol
+             * @description Rol efectivo del usuario en la organizacion
+             */
+            rol: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -797,6 +970,59 @@ export interface operations {
             };
         };
     };
+    listar_usuarios_api_v1_usuarios_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_list_UsuarioResource__"];
+                };
+            };
+        };
+    };
+    crear_usuario_api_v1_usuarios_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CrearUsuarioRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_UsuarioResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     obtener_miembro_api_v1_usuarios__usuario_id__get: {
         parameters: {
             query?: never;
@@ -815,6 +1041,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Respuesta_PerfilResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    modificar_usuario_api_v1_usuarios__usuario_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                usuario_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModificarUsuarioRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_UsuarioResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reenviar_credencial_api_v1_usuarios__usuario_id__credencial_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                usuario_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_UsuarioResource_"];
                 };
             };
             /** @description Validation Error */
