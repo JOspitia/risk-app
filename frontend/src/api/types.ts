@@ -84,6 +84,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/configuracion/motor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consultar Configuracion Motor
+         * @description La configuracion efectiva del motor.
+         *
+         *     Sin configuracion guardada, devuelve los valores por defecto con
+         *     `origen_modelo = default` (SP-07). Con las dos, gana la personal (CA-01).
+         */
+        get: operations["consultar_configuracion_motor_api_v1_configuracion_motor_get"];
+        /**
+         * Guardar Configuracion Motor
+         * @description Guarda la configuracion del motor y devuelve la efectiva.
+         *
+         *     El ambito personal es preferencia propia; el de la organizacion exige
+         *     `configuracion.editar` (SP-01). El tamano de bloque se **deriva**: si
+         *     el cliente lo manda, se ignora (CA-02).
+         */
+        put: operations["guardar_configuracion_motor_api_v1_configuracion_motor_put"];
+        post?: never;
+        /**
+         * Eliminar Configuracion Personal
+         * @description Borra la configuracion personal y devuelve la que queda en vigor.
+         *
+         *     El borrado es **explicito**: al borrar, vuelve a aplicar la de la
+         *     organizacion, si la hay (CA-04, EC-06).
+         */
+        delete: operations["eliminar_configuracion_personal_api_v1_configuracion_motor_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/configuracion/motor/modelos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consultar Modelos
+         * @description El catalogo de modelos que se pueden elegir.
+         *
+         *     Lo pide el navegador y lo muestra. El modelo se valida **contra esta
+         *     lista** cuando se guarda (SP-02), y el tamano de bloque se deriva de la
+         *     ventana de contexto que cada modelo declara (CA-02).
+         */
+        get: operations["consultar_modelos_api_v1_configuracion_motor_modelos_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/permisos": {
         parameters: {
             query?: never;
@@ -119,7 +181,8 @@ export interface paths {
          * Consultar Catalogo
          * @description El catalogo de roles, con los permisos efectivos del usuario.
          *
-         *     Exige `organizacion.gestionar`: sin el, la respuesta es 403.
+         *     Exige `organizacion.gestionar` o `usuarios.gestionar`: sin ninguno de los
+         *     dos, la respuesta es 403.
          */
         get: operations["consultar_catalogo_api_v1_roles_get"];
         put?: never;
@@ -403,6 +466,70 @@ export interface components {
             session_id: string;
         };
         /**
+         * ConfiguracionMotorResource
+         * @description La configuracion efectiva del motor, con su origen.
+         *
+         *     `origen_modelo` dice de donde sale cada valor: `usuario`, `organizacion`
+         *     o `default` (CA-01, SP-07).
+         */
+        ConfiguracionMotorResource: {
+            /**
+             * Modelo
+             * @description Modelo del motor que se esta usando
+             */
+            modelo: string;
+            /**
+             * Modelo Disponible
+             * @description False cuando el modelo guardado ya no esta en el catalogo (SP-08)
+             */
+            modelo_disponible: boolean;
+            /**
+             * Modelo Sugerido
+             * @description Modelo que sugiere el sistema
+             */
+            modelo_sugerido: string;
+            /**
+             * Modo Ejecucion
+             * @description Donde corre el motor. En la v1, solo el navegador
+             */
+            modo_ejecucion: string;
+            /**
+             * Origen Modelo
+             * @description De donde sale el modelo: usuario | organizacion | default
+             */
+            origen_modelo: string;
+            /**
+             * Overlap Paginas
+             * @description Paginas de solapamiento entre bloques
+             */
+            overlap_paginas: number;
+            /**
+             * Puede Usar Sugerido
+             * @description True cuando el modelo sugerido sigue disponible en el catalogo
+             */
+            puede_usar_sugerido: boolean;
+            /**
+             * Tamano Chunk Paginas
+             * @description Paginas por bloque. Derivado, no editable
+             */
+            tamano_chunk_paginas: number;
+            /**
+             * Tamano Chunk Paginas Calculado
+             * @description True cuando el tamano de bloque es un valor derivado
+             */
+            tamano_chunk_paginas_calculado: boolean;
+            /**
+             * Temperatura
+             * @description Temperatura de la generacion
+             */
+            temperatura: number;
+            /**
+             * Ventana Contexto
+             * @description Tokens de contexto que se le piden al modelo
+             */
+            ventana_contexto: number;
+        };
+        /**
          * CrearRolRequest
          * @description Alta de un rol del catalogo.
          */
@@ -478,10 +605,97 @@ export interface components {
              */
             roles_cargados: number;
         };
+        /**
+         * GuardarConfiguracionMotorRequest
+         * @description Guardar la configuracion del motor.
+         *
+         *     `ambito` decide si se guarda la preferencia personal o la politica de la
+         *     organizacion. **El permiso decide si puede**: el cliente pide un ambito
+         *     y el backend lo concede o lo niega (CE-04, SP-01).
+         *
+         *     `ventana_contexto`, `temperatura` y `overlap_paginas` se validan en el
+         *     dominio, no aqui: asi el error lleva el codigo que la pantalla distingue
+         *     (`ventana_de_contexto_invalida`, `temperatura_fuera_de_rango`,
+         *     `solapamiento_invalido`) y no el codigo generico de la validacion de
+         *     forma.
+         */
+        GuardarConfiguracionMotorRequest: {
+            /**
+             * Ambito
+             * @description Ambito de la configuracion que se guarda
+             * @default usuario
+             * @enum {string}
+             */
+            ambito: "usuario" | "organizacion";
+            /** Modelo */
+            modelo: string;
+            /**
+             * Modo Ejecucion
+             * @description Solo 'navegador_local' existe en la v1 (CA-11)
+             * @default navegador_local
+             */
+            modo_ejecucion: string;
+            /**
+             * Overlap Paginas
+             * @description Paginas de solapamiento. Tiene que ser menor que el bloque derivado
+             * @default 1
+             */
+            overlap_paginas: number;
+            /**
+             * Tamano Chunk Paginas
+             * @description Se recibe y se IGNORA: el tamano de bloque es derivado de la ventana de contexto del modelo (CA-02, CE-01)
+             */
+            tamano_chunk_paginas?: number | null;
+            /**
+             * Temperatura
+             * @description Temperatura de la generacion, entre 0 y el tope configurado
+             * @default 0.1
+             */
+            temperatura: number;
+            /**
+             * Ventana Contexto
+             * @description Tokens de contexto. Si no viene, se usa la del modelo
+             */
+            ventana_contexto?: number | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * ModeloMotorResource
+         * @description Un modelo del catalogo, con lo que el navegador necesita para decidir.
+         */
+        ModeloMotorResource: {
+            /**
+             * Clave
+             * @description Identificador del modelo en WebLLM
+             */
+            clave: string;
+            /**
+             * Modo Thinking
+             * @description True si el modelo genera tokens de razonamiento (familia Qwen3)
+             */
+            modo_thinking: boolean;
+            /** Nombre */
+            nombre: string;
+            /** Nota */
+            nota?: string | null;
+            /** Recomendado Extraccion */
+            recomendado_extraccion: boolean;
+            /** Requiere Shader F16 */
+            requiere_shader_f16: boolean;
+            /**
+             * Ventana Contexto
+             * @description Tokens de contexto del modelo
+             */
+            ventana_contexto: number;
+            /**
+             * Vram Estimada Mb
+             * @description Memoria de video estimada, en megabytes
+             */
+            vram_estimada_mb: number;
         };
         /**
          * ModificarUsuarioRequest
@@ -581,6 +795,18 @@ export interface components {
             /** Timestamp */
             timestamp: string;
         };
+        /** Respuesta[ConfiguracionMotorResource] */
+        Respuesta_ConfiguracionMotorResource_: {
+            data?: components["schemas"]["ConfiguracionMotorResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["DetalleError"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
         /** Respuesta[DisponibilidadResource] */
         Respuesta_DisponibilidadResource_: {
             data?: components["schemas"]["DisponibilidadResource"] | null;
@@ -662,6 +888,19 @@ export interface components {
             data?: {
                 [key: string]: string;
             } | null;
+            /** Errors */
+            errors?: components["schemas"]["DetalleError"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** Respuesta[list[ModeloMotorResource]] */
+        Respuesta_list_ModeloMotorResource__: {
+            /** Data */
+            data?: components["schemas"]["ModeloMotorResource"][] | null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
             /** Message */
@@ -827,6 +1066,110 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Respuesta_PerfilResource_"];
+                };
+            };
+        };
+    };
+    consultar_configuracion_motor_api_v1_configuracion_motor_get: {
+        parameters: {
+            query?: {
+                ambito?: "efectivo" | "usuario" | "organizacion";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_ConfiguracionMotorResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    guardar_configuracion_motor_api_v1_configuracion_motor_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuardarConfiguracionMotorRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_ConfiguracionMotorResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    eliminar_configuracion_personal_api_v1_configuracion_motor_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_ConfiguracionMotorResource_"];
+                };
+            };
+        };
+    };
+    consultar_modelos_api_v1_configuracion_motor_modelos_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_list_ModeloMotorResource__"];
                 };
             };
         };

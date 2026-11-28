@@ -115,6 +115,7 @@ export function crearRouter(
         path: '/motor',
         name: 'motor-config',
         component: () => import('@/views/MotorConfigView.vue'),
+        meta: { permiso: 'configuracion.ver' },
       },
       {
         path: '/organizacion',

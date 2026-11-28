@@ -27,9 +27,15 @@ describe('variables de entorno', () => {
   it('NO expone la llave de servicio', () => {
     // Si alguna vez se colara una `service_role` en el bundle del navegador, esta
     // prueba lo detecta. En el navegador es publica: salta el RLS.
-    const exposed = Object.entries(import.meta.env).filter(([clave]) =>
-      /service_role|secret/i.test(clave),
+    //
+    // Solo se miran las variables `VITE_`, porque son las **unicas** que Vite
+    // expone al bundle. Recorrer todo el entorno del proceso haria fallar la
+    // prueba por variables que no son del proyecto (una clave del sistema, una
+    // del proveedor de modelos, una del terminal), y ese fallo no diria nada
+    // del bundle: lo que importa es lo que viaja al navegador.
+    const expuestas = Object.entries(import.meta.env).filter(
+      ([clave]) => clave.startsWith('VITE_') && /service_role|secret/i.test(clave),
     )
-    expect(exposed).toEqual([])
+    expect(expuestas).toEqual([])
   })
 })
