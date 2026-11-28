@@ -341,7 +341,7 @@ criterio de cierre del gate es: **no queda ningun item sin marcar**.
 - [x] Las marcas de tiempo se serializan en ISO-8601 (RFC 3339) -- `adapters/http/responses.py` las serializa en RFC 3339 con `Z`
 - [x] La ISO-8601 se verifica sobre el **cuerpo real** de la respuesta, no solo en la
       configuracion -- `tests/integration/test_envelope.py` lo comprueba sobre el JSON que devuelve la API, no sobre la configuracion
-- [ ] `new Date(valor)` en JavaScript devuelve el anio correcto
+- [x] `new Date(valor)` en JavaScript devuelve el anio correcto -- `frontend/src/api/envelope.spec.ts`: el valor es RFC 3339 con `Z`, y un epoch en segundos cairia en 1970
 - [x] Los booleanos son `true`/`false`, no `0`/`1` ni `"true"` -- el DTO del perfil expone `debe_cambiar_contrasena` como booleano
 - [x] Los nulos son `null` explicito, no claves ausentes ni `"null"` -- el envelope devuelve `data: null` y `errors: null`, nunca claves ausentes
 - [ ] La paginacion devuelve metadatos, no un array desnudo
@@ -390,7 +390,7 @@ criterio de cierre del gate es: **no queda ningun item sin marcar**.
       Postgres suelto: hacen falta Auth, PostgREST y Storage para que el aislamiento se
       pruebe de verdad -- 42 pruebas contra el stack local: Auth, PostgREST y RLS de verdad
 - [ ] Hay una prueba de ciclo de vida completo: crear -> leer -> actualizar -> borrar
-- [x] Un intento de login en cuenta inactiva, bloqueada o eliminada es rechazado -- `tests/integration/test_sesion.py`
+- [x] Un intento de login en cuenta inactiva, bloqueada o eliminada es rechazado -- `tests/integration/test_sesion.py` (cuenta inactiva) y `TestCuentaBloqueada` (cuenta bloqueada en Auth)
 - [x] Dos sesiones simultaneas funcionan ambas -- `tests/integration/test_sesion.py`
 - [x] Logout invalida el token de inmediato, sin esperar la expiracion -- `tests/integration/test_sesion.py`: la revocacion se comprueba en la peticion siguiente
 - [x] Un token revocado se rechaza en la peticion siguiente -- `tests/integration/test_sesion.py`
