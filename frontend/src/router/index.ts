@@ -122,6 +122,12 @@ export function crearRouter(
         component: () => import('@/views/OrganizacionView.vue'),
         meta: { permiso: 'organizacion.gestionar' },
       },
+      {
+        path: '/usuarios',
+        name: 'usuarios',
+        component: () => import('@/views/UsuariosView.vue'),
+        meta: { permiso: 'usuarios.gestionar' },
+      },
     ],
   })
 

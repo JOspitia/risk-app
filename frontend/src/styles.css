@@ -38,6 +38,16 @@
   /* Superficies, de la mas profunda a la mas elevada. */
   --color-fondo: var(--modo-fondo);
   --color-fondo-hondo: var(--modo-fondo-hondo);
+  /*
+   * El overlay del dialogo (seccion 7 de `docs/ARQUITECTURA-FRONTEND.md`).
+   *
+   * Es la unica superficie que puede llevar alfa: es un velo opaco al 70 %
+   * que separa el dialogo del fondo, no traslucidez decorativa. Tiene token
+   * propio porque el verificador de diseno exime por nombre a la capa
+   * `overlay`, y un alias sin nombre propio se colaria en la regla de los
+   * fondos semitransparentes.
+   */
+  --color-overlay: var(--modo-fondo-hondo);
   --color-superficie: var(--modo-superficie);
   --color-superficie-2: var(--modo-superficie-2);
   --color-superficie-3: var(--modo-superficie-3);

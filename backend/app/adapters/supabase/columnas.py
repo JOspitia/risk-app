@@ -22,11 +22,19 @@ COLUMNAS_PERFIL = (
 # por el codigo: si el nombre de la columna cambia, cambia en un solo lugar.
 COLUMNAS_CONFIRMACION_CONTRASENA = "debe_cambiar_contrasena"
 
+# `perfiles`: las columnas que escribe la administracion de usuarios (HU-03).
+# El nombre lleva el sufijo porque `COLUMNAS_ROL` es la proyeccion de la
+# tabla `roles`: dos constantes con el mismo nombre se pisan en silencio.
+COLUMNAS_ROL_PERFIL = "rol"
+COLUMNAS_ACTIVO_PERFIL = "activo"
+
 # `public.salud`: la vista publica que confirma que el esquema esta aplicado.
 COLUMNAS_SALUD = "roles_cargados, permisos_cargados"
 
 # `organizaciones_miembros`: la pertenencia que define el aislamiento (ADR-33).
-COLUMNAS_MEMBRESIA = "organizacion_id, rol"
+# `usuario_id` esta porque la membresia es la que lista a los miembros: sin
+# el, una fila de membresia no dice de quien es.
+COLUMNAS_MEMBRESIA = "organizacion_id, usuario_id, rol"
 
 # `sesiones_revocadas`: solo el `session_id` se guarda, nunca el token (ADR-31).
 COLUMNAS_SESION_REVOCADA = "session_id, usuario_id, revocado_en, expira_en"

@@ -57,3 +57,12 @@ class AuditContext:
         if self.organizacion_id is None:
             raise ProhibidoError("El usuario no pertenece a ninguna organizacion")
         self.permisos.exige(permiso)
+
+    def exige_alguno(self, *permisos: str) -> None:
+        """Como `exige`, pero basta con **uno** de los permisos.
+
+        El orden es el de ADR-30: primero el permiso, despues la fila.
+        """
+        if self.organizacion_id is None:
+            raise ProhibidoError("El usuario no pertenece a ninguna organizacion")
+        self.permisos.exige_alguno(*permisos)

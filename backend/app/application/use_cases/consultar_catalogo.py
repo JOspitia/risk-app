@@ -8,12 +8,18 @@ Es el caso de uso de `GET /api/v1/roles`. Devuelve **dos** cosas:
    puede hacer hoy. No sale de la peticion ni de un header: sale de
    `organizaciones_miembros` (CA-06).
 
-**Supuesto explicito.** Este caso de uso exige `organizacion.gestionar`, que
-es el permiso que la HU-02 (seccion 7.3) asigna a la pantalla de
-administracion. Si el cliente discrepa, se anota en
-`docs/DECISIONES-PENDIENTES.md`: la escritura del catalogo exige
-`usuarios.gestionar` (ver `gestionar_roles.py`), y leerlo y escribirlo con
-permisos distintos es una decision, no un descuido.
+**Supuesto explicito.** Este caso de uso lo pueden hacer **dos** roles
+distintos, asi que basta con **uno** de los dos permisos:
+
+- `organizacion.gestionar`, que es el permiso que la HU-02 (seccion 7.3) asigna a
+  la pantalla de administracion, para ver la matriz.
+- `usuarios.gestionar`, que necesita **leer** el catalogo para **asignar** un rol
+  al crear o al modificar un usuario. Sin esto, quien administra usuarios no
+  puede asignar un rol que todavia no tiene miembros.
+
+Que la escritura del catalogo exija `usuarios.gestionar` (ver
+`gestionar_roles.py`) y su lectura admita cualquiera de los dos sigue siendo una
+decision, no un descuido: se anota en `docs/DECISIONES-PENDIENTES.md`.
 """
 
 from __future__ import annotations
@@ -24,8 +30,9 @@ from app.application.audit.contexto import AuditContext
 from app.application.dto.catalogo import CatalogoDTO, RolDTO
 from app.domain.ports.catalogo_roles import CatalogoRolesRepository
 
-# El permiso que exige la lectura del catalogo (supuesto explicito).
+# Los permisos que permiten leer el catalogo (supuesto explicito).
 PERMISO_VER_CATALOGO = "organizacion.gestionar"
+PERMISO_ASIGNAR_ROL = "usuarios.gestionar"
 
 
 @dataclass(frozen=True)
@@ -41,7 +48,7 @@ class ConsultarCatalogo:
         (CA-03). Y se comprueba **antes** de leer el catalogo: si falta, la
         respuesta es 403 sin haber consultado nada.
         """
-        ctx.exige(PERMISO_VER_CATALOGO)
+        ctx.exige_alguno(PERMISO_VER_CATALOGO, PERMISO_ASIGNAR_ROL)
 
         roles = await self.catalogo.listar()
         return CatalogoDTO(

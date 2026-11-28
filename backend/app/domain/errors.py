@@ -122,6 +122,95 @@ class RolDuplicadoError(ErrorDominio):
         self.clave = clave
 
 
+class OperacionInvalidaError(ErrorDominio):
+    """La operacion no se puede hacer en el estado actual del recurso.
+
+    Es 422 y no 400: la peticion esta bien formada, pero el **estado** no
+    permite la operacion. Un rol que no existe en la matriz, un usuario
+    desactivado al que se le quiere cambiar el rol y una organizacion que se
+    quedaria sin administrador son todos el mismo tipo de problema.
+    """
+
+    codigo = "operacion_invalida"
+    status_http = 422
+    mensaje = "La operacion no es valida en el estado actual"
+
+
+class RolDesconocidoError(OperacionInvalidaError):
+    """El rol enviado no existe en el catalogo (SP-06 de la HU-03).
+
+    No se crea el usuario: el rol se valida **antes** de crear nada.
+    """
+
+    codigo = "rol_desconocido"
+    mensaje = "El rol no existe en el catalogo"
+
+    def __init__(self, mensaje: str | None = None, clave: str | None = None) -> None:
+        if mensaje is None and clave is not None:
+            mensaje = f"El rol '{clave}' no existe en el catalogo"
+        super().__init__(mensaje)
+        self.clave = clave
+
+
+class UltimoAdministradorError(OperacionInvalidaError):
+    """La organizacion se quedaria sin un administrador activo (SP-09).
+
+    Es 422: la peticion es valida, pero dejaria a la organizacion sin quien
+    la administre.
+    """
+
+    codigo = "ultimo_administrador"
+    mensaje = "La organizacion no puede quedar sin un administrador activo"
+
+
+class CambioDeRolPropioError(OperacionInvalidaError):
+    """Un administrador no se quita permisos a si mismo (SP-10).
+
+    El permiso se comprueba en el caso de uso, y el rol nuevo tiene que
+    incluir **todos** los permisos del rol actual: si no, es un rol con menos
+    permisos.
+    """
+
+    codigo = "cambio_de_rol_propio"
+    mensaje = "Un administrador no puede cambiarse a si mismo un rol con menos permisos"
+
+
+class UsuarioDesactivadoError(OperacionInvalidaError):
+    """Un usuario desactivado no se edita sin reactivarlo (SP-12)."""
+
+    codigo = "usuario_desactivado"
+    mensaje = "El usuario esta desactivado: reactivalo antes de cambiar su rol"
+
+
+class CorreoDuplicadoError(ConflictoError):
+    """El correo ya esta en uso (SP-02, SP-03 y SP-14 de la HU-03).
+
+    El mensaje es **el mismo** en los tres casos: si dijera "ese correo
+    pertenece a otra organizacion", confirmaria que el correo existe en el
+    sistema y filtraria la base de usuarios (SP-03).
+    """
+
+    codigo = "correo_duplicado"
+    status_http = 409
+    mensaje = "Ya existe un usuario con ese correo"
+
+
+class NotificacionFallidaError(ErrorDominio):
+    """El proveedor de correo fallo (SP-08 de la HU-03).
+
+    Es 500 y no un error de negocio: la cuenta **si** quedo creada, y lo que
+    fallo es el envio. El mensaje lo dice, porque el administrador tiene que
+    poder reenviar la credencial.
+    """
+
+    codigo = "notificacion_fallida"
+    status_http = 500
+    mensaje = (
+        "La cuenta del usuario se creo, pero el correo con la credencial no pudo "
+        "enviarse. Reenvia la credencial al usuario."
+    )
+
+
 class ServicioNoDisponibleError(ErrorDominio):
     """El servicio no puede atender peticiones en este momento.
 

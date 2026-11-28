@@ -178,6 +178,35 @@ describe('store de sesion', () => {
     )
   })
 
+  it('una cuenta sin confirmar explica que revise el correo', async () => {
+    /*
+     * SP-13 de la HU-03: Supabase responde "Email not confirmed".
+     *
+     * La credencial es valida: lo que falta es el enlace del correo. Por eso
+     * el mensaje es **distinto** del de las credenciales invalidas: revisar
+     * el correo, no escribir la clave otra vez.
+     */
+    sdk.signInWithPassword.mockResolvedValue({
+      data: { session: null, user: null },
+      error: {
+        message: 'Email not confirmed',
+        code: 'email_not_confirmed',
+        status: 400,
+      },
+    })
+    const sesion = useSesionStore()
+
+    const resultado = await sesion.iniciarSesion('ana@ejemplo.com', 'la-clave')
+
+    expect(resultado.ok).toBe(false)
+    expect(resultado.ok === false && resultado.mensaje).not.toBe(
+      'Correo o contrasena incorrectos',
+    )
+    expect(resultado.ok === false && resultado.mensaje).toContain(
+      'Revise el correo',
+    )
+  })
+
   it('el backend nunca recibe la contrasena', async () => {
     sdk.signInWithPassword.mockResolvedValue({
       data: { session: sesionSupabase(), user: null },
