@@ -4,7 +4,7 @@
 
 - **HU ID:** `HU-04`
 - **Fecha:** 2026-11-27
-- **Estado:** Pendiente de implementacion
+- **Estado:** Implementada (2026-11-28). Backend y navegador
 - **Cubre:** RF-02 (configurar el motor por usuario u organizacion), RF-20 (elegir y configurar el modelo desde un panel)
 - **ADR relacionados:** ADR-16 (modelo por defecto y panel), ADR-08 (tamano de bloque derivado), ADR-06 (motor en el navegador)
 - **Bloquea:** HU-05 (compatibilidad y descarga), HU-07 (analisis)
@@ -306,7 +306,7 @@ primera.
 **Cuando** pide `GET /api/v1/configuracion/motor`
 **Entonces** responde 200 con la configuracion de usuario aplicada
 **Y** el campo `origen_modelo` dice de donde sale cada valor
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** -- `backend/tests/unit/test_configuracion_motor.py::TestLaConfiguracionEfectiva::test_la_configuracion_del_usuario_pisa_la_de_la_organizacion` (con las dos configuraciones guardadas, gana la personal y `origen_modelo` dice `usuario`)
 
 ### CA-02: El tamano de bloque se calcula, no se escribe
 **Dado** un modelo con ventana de 4K
@@ -314,61 +314,218 @@ primera.
 **Entonces** el `tamano_chunk_paginas` guardado es el derivado, **no** el que envio el
 cliente
 **Y** el backend rechaza con 422 un `ventana_contexto` incompatible con el modelo
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** -- `backend/tests/unit/test_configuracion_motor.py::TestElTamanoDeBloque::test_el_tamano_de_bloque_es_el_derivado_y_no_el_del_cliente` (el `tamano_chunk_paginas: 10` del cliente se ignora y se guarda el derivado: 3) y `::test_una_ventana_incompatible_con_el_modelo_es_422` (422 `ventana_de_contexto_invalida` y nada guardado)
 
 ### CA-03: El modelo se valida contra el catalogo
 **Dado** un modelo inexistente
 **Cuando** se guarda la configuracion
 **Entonces** responde 422 y no se guarda nada
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** -- `backend/tests/unit/test_configuracion_motor.py::TestLaValidacionDelGuardado::test_un_modelo_inexistente_es_422_y_no_se_guarda_nada` (422 `modelo_desconocido`, y la lista de guardados queda vacia)
 
 ### CA-04: La precedencia es correcta
 **Dado** un usuario con configuracion propia y otra de su organizacion
 **Cuando** borra su configuracion personal
 **Entonces** la siguiente lectura devuelve la de organizacion
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** -- `backend/tests/unit/test_configuracion_motor.py::TestElAmbitoDeOrganizacion::test_borrar_la_personal_deja_la_de_la_organizacion` (tras el `DELETE`, la lectura devuelve el modelo de la organizacion con `origen_modelo = organizacion`)
 
 ### CA-05: El ambito de organizacion exige permiso
 **Dado** un usuario sin `configuracion.editar`
 **Cuando** intenta guardar en ambito organizacion
 **Entonces** responde 403
 **Y** su configuracion personal **no** se ve afectada
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** -- `backend/tests/unit/test_configuracion_motor.py::TestElAmbitoDeOrganizacion::test_el_ambito_de_organizacion_exige_permiso` (403 `prohibido`, nada se intento guardar, y la configuracion personal sigue con su modelo) y `backend/tests/integration/test_configuracion_motor.py::test_el_ambito_de_organizacion_exige_permiso` (lo mismo contra el Supabase local, con la politica de RLS y la funcion RPC de la base)
 
 ### CA-06: La sugerencia no se aplica sola
 **Dado** un usuario nuevo
 **Cuando** entra por primera vez
 **Entonces** el sistema propone un modelo segun la capacidad del equipo
 **Y** **no** guarda ese modelo sin que el usuario lo confirme
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** -- `backend/tests/unit/test_configuracion_motor.py::TestLaSugerenciaYElEquipo::test_la_sugerencia_no_se_guarda_sola` (consultar la configuracion no escribe nada) y `frontend/src/views/MotorConfigView.spec.ts` (`sugiere el modelo del equipo y no lo aplica solo`: la sugerencia se muestra y el boton "Usar este modelo" solo selecciona, no guarda)
 
 ### CA-07: La deteccion de VRAM es una sugerencia
 **Dado** un modelo que no cabe en el equipo
 **Cuando** se elige
 **Entonces** la UI advierte con la cifra concreta
 **Y** el guardado **no** falla
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** -- `frontend/src/views/MotorConfigView.spec.ts` (`advierte con la cifra cuando el modelo no cabe en el equipo`: el aviso dice "necesita 2200 MB de VRAM" y "el equipo reporta 1000 MB", y el boton de guardar sigue habilitado) y `backend/tests/unit/test_configuracion_motor.py::TestLaSugerenciaYElEquipo::test_un_modelo_que_no_cabe_en_el_equipo_se_guarda` (200: el backend no nega el guardado por la capacidad del equipo, porque la deteccion es del navegador y aproximada)
 
 ### CA-08: Sin configuracion hay defaults
 **Dado** un usuario sin ninguna configuracion
 **Cuando** pide la configuracion
 **Entonces** responde 200 con los defaults y `origen_modelo = default`
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** -- `backend/tests/unit/test_configuracion_motor.py::TestLaConfiguracionEfectiva::test_sin_configuracion_devuelve_los_defaults` (200 con el modelo por defecto, la ventana de 4096, el bloque de 3 paginas y la temperatura de 0.10)
 
 ### CA-09: Aplicar sin redesplegar
 **Dado** una configuracion guardada
 **Cuando** el usuario la cambia
 **Entonces** el siguiente analisis usa los valores nuevos, sin reiniciar nada
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** -- `backend/tests/unit/test_configuracion_motor.py::TestLaGuardadaYLaAuditoria::test_la_configuracion_guardada_se_aplica_sin_reiniciar` (la lectura siguiente trae el modelo y la temperatura nuevos: la configuracion vive en la base y se lee en cada peticion)
 
 ### CA-10: El cambio de organizacion queda auditado
 **Dado** un cambio de modelo a nivel de organizacion
 **Cuando** se consulta la bitacora
 **Entonces** hay una entrada con el parametro, el valor anterior, el valor nuevo y el actor
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** -- `backend/tests/unit/test_configuracion_motor.py::TestLaGuardadaYLaAuditoria::test_el_cambio_de_organizacion_queda_auditado` (la entrada lleva la accion, el `usuario_id` del actor, el ambito y el cambio de `modelo` con su valor anterior y el nuevo)
 
 ### CA-11: El modo servidor no existe en la v1
 **Dado** un cliente que envia `modo_ejecucion = servidor_python`
 **Cuando** se guarda la configuracion
 **Entonces** responde 422
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** -- `backend/tests/unit/test_configuracion_motor.py::TestLaValidacionDelGuardado::test_el_modo_servidor_no_existe` (422 `modo_ejecucion_invalido` y nada guardado)
+
+---
+
+## 11. Lo que se implemento, y las decisiones que tomo
+
+Esta seccion la escribio la implementacion (2026-11-28). No es normativa: es el registro de
+**como** quedo cada cosa y de **que** se aparto de la especificacion.
+
+### 11.1 El catalogo de modelos vive en el backend, no en el navegador
+
+La seccion 4 dice "El catalogo de modelos vive en el frontend (son los de WebLLM), pero **el
+backend valida** que el modelo enviado exista". El catalogo se implemento **en el backend**
+(`backend/app/domain/entities/modelo_motor.py`), con la ventana de contexto, la VRAM estimada y
+el estado de cada modelo.
+
+El motivo: el backend es quien **calcula el tamano de bloque** (CA-02), y la aritmetica necesita
+la ventana de contexto del modelo. Si el catalogo estuviera en el navegador, el backend
+tendria que conocerlo por otra via y las dos copias podrian divergir.
+
+El navegador lo **pide y lo muestra**: `GET /api/v1/configuracion/motor/modelos`. Y cruza esa
+lista con la capacidad que detecta en el equipo (WebGPU): el navegador sugiere, el backend
+valida (SP-02).
+
+### 11.2 `configuracion.editar` es el permiso de la politica del equipo
+
+SP-01 dice que el actor sin `configuracion.editar` no puede guardar en ambito de organizacion
+pero **si** en el ambito de usuario, y la suposicion 7 dice que ese permiso "aplica al ambito de
+organizacion, no al personal". Eso es lo que se implemento.
+
+La migracion 007 exigia `configuracion.editar` para las **dos** politicas de escritura, y la
+politica de insercion no exigia **nada** para el ambito de organizacion: cualquiera podia
+insertar la politica del equipo. La migracion 016 corrige las dos cosas:
+
+- La **preferencia personal** es de cada persona: no exige ningun permiso (ademas de
+  `configuracion.ver`, que es el de ver la configuracion).
+- La **politica del equipo** exige `configuracion.editar`, y la base lo comprueba otra vez en la
+  funcion RPC, porque las funciones son `security definer` y no les aplica RLS.
+
+**Queda una pregunta de datos, no de codigo.** La matriz de la migracion 003 da
+`configuracion.editar` al rol `analista`, y la matriz de `ARQUITECTURA.md` 5.5 dice para el
+analista "si (propia)". Con la regla de SP-01, un analista puede cambiar **la politica del
+equipo**. Si lo que se quiere es que solo el administrador lo haga, es la **matriz** (que vive en
+datos) la que hay que cambiar. Esta anotado en `docs/DECISIONES-PENDIENTES.md` (PP-21).
+
+### 11.3 El indice unico y el borrado
+
+La seccion 6 pide un indice unico parcial por ambito, y no existia: la migracion 006 solo creo
+indices **no unicos**. La migracion 016 los crea.
+
+El borrado de la configuracion personal es **real**, no logico: una fila borrada logicamente
+seguiria ocupando el indice unico, y el usuario no podria volver a guardar su configuracion
+(CA-04). Es lo unico que se borra de verdad en el proyecto, y a proposito: una preferencia no es
+un documento.
+
+La escritura va por **RPC** (`guardar_configuracion_motor`), no con dos peticiones: el alta y la
+actualizacion de la misma fila tienen que ser **una sola operacion atomica**, porque el indice
+unico es lo que garantiza que nadie tenga dos configuraciones personales (`SKILL.md` 6.1).
+
+### 11.4 `tamano_chunk_paginas` se recibe y se ignora; `usuario_id` es 422
+
+CE-01 dice que el `tamano_chunk_paginas` del cliente "se **ignora**" y se recalcula. CA-02 pide
+lo mismo. El campo **existe** en el cuerpo de la peticion y el backend lo ignora: es lo que
+permite que una pantalla que lo muestre lo pueda enviar sin romper el contrato.
+
+CE-05, en cambio, dice que el `usuario_id` de otra persona "se ignora". El cuerpo de la API es
+`extra = "forbid"` (`SKILL.md` 1.3, decision consciente del proyecto), asi que mandarlo es **422**,
+no un campo ignorado. El efecto pedido se cumple igual: la configuracion se guarda siempre para
+el actor, porque el `usuario_id` del caso de uso sale del contexto y nunca del cuerpo.
+
+### 11.5 La formula del tamano de bloque
+
+`SKILL.md` 10.2.3 define `calcular_paginas_por_bloque(ventana_contexto, tokens_reservados,
+tokens_por_pagina)`, y `SKILL.md` 10.2 dice que `tokens_por_pagina` "vive en la base de datos, no
+en el codigo". El modelo de datos de esta HU (seccion 6) **no tiene esa columna**, asi que el
+valor es una constante del dominio: **900** tokens por pagina (el extremo alto del rango 600-900
+de la suposicion 3) y **1200** tokens reservados (la instruccion, el esquema y la salida, de
+`docs/CONTEXTO.md` 5.5). Con una ventana de 4096 salen **3 paginas por bloque**, que es el
+default documentado.
+
+La misma formula esta en el navegador (`frontend/src/services/tamanoBloque.ts`), para que la
+pantalla muestre el resultado en el momento de cambiar el modelo (7.2). **El backend manda**: lo
+que se guarda es lo que el backend calcula. Las dos copias tienen que seguir con los mismos
+numeros.
+
+Esto es la via **A** (codigo duplicado y casos dorados) de **PP-14**, que ya estaba abierta para
+el algoritmo de troceado: la formula del tamano de bloque es la misma cuenta, y comparte la
+misma disciplina.
+
+Calibrar `tokens_por_pagina` con documentos reales sigue siendo `[PENDIENTE]`.
+
+### 11.6 La deteccion de VRAM es una estimacion, y se dice
+
+WebGPU **no expone** la VRAM de la tarjeta: no hay ninguna API que la de. Lo que hay es un
+adaptador y, en algunos navegadores, la memoria del sistema (`navigator.deviceMemory`). La
+cifra que muestra la interfaz sale de ahi, con un margen para la cache de la ventana de
+contexto.
+
+Por eso la deteccion **no puede ser un error** (SP-03): es una sugerencia. Y cuando el
+navegador no informa de nada, no hay sugerencia: se ofrece el default y se pide elegir a mano
+(EC-04).
+
+### 11.7 Que son `modelo_sugerido` y `puede_usar_sugerido`
+
+La respuesta trae las dos porque la HU las pide en el ejemplo de 7.1. `modelo_sugerido` es el
+modelo que el sistema propone por defecto (el de mejor equilibrio entre capacidad y VRAM), y
+`puede_usar_sugerido` dice si ese modelo sigue disponible en el catalogo vigente.
+
+La **sugerencia del equipo** la calcula el navegador, porque la capacidad la detecta el
+navegador: el backend no sabe cuanta VRAM tiene la maquina. Cuando el navegador puede
+detectar, su propuesta **reemplaza** a la del servidor en la pantalla; cuando no puede (EC-04),
+la del servidor es la que se ofrece.
+
+### 11.8 El componente `Deslizador`
+
+La temperatura, la ventana de contexto y el solapamiento se ajustan con un control de rango:
+`frontend/src/components/Deslizador.vue`. **No estaba en el inventario de
+`docs/ARQUITECTURA-FRONTEND.md`**, y ese documento no se toco en esta HU. El componente usa los
+tokens del tema (etiqueta arriba, control de 32 px, valor en monoespaciada, error siempre
+visible) y `npm run verificar:diseno` lo da por bueno.
+
+### 11.9 La cobertura: que prueba cubre cada criterio y cada camino
+
+| Criterio / camino | Prueba |
+|---|---|
+| CA-01 | `backend/tests/unit/test_configuracion_motor.py::TestLaConfiguracionEfectiva::test_la_configuracion_del_usuario_pisa_la_de_la_organizacion` |
+| CA-02 | `...::TestElTamanoDeBloque::test_el_tamano_de_bloque_es_el_derivado_y_no_el_del_cliente` y `::test_una_ventana_incompatible_con_el_modelo_es_422` |
+| CA-03 | `...::TestLaValidacionDelGuardado::test_un_modelo_inexistente_es_422_y_no_se_guarda_nada` |
+| CA-04 | `...::TestElAmbitoDeOrganizacion::test_borrar_la_personal_deja_la_de_la_organizacion` |
+| CA-05 | `...::TestElAmbitoDeOrganizacion::test_el_ambito_de_organizacion_exige_permiso` y `backend/tests/integration/test_configuracion_motor.py::test_el_ambito_de_organizacion_exige_permiso` |
+| CA-06 | `...::TestLaSugerenciaYElEquipo::test_la_sugerencia_no_se_guarda_sola` y `frontend/src/views/MotorConfigView.spec.ts` (`sugiere el modelo del equipo y no lo aplica solo`) |
+| CA-07 | `frontend/src/views/MotorConfigView.spec.ts` (`advierte con la cifra cuando el modelo no cabe en el equipo`) y `...::TestLaSugerenciaYElEquipo::test_un_modelo_que_no_cabe_en_el_equipo_se_guarda` |
+| CA-08 | `...::TestLaConfiguracionEfectiva::test_sin_configuracion_devuelve_los_defaults` |
+| CA-09 | `...::TestLaGuardadaYLaAuditoria::test_la_configuracion_guardada_se_aplica_sin_reiniciar` |
+| CA-10 | `...::TestLaGuardadaYLaAuditoria::test_el_cambio_de_organizacion_queda_auditado` |
+| CA-11 | `...::TestLaValidacionDelGuardado::test_el_modo_servidor_no_existe` |
+| SP-01 | la misma de CA-05: 403 en el ambito de organizacion, 200 en el personal |
+| SP-02 | la misma de CA-03 |
+| SP-03 | la misma de CA-07 |
+| SP-04 | `...::TestLaValidacionDelGuardado::test_una_temperatura_fuera_de_rango_es_422` |
+| SP-05 | `...::TestLaValidacionDelGuardado::test_un_solapamiento_mayor_que_el_bloque_es_422` |
+| SP-06 | la misma de CA-02: `::test_una_ventana_incompatible_con_el_modelo_es_422` |
+| SP-07 | la misma de CA-08 |
+| SP-08 | `...::TestUnModeloRetirado::test_un_modelo_retirado_se_sigue_leyendo_pero_no_se_guarda` |
+| SP-09 | `...::TestElAmbitoDeOrganizacion::test_con_dos_organizaciones_se_usa_la_del_contexto_activo` |
+
+Los caminos que son **del navegador** (la advertencia con la cifra, la propuesta del equipo y el
+hecho de que no se aplique sola) se prueban en el frontend; los que son **de la base** (el
+indice unico y el permiso de la funcion RPC) se prueban contra el Supabase local.
+
+### 11.10 Los endpoints
+
+| Endpoint | Que hace |
+|---|---|
+| `GET /api/v1/configuracion/motor` | La configuracion efectiva, con `origen_modelo`. El parametro `ambito` (`usuario` u `organizacion`) lee un ambito concreto |
+| `GET /api/v1/configuracion/motor/modelos` | El catalogo de modelos, con la VRAM estimada de cada uno |
+| `PUT /api/v1/configuracion/motor` | Guarda en el ambito pedido |
+| `DELETE /api/v1/configuracion/motor` | Borra la configuracion personal y devuelve la que queda en vigor |
