@@ -430,7 +430,10 @@ que son documentos de trabajo y no la fuente de verdad.
 | PP-12 | La **duracion de la URL firmada** de descarga | HU-09 variable `duracion_url_firmada` | Bajo. Se asume 1 hora. Confirmar con el cliente |
 | PP-13 | Los **campos de riesgo concretos** que se extraen | HU-07 seccion 4, HU-10 comparacion de hallazgos, `docs/ANALISIS-REFERENCIA-VULNERABILITY-TRACKER.md` §4, `docs/CONTRATO-RESULTADO-ANALISIS.md` | **Alto.** Depende del cliente. Sin esto la plantilla de extraccion sigue siendo generica y la demo no muestra el valor real. **El analisis del prototipo aporta la forma, no la respuesta** |
 | PP-16 | **Que permiso exige cada operacion del catalogo de roles**: hoy la escritura pide `usuarios.gestionar` y la lectura `organizacion.gestionar` | HU-02 (alcance, seccion 2; criterio CA-09) | Bajo. **Supuesto aplicado:** el de escritura es `usuarios.gestionar` (el permiso de administracion que ya existe en la matriz) y el de lectura es `organizacion.gestionar`, que es el que nombra la HU-02 seccion 7.3. Si el cliente quiere un solo permiso para las dos, se cambia en un caso de uso |
-| PP-17 | **El administrador de una organizacion puede escribir el perfil de un usuario de otra** | HU-02 (implementacion, migracion 015) | Medio. La **lectura** ya queda aislada por organizacion (migracion 015). La **escritura** no: `perfiles_actualizacion` sigue dejando que quien tenga `usuarios.gestionar` escriba cualquier perfil. Se deja asi porque cambiar el rol de un usuario es negocio de HU-03, y las pruebas de la HU-01 dependen del comportamiento actual |
+| PP-17 | **El administrador de una organizacion puede escribir el perfil de un usuario de otra** | HU-02 (implementacion, migracion 015), HU-03 (implementacion) | Medio. La **lectura** ya queda aislada por organizacion (migracion 015). La **escritura**: la HU-03 escribe el perfil y la membresia **con el JWT del actor**, y el caso de uso comprueba la pertenencia antes de escribir, asi que la API no toca a nadie de otra organizacion. Lo que sigue abierto es la **politica** `perfiles_actualizacion`: sigue dejando que quien tenga `usuarios.gestionar` escriba cualquier perfil por PostgREST, y en eso hay que decidir 404 o 403 (ver PP-18) |
+| PP-18 | **403 o 404 para un usuario de otra organizacion**: la lectura responde 404 (ADR-30) y la escritura 403 (HU-03 SP-11) | HU-03 (implementacion, seccion 11.2) | Medio. Hoy conviven los dos: el 403 dice "existe, pero no es tuyo" y el 404 no confirma nada. **Pregunta para el cliente:** ¿se unifica en 404 (la politica de no confirmar existencia) o se unifica en 403 (la distincion que quiere la HU-03)? |
+| PP-19 | **Paginacion del listado de usuarios**: hoy devuelve la lista completa | HU-03 (implementacion, seccion 11.5) | Bajo. `SKILL.md` 8 pide `(page, size)` con metadatos, y el envelope (`success`, `message`, `data`, `errors`, `timestamp`) no tiene donde ponerlos. Con ~200 usuarios por organizacion la lista completa cabe. Cuando se decida la forma del envelope paginado, se aplica aqui y en el resto de listas |
+| PP-20 | **El puerto SMTP del stack local**: el CLI de Supabase 3.4.0 publica el puerto HTTP de Mailpit (8025) en el 1025 del host, y su SMTP no se publica | HU-03 (implementacion, seccion 4.1) | Bajo, pero bloquea el flujo local. El buzon esta en `http://127.0.0.1:1025`; para enviar por SMTP hay que publicar el puerto SMTP del contenedor (un relé en la red de Supabase) y apuntar `EMAIL_SMTP_PORT` ahi. Las pruebas no dependen de eso: levantan su propio servidor SMTP |
 | PP-14 | **Como se comparte el algoritmo de troceado** entre Python y TypeScript | ARQUITECTURA.md 1.2, `shared/chunking-casos.json` | Medio. La estructura de carpetas ya esta decidida; falta el mecanismo |
 | PP-15 | Si el **resultado del analisis tiene ciclo de vida** (estado, responsable, fecha, decision) o es solo una consulta | Analisis de referencia §6.2, `docs/CONTRATO-RESULTADO-ANALISIS.md` | **Alto.** Depende del cliente. Si es si, cambia el modelo de datos y exige ADR |
 
@@ -602,6 +605,18 @@ un usuario es negocio de **HU-03** (asignar roles y membresias), y las
 pruebas de la HU-01 dependian de que un administrador pudiera administrar a
 otro. La HU-02 deja el aislamiento de la lectura, que es lo que necesitan sus
 criterios, y reporta este hueco en vez de esconderlo.
+
+**Lo que hizo la HU-03 (2026-11-28).** La administracion de usuarios escribe
+el perfil y la membresia **con el JWT del actor**, no con la llave de
+servicio: RLS decide, y el caso de uso comprueba la pertenencia del usuario a
+la organizacion del actor **antes** de escribir. Por eso la API no toca a
+nadie de otra organizacion, y la respuesta es 403 (SP-11).
+
+Lo que sigue abierto es la **politica** `perfiles_actualizacion`: por
+PostgREST, con el JWT del actor, un administrador con `usuarios.gestionar`
+sigue pudiendo escribir cualquier perfil. No es un camino que exista en la
+aplicacion, pero la politica deberia decirlo explicitamente en vez de
+depender de un efecto. Y hay que decidir **que** respuesta darle (PP-18).
 
 ---
 
