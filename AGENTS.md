@@ -17,10 +17,12 @@ Antes de escribir o modificar codigo:
    datos.
 3. `docs/DECISIONES-PENDIENTES.md` — que falta definir y que supuesto se esta usando.
 4. `SKILL.md` — los contratos de codigo. Es normativa, no referencia opcional.
-5. `docs/HU/` — la historia de usuario de la funcionalidad que se va a tocar. Ahi esta el
+5. `docs/ARQUITECTURA-FRONTEND.md` — **si lo que se toca es el frontend**: el sistema de
+   diseno, los componentes y lo que esta prohibido. Es normativa para el navegador.
+6. `docs/HU/` — la historia de usuario de la funcionalidad que se va a tocar. Ahi esta el
    camino feliz, los caminos de error y los **criterios de aceptacion** que se traducen en
    pruebas.
-6. `CHECKLIST.md` — los gates que hay que pasar. Una casilla `[x]` **lleva la evidencia
+7. `CHECKLIST.md` — los gates que hay que pasar. Una casilla `[x]` **lleva la evidencia
    al lado**: marcada sin evidencia no cuenta como cumplida.
 
 ### 1.2 Regla de la informacion faltante
@@ -204,9 +206,10 @@ supabase db push       # aplica las migraciones en el proyecto de Supabase
 npm install --legacy-peer-deps  # ver docs/ARRANQUE.md: openapi-typescript exige TS 5
 npm run dev            # servidor de desarrollo
 npm run typecheck      # vue-tsc sobre los .vue
-npm run build          # typecheck + build de produccion
+npm run build          # typecheck + verificacion de diseno + build de produccion
 npm run test           # tests del frontend
 npm run lint           # eslint
+npm run verificar:diseno  # reglas de docs/ARQUITECTURA-FRONTEND.md (corre en el build)
 npm run api:types      # regenera los tipos desde el OpenAPI del backend
 ```
 
@@ -276,6 +279,7 @@ verdad: las dos se actualizan en el mismo commit.
 |---|---|
 | `docs/CONTEXTO.md` | Producto: que hace, para quien, con que restricciones |
 | `docs/ARQUITECTURA.md` | Stack, arquitectura, carpetas, modelo de datos, ADR |
+| `docs/ARQUITECTURA-FRONTEND.md` | El sistema de diseno del frontend: paleta, tipografia, componentes, mapa de pantallas y lo que esta prohibido |
 | `docs/CONTRATO-RESULTADO-ANALISIS.md` | La forma de un riesgo: el envoltorio nuestro y el contenido de la plantilla |
 | `docs/DECISIONES-PENDIENTES.md` | Preguntas abiertas con impacto y supuestos |
 | `docs/HU/` | Historias de usuario: camino feliz, caminos de error y criterios de aceptacion |

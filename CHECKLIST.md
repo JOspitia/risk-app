@@ -372,6 +372,57 @@ criterio de cierre del gate es: **no queda ningun item sin marcar**.
 
 ## Gate 7 — Frontend
 
+> **El sistema de diseno esta en [`docs/ARQUITECTURA-FRONTEND.md`](docs/ARQUITECTURA-FRONTEND.md).**
+> Es la fuente de verdad del frontend: paleta, tipografia, componentes, mapa de pantallas y
+> las restricciones de la seccion 3. Los items de abajo que son de diseno se comprueban
+> con `npm run verificar:diseno` (en `frontend/`), que tambien corre dentro de
+> `npm run build`.
+
+- [x] La paleta es la de la seccion 4 de `ARQUITECTURA-FRONTEND.md`: azul y blanco, en
+      dos modos -- verificado el 2026-11-28: el bloque `@theme` de `styles.css` declara
+      los tokens **una vez** y su valor lo decide el modo (`--modo-*`, cambiado por
+      `data-tema` en `<html>`). Modo oscuro: 5 superficies, 2 bordes, 4 niveles de texto,
+      azul de accion y 4 semanticos con sus fondos tenues. Modo claro: lo mismo, con los
+      valores claros
+- [x] **Los dos modos se disenan a la vez, no uno y despues el otro** -- verificado el
+      2026-11-28: el calculo de contraste de WCAG sobre el espacio de azules dio que
+      **ningun** color cumple a la vez los cuatro umbrales (texto sobre fondo oscuro, texto
+      sobre fondo claro, blanco encima, negro encima). Por eso el azul de marca tiene dos
+      tokens: `--color-primario` (fondo del boton) y `--color-primario-texto` (texto azul).
+      Con un solo token, el enlace de una pantalla clara sobre fondo oscuro daria
+      2.97:1
+- [x] **El contraste de los dos modos pasa el minimo** -- verificado el 2026-11-28:
+      `npm run verificar:diseno` calcula el contraste de 11 pares de tokens en los dos
+      modos (texto normal 4.5:1, texto azul 4.5:1, borde de control 3:1, texto semantico
+      sobre su fondo tenue 4.5:1) y no reporta ninguno
+- [x] **El modo se aplica antes de pintar** -- verificado el 2026-11-28: `stores/tema.ts`
+      lee la preferencia de `localStorage` y pone `data-tema` en `<html>` desde `main.ts`,
+      antes de montar la aplicacion, para que no haya un destello. 7 pruebas en
+      `stores/tema.spec.ts`
+- [x] **El modo no sigue al sistema operativo** -- es decision del proyecto, no una
+      preferencia del equipo. El predeterminado es el **oscuro**
+- [x] **Sin glassmorfismo**: ninguna clase `backdrop-blur`, `backdrop-filter` ni fondo
+      semitransparente en `frontend/src` -- `npm run verificar:diseno` lo comprueba:
+      "Sin violaciones"
+- [x] **Sin sombra**: ninguna clase `shadow-*` ni `drop-shadow*` en `frontend/src` --
+      `npm run verificar:diseno` lo comprueba
+- [x] **Sin degradado**: ningun `bg-gradient-*` ni `linear-gradient` en `frontend/src` --
+      `npm run verificar:diseno` lo comprueba
+- [x] **Sin emoji** en el codigo ni en los textos visibles de la interfaz --
+      `npm run verificar:diseno` lo comprueba
+- [x] **La escala de radio de Tailwind esta en cero** (`--radius*` a `0px` en el bloque
+      `@theme` de `styles.css`), de modo que ninguna utilidad de radio por defecto produzca
+      una esquina recta -- verificado el 2026-11-28 compilando Tailwind 4.3.5 con el
+      `@theme` real: las 12 utilidades comprobadas se comportan como dice la seccion 15.1
+      de `ARQUITECTURA-FRONTEND.md`
+- [x] **El radio solo donde aporta**: `rounded-full` unicamente en el avatar y la perilla
+      del interruptor; `rounded-insignia` y `rounded-barra` unicamente en sus componentes
+      -- `npm run verificar:diseno` lo comprueba. Hoy el unico uso de `rounded-full` es la
+      perilla del interruptor del tema, que es uno de los dos casos permitidos
+- [x] El tema es **propio**: `color-scheme` lo pone el CSS segun el modo (`dark` en
+      oscuro, `light` en claro), no `light dark` -- verificado el 2026-11-28
+- [x] Ninguna fuente cargada por red: ni `@font-face`, ni un `<link>` a un CDN de fuentes
+      -- verificado el 2026-11-28: las fuentes son del sistema, en el bloque `@theme`
 - [ ] La deteccion de capacidad (WebGPU, memoria) se hace **antes** de elegir archivo
 - [ ] Sin WebGPU se muestra un mensaje explicito, no un fallo posterior
 - [ ] La descarga del modelo pide aceptacion explicita y usa `navigator.storage.persist()`
@@ -380,6 +431,11 @@ criterio de cierre del gate es: **no queda ningun item sin marcar**.
 - [x] El cliente HTTP centraliza el token: ningun `fetch` escribe el header a mano -- `frontend/src/api/cliente.ts` es el unico que escribe el header `Authorization`; `frontend/src/api/cliente.spec.ts` lo comprueba
 - [x] Los tipos de la API se generan desde el OpenAPI; no hay `any` -- `npm run api:types` lee `backend/tests/contract/openapi.json`; el resultado es `frontend/src/api/types.ts`
 - [ ] El PDF nunca se serializa ni se envia en el camino principal
+- [ ] Los componentes reutilizables del mapa de pantallas (seccion 10 de
+      `ARQUITECTURA-FRONTEND.md`) existen en `frontend/src/components/` y no se reimplementan
+      dentro de las vistas -- parcial: `CampoTexto`, `Boton` e `InterruptorTema` ya
+      existen y las dos pantallas de acceso los usan; el resto del inventario se crea con
+      la HU que lo necesite
 
 ---
 
