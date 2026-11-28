@@ -368,3 +368,29 @@ class TestClaimsDelToken:
         usuario = usuario_de_prueba()
         claims: dict[str, Any] = claims_de(usuario.token)
         assert claims["session_id"] == usuario.session_id
+
+
+class TestCuentaBloqueada:
+    """SP-06: una cuenta bloqueada en Supabase Auth no puede iniciar sesion.
+
+    El bloqueo vive en `auth.users`, no en `perfiles`: es el propio Supabase Auth
+    el que rechaza el login, antes de que el backend llegue a ver el token.
+    """
+
+    def test_el_login_se_rechaza_si_la_cuenta_esta_bloqueada(
+        self,
+        config_local: Config,
+        usuario_de_prueba: Callable[..., UsuarioDePrueba],
+        admin: AdministracionSupabase,
+    ) -> None:
+        usuario = usuario_de_prueba()
+        admin.bloquear_usuario(usuario.id)
+
+        respuesta = intentar_iniciar_sesion(
+            config_local.supabase_url,
+            config_local.supabase_anon_key,
+            usuario.correo,
+        )
+
+        assert respuesta.status_code >= 400
+        assert "access_token" not in respuesta.json()

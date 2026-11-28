@@ -266,67 +266,67 @@ la administracion de usuarios (HU-03).
 **Cuando** envia su correo y contrasena
 **Entonces** el sistema inicia sesion y navega a la pantalla principal
 **Y** el perfil con nombre, rol y organizacion esta disponible en el store
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PENDIENTE** -- falta recorrerlo en el navegador: las pruebas cubren el login y la API, no la navegacion de la UI
 
 ### CA-02: Credenciales invalidas
 **Dado** un usuario que escribe una contrasena incorrecta
 **Cuando** intenta iniciar sesion
 **Entonces** el mensaje es "Correo o contrasena incorrectos"
 **Y** es **exactamente el mismo** que se muestra cuando el correo no existe
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** -- frontend/src/stores/sesion.spec.ts
 
 ### CA-03: El backend no emite tokens
 **Dado** el codigo de la API
 **Cuando** se revisan los endpoints de autenticacion
 **Entonces** **no existe** ningun endpoint que emita un token de sesion propio
 **Y** el unico endpoint de autenticacion con escritura es el cierre de sesion
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** -- backend/tests/unit/test_auth_http.py (TestNoHayLogin)
 
 ### CA-04: Token valido
 **Dado** un token valido
 **Cuando** se llama a `GET /api/v1/auth/me`
 **Entonces** responde 200 con el perfil en el envelope
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** -- backend/tests/integration/test_sesion.py
 
 ### CA-05: Token ausente
 **Dado** una peticion a una ruta protegida sin header `Authorization`
 **Cuando** se envia la peticion
 **Entonces** responde 401 con el envelope de error
 **Y** el codigo de error legible por maquina es `no_autenticado`
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** -- backend/tests/unit/test_auth_http.py
 
 ### CA-06: Token malformado o con firma adulterada
 **Dado** un token invalido en cualquier forma
 **Cuando** se envia la peticion
 **Entonces** responde 401, **nunca 500**
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** -- backend/tests/unit/test_validacion_token.py
 
 ### CA-07: El recurso no filtra datos sensibles
 **Dado** la respuesta de `GET /api/v1/auth/me`
 **Cuando** se inspecciona el cuerpo real
 **Entonces** no contiene `auth.users`, ni hash de contrasena, ni refresh token, ni
 `service_role`
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** -- backend/tests/unit/test_auth_http.py
 
 ### CA-08: El service_role no atiende peticiones de usuario
 **Dado** el codigo del backend
 **Cuando** se busca el uso de `service_role`
 **Entonces** solo aparece en el adaptador de administracion de usuarios
 **Y** ningun router de peticiones de usuario final lo alcanza
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PENDIENTE** -- el adaptador de administracion de usuarios es de HU-03; hoy la llave de servicio solo aparece en scripts/bootstrap_admin.py
 
 ### CA-09: El perfil no se filtra por RLS
 **Dado** un usuario de la organizacion A
 **Cuando** pide el perfil de un usuario de la organizacion B
 **Entonces** no lo obtiene: 404 o 403 segun la politica
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PENDIENTE** -- no hay endpoint para pedir el perfil de otro usuario: es de HU-02/HU-09
 
 ### CA-10: Marcas de tiempo ISO-8601
 **Dado** la respuesta de `GET /api/v1/auth/me`
 **Cuando** se lee `timestamp` en JavaScript
 **Entonces** `new Date(valor)` devuelve la fecha correcta, y el valor es una cadena RFC 3339,
 no un numero
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** -- frontend/src/api/envelope.spec.ts y backend/tests/integration/test_envelope.py
 
 ### CA-11: Cierre de sesion
 **Dado** un usuario autenticado
@@ -335,23 +335,23 @@ no un numero
 **Y** el `session_id` del token queda registrado en `sesiones_revocadas`
 **Y** el token anterior **no vuelve a servir** en la peticion siguiente, sin esperar la
 expiracion natural
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** -- backend/tests/integration/test_sesion.py
 
 ### CA-12: Cambio de contrasena obligatorio
 **Dado** un usuario con `debe_cambiar_contrasena = true`
 **Cuando** inicia sesion
 **Entonces** la UI le pide la nueva contrasena antes de mostrar cualquier pantalla protegida
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** -- frontend/src/stores/sesion.spec.ts y frontend/src/router/index.spec.ts
 
 ### CA-13: La llave de firma no es obligatoria
 **Dado** un entorno sin `SUPABASE_JWT_SECRET`
 **Cuando** la aplicacion valida un token
 **Entonces** lo valida con el **JWKS del proyecto** (`ES256`). `SUPABASE_JWT_SECRET` es
 **opcional**: solo se usa si el token declara el algoritmo simetrico `HS256`
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** -- backend/tests/unit/test_validacion_token.py y backend/tests/unit/test_config.py
 
 ### CA-14: Dos sesiones simultaneas
 **Dado** el mismo usuario en dos navegadores
 **Cuando** ambos estan autenticados
 **Entonces** las dos sesiones funcionan de forma independiente
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** -- backend/tests/integration/test_sesion.py

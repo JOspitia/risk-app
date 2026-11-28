@@ -55,6 +55,8 @@ DOMINIO = "ejemplo.co"
 CORREO_ANONIMO = f"anonimo@{DOMINIO}"
 # El usuario con la cuenta desactivada.
 CORREO_INACTIVO = f"inactivo@{DOMINIO}"
+# El usuario con la cuenta suspendida en Supabase Auth.
+CORREO_BLOQUEADO = f"bloqueado@{DOMINIO}"
 
 
 @dataclass(frozen=True)
@@ -109,6 +111,35 @@ def _borrar_perfil(
     if respuesta.status_code not in (200, 204):
         raise BootstrapError(
             f"No se pudo borrar el perfil: {respuesta.status_code} {respuesta.text}"
+        )
+
+
+def _bloquear_usuario(
+    cliente: httpx.Client,
+    url_base: str,
+    llave_servicio: str,
+    usuario_id: str,
+) -> None:
+    """Bloquea la cuenta en Supabase Auth.
+
+    El bloqueo vive en `auth.users`, no en `perfiles`: es el propio Supabase Auth
+    el que rechaza el login. Es el caso de SP-06, y es el que se ve en la
+    aplicacion cuando alguien intenta entrar con una cuenta suspendida.
+    """
+    url = f"{url_base}/auth/v1/admin/users/{usuario_id}"
+    cabeceras = {
+        "apikey": llave_servicio,
+        "Authorization": f"Bearer {llave_servicio}",
+        "Content-Type": "application/json",
+    }
+    respuesta = cliente.put(
+        url,
+        headers=cabeceras,
+        json={"ban_duration": "876000h"},
+    )
+    if respuesta.status_code not in (200, 204):
+        raise BootstrapError(
+            f"No se pudo bloquear la cuenta: {respuesta.status_code} {respuesta.text}"
         )
 
 
@@ -205,6 +236,44 @@ def ejecutar(organizacion: str, contrasena: str) -> list[UsuarioSembrado]:
                 que_pasa=(
                     "Entra en Supabase, pero el backend lo trata como sin permisos: "
                     "la cuenta esta desactivada."
+                ),
+            )
+        )
+
+        # El bloqueado: la cuenta esta suspendida en Supabase Auth, asi que el
+        # propio login se rechaza antes de que el backend vea el token.
+        usuario_id, _ = _crear_o_actualizar_usuario(
+            cliente, url_base, llave_servicio, CORREO_BLOQUEADO, contrasena
+        )
+        _upsert_perfil(
+            cliente,
+            url_base,
+            llave_servicio,
+            usuario_id,
+            CORREO_BLOQUEADO,
+            nombres="Bloqueado",
+            apellido_1="de Prueba",
+            apellido_2=None,
+            rol="analista",
+            activo=True,
+            debe_cambiar_contrasena=False,
+        )
+        _upsert_membresia(
+            cliente,
+            url_base,
+            llave_servicio,
+            organizacion_id,
+            usuario_id,
+            rol="analista",
+        )
+        _bloquear_usuario(cliente, url_base, llave_servicio, usuario_id)
+        sembrados.append(
+            UsuarioSembrado(
+                correo=CORREO_BLOQUEADO,
+                rol="analista (bloqueado)",
+                que_pasa=(
+                    "La cuenta esta suspendida en Supabase Auth: el login se "
+                    "rechaza y no llega a la API (SP-06)."
                 ),
             )
         )
