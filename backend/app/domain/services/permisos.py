@@ -56,6 +56,22 @@ class Permisos:
         if permiso not in self._concedidos:
             raise ProhibidoError(f"Falta el permiso '{permiso}'")
 
+    def exige_alguno(self, *permisos: str) -> None:
+        """Levanta `ProhibidoError` si **ninguno** de los permisos esta concedido.
+
+        Para cuando la operacion la pueden hacer dos roles distintos y no
+        ninguno tiene todos los permisos: leer el catalogo de roles lo necesita
+        quien administra la organizacion (para ver la matriz) y quien administra
+        usuarios (para asignar un rol).
+
+        Sigue siendo deny by default: se concede con **alguno**, no con la
+        ausencia.
+        """
+        if not any(permiso in self._concedidos for permiso in permisos):
+            raise ProhibidoError(
+                "Falta alguno de los permisos: " + ", ".join(f"'{p}'" for p in permisos)
+            )
+
     def permite(self, permiso: str) -> bool:
         """True si el permiso esta concedido."""
         return permiso in self._concedidos

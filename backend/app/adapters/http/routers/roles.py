@@ -51,7 +51,8 @@ async def consultar_catalogo(
 ) -> Respuesta[CatalogoResource]:
     """El catalogo de roles, con los permisos efectivos del usuario.
 
-    Exige `organizacion.gestionar`: sin el, la respuesta es 403.
+    Exige `organizacion.gestionar` o `usuarios.gestionar`: sin ninguno de los
+    dos, la respuesta es 403.
     """
     catalogo = await caso.ejecutar(ctx)
     return Respuesta.ok(

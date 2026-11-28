@@ -23,6 +23,7 @@ import pytest
 
 from app.application.audit.contexto import AuditContext
 from app.application.dto.catalogo import CrearRolCommand
+from app.application.use_cases.consultar_catalogo import ConsultarCatalogo
 from app.application.use_cases.gestionar_roles import CrearRol, EliminarRol
 from app.domain.entities.auditoria import EventoAuditoria
 from app.domain.entities.rol import Rol
@@ -104,6 +105,35 @@ class TestComprobacionDelPermiso:
 
         assert excepcion.value.status_http == 403
         assert excepcion.value.codigo == "prohibido"
+        assert catalogo.llamadas == []
+
+
+class TestLecturaDelCatalogo:
+    """Leer el catalogo lo pueden hacer **dos** roles distintos.
+
+    Quien administra la organizacion lo lee para ver la matriz, y quien
+    administra usuarios lo lee para **asignar** un rol. Sin el segundo, no
+    puede asignar un rol que todavia no tiene miembros.
+    """
+
+    async def test_quien_administra_usuarios_tambien_puede_leerlo(self) -> None:
+        catalogo = CatalogoEnMemoria()
+        caso = ConsultarCatalogo(catalogo=catalogo)
+
+        resultado = await caso.ejecutar(_contexto(con_permiso=True))
+
+        assert resultado.roles == ()
+        assert catalogo.llamadas == ["listar"]
+
+    async def test_sin_ninguno_de_los_dos_no_se_consulta(self) -> None:
+        """Sin ninguno de los dos: 403, y el catalogo no se toca."""
+        catalogo = CatalogoEnMemoria()
+        caso = ConsultarCatalogo(catalogo=catalogo)
+
+        with pytest.raises(ProhibidoError) as excepcion:
+            await caso.ejecutar(_contexto(con_permiso=False))
+
+        assert excepcion.value.status_http == 403
         assert catalogo.llamadas == []
 
 

@@ -1212,7 +1212,7 @@
     },
     "/api/v1/roles": {
       "get": {
-        "description": "El catalogo de roles, con los permisos efectivos del usuario.\n\nExige `organizacion.gestionar`: sin el, la respuesta es 403.",
+        "description": "El catalogo de roles, con los permisos efectivos del usuario.\n\nExige `organizacion.gestionar` o `usuarios.gestionar`: sin ninguno de los\ndos, la respuesta es 403.",
         "operationId": "consultar_catalogo_api_v1_roles_get",
         "responses": {
           "200": {
