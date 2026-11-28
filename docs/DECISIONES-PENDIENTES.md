@@ -429,6 +429,8 @@ que son documentos de trabajo y no la fuente de verdad.
 | PP-11 | El **nombre definitivo del campo** que enlaza un analisis del historial con el que lo sustituyo | HU-10 seccion de modelo de datos | Bajo. Es una decision de la migracion. Se documenta `reemplazado_por` como nombre provisional |
 | PP-12 | La **duracion de la URL firmada** de descarga | HU-09 variable `duracion_url_firmada` | Bajo. Se asume 1 hora. Confirmar con el cliente |
 | PP-13 | Los **campos de riesgo concretos** que se extraen | HU-07 seccion 4, HU-10 comparacion de hallazgos, `docs/ANALISIS-REFERENCIA-VULNERABILITY-TRACKER.md` §4, `docs/CONTRATO-RESULTADO-ANALISIS.md` | **Alto.** Depende del cliente. Sin esto la plantilla de extraccion sigue siendo generica y la demo no muestra el valor real. **El analisis del prototipo aporta la forma, no la respuesta** |
+| PP-16 | **Que permiso exige cada operacion del catalogo de roles**: hoy la escritura pide `usuarios.gestionar` y la lectura `organizacion.gestionar` | HU-02 (alcance, seccion 2; criterio CA-09) | Bajo. **Supuesto aplicado:** el de escritura es `usuarios.gestionar` (el permiso de administracion que ya existe en la matriz) y el de lectura es `organizacion.gestionar`, que es el que nombra la HU-02 seccion 7.3. Si el cliente quiere un solo permiso para las dos, se cambia en un caso de uso |
+| PP-17 | **El administrador de una organizacion puede escribir el perfil de un usuario de otra** | HU-02 (implementacion, migracion 015) | Medio. La **lectura** ya queda aislada por organizacion (migracion 015). La **escritura** no: `perfiles_actualizacion` sigue dejando que quien tenga `usuarios.gestionar` escriba cualquier perfil. Se deja asi porque cambiar el rol de un usuario es negocio de HU-03, y las pruebas de la HU-01 dependen del comportamiento actual |
 | PP-14 | **Como se comparte el algoritmo de troceado** entre Python y TypeScript | ARQUITECTURA.md 1.2, `shared/chunking-casos.json` | Medio. La estructura de carpetas ya esta decidida; falta el mecanismo |
 | PP-15 | Si el **resultado del analisis tiene ciclo de vida** (estado, responsable, fecha, decision) o es solo una consulta | Analisis de referencia §6.2, `docs/CONTRATO-RESULTADO-ANALISIS.md` | **Alto.** Depende del cliente. Si es si, cambia el modelo de datos y exige ADR |
 
@@ -558,6 +560,48 @@ Lo que **no** se hizo: tocar el modelo de datos. `riesgos` sigue siendo un `json
 forma se documenta como contrato en vez de como columna. Si PP-15 se cierra con "si",
 ahi se decide si el contrato se materializa en columnas o se queda en el `jsonb` con
 validacion.
+
+### PP-16 — Que permiso exige cada operacion del catalogo de roles
+
+**Que se decide.** Quien puede **leer** el catalogo de roles y quien puede
+**escribirlo** (crear, modificar y eliminar roles).
+
+**Supuesto mientras no se cierre.** La escritura exige `usuarios.gestionar` y
+la lectura exige `organizacion.gestionar`. Los dos permisos ya existen en la
+matriz, asi que no hace falta ninguna fila nueva. El de escritura es el que
+gobierna la administracion de usuarios; el de lectura es el que la HU-02
+(seccion 7.3) asigna a la pantalla de administracion.
+
+**Por que importa.** Si el cliente quiere que la misma persona que administra
+usuarios administre tambien la matriz, se cambia **una constante** en cada
+caso de uso. Si quiere que el `analista` pueda crear roles, hace falta un
+permiso nuevo en la matriz y una fila mas por rol.
+
+**Que hay que preguntarle al cliente cuando toque.** ¿Quien administra la
+matriz de roles: el mismo que administra usuarios, o alguien distinto?
+
+### PP-17 — El aislamiento por organizacion de `perfiles`
+
+**Que se decide.** Si el administrador de una organizacion puede ver y
+modificar el perfil de un usuario de **otra** organizacion.
+
+**Lo que ya esta decidido en la HU-02.** La **lectura** esta aislada: la
+migracion 015 cambia la politica `perfiles_lectura` para que la rama de
+`usuarios.gestionar` solo vea los perfiles de la organizacion activa del
+actor. Antes, un administrador de la organizacion A leia el perfil de
+cualquiera.
+
+**Lo que queda abierto.** La **escritura**: `perfiles_actualizacion` sigue
+usando la misma rama sin filtro de organizacion. PostgreSQL aplica la
+politica de lectura tambien al `UPDATE`, asi que hoy el administrador **no**
+logra cambiar el perfil de otro (la fila no le aparece), pero la politica
+deberia decirlo explicitamente en vez de depender de ese efecto.
+
+**Por que no se cierro aqui.** Cambiar el rol, el estado o la organizacion de
+un usuario es negocio de **HU-03** (asignar roles y membresias), y las
+pruebas de la HU-01 dependian de que un administrador pudiera administrar a
+otro. La HU-02 deja el aislamiento de la lectura, que es lo que necesitan sus
+criterios, y reporta este hueco en vez de esconderlo.
 
 ---
 
