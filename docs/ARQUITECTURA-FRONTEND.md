@@ -551,6 +551,30 @@ extrae; tres veces, se vuelve parte del sistema.
 
 ---
 
+### 10.3 Deslizador
+
+Un valor numerico dentro de un rango. No es un `input[type=range]`: el del
+navegador no se puede estilar con los tokens, y el sistema de diseno es la
+norma.
+
+| Elemento | Valor |
+|---|---|
+| Riel | `--color-superficie-2`, 4 px de alto, **extremo redondeado** (`--radius-barra`) |
+| Relleno | `--color-primario`, del origen al control |
+| Control | `--color-primario-texto`, 16 px de diametro, con anillo de foco de 2 px |
+| Valor | `--text-base` 500, alineado a la derecha del riel |
+
+- Alto 32 px, **esquina recta** en el riel; el extremo redondeado es el del
+  `--radius-barra`, no el radio general.
+- Estados: `hover`, `active` (mas oscuro), `focus` (anillo de 2 px), `disabled`
+  (opacidad 60 %).
+- El valor **siempre** se muestra a la vista: un deslizador sin su numero es un
+  control que no se puede usar.
+- El rango lo fija el caso de uso, no el componente: el componente no sabe que
+  es una temperatura ni una ventana de contexto.
+
+---
+
 ## 11. Mapa de pantallas
 
 `[DECIDIDO]` Las rutas que tendra la aplicacion. Las que ya estan en el router se marcan
