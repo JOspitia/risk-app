@@ -72,8 +72,8 @@ llegan los resultados ya extraidos. El documento no se procesa en ningun servido
 llamada a ninguna API de terceros, ni propia ni ajena.
 
 `[DECIDIDO]` **Excepcion: el archivo se archiva.** El documento se sube a almacenamiento
-privado bajo control del proyecto (Supabase Storage, bucket privado, RLS, URL firmadas de
-vida corta) para poder volver a el mas adelante. Eso no cambia **donde** se analiza el
+privado bajo control del proyecto (Supabase Storage, bucket privado y RLS; carga directa
+autenticada y URL firmada de vida corta para descargar) para poder volver a el mas adelante. Eso no cambia **donde** se analiza el
 documento, pero si cambia **que el archivo sale del equipo del usuario**.
 
 **El requisito critico, en su forma final:** el archivo original y su texto confidencial no
@@ -102,8 +102,9 @@ Consecuencias tecnicas que se arrastran al codigo:
   apunta a un motor local.
 - No se instrumenta ningun cliente HTTP de terceros en las rutas que tocan texto del
   documento.
-- El archivo se guarda en un **bucket privado**, nunca en un bucket publico. El acceso pasa
-  por una URL firmada de vida corta, emitida por el backend solo si el permiso existe.
+- El archivo se guarda en un **bucket privado**, nunca en un bucket publico. La carga usa el
+  SDK nativo con JWT y RLS; la descarga pasa por una URL firmada de vida corta, emitida por
+  el backend solo si el permiso existe.
 - El borrado del documento elimina tambien el archivo. Un soft delete en la base de datos
   sin borrar el objeto deja un PDF vivo que la interfaz ya no muestra: eso es una fuga.
 

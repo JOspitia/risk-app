@@ -85,6 +85,33 @@ class ConflictoError(ErrorDominio):
     mensaje = "La operacion entra en conflicto con el estado actual"
 
 
+class DocumentoDuplicadoError(ConflictoError):
+    """El usuario ya registro un documento vivo con el mismo hash."""
+
+    codigo = "documento_duplicado"
+    mensaje = "Ya existe un documento con el mismo contenido"
+
+    def __init__(self, documento_existente_id: str) -> None:
+        super().__init__(self.mensaje)
+        self.documento_existente_id = documento_existente_id
+
+
+class TamanoArchivoExcedidoError(ErrorDominio):
+    """El archivo excede el limite configurado antes de registrarlo."""
+
+    codigo = "tamano_archivo_excedido"
+    status_http = 413
+    mensaje = "El archivo supera el limite de 50 MB"
+
+
+class TipoArchivoNoAdmitidoError(ErrorDominio):
+    """El tipo declarado no esta permitido para el bucket privado."""
+
+    codigo = "tipo_archivo_no_admitido"
+    status_http = 415
+    mensaje = "Solo se permite archivar archivos PDF"
+
+
 class RolDeSistemaError(ErrorDominio):
     """Se intenta tocar un rol que viene con el sistema.
 

@@ -6,7 +6,7 @@
 > [../SKILL.md](../SKILL.md).
 
 - **Estado:** vigente
-- **Ultima actualizacion:** 2026-11-28
+- **Ultima actualizacion:** 2026-11-29
 
 ---
 
@@ -26,6 +26,7 @@ Verificadas contra los registros oficiales (PyPI, npm y nodejs.org) el **2026-11
 | Python | **3.14.10** | 2026-10-07 | **No 3.15.** Vercel Functions no ofrece 3.15 todavia (ver 1.0.1) |
 | FastAPI | **0.165.0** | 2026-11-18 | `requires_python >= 3.11`; declara `Python :: 3.15` |
 | supabase (SDK de Python) | **2.34.1** | 2026-11-06 | `requires_python >= 3.11` (dejo 3.9 y 3.10 en 2.34.0) |
+| botocore | **1.44.13** | 2026-11-27 | Se conserva para el adaptador S3 alternativo futuro; no participa en la carga activa |
 | Vue | **3.5.46** | 2026-11 | Rama 3.5, parche activo |
 | Vite | **8.4.0** | 2026-11-26 | Empaquetador **Rolldown** (`rolldown ~1.3.2`) |
 | TypeScript | **6.0.3** | 2026-10 | **No 7.x.** TypeScript 7 no expone API programatica estable y rompe `vue-tsc` (ver 1.0.2) |
@@ -1136,14 +1137,18 @@ y hay que usar un servicio de almacenamiento externo.
 |---|---|---|---|
 | Ya esta en el stack | **Si** (es el nivel 3) | No | No: cuenta, llaves y bucket aparte |
 | Modelo de permisos | **El mismo RLS y el mismo JWT** | Propio, sin RLS | Politicas IAM separadas |
-| Acceso desde el navegador | Directo, con URL firmada | Directo | Directo |
+| Acceso desde el navegador | Directo con `supabase.storage.from(...).upload()` y JWT de sesion | Directo | Directo |
 | Sustitucion futura por S3/SFTP del cliente | Cambio de adaptador | Cambio de adaptador | Ya es S3 |
 | Coste | Incluido en el plan de Supabase | Token y volumen aparte | Cuenta y billing aparte |
 
 El argumento decisivo no es el coste: es que **Supabase Storage usa el mismo JWT y las
-mismas politicas RLS que el resto del sistema**. El bucket hereda el modelo de permisos que
-ya se esta construyendo, sin un concepto nuevo. Y cuando el cliente tenga su propio S3 o
-SFTP, el cambio es **un adaptador mas**, no una reescritura.
+mismas politicas RLS que el resto del sistema**. La carga activa usa el SDK nativo
+`supabase.storage.from('documentos').upload()` desde el navegador, autenticada con el JWT
+vigente; no requiere credenciales S3 ni genera URL temporal de subida. La descarga sigue
+usando la API REST de Storage y una URL firmada de 3600 segundos. El adaptador compatible
+con S3 y su dependencia se conservan, pero quedan fuera del flujo activo para una migracion
+futura si el cliente aporta ese almacenamiento. ADR-44 conserva el historial de la decision
+anterior; ADR-45 registra el cambio vigente.
 
 **Bucket privado, con limites en el bucket.**
 
@@ -1160,28 +1165,83 @@ values (
 -- La ruta es {organizacion_id}/{usuario_id}/{documento_id}.pdf, asi que se comprueban
 -- LOS DOS primeros segmentos: validar solo el primero permitiria a un usuario escribir
 -- dentro de la carpeta de otro usuario de su misma organizacion.
+-- El texto vigente de cada politica esta en las migraciones, que son la fuente de
+-- verdad: 004 (bucket y politicas iniciales), 018 (lectura por permiso),
+-- 019 (carga nativa) y 020 (reescritura para el reintento). Resumen:
+
+-- 019: la carga nativa del navegador. Exige permiso, prefijo propio y un
+-- documento registrado todavia sin archivar.
 create policy archivos_insertar on storage.objects
   for insert to authenticated
   with check (
     bucket_id = 'documentos'
-    and (storage.foldername(name))[1] = organizacion_activa()::text
+    and security.usuario_tiene_permiso('documentos.analizar')
+    and (storage.foldername(name))[1] = security.organizacion_activa()::text
     and (storage.foldername(name))[2] = auth.uid()::text
-    and (storage.foldername(name))[3] is not null
-    and lower(right(name, 4)) = '.pdf'
+    and name ~ '^[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}\\.pdf$'
+    and exists (
+      select 1 from documentos d
+      where split_part(name, '/', 3) = d.id::text || '.pdf'
+        and d.organizacion_id::text = (storage.foldername(name))[1]
+        and d.usuario_id = auth.uid()
+        and d.ruta_archivo is null
+        and d.eliminado_en is null
+    )
   );
 
+-- 018 y 020: la lectura. El permiso `archivos.descargar` habilita leer lo de la
+-- organizacion. Sin el, solo se leen dos cosas: el archivo propio ya archivado y
+-- el objeto propio de un documento que todavia no esta archivado, que necesita la
+-- confirmacion (la cual solo exige `documentos.analizar`).
 create policy archivos_leer on storage.objects
   for select to authenticated
   using (
     bucket_id = 'documentos'
     and (
-      (storage.foldername(name))[1] = organizacion_activa()::text
+      (
+        security.usuario_tiene_permiso('archivos.descargar')
+        and (
+          (storage.foldername(name))[1] = security.organizacion_activa()::text
+          or exists (
+            select 1 from documentos d
+            where d.ruta_archivo = name
+              and d.usuario_id = auth.uid()
+              and d.eliminado_en is null
+          )
+        )
+      )
       or exists (
         select 1 from documentos d
-        where d.ruta_archivo = name
+        where split_part(name, '/', 3) = d.id::text || '.pdf'
+          and d.organizacion_id::text = (storage.foldername(name))[1]
+          and (storage.foldername(name))[2] = auth.uid()::text
           and d.usuario_id = auth.uid()
+          and d.ruta_archivo is null
           and d.eliminado_en is null
+          and security.organizacion_activa() is not null
       )
+    )
+  );
+
+-- 020: la reescritura del objeto de un documento que todavia no esta archivado.
+-- Sin ella, el reintento de una subida que ya dejo el objeto en Storage quedaba
+-- en un callejon (CA-10). `ruta_archivo IS NULL` es la condicion: un documento
+-- archivado no se reescribe nunca.
+create policy archivos_actualizar on storage.objects
+  for update to authenticated
+  using (
+    bucket_id = 'documentos'
+    and security.usuario_tiene_permiso('documentos.analizar')
+    and (storage.foldername(name))[1] = security.organizacion_activa()::text
+    and (storage.foldername(name))[2] = auth.uid()::text
+    and name ~ '^[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}\\.pdf$'
+    and exists (
+      select 1 from documentos d
+      where split_part(name, '/', 3) = d.id::text || '.pdf'
+        and d.organizacion_id::text = (storage.foldername(name))[1]
+        and d.usuario_id = auth.uid()
+        and d.ruta_archivo is null
+        and d.eliminado_en is null
     )
   );
 
@@ -1212,15 +1272,15 @@ de 300 s.
 ```
 1. El navegador calcula el hash del PDF localmente.
 2. POST /api/v1/documentos  { nombre_archivo, hash_sha256, total_paginas }
-   -> el backend crea el documento (estado 'en_proceso') y el trabajo
-   -> responde 201 con { documento_id, trabajo_id, url_subida_firmada }
-3. El navegador sube el PDF directo al almacenamiento con esa URL.
+   -> el backend valida metadatos y crea el documento (estado 'en_proceso')
+   -> responde 201 con { documento_id, ruta }
+3. `supabase.storage.from('documentos').upload(ruta, archivo)` sube con el JWT
+   del usuario; RLS valida permiso, propiedad y registro previo.
 4. POST /api/v1/documentos/{id}/archivo  -> el backend guarda la ruta y confirma.
 ```
 
-El paso 2 tambien **valida el tamano y el tipo antes de firmar la URL**: las URLs firmadas
-de Supabase no pueden llevar ni tamano ni tipo, asi que el limite del bucket es la segunda
-linea de defensa, no la primera.
+El paso 2 tambien **valida el tamano y el tipo declarado antes de registrar**. El navegador
+valida los magic bytes; el bucket vuelve a limitar el tamano y los MIME permitidos.
 
 **Descarga por URL firmada, de vida corta.** `[DECIDIDO]` El bucket es privado: no hay URL
 publica. El backend genera una URL firmada con una vida util de **1 hora** como maximo, solo
@@ -1994,6 +2054,10 @@ es un archivo nuevo, no un proyecto nuevo**.
 | ADR-41 | La configuracion del motor se guarda en el servidor, con ambito de usuario y de organizacion, y el tamano de bloque se deriva de la ventana del modelo | 2026-11-28 | Aceptada | El motor corre en el navegador (ADR-06), pero su configuracion se guarda en el servidor: es lo que permite que el equipo use la misma politica sin configurar el equipo de cada persona. El tamano de bloque **se calcula y no se escribe**: sale de la ventana de contexto del modelo con la formula de `SKILL.md` 10.2, sin numeros magicos, y el cliente que lo manda lo ve ignorado. Si el cliente lo escribiera, un cliente con una version vieja podria dejar la configuracion en un estado imposible, y el fallo apareceria en tiempo de ejecucion, lejos de donde se configuro. La precedencia es usuario, luego organizacion, luego los defaults, y la respuesta dice **de donde** sale cada valor. Un modelo que no cabe en el equipo **se guarda con una advertencia** y no es un error: WebGPU no expone la VRAM, la deteccion es una estimacion, y un error dejaria al usuario sin motor |
 | ADR-42 | El cuarto nivel de la escala de texto es un gris neutro por modo, y el shell es el unico que declara el `main` y su padding | 2026-11-28 | Aceptada | La revision visual del frontend (PR #23 deja el sistema de diseno; esta la corrige) encontro dos cosas que el verificador no podia ver. La primera: **`--color-texto-4` no cumplia WCAG AA en ninguno de los dos modos**. El token valia `#6B7F9B` en ambos, y daba 3.03:1 a 4.43:1 sobre las superficies donde se usa (titulos de seccion del lateral, pie del shell, texto de ayuda de los campos). El verificador no lo detectaba porque la comprobacion de contraste leia `--modo-texto-3` y no `--modo-texto-4`: el token no era "por modo", asi que se escapaba del patron. La decision es que **el cuarto nivel de la escala sea un gris neutro por modo** (`#A3A3A3` en oscuro, `#4D4D4D` en claro), y no un azul mas apagado. La razon esta calculada: un azul de la familia que aun cumpla 4.5:1 sobre `--color-superficie-3` cae dentro del rango perceptual de `--color-texto-3`, asi que los dos niveles se leen igual, y un cuarto nivel invisible no es una escala. Un gris neutro tiene tinte cero y se distingue de un azul apagado. Verificado el 2026-11-28: 4.92:1 en oscuro y 8.45:1 en claro sobre la superficie mas clara de cada modo, que es el caso peor (`superficie-3` en el oscuro, `superficie` en el claro). Esto obliga a una comprobacion del verificador que **no** se resuelve con la razon de contraste, porque el gris y el azul casi tienen la misma luminancia (razon ~1.00:1) y lo que los distingue es el tinte: el verificador mide el tinte (canal azul menos canal rojo) y exige que el de `texto-4` sea menor que el de `texto-3`. La segunda: **tres pantallas declaraban su propio `<main class="p-5">` dentro del `AppShell`**, que ya aporta el `<main>` con su padding de 20 px. El error no se ve en una pantalla suelta: el contenido se ve bien, pero con 40 px de padding, y la diferencia entre dos pantallas contiguas es la que lo delata. La regla es que el shell es el unico que declara el `main` y su padding; las pantallas autenticadas ponen su contenido en un `<div>`. Las publicas (acceso, cambio de credencial) si lo declaran, porque no viven dentro del shell |
 | ADR-43 | La pantalla de acceso se parte en dos columnas, y el panel informativo dice hechos verificados del producto | 2026-11-28 | Aceptada | La pantalla de acceso era un formulario de dos campos de 384 px en el centro de una pantalla de 1440 px: el 73 % de la pantalla estaba vacio, y el formulario pegado al borde superior. Se ve como un formulario generico, no como la entrada a un producto cuyo diferencial es la privacidad del documento. La decision es partirla en dos columnas: un **panel informativo** a la izquierda (46 %) con fondo `--color-superficie` y borde derecho de 1 px, y la **columna de acceso** a la derecha con la marca, el interruptor de modo y el formulario. El formulario **no crece**: 384 px, como antes. Lo que faltaba no era ancho de formulario, era que no habia nada mas que mirar. El contenido del panel son **hechos verificados, no copy de marketing**: los tres puntos de `docs/CONTEXTO.md` seccion 3 (el analisis ocurre en el navegador, no hay envio a APIs de terceros, el archivo se archiva en almacenamiento privado). No hay cifras, ni promesas, ni adjetivos. La razon de fondo es que un panel de acceso que promete algo que el sistema no cumple es peor que un panel en blanco: el requisito critico de privacidad es lo unico que diferencia este producto, y la pantalla de acceso es donde se decide si la persona entra confiando en el. En pantalla angosta el panel **desaparece** (`hidden lg:flex`), porque no hay ancho para las dos columnas y un bloque que se apila sin querer empuja el formulario fuera de la vista; el aviso de privacidad del pie del formulario se mantiene, que es la misma informacion en el punto donde la persona decide. El panel va con esquina recta y borde de 1 px, como el resto de las superficies: es una region con un limite, no una tarjeta flotante |
+| ADR-43 | La pantalla de acceso se parte en dos columnas, y el panel informativo dice hechos verificados del producto | 2026-11-28 | Aceptada | La pantalla de acceso era un formulario de dos campos de 384 px en el centro de una pantalla de 1440 px: el 73 % de la pantalla estaba vacio, y el formulario pegado al borde superior. Se ve como un formulario generico, no como la entrada a un producto cuyo diferencial es la privacidad del documento. La decision es partirla en dos columnas: un **panel informativo** a la izquierda (46 %) con fondo `--color-superficie` y borde derecho de 1 px, y la **columna de acceso** a la derecha con la marca, el interruptor de modo y el formulario. El formulario **no crece**: 384 px, como antes. Lo que faltaba no era ancho de formulario, era que no habia nada mas que mirar. El contenido del panel son **hechos verificados, no copy de marketing**: los tres puntos de `docs/CONTEXTO.md` seccion 3 (el analisis ocurre en el navegador, no hay envio a APIs de terceros, el archivo se archiva en almacenamiento privado). No hay cifras, ni promesas, ni adjetivos. La razon de fondo es que un panel de acceso que promete algo que el sistema no cumple es peor que un panel en blanco: el requisito critico de privacidad es lo unico que diferencia este producto, y la pantalla de acceso es donde se decide si la persona entra confiando en el. En pantalla angosta el panel **desaparece** (`hidden lg:flex`), porque no hay ancho para las dos columnas y un bloque que se apila sin querer empuja el formulario fuera de la vista; el aviso de privacidad del pie del formulario se mantiene, que es la misma informacion en el punto donde la persona decide. El panel va con esquina recta y borde de 1 px, como el resto de las superficies: es una region con un limite, no una tarjeta flotante |
+| ADR-44 | HU-06 firma las cargas con S3 presignado de 900 segundos y el JWT de sesion, manteniendo el navegador como cliente directo de Storage | 2026-11-29 | Reemplazada por ADR-45 | `createSignedUploadUrl` del SDK REST tiene vencimiento fijo de 2 horas; el protocolo S3-compatible permitia TTL 900 s y RLS con JWT de usuario. Se conserva como historial y el adaptador `supabase_s3.py` no se elimina, pero deja de formar parte del camino activo por decision posterior del usuario |
+| ADR-45 | HU-06 sube al bucket Supabase desde el SDK nativo, con JWT y RLS; S3 queda preservado pero inactivo | 2026-11-29 | Aceptada | El usuario confirma usar `supabase.storage.from('documentos').upload()` con la sesion de Auth del navegador, sin proveedor S3 ni credenciales S3. Esto elimina la dependencia operativa del protocolo S3 y de cualquier URL temporal de subida; el permiso `documentos.analizar`, el prefijo del objeto y la existencia de un documento registrado se exigen en RLS. Se mantiene intacto el adaptador S3-compatible y `botocore` para una futura alternativa, sin incluirlos en el flujo ni requerir sus variables. La confirmacion y el enlace firmado de descarga de una hora se conservan |
+| ADR-46 | HU-06 permite reescribir y leer el objeto de un documento propio que todavia no esta archivado, para que el reintento de la subida no quede en un callejon | 2026-11-29 | Aceptada | El objeto va siempre a la misma ruta (`{documento_id}.pdf`). Si la subida funcionaba y la confirmacion fallo, o si la subida se interrumpio a mitad, el reintento chocaba contra "el objeto ya existe" y el documento quedaba registrado sin archivar para siempre (CA-10, SP-04, EC-06). La politica `archivos_actualizar` exige el mismo permiso, prefijo y documento registrado sin archivar que la politica de insercion; la politica `archivos_leer` se amplia para que la confirmacion, que solo exige `documentos.analizar`, pueda leer los metadatos del objeto propio. `ruta_archivo IS NULL` es la condicion de las dos: un documento ya archivado no se reescribe nunca |
 
 ### 10.1 Como se registra una decision nueva
 

@@ -1,0 +1,23 @@
+"""Documento privado registrado para analisis."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime
+from uuid import UUID
+
+
+@dataclass(frozen=True)
+class Documento:
+    """Metadatos persistidos; el contenido PDF nunca forma parte del dominio."""
+
+    id: UUID
+    usuario_id: UUID
+    organizacion_id: UUID
+    nombre_archivo: str
+    hash_sha256: str
+    total_paginas: int
+    tamano_bytes: int
+    ruta_archivo: str | None = None
+    tipo_mime: str = "application/pdf"
+    archivado_en: datetime | None = None

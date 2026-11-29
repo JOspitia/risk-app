@@ -115,6 +115,17 @@ class AdministracionSupabase:
         `on delete cascade`, asi que las filas del usuario bloquean el borrado
         de su organizacion.
         """
+        documentos = self.filas(
+            "documentos",
+            {"usuario_id": f"eq.{usuario_id}", "select": "id,ruta_archivo"},
+        )
+        for documento in documentos:
+            ruta = documento.get("ruta_archivo")
+            if ruta:
+                respuesta = self._http.delete(f"storage/v1/object/documentos/{ruta}")
+                if respuesta.status_code != 404:
+                    respuesta.raise_for_status()
+        self.borrar("documentos", {"usuario_id": f"eq.{usuario_id}"})
         self.borrar("auditoria", {"usuario_id": f"eq.{usuario_id}"})
         self.borrar("sesiones_revocadas", {"usuario_id": f"eq.{usuario_id}"})
         self.borrar("configuracion_motor", {"usuario_id": f"eq.{usuario_id}"})

@@ -71,6 +71,12 @@ SUPABASE_ANON_KEY=sb_publishable_...        # la llave que imprime `supabase sta
 SUPABASE_SERVICE_ROLE_KEY=sb_secret_...      # la llave que imprime `supabase start`
 ```
 
+HU-06 carga desde el navegador con el SDK nativo de Supabase Storage y el JWT de la sesion;
+RLS autoriza el bucket y no hay URL temporal de subida ni variables S3 que configurar. La
+descarga sigue usando una URL firmada de una hora. El adaptador compatible con S3 y sus
+variables opcionales se conservan solo para una futura alternativa; no habilites las
+credenciales S3 administrativas en el flujo de HU-06.
+
 ### `SUPABASE_JWT_ISSUER`: la URL de conexion y la URL publica no son lo mismo
 
 Supabase emite los tokens en `{URL_PUBLICA}/auth/v1`, y el backend comprueba que el
@@ -536,6 +542,11 @@ SUPABASE_URL=https://<project-ref>.supabase.co
 SUPABASE_ANON_KEY=<publishable key del panel>
 SUPABASE_SERVICE_ROLE_KEY=<secret key del panel>
 ```
+
+No hace falta habilitar la configuracion S3 de Storage para HU-06. La carga usa el SDK
+nativo en el navegador. Las variables `SUPABASE_S3_*` son opcionales y se reservan para
+activar en el futuro el adaptador preservado. No configures las credenciales administrativas
+generadas por Storage para el flujo actual.
 
 Y el `frontend/.env` lleva la URL y la llave **publicable**:
 

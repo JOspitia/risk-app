@@ -20,11 +20,13 @@ from typing import cast
 from fastapi import Request
 
 from app.adapters.correo.smtp import NotificadorCorreoSMTP
+from app.adapters.storage.supabase import ArchivoPrivadoSupabase
 from app.adapters.supabase.admin import AdministradorUsuariosSupabase
 from app.adapters.supabase.auditoria import AuditoriaRepositorySupabase
 from app.adapters.supabase.catalogo_roles import CatalogoRolesRepositorySupabase
 from app.adapters.supabase.cliente import ClienteDatos
 from app.adapters.supabase.configuracion_motor import ConfiguracionMotorRepositorySupabase
+from app.adapters.supabase.documentos import DocumentoRepositorySupabase
 from app.adapters.supabase.membresias import MembresiaRepositorySupabase
 from app.adapters.supabase.perfiles import PerfilRepositorySupabase
 from app.adapters.supabase.sesiones import SesionRevocadaRepositorySupabase
@@ -43,6 +45,11 @@ from app.application.use_cases.configuracion_motor import (
 )
 from app.application.use_cases.consultar_catalogo import ConsultarCatalogo
 from app.application.use_cases.crear_usuario import ACCION_USUARIO_CREADO, CrearUsuario
+from app.application.use_cases.documentos import (
+    ConfirmarArchivoDocumento,
+    DescargarArchivoDocumento,
+    RegistrarDocumento,
+)
 from app.application.use_cases.gestionar_roles import (
     ACCION_CREAR_ROL,
     ACCION_ELIMINAR_ROL,
@@ -61,7 +68,10 @@ from app.application.use_cases.reenviar_credencial import (
 )
 from app.config import Config
 from app.domain.entities.credencial import CredencialSesion
-from app.domain.errors import NoAutenticadoError, PerfilInexistenteError
+from app.domain.errors import (
+    NoAutenticadoError,
+    PerfilInexistenteError,
+)
 
 
 def contexto_auditoria(request: Request) -> AuditContext:
@@ -309,4 +319,44 @@ def caso_eliminar_configuracion_personal(request: Request) -> EliminarConfigurac
     return EliminarConfiguracionPersonal(
         configuracion=ConfiguracionMotorRepositorySupabase(cliente),
         modelos_permitidos=_modelos_permitidos(request),
+    )
+
+
+def _archivo_privado(request: Request) -> ArchivoPrivadoSupabase:
+    cliente = cliente_datos(request)
+    config = cast(Config, request.app.state.config)
+    if cliente.token is None:
+        raise NoAutenticadoError()
+    return ArchivoPrivadoSupabase(
+        supabase_url=config.supabase_url,
+        anon_key=config.supabase_anon_key,
+        token=cliente.token,
+    )
+
+
+def caso_registrar_documento(request: Request) -> RegistrarDocumento:
+    cliente = cliente_datos(request)
+    config = cast(Config, request.app.state.config)
+    return RegistrarDocumento(
+        documentos=DocumentoRepositorySupabase(cliente),
+        auditoria=AuditoriaRepositorySupabase(cliente),
+        maximo_bytes=min(config.max_upload_mb, 50) * 1024 * 1024,
+    )
+
+
+def caso_confirmar_archivo(request: Request) -> ConfirmarArchivoDocumento:
+    cliente = cliente_datos(request)
+    return ConfirmarArchivoDocumento(
+        documentos=DocumentoRepositorySupabase(cliente),
+        archivos=_archivo_privado(request),
+        auditoria=AuditoriaRepositorySupabase(cliente),
+    )
+
+
+def caso_descargar_archivo(request: Request) -> DescargarArchivoDocumento:
+    cliente = cliente_datos(request)
+    return DescargarArchivoDocumento(
+        documentos=DocumentoRepositorySupabase(cliente),
+        archivos=_archivo_privado(request),
+        auditoria=AuditoriaRepositorySupabase(cliente),
     )

@@ -22,7 +22,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.adapters.http.responses import Respuesta
-from app.domain.errors import ErrorDominio
+from app.domain.errors import DocumentoDuplicadoError, ErrorDominio
 
 logger = logging.getLogger(__name__)
 
@@ -51,9 +51,12 @@ async def _manejar_error_dominio(request: Request, exc: Exception) -> JSONRespon
     """Traduce un error de dominio a su codigo de estado y su envelope."""
     if not isinstance(exc, ErrorDominio):  # pragma: no cover - registro por tipo
         raise exc
+    contenido = _envolver_error(exc.mensaje, exc.codigo)
+    if isinstance(exc, DocumentoDuplicadoError):
+        contenido["data"] = {"documento_existente_id": str(exc.documento_existente_id)}
     return JSONResponse(
         status_code=exc.status_http,
-        content=_envolver_error(exc.mensaje, exc.codigo),
+        content=contenido,
     )
 
 

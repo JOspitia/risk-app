@@ -50,6 +50,35 @@
         "title": "ActualizarRolRequest",
         "type": "object"
       },
+      "ArchivoConfirmadoResource": {
+        "properties": {
+          "documento_id": {
+            "format": "uuid",
+            "title": "Documento Id",
+            "type": "string"
+          },
+          "ruta": {
+            "title": "Ruta",
+            "type": "string"
+          },
+          "tamano_bytes": {
+            "title": "Tamano Bytes",
+            "type": "integer"
+          },
+          "tipo_mime": {
+            "title": "Tipo Mime",
+            "type": "string"
+          }
+        },
+        "required": [
+          "documento_id",
+          "ruta",
+          "tamano_bytes",
+          "tipo_mime"
+        ],
+        "title": "ArchivoConfirmadoResource",
+        "type": "object"
+      },
       "CambioContrasenaResource": {
         "description": "Confirmacion del cambio de credencial.\n\nLa contrasena **no viaja**: la credencial vive en Supabase Auth y el\nbackend ni la ve ni la verifica. Lo que sale es que la bandera\n`debe_cambiar_contrasena` quedo limpia.",
         "properties": {
@@ -293,6 +322,24 @@
         "title": "CrearUsuarioRequest",
         "type": "object"
       },
+      "DescargaDocumentoResource": {
+        "properties": {
+          "caduca_en": {
+            "title": "Caduca En",
+            "type": "integer"
+          },
+          "url_firmada": {
+            "title": "Url Firmada",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url_firmada",
+          "caduca_en"
+        ],
+        "title": "DescargaDocumentoResource",
+        "type": "object"
+      },
       "DetalleError": {
         "description": "Un error de la respuesta.\n\n`codigo` es el identificador estable que el cliente decide con (por\nejemplo `no_autenticado`); `detalle` es la explicacion para una persona.",
         "properties": {
@@ -337,6 +384,25 @@
           "permisos_cargados"
         ],
         "title": "DisponibilidadResource",
+        "type": "object"
+      },
+      "DocumentoRegistradoResource": {
+        "properties": {
+          "documento_id": {
+            "format": "uuid",
+            "title": "Documento Id",
+            "type": "string"
+          },
+          "ruta": {
+            "title": "Ruta",
+            "type": "string"
+          }
+        },
+        "required": [
+          "documento_id",
+          "ruta"
+        ],
+        "title": "DocumentoRegistradoResource",
         "type": "object"
       },
       "GuardarConfiguracionMotorRequest": {
@@ -616,6 +682,92 @@
         "title": "PermisosResource",
         "type": "object"
       },
+      "RegistrarDocumentoRequest": {
+        "description": "Metadatos calculados por el navegador; no recibe el PDF.",
+        "properties": {
+          "hash_sha256": {
+            "pattern": "^[0-9a-fA-F]{64}$",
+            "title": "Hash Sha256",
+            "type": "string"
+          },
+          "nombre_archivo": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Nombre Archivo",
+            "type": "string"
+          },
+          "tamano_bytes": {
+            "exclusiveMinimum": 0.0,
+            "title": "Tamano Bytes",
+            "type": "integer"
+          },
+          "tipo_mime": {
+            "default": "application/pdf",
+            "title": "Tipo Mime",
+            "type": "string"
+          },
+          "total_paginas": {
+            "minimum": 1.0,
+            "title": "Total Paginas",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "nombre_archivo",
+          "hash_sha256",
+          "total_paginas",
+          "tamano_bytes"
+        ],
+        "title": "RegistrarDocumentoRequest",
+        "type": "object"
+      },
+      "Respuesta_ArchivoConfirmadoResource_": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArchivoConfirmadoResource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DetalleError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "timestamp"
+        ],
+        "title": "Respuesta[ArchivoConfirmadoResource]",
+        "type": "object"
+      },
       "Respuesta_CambioContrasenaResource_": {
         "properties": {
           "data": {
@@ -804,6 +956,53 @@
         "title": "Respuesta[ConfiguracionMotorResource]",
         "type": "object"
       },
+      "Respuesta_DescargaDocumentoResource_": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DescargaDocumentoResource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DetalleError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "timestamp"
+        ],
+        "title": "Respuesta[DescargaDocumentoResource]",
+        "type": "object"
+      },
       "Respuesta_DisponibilidadResource_": {
         "properties": {
           "data": {
@@ -849,6 +1048,53 @@
           "timestamp"
         ],
         "title": "Respuesta[DisponibilidadResource]",
+        "type": "object"
+      },
+      "Respuesta_DocumentoRegistradoResource_": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocumentoRegistradoResource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DetalleError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "timestamp"
+        ],
+        "title": "Respuesta[DocumentoRegistradoResource]",
         "type": "object"
       },
       "Respuesta_PerfilResource_": {
@@ -1620,6 +1866,133 @@
         "summary": "Consultar Modelos",
         "tags": [
           "configuracion"
+        ]
+      }
+    },
+    "/api/v1/documentos": {
+      "post": {
+        "operationId": "registrar_documento_api_v1_documentos_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistrarDocumentoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Respuesta_DocumentoRegistradoResource_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Registrar Documento",
+        "tags": [
+          "documentos"
+        ]
+      }
+    },
+    "/api/v1/documentos/{documento_id}/archivo": {
+      "post": {
+        "operationId": "confirmar_archivo_api_v1_documentos__documento_id__archivo_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "documento_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Documento Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Respuesta_ArchivoConfirmadoResource_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirmar Archivo",
+        "tags": [
+          "documentos"
+        ]
+      }
+    },
+    "/api/v1/documentos/{documento_id}/descarga": {
+      "get": {
+        "operationId": "descargar_archivo_api_v1_documentos__documento_id__descarga_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "documento_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Documento Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Respuesta_DescargaDocumentoResource_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Descargar Archivo",
+        "tags": [
+          "documentos"
         ]
       }
     },

@@ -14,8 +14,12 @@ import re
 from datetime import UTC, datetime
 
 import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
+from app.adapters.http.error_handlers import registrar_manejadores
 from app.adapters.http.responses import DetalleError, Respuesta
+from app.domain.errors import ConflictoError, DocumentoDuplicadoError
 
 pytestmark = pytest.mark.unit
 
@@ -58,6 +62,45 @@ class TestError:
         assert envelope.errors == [
             DetalleError(codigo="no_autenticado", detalle="No autenticado"),
         ]
+
+
+class TestConflicto:
+    """El 409 sale con el envelope, tenga o no documento de referencia (D1)."""
+
+    def test_un_conflicto_sin_documento_existente_sale_con_el_envelope(self) -> None:
+        """Un `ConflictoError` cualquiera: `data` en `null` y codigo legible."""
+        app = FastAPI()
+        registrar_manejadores(app)
+
+        @app.get("/choque")
+        async def choque() -> None:
+            raise ConflictoError("El estado actual del recurso contradice la operacion")
+
+        with TestClient(app) as cliente:
+            respuesta = cliente.get("/choque")
+
+        assert respuesta.status_code == 409
+        cuerpo = respuesta.json()
+        assert set(cuerpo) == CAMPOS_DEL_ENVELOPE
+        assert cuerpo["success"] is False
+        assert cuerpo["data"] is None
+        assert cuerpo["errors"][0]["codigo"] == "conflicto"
+
+    def test_el_duplicado_si_lleva_el_documento_existente(self) -> None:
+        """El duplicado es el unico conflicto que referencia un documento."""
+        app = FastAPI()
+        registrar_manejadores(app)
+
+        @app.get("/duplicado")
+        async def duplicado() -> None:
+            raise DocumentoDuplicadoError("d81a0000-0000-4000-8000-000000000002")
+
+        with TestClient(app) as cliente:
+            respuesta = cliente.get("/duplicado")
+
+        assert respuesta.status_code == 409
+        cuerpo = respuesta.json()
+        assert cuerpo["data"] == {"documento_existente_id": "d81a0000-0000-4000-8000-000000000002"}
 
 
 class TestMarcaDeTiempo:

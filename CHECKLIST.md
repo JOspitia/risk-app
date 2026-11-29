@@ -226,10 +226,10 @@ criterio de cierre del gate es: **no queda ningun item sin marcar**.
       una columna interna
 - [ ] El rol del usuario se verifica en el caso de uso, no solo en el router
 - [ ] Un usuario de otra organizacion recibe 403 o 404, nunca datos
-- [ ] El tipo real del archivo se valida en el **navegador** (magic bytes `%PDF-`) antes de
-      subir, y el bucketStorage restringe los MIME permitidos. El backend **no** declara
+- [x] El tipo real del archivo se valida en el **navegador** (magic bytes `%PDF-`) antes de
+      subir — `frontend/src/services/cargaDocumento.spec.ts`: rechaza magic bytes invalidos; la migracion 004 restringe el MIME del bucket. El backend **no** declara
       validar magic bytes: nunca ve el archivo (ver I-07 del informe de validacion)
-- [ ] El limite de tamano de archivo se aplica antes de leerlo en memoria
+- [x] El limite de tamano de archivo se aplica antes de leerlo en memoria — `frontend/src/services/cargaDocumento.spec.ts`: archivo >50 MB rechazado antes de leerlo
 - [ ] Los logs no contienen contenido del documento ni texto extraido
 - [x] CORS no es `*` en un entorno con credenciales — `Config` **rechaza** `"*"` al
       arrancar, con el motivo explicito
@@ -302,19 +302,19 @@ criterio de cierre del gate es: **no queda ningun item sin marcar**.
 
 ## Gate 3.4 — Almacenamiento de archivos
 
-- [ ] El bucket es **privado**. No existe ninguna URL publica
-- [ ] El bucket declara `file_size_limit` y `allowed_mime_types`
-- [ ] El backend valida tamano y tipo MIME **antes** de firmar la URL de subida
-- [ ] Las politicas de `storage.objects` cubren insert, select y delete
-- [ ] La clave del objeto es `{organizacion_id}/{usuario_id}/{documento_id}.pdf`
-- [ ] Un usuario de otra organizacion no lee, no descarga y no lista los archivos
-- [ ] La URL firmada de descarga dura **1 hora** como maximo y se emite en el backend
-- [ ] La generacion de la URL firmada queda en la bitacora de auditoria
-- [ ] **El archivo no pasa por el backend**: la subida va directa del navegador al
-      almacenamiento
+- [x] El bucket es **privado**. No existe ninguna URL publica — `supabase/migrations/004_bucket_y_storage.sql`: bucket `documentos` con `public = false`; `backend/tests/integration/test_documentos.py::test_el_documento_se_archiva_y_descarga_como_adjunto`: la descarga solo responde con una URL firmada de vida corta
+- [x] El bucket declara `file_size_limit` y `allowed_mime_types` — `supabase/migrations/004_bucket_y_storage.sql`: 50 MB y `application/pdf`
+- [x] El backend valida tamano y tipo declarado antes de registrar; el navegador valida magic bytes y Storage limita MIME/tamano — `backend/tests/integration/test_documentos.py::test_un_archivo_mayor_al_limite_se_rechaza_antes_de_registrar` (413 antes de crear la fila); `frontend/src/services/cargaDocumento.spec.ts`: magic bytes y limite de 50 MB antes de leer el archivo
+- [x] Las politicas de `storage.objects` cubren insert, select y delete — migraciones 004 (insert, select, delete), 018 (select), 019 (insert) y 020 (select y update); `backend/tests/integration/test_reintento_subida.py`: el objeto de un documento sin archivar se puede reescribir y el de uno archivado no
+- [x] La clave del objeto es `{organizacion_id}/{usuario_id}/{documento_id}.pdf` — `backend/tests/integration/test_documentos.py::test_el_documento_se_archiva_y_descarga_como_adjunto`: comprueba la ruta completa que devuelve el alta
+- [x] Un usuario de otra organizacion no lee, no descarga y no lista los archivos — `backend/tests/integration/test_documentos.py::test_usuario_de_otra_organizacion_no_descarga_el_documento` y `::test_storage_directo_exige_permiso_archivos_descargar`; migracion 018
+- [x] La URL firmada de descarga dura **1 hora** como maximo y se emite en el backend — `backend/tests/integration/test_documentos.py::test_el_documento_se_archiva_y_descarga_como_adjunto`: `caduca_en == 3600`; la firma la emite `backend/app/adapters/storage/supabase.py`
+- [x] La generacion de la URL firmada queda en la bitacora de auditoria — `backend/tests/integration/test_reintento_subida.py::test_la_descarga_queda_en_la_bitacora_de_auditoria`: el alta, el archivado y la descarga quedan registrados
+- [x] **El archivo no pasa por el backend**: el SDK nativo sube directo del navegador a
+      Supabase Storage con JWT y RLS (ADR-45) — `frontend/src/services/cargaDocumento.spec.ts`: `storage.from('documentos').upload(...)`; `backend/app/adapters/http/schemas/documentos.py`: el API solo recibe metadatos, no hay campo binario
 - [ ] Eliminar el documento **elimina tambien el archivo** del almacenamiento
-- [ ] **No hay base64 en la base de datos.** En la tabla solo queda la ruta, el hash, el
-      tamano y el tipo
+- [x] **No hay base64 en la base de datos.** En la tabla solo queda la ruta, el hash, el
+      tamano y el tipo — migracion 001 (columnas `ruta_archivo`, `hash_sha256`, `tamano_bytes`, `tipo_mime`); `backend/app/adapters/http/schemas/documentos.py`: el alta solo acepta metadatos
 - [ ] Un PDF de 100 paginas sube sin problemas (verificar el limite con un archivo real de
       30 MB, no con uno de prueba de 100 KB)
 

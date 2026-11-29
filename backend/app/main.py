@@ -22,6 +22,7 @@ from app.adapters.http.error_handlers import registrar_manejadores
 from app.adapters.http.middleware import ContextoAuditoriaMiddleware
 from app.adapters.http.routers.auth import router as router_auth
 from app.adapters.http.routers.configuracion import router as router_configuracion
+from app.adapters.http.routers.documentos import router as router_documentos
 from app.adapters.http.routers.permisos import router as router_permisos
 from app.adapters.http.routers.roles import router as router_roles
 from app.adapters.http.routers.usuarios import router as router_usuarios
@@ -111,6 +112,7 @@ def crear_app(
     app.include_router(router_permisos)
     app.include_router(router_usuarios)
     app.include_router(router_configuracion)
+    app.include_router(router_documentos)
 
     return app
 

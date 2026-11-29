@@ -42,6 +42,18 @@ class Config(BaseSettings):
     supabase_anon_key: str = Field(
         description="Llave publica. La usa el frontend; nunca la llave de servicio.",
     )
+    supabase_s3_endpoint: str | None = Field(
+        default=None,
+        description="Endpoint opcional para activar el adaptador S3 alternativo futuro.",
+    )
+    supabase_s3_region: str | None = Field(
+        default=None,
+        description="Region opcional para activar el adaptador S3 alternativo futuro.",
+    )
+    supabase_s3_access_key_id: str | None = Field(
+        default=None,
+        description="Identificador opcional para el adaptador S3 alternativo futuro.",
+    )
     supabase_service_role_key: str = Field(
         description="Llave de servicio. Solo backend. Confinada al adaptador de administracion.",
     )
