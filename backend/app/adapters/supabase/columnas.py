@@ -63,3 +63,14 @@ COLUMNAS_CONFIGURACION_MOTOR = (
     "usuario_id, organizacion_id, ambito, modelo, modo_ejecucion, "
     "tamano_chunk_paginas, overlap_paginas, ventana_contexto, temperatura"
 )
+
+# `documentos`: la proyeccion del reanálisis (HU-10). Es mas corta que la
+# del registro del documento: aqui solo hacen falta el dueno, la
+# organizacion, el estado y la ruta del archivo archivado.
+COLUMNAS_DOCUMENTO_REANALISIS = "id,usuario_id,organizacion_id,estado,ruta_archivo"
+
+# `analisis_documentos` y `analisis_historial`: la proyeccion del analisis
+# que se compara (HU-10). La misma constante sirve para las dos tablas: el
+# analisis vigente y el anterior se leen igual, y `riesgos` es lo que se
+# compara (CA-12).
+COLUMNAS_ANALISIS = "id,documento_id,plantilla_id,plantilla_version,riesgos"
