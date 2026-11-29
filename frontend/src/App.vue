@@ -6,14 +6,20 @@
  * Las rutas publicas (como login) y de cambio de credencial se muestran sin shell
  * (seccion 9 de `docs/ARQUITECTURA-FRONTEND.md`).
  */
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 
 import AppShell from '@/components/AppShell.vue'
+import { useCapacidadStore } from '@/stores/capacidad'
 import { useSesionStore } from '@/stores/sesion'
 
 const route = useRoute()
 const sesion = useSesionStore()
+const capacidad = useCapacidadStore()
+
+onMounted(() => {
+  void capacidad.detectar()
+})
 
 const mostrarShell = computed(() => {
   return (
