@@ -113,6 +113,14 @@ export function crearRouter(
         meta: { permiso: 'documentos.analizar' },
       },
       {
+        // Antes de `/documentos/:id`: Vue Router resuelve los segmentos en
+        // orden, y esta ruta tiene mas segmentos que el detalle.
+        path: '/documentos/:id/analisis',
+        name: 'documento-analisis',
+        component: () => import('@/views/DocumentoAnalisisView.vue'),
+        meta: { permiso: 'documentos.analizar' },
+      },
+      {
         path: '/documentos/:id',
         name: 'documento-detalle',
         component: () => import('@/views/DocumentoDetalleView.vue'),

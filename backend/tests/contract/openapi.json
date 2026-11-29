@@ -50,6 +50,31 @@
         "title": "ActualizarRolRequest",
         "type": "object"
       },
+      "AnalisisRegistradoResource": {
+        "description": "Lo que se responde tras persistir el analisis.",
+        "properties": {
+          "documento_id": {
+            "format": "uuid",
+            "title": "Documento Id",
+            "type": "string"
+          },
+          "resumen_ejecutivo": {
+            "title": "Resumen Ejecutivo",
+            "type": "string"
+          },
+          "total_bloques": {
+            "title": "Total Bloques",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "documento_id",
+          "resumen_ejecutivo",
+          "total_bloques"
+        ],
+        "title": "AnalisisRegistradoResource",
+        "type": "object"
+      },
       "ArchivoConfirmadoResource": {
         "properties": {
           "documento_id": {
@@ -77,6 +102,65 @@
           "tipo_mime"
         ],
         "title": "ArchivoConfirmadoResource",
+        "type": "object"
+      },
+      "BloqueRequest": {
+        "description": "Un bloque del navegador: su rango, su resumen y los riesgos que produjo.\n\nEl navegador manda tambien `texto`: el texto del bloque. Se recibe y se\n**descarta**: el servidor no guarda texto del documento, y el texto no\nes parte del resultado (`SKILL.md` 10.5).",
+        "properties": {
+          "datos_estructurados": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RiesgoRequest"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Datos Estructurados"
+          },
+          "indice": {
+            "default": 0,
+            "title": "Indice",
+            "type": "integer"
+          },
+          "paginaFin": {
+            "default": 0,
+            "title": "Paginafin",
+            "type": "integer"
+          },
+          "paginaInicio": {
+            "default": 0,
+            "title": "Paginainicio",
+            "type": "integer"
+          },
+          "resumen": {
+            "default": "",
+            "title": "Resumen",
+            "type": "string"
+          },
+          "riesgos": {
+            "items": {
+              "$ref": "#/components/schemas/RiesgoRequest"
+            },
+            "title": "Riesgos",
+            "type": "array"
+          },
+          "texto": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Texto"
+          }
+        },
+        "title": "BloqueRequest",
         "type": "object"
       },
       "CambioContrasenaResource": {
@@ -405,6 +489,25 @@
         "title": "DocumentoRegistradoResource",
         "type": "object"
       },
+      "EvidenciaRequest": {
+        "description": "Donde esta el riesgo en el documento.\n\nSin paginas, el riesgo no es verificable: el usuario no puede\ncomprobarlo sin releer el documento entero.",
+        "properties": {
+          "cita": {
+            "default": "",
+            "title": "Cita",
+            "type": "string"
+          },
+          "paginas": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Paginas",
+            "type": "array"
+          }
+        },
+        "title": "EvidenciaRequest",
+        "type": "object"
+      },
       "GuardarConfiguracionMotorRequest": {
         "additionalProperties": false,
         "description": "Guardar la configuracion del motor.\n\n`ambito` decide si se guarda la preferencia personal o la politica de la\norganizacion. **El permiso decide si puede**: el cliente pide un ambito\ny el backend lo concede o lo niega (CE-04, SP-01).\n\n`ventana_contexto`, `temperatura` y `overlap_paginas` se validan en el\ndominio, no aqui: asi el error lleva el codigo que la pantalla distingue\n(`ventana_de_contexto_invalida`, `temperatura_fuera_de_rango`,\n`solapamiento_invalido`) y no el codigo generico de la validacion de\nforma.",
@@ -682,6 +785,95 @@
         "title": "PermisosResource",
         "type": "object"
       },
+      "PlantillaActivaResource": {
+        "additionalProperties": false,
+        "description": "La plantilla que el navegador usa para armar el prompt y el esquema.\n\nEs la frontera de seguridad de la API: de la plantilla sale solo lo que\nel cliente necesita, ni el `organizacion_id` ni la `nombre` interno.",
+        "properties": {
+          "esquema": {
+            "additionalProperties": true,
+            "title": "Esquema",
+            "type": "object"
+          },
+          "instruccion": {
+            "title": "Instruccion",
+            "type": "string"
+          },
+          "plantilla_id": {
+            "format": "uuid",
+            "title": "Plantilla Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "plantilla_id",
+          "version",
+          "instruccion",
+          "esquema"
+        ],
+        "title": "PlantillaActivaResource",
+        "type": "object"
+      },
+      "RegistrarAnalisisRequest": {
+        "description": "El resultado del pipeline del navegador.\n\nEl navegador produce `resumen` y `riesgos` por bloque; el nombre de la\ncolumna es otro (`datos_estructurados`), y el mapeo lo hace\n`a_bloque`.\n\nLa lista de bloques se acepta con los dos nombres que usan las dos\npuntas: `bloques` (la forma de `ResultadoAnalisis`) y `resumenes` (la\nforma que viaja en la peticion HTTP). Las dos llevan lo mismo: indice,\nrango de paginas, resumen y riesgos.\n\nLas claves se aceptan en camelCase (como las produce el navegador) y en\nsnake_case (como las nombra el resto de la API).",
+        "properties": {
+          "bloques": {
+            "items": {
+              "$ref": "#/components/schemas/BloqueRequest"
+            },
+            "title": "Bloques",
+            "type": "array"
+          },
+          "plantillaId": {
+            "format": "uuid",
+            "title": "Plantillaid",
+            "type": "string"
+          },
+          "plantillaVersion": {
+            "default": 1,
+            "title": "Plantillaversion",
+            "type": "integer"
+          },
+          "resumenEjecutivo": {
+            "default": "",
+            "title": "Resumenejecutivo",
+            "type": "string"
+          },
+          "resumenes": {
+            "items": {
+              "$ref": "#/components/schemas/BloqueRequest"
+            },
+            "title": "Resumenes",
+            "type": "array"
+          },
+          "riesgos": {
+            "items": {
+              "$ref": "#/components/schemas/RiesgoRequest"
+            },
+            "title": "Riesgos",
+            "type": "array"
+          },
+          "total_bloques": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Bloques"
+          }
+        },
+        "required": [
+          "plantillaId"
+        ],
+        "title": "RegistrarAnalisisRequest",
+        "type": "object"
+      },
       "RegistrarDocumentoRequest": {
         "description": "Metadatos calculados por el navegador; no recibe el PDF.",
         "properties": {
@@ -719,6 +911,53 @@
           "tamano_bytes"
         ],
         "title": "RegistrarDocumentoRequest",
+        "type": "object"
+      },
+      "Respuesta_AnalisisRegistradoResource_": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalisisRegistradoResource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DetalleError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "timestamp"
+        ],
+        "title": "Respuesta[AnalisisRegistradoResource]",
         "type": "object"
       },
       "Respuesta_ArchivoConfirmadoResource_": {
@@ -1191,6 +1430,53 @@
         "title": "Respuesta[PermisosResource]",
         "type": "object"
       },
+      "Respuesta_PlantillaActivaResource_": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlantillaActivaResource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DetalleError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "timestamp"
+        ],
+        "title": "Respuesta[PlantillaActivaResource]",
+        "type": "object"
+      },
       "Respuesta_RolResource_": {
         "properties": {
           "data": {
@@ -1494,6 +1780,41 @@
           "timestamp"
         ],
         "title": "Respuesta[list[UsuarioResource]]",
+        "type": "object"
+      },
+      "RiesgoRequest": {
+        "description": "El riesgo del navegador: nuestro envoltorio y los datos de la plantilla.\n\n`datos` es lo que define la plantilla (PP-13); el resto es nuestro\n(`docs/CONTRATO-RESULTADO-ANALISIS.md`).",
+        "properties": {
+          "clave": {
+            "default": "",
+            "title": "Clave",
+            "type": "string"
+          },
+          "confianza": {
+            "default": "",
+            "title": "Confianza",
+            "type": "string"
+          },
+          "datos": {
+            "additionalProperties": true,
+            "title": "Datos",
+            "type": "object"
+          },
+          "descripcion": {
+            "default": "",
+            "title": "Descripcion",
+            "type": "string"
+          },
+          "evidencia": {
+            "$ref": "#/components/schemas/EvidenciaRequest"
+          },
+          "titulo": {
+            "default": "",
+            "title": "Titulo",
+            "type": "string"
+          }
+        },
+        "title": "RiesgoRequest",
         "type": "object"
       },
       "RolResource": {
@@ -1910,6 +2231,60 @@
         ]
       }
     },
+    "/api/v1/documentos/{documento_id}/analisis": {
+      "post": {
+        "description": "Registra el resultado del analisis del navegador.\n\nEl backend revalida **todo** contra la plantilla activa antes de\npersistir, y persiste en una sola transaccion (HU-07, 7.5).",
+        "operationId": "registrar_analisis_api_v1_documentos__documento_id__analisis_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "documento_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Documento Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistrarAnalisisRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Respuesta_AnalisisRegistradoResource_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Registrar Analisis",
+        "tags": [
+          "documentos"
+        ]
+      }
+    },
     "/api/v1/documentos/{documento_id}/archivo": {
       "post": {
         "operationId": "confirmar_archivo_api_v1_documentos__documento_id__archivo_post",
@@ -2015,6 +2390,28 @@
         "summary": "Consultar Permisos",
         "tags": [
           "permisos"
+        ]
+      }
+    },
+    "/api/v1/plantillas/activa": {
+      "get": {
+        "description": "La plantilla activa de la organizacion.\n\nEs la que el navegador usa para armar el prompt y el JSON Schema: sin\nella, el cliente no puede inventar el esquema (SP-08).",
+        "operationId": "consultar_plantilla_activa_api_v1_plantillas_activa_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Respuesta_PlantillaActivaResource_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Consultar Plantilla Activa",
+        "tags": [
+          "plantillas"
         ]
       }
     },

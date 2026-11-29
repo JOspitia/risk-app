@@ -4,11 +4,11 @@
 
 - **HU ID:** `HU-07`
 - **Fecha:** 2026-11-28
-- **Estado:** Pendiente de implementacion
+- **Estado:** En implementacion
 - **Cubre:** RF-04 (extraer y limpiar el texto), RF-05 (dividir en bloques con tamano derivado), RF-06 (analizar cada bloque y extraer campos validos), RF-07 (consolidar en un resumen ejecutivo), RF-08 (persistir documento, bloques y analisis, con insercion por lotes)
-- **ADR relacionados:** ADR-08 (tamano derivado), ADR-09 (reduce jerarquico), ADR-11 (solo documentos digitales, sin OCR), ADR-06 (motor en el navegador), ADR-15 (artefacto JSON)
-- **Bloquea:** HU-08 (seguimiento), HU-09 (consulta de resultados)
-- **Bloqueado por:** HU-04 (configuracion), HU-05 (modelo descargado), HU-06 (documento registrado)
+- **ADR relacionados:** ADR-08 (tamano derivado), ADR-09 (reduce jerarquico), ADR-11 (solo documentos digitales), ADR-06 (motor en navegador), ADR-15 (artefacto JSON), ADR-29 (ciclo de vida), ADR-47 (inicio del trabajo)
+- **Bloquea:** HU-09 (consulta de resultados)
+- **Bloqueado por:** HU-04 (configuracion), HU-05 (modelo descargado), HU-06 (documento registrado y PDF local), y el inicio de trabajo definido por HU-08 (solo para correlacionar el seguimiento)
 
 ---
 
@@ -47,16 +47,16 @@ Ese JSON es lo que se guarda y lo que se muestra.
 | 5 | Analizar cada bloque contra la plantilla y obtener JSON validado |
 | 6 | Reintentar cuando el JSON no cumple el esquema |
 | 7 | Consolidar los resumenes parciales, de forma jerarquica si hace falta |
-| 8 | Validar **en el backend** antes de persistir |
-| 9 | Reportar el progreso de cada etapa |
+| 8 | Validar **en el backend** antes de persistir y persistir atomicamente el resultado |
+| 9 | Emitir progreso por etapa/bloque al contrato de trabajo de HU-08 |
 
 ### Fuera de alcance
 
 | # | Fuera de alcance | Va en |
 |---|---|---|
 | 1 | OCR de PDF escaneados | Fuera de la v1 (ADR-11) |
-| 2 | Persistencia de los resultados | HU-09 (el backend expone el registro) |
-| 3 | El seguimiento del avance en pantalla | HU-08 |
+| 2 | Consultar y presentar los resultados persistidos | HU-09 |
+| 3 | La creacion/consulta del trabajo, el seguimiento persistido, la recuperacion y la pantalla de progreso | HU-08 |
 | 4 | Chat conversacional sobre el documento | Fuera de alcance (DP-07) |
 | 5 | RAG sobre los resultados | Fuera de alcance. El JSON ya guarda lo necesario |
 | 6 | Analizar varios documentos a la vez | El cliente los procesa en cola, uno a uno (HU-08) |
@@ -84,7 +84,8 @@ Ese JSON es lo que se guarda y lo que se muestra.
 | Parametro | Default | Nota |
 |---|---|---|
 | `tokens_por_pagina` | ~700 | **Estimacion.** `[PENDIENTE]` Calibrar con el PDF de referencia |
-| `tokens_reservados` | 1200 | Instruccion + esquema + salida esperada |
+| `tokens_reservados` | 1200 | Reserva para el tamano inicial del bloque; el Map calcula un presupuesto efectivo mas estricto |
+| `max_tokens_salida_map` | 1536 | Reserva de salida Map para mantener entrada util en ventana 4K; prompt y esquema tambien se descuentan |
 | `max_reintentos_json` | 2 | Acotados. Un reintento infinito no termina |
 | `timeout_por_bloque_ms` | 120000 | 2 minutos por bloque |
 | `timeout_total_ms` | 3600000 | 1 hora para el documento completo |
@@ -217,18 +218,27 @@ bloques y el backend recibe 34, ambos coinciden.
    activo.
 2. Se divide la lista de paginas en bloques con el solapamiento configurado.
 3. Cada bloque lleva su rango: `pagina_inicio`, `pagina_fin`, `indice`.
+4. Antes del Map, si el texto estimado de un bloque excede los tokens disponibles, se
+   subdivide por paginas completas. No se parte una pagina; una pagina individual que
+   exceda el limite se procesa sola. Los subbloques se consolidan en el bloque original
+   antes de persistir, de modo que sus rangos sigan correspondiendo al chunking derivado.
 
 ### 7.3 Map
 
 1. El frontend pide la plantilla activa y arma el esquema de salida.
-2. Por cada bloque, en orden:
-   - arma el prompt con el texto del bloque, la instruccion de la plantilla y el esquema,
-   - llama al LLM con `response_format` de JSON Schema,
+2. Por cada bloque de inferencia (el bloque derivado o uno de sus subbloques por longitud),
+    en orden. El Map reserva hasta 1536 tokens para la salida y descuenta del presupuesto
+    de entrada el prompt, el esquema y un margen de seguridad. Si una pagina excede ese
+    presupuesto se parte; si la respuesta se trunca por el limite de salida, el texto del
+    bloque se divide y se vuelve a inferir, conservando su numero de pagina:
+    - arma el prompt con el texto del bloque, la instruccion de la plantilla y el esquema; pide campos concisos y solo riesgos sustentados,
+    - llama al LLM con `response_format` de JSON Schema; si WebLLM rechaza los matchers del esquema y del modo JSON, intenta una respuesta de texto instruida como JSON y el pipeline la parsea y valida contra el esquema antes de aceptarla,
    - valida la respuesta contra el esquema,
    - si no valida, reintenta hasta 2 veces incorporando el error de validacion en el prompt,
-   - si sigue fallando, se detiene con un error explicito,
+    - si sigue fallando, se detiene con un error explicito,
    - reporta el avance.
-3. Al terminar, tiene 50 resumenes parciales.
+3. Los resumenes y riesgos de los subbloques se agrupan en su bloque derivado original.
+   Al terminar, tiene un resumen parcial por bloque persistible.
 
 ### 7.4 Reduce
 
@@ -264,7 +274,8 @@ bloques y el backend recibe 34, ambos coinciden.
    - `confianza` es `alta`, `media` o `baja`.
 4. El backend persiste documento, bloques y analisis en **una sola transaccion** (una funcion
    de Postgres por RPC).
-5. El backend marca el trabajo como completado.
+5. El backend marca el trabajo como completado si el flujo de HU-08 ya lo creo; la
+   apertura del trabajo no forma parte del alta documental (PP-22, ADR-47).
 6. Responde 201 con el `documento_id` y el resumen ejecutivo.
 
 > El resultado **no** viaja en `POST /api/v1/documentos`. Ese endpoint registra el

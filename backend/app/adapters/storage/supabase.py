@@ -24,9 +24,14 @@ class ArchivoPrivadoSupabase:
         supabase_url: str,
         anon_key: str,
         token: str,
+        url_public: str | None = None,
         transporte: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self._storage_url = f"{supabase_url.rstrip('/')}/storage/v1/"
+        # La URL firmada se la lleva el navegador, asi que tiene que ser la
+        # **publica**: dentro de un contenedor, `host.docker.internal` no
+        # resuelve en el navegador y la peticion falla con "Failed to fetch".
+        self._storage_url_publica = f"{(url_public or supabase_url).rstrip('/')}/storage/v1/"
         self._cabeceras = {
             "apikey": anon_key,
             "Authorization": f"Bearer {token}",
@@ -68,7 +73,7 @@ class ArchivoPrivadoSupabase:
         signed_url = cuerpo.get("signedURL")
         if not isinstance(signed_url, str):
             raise ServicioNoDisponibleError("Storage no devolvio una URL firmada")
-        url = httpx.URL(f"{self._storage_url.rstrip('/')}{signed_url}")
+        url = httpx.URL(f"{self._storage_url_publica.rstrip('/')}{signed_url}")
         return str(url.copy_add_param("download", ""))
 
     async def _pedir(

@@ -317,6 +317,81 @@ class SolapamientoInvalidoError(ConfiguracionInvalidaError):
     mensaje = "El solapamiento no es valido para el tamano de bloque derivado"
 
 
+class AnalisisInvalidoError(OperacionInvalidaError):
+    """El resultado del analisis no cumple el contrato.
+
+    Es 422 y no 400: la peticion esta bien formada, pero **lo que trae**
+    no es un analisis valido. Se rechaza el conjunto entero: no queda ni un
+    bloque a medias (HU-07, CA-04, CA-05 y SP-06 a SP-13).
+    """
+
+    codigo = "analisis_invalido"
+    mensaje = "El resultado del analisis no cumple el contrato"
+
+
+class EsquemaAnalisisInvalidoError(AnalisisInvalidoError):
+    """Un bloque o un riesgo no cumple el esquema de la plantilla (CA-04).
+
+    Es el fallo de EC-08: un campo que la plantilla no define no se
+    acepta en silencio.
+    """
+
+    codigo = "esquema_analisis_invalido"
+    mensaje = "El resultado no cumple el esquema de la plantilla activa"
+
+
+class BloquesAnalisisInvalidosError(AnalisisInvalidoError):
+    """Los bloques no coinciden con el troceado esperado (SP-06 y SP-07).
+
+    O sobran, o faltan, o sus rangos de pagina no son los que produce la
+    funcion de chunking del dominio.
+    """
+
+    codigo = "bloques_analisis_invalidos"
+    mensaje = "Los bloques no coinciden con el troceado esperado"
+
+
+class RiesgoAnalisisInvalidoError(AnalisisInvalidoError):
+    """El riesgo no cumple el envoltorio del contrato (CA-13, SP-11 a SP-13)."""
+
+    codigo = "riesgo_analisis_invalido"
+    mensaje = "El riesgo no cumple el contrato del resultado"
+
+
+class PlantillaNoActivaError(AnalisisInvalidoError):
+    """La plantilla del resultado no es la activa de la organizacion.
+
+    SP-08 y CE-05: el cliente no inventa la plantilla. O no es la que esta
+    activa, o es una version que ya no lo es.
+    """
+
+    codigo = "plantilla_no_activa"
+    mensaje = "La plantilla no es la activa de la organizacion"
+
+
+class PlantillaActivaInexistenteError(NoEncontradoError):
+    """La organizacion no tiene ninguna plantilla activa.
+
+    Es 404 y no 422: el recurso que falta es la plantilla, y no hay
+    ninguna que devolver (HU-07, 7.3).
+    """
+
+    codigo = "plantilla_activa_inexistente"
+    mensaje = "La organizacion no tiene una plantilla activa"
+
+
+class VentanaDeContextoInsuficienteError(ConfiguracionInvalidaError):
+    """La ventana de contexto no permite ni una pagina por bloque (EC-05).
+
+    Es un error de **configuracion**, no del documento: con una ventana
+    demasiado corta el troceador no puede avanzar, y el sintoma es un
+    analisis que no arranca (CE-05 de la HU-07).
+    """
+
+    codigo = "ventana_de_contexto_insuficiente"
+    mensaje = "La ventana de contexto no permite ni una pagina por bloque"
+
+
 class ServicioNoDisponibleError(ErrorDominio):
     """El servicio no puede atender peticiones en este momento.
 

@@ -26,9 +26,13 @@ from app.adapters.supabase.auditoria import AuditoriaRepositorySupabase
 from app.adapters.supabase.catalogo_roles import CatalogoRolesRepositorySupabase
 from app.adapters.supabase.cliente import ClienteDatos
 from app.adapters.supabase.configuracion_motor import ConfiguracionMotorRepositorySupabase
-from app.adapters.supabase.documentos import DocumentoRepositorySupabase
+from app.adapters.supabase.documentos import (
+    AnalisisRepositorySupabase,
+    DocumentoRepositorySupabase,
+)
 from app.adapters.supabase.membresias import MembresiaRepositorySupabase
 from app.adapters.supabase.perfiles import PerfilRepositorySupabase
+from app.adapters.supabase.plantillas import PlantillaRepositorySupabase
 from app.adapters.supabase.sesiones import SesionRevocadaRepositorySupabase
 from app.application.audit.contexto import AuditContext
 from app.application.dto.perfil import PerfilDTO
@@ -48,6 +52,7 @@ from app.application.use_cases.crear_usuario import ACCION_USUARIO_CREADO, Crear
 from app.application.use_cases.documentos import (
     ConfirmarArchivoDocumento,
     DescargarArchivoDocumento,
+    RegistrarAnalisis,
     RegistrarDocumento,
 )
 from app.application.use_cases.gestionar_roles import (
@@ -62,6 +67,7 @@ from app.application.use_cases.listar_usuarios import ListarUsuarios
 from app.application.use_cases.modificar_usuario import ModificarUsuario
 from app.application.use_cases.obtener_miembro import ObtenerMiembro
 from app.application.use_cases.obtener_permisos import ConsultarPermisos
+from app.application.use_cases.plantillas import ConsultarPlantillaActiva
 from app.application.use_cases.reenviar_credencial import (
     ACCION_CREDENCIAL_REENVIADA,
     ReenviarCredencial,
@@ -331,6 +337,7 @@ def _archivo_privado(request: Request) -> ArchivoPrivadoSupabase:
         supabase_url=config.supabase_url,
         anon_key=config.supabase_anon_key,
         token=cliente.token,
+        url_public=config.url_public,
     )
 
 
@@ -359,4 +366,23 @@ def caso_descargar_archivo(request: Request) -> DescargarArchivoDocumento:
         documentos=DocumentoRepositorySupabase(cliente),
         archivos=_archivo_privado(request),
         auditoria=AuditoriaRepositorySupabase(cliente),
+    )
+
+
+def caso_consultar_plantilla_activa(request: Request) -> ConsultarPlantillaActiva:
+    """El caso de uso de la plantilla activa de la organizacion."""
+    cliente = cliente_datos(request)
+    return ConsultarPlantillaActiva(plantillas=PlantillaRepositorySupabase(cliente))
+
+
+def caso_registrar_analisis(request: Request) -> RegistrarAnalisis:
+    """El caso de uso que registra y persiste el resultado del analisis."""
+    cliente = cliente_datos(request)
+    return RegistrarAnalisis(
+        documentos=DocumentoRepositorySupabase(cliente),
+        plantillas=PlantillaRepositorySupabase(cliente),
+        configuracion=ConfiguracionMotorRepositorySupabase(cliente),
+        analisis=AnalisisRepositorySupabase(cliente),
+        auditoria=AuditoriaRepositorySupabase(cliente),
+        modelos_disponibles=_modelos_permitidos(request),
     )

@@ -1349,6 +1349,10 @@ paginas_por_bloque = floor((ventana_contexto - tokens_reservados) / tokens_por_p
 Con la ventana de 4K y una reserva de 1.200 tokens, quedan ~2.900 tokens utiles, es decir
 **3 o 4 paginas por bloque**. De ahi el valor por defecto de 3.
 
+Ese valor es el troceado inicial. Antes de inferir, el Map vuelve a subdividir por pagina
+completa con el presupuesto efectivo de la llamada: ventana menos salida maxima, prompt,
+esquema y margen de seguridad.
+
 **El valor cambia con el motor.** El 3 no esta metido en el codigo: sale de la ventana de
 contexto del modelo activo.
 
@@ -1718,7 +1722,7 @@ comparten una ruta.
 
 | # | Quien | Endpoint | Que hace |
 |---|---|---|---|
-| 1 | Cliente | `POST /api/v1/documentos` | Registra el documento (nombre, hash, paginas, tamano). Crea el documento en `en_proceso` y devuelve la **URL de subida firmada** |
+| 1 | Cliente | `POST /api/v1/documentos` | Registra el documento (nombre, hash, paginas, tamano). Crea el documento en `en_proceso` y devuelve la ruta privada |
 | 2 | Cliente | `PUT` a Supabase Storage | Sube el PDF **directo** al bucket privado. El PDF no pasa por la funcion |
 | 3 | Cliente | `POST /api/v1/documentos/{id}/archivo` | Confirma la subida. El backend verifica el objeto en Storage y guarda `ruta_archivo` |
 | 4 | Cliente | `POST /api/v1/trabajos` | Abre el trabajo de analisis para ese documento. Responde `trabajo_id` |
@@ -1732,7 +1736,7 @@ El paso 6 cierra tambien el trabajo: documento en `completado`, trabajo en `comp
 el archivo: todavia no se sabe si el analisis va a funcionar. Entregar el resultado ahi
 obligaria a que el documento existiera antes de saber si se podia procesar.
 
-**Por que el trabajo se abre aparte (paso 4).** Un documento y un trabajo no son lo mismo:
+**Por que el trabajo se abre aparte (paso 4, ADR-47).** Un documento y un trabajo no son lo mismo:
 el documento es la entrada, el trabajo es el proceso. Un reanálisis (ADR-25) crea un
 trabajo nuevo sobre el mismo documento. Si el trabajo se creara al registrar el
 documento, no habria forma de reanalizar sin crear otro documento.
@@ -2058,6 +2062,7 @@ es un archivo nuevo, no un proyecto nuevo**.
 | ADR-44 | HU-06 firma las cargas con S3 presignado de 900 segundos y el JWT de sesion, manteniendo el navegador como cliente directo de Storage | 2026-11-29 | Reemplazada por ADR-45 | `createSignedUploadUrl` del SDK REST tiene vencimiento fijo de 2 horas; el protocolo S3-compatible permitia TTL 900 s y RLS con JWT de usuario. Se conserva como historial y el adaptador `supabase_s3.py` no se elimina, pero deja de formar parte del camino activo por decision posterior del usuario |
 | ADR-45 | HU-06 sube al bucket Supabase desde el SDK nativo, con JWT y RLS; S3 queda preservado pero inactivo | 2026-11-29 | Aceptada | El usuario confirma usar `supabase.storage.from('documentos').upload()` con la sesion de Auth del navegador, sin proveedor S3 ni credenciales S3. Esto elimina la dependencia operativa del protocolo S3 y de cualquier URL temporal de subida; el permiso `documentos.analizar`, el prefijo del objeto y la existencia de un documento registrado se exigen en RLS. Se mantiene intacto el adaptador S3-compatible y `botocore` para una futura alternativa, sin incluirlos en el flujo ni requerir sus variables. La confirmacion y el enlace firmado de descarga de una hora se conservan |
 | ADR-46 | HU-06 permite reescribir y leer el objeto de un documento propio que todavia no esta archivado, para que el reintento de la subida no quede en un callejon | 2026-11-29 | Aceptada | El objeto va siempre a la misma ruta (`{documento_id}.pdf`). Si la subida funcionaba y la confirmacion fallo, o si la subida se interrumpio a mitad, el reintento chocaba contra "el objeto ya existe" y el documento quedaba registrado sin archivar para siempre (CA-10, SP-04, EC-06). La politica `archivos_actualizar` exige el mismo permiso, prefijo y documento registrado sin archivar que la politica de insercion; la politica `archivos_leer` se amplia para que la confirmacion, que solo exige `documentos.analizar`, pueda leer los metadatos del objeto propio. `ruta_archivo IS NULL` es la condicion de las dos: un documento ya archivado no se reescribe nunca |
+| ADR-47 | El trabajo nace al iniciar el analisis, no al registrar el documento | 2026-11-29 | Aceptada | El documento puede archivarse y quedar sin analizar; el trabajo representa una ejecucion concreta y HU-10 debe poder crear uno nuevo para el mismo documento. Crear trabajos durante HU-06 dejaría filas sin ejecucion y obligaria a tratar el alta documental como si siempre iniciara el pipeline. El flujo de HU-08 crea el trabajo y entrega `trabajo_id`; HU-07 reporta progreso y la persistencia final cierra ese trabajo cuando exista |
 
 ### 10.1 Como se registra una decision nueva
 

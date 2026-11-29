@@ -1,0 +1,686 @@
+<script setup lang="ts">
+/**
+ * El analisis del documento (HU-07).
+ *
+ * Esta pantalla es la que **dispara** el pipeline del navegador y muestra su
+ * avance. El pipeline en si (ETL, Map-Reduce) vive en `services/`; aqui lo
+ * que hay es el flujo de la persona:
+ *
+ * 1. La plantilla activa: la instruccion y el esquema los decide el
+ *    servidor, el cliente no los inventa (SP-08).
+ * 2. El modelo, que tiene que estar en el equipo (HU-05). Si no esta, la
+ *    pantalla lo dice y ofrece descargarlo.
+ * 3. El PDF, que se lee **en este equipo**: se pide la URL firmada y se
+ *    descarga del almacenamiento privado. Los bytes **no** pasan por la API
+ *    (CA-10).
+ * 4. El pipeline, con el avance en vivo bloque a bloque (CA-09).
+ * 5. El envio del resultado, que es la **unica** peticion con contenido.
+ * 6. El resultado: el resumen ejecutivo y los riesgos con su evidencia.
+ *
+ * El tamano de bloque **no se escribe**: sale de la ventana de contexto del
+ * modelo que hay en la configuracion (CA-03).
+ *
+ * Lo que **no** hay aqui es el seguimiento persistido del trabajo: es de
+ * HU-08. Si la pestana se cierra a mitad, el trabajo se abandona (SP-10).
+ */
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
+
+import { cliente, errorDeLaRespuesta } from '@/api/cliente'
+import AvisoEnLinea from '@/components/AvisoEnLinea.vue'
+import BarraProgreso from '@/components/BarraProgreso.vue'
+import Boton from '@/components/Boton.vue'
+import DialogoDescargaModelo from '@/components/DialogoDescargaModelo.vue'
+import EstadoVacio from '@/components/EstadoVacio.vue'
+import InsigniaEstado from '@/components/InsigniaEstado.vue'
+import Panel from '@/components/Panel.vue'
+import { crearMotorAnalisisWebllm } from '@/services/motorAnalisisWebllm'
+import { bytesDeModelo, modeloEnCache } from '@/services/motorNavegador'
+import {
+  analizarPaginas,
+  calcularTokensDisponiblesEntradaMap,
+  contarBloquesDeInferencia,
+  type MotorAnalisis,
+  type PlantillaAnalisis,
+  type ProgresoAnalisis,
+  type ResultadoAnalisis,
+} from '@/services/pipelineAnalisis'
+import { extraerPaginasPdf } from '@/services/pipelinePdf'
+import { limpiarTextoPagina } from '@/services/pipelineTexto'
+import { paginasPorBloque } from '@/services/tamanoBloque'
+import { useCapacidadStore } from '@/stores/capacidad'
+import { useDescargasStore } from '@/stores/descargas'
+import { useMotorStore } from '@/stores/motor'
+
+const route = useRoute()
+const motor = useMotorStore()
+const descargas = useDescargasStore()
+const capacidad = useCapacidadStore()
+
+/** La fase de la pantalla: lo que puede hacer la persona ahora mismo. */
+type Fase = 'preparando' | 'listo' | 'analizando' | 'enviando' | 'terminado'
+
+const fase = ref<Fase>('preparando')
+/** La plantilla activa: la instruccion y el esquema del analisis. */
+const plantilla = ref<PlantillaAnalisis | null>(null)
+/** El mensaje de la ultima falla. Vive en la pantalla: un error no es un toast. */
+const error = ref<string | null>(null)
+/** El tono del aviso: un fallo de envio es una alerta, no un error. */
+const tonoError = ref<'error' | 'alerta'>('error')
+/** El ultimo avance que reporto el pipeline. */
+const progreso = ref<ProgresoAnalisis | null>(null)
+/** El porcentaje que se ve: nunca baja (CA-09). */
+const porcentaje = ref(0)
+/** El resultado del analisis, cuando termino. */
+const resultado = ref<ResultadoAnalisis | null>(null)
+/** El analisis termino, pero el resultado no se pudo enviar (SP-09). */
+const envioPendiente = ref(false)
+/** El modelo esta en el equipo: `null` mientras no se comprueba. */
+const modeloListo = ref<boolean | null>(null)
+/** El dialogo de descarga del modelo esta abierto. */
+const dialogoModelo = ref(false)
+/** Cuantos bloques salen del documento, para decirlos antes de empezar. */
+const totalDeBloques = ref(0)
+/** Eventos sanitizados: nunca incluyen el prompt ni la salida del modelo. */
+const eventosConsola = ref<string[]>(['Consola lista. El contenido del documento no se muestra aqui.'])
+const inferenciaEnCurso = ref(false)
+const segundosInferencia = ref(0)
+let temporizadorInferencia: ReturnType<typeof setInterval> | null = null
+
+const estadoInferencia = computed(() => {
+  if (!inferenciaEnCurso.value) return null
+  const minutos = String(Math.floor(segundosInferencia.value / 60)).padStart(2, '0')
+  const segundos = String(segundosInferencia.value % 60).padStart(2, '0')
+  return `Inferencia en curso: ${minutos}:${segundos}; sin respuesta del modelo. El contador mide espera, no tokens generados. Cada solicitud tiene un limite de 2 minutos.`
+})
+
+function registrarEventoConsola(mensaje: string): void {
+  const hora = new Date().toLocaleTimeString('es-CO', { hour12: false })
+  eventosConsola.value = [...eventosConsola.value, `[${hora}] ${mensaje}`].slice(-30)
+}
+
+/** El documento que se analiza: lo dice la ruta. */
+const documentoId = computed(() => {
+  const valor = route.params['id']
+  if (Array.isArray(valor)) return valor[0] ?? ''
+  return valor ?? ''
+})
+
+/** La configuracion del motor: de aqui salen el modelo y el tamano de bloque. */
+const configuracion = computed(() => motor.configuracion)
+
+/** El modelo elegido, en el catalogo. */
+const modeloEnCatalogo = computed(
+  () => motor.modelos.find((unModelo) => unModelo.clave === configuracion.value?.modelo) ?? null,
+)
+
+/** Los bytes que ocupa el modelo en el equipo. */
+const bytesDelModelo = computed(() => bytesDeModelo(modeloEnCatalogo.value?.vram_estimada_mb ?? 0))
+
+/** El estado del modelo en este equipo. */
+const estadoDelModelo = computed(() =>
+  configuracion.value === null ? null : descargas.estadoDe(configuracion.value.modelo),
+)
+
+/** Las paginas por bloque: las deriva la ventana de contexto (CA-03). */
+const paginasPorBloqueDelModelo = computed(() =>
+  configuracion.value === null ? 0 : paginasPorBloque(configuracion.value.ventana_contexto),
+)
+
+/** Se puede analizar: hay plantilla, hay modelo en el equipo y no hay nada corriendo. */
+const puedeAnalizar = computed(
+  () => fase.value === 'listo' && plantilla.value !== null && modeloListo.value === true,
+)
+
+/** Lo que esta haciendo el pipeline ahora mismo. */
+const descripcionProgreso = computed(() => {
+  if (estadoInferencia.value !== null) return estadoInferencia.value
+  const evento = progreso.value
+  if (evento === null) return ''
+  switch (evento.etapa) {
+    case 'extraccion':
+      return 'Extrayendo el texto del PDF, pagina a pagina, en este equipo.'
+    case 'bloque':
+      return `Bloque ${evento.completados} de ${evento.total} analizado. Paginas ${evento.paginaInicio}-${evento.paginaFin}.`
+    case 'reduce':
+      return `Consolidando los resumenes parciales: ${evento.completados} de ${evento.total}.`
+    default:
+      return ''
+  }
+})
+
+/** El texto de un error cualquiera. */
+function mensajeDe(fallo: unknown, porDefecto: string): string {
+  return fallo instanceof Error ? fallo.message : porDefecto
+}
+
+onMounted(() => {
+  void preparar()
+})
+
+onUnmounted(() => {
+  detenerTemporizadorInferencia()
+})
+
+/**
+ * Prepara el analisis: configuracion, plantilla y modelo.
+ *
+ * El PDF **no** se pide aqui: se pide cuando el analisis empieza, para que
+ * el documento no se descargue del almacenamiento si al final no se analiza.
+ */
+async function preparar(): Promise<void> {
+  fase.value = 'preparando'
+  error.value = null
+  try {
+    await motor.cargar()
+    if (motor.configuracion === null) {
+      throw new Error(
+        'No se pudo consultar la configuracion del motor. Revise la conexion e intentelo de nuevo.',
+      )
+    }
+    await capacidad.detectar()
+    plantilla.value = await pedirLaPlantilla()
+    modeloListo.value = await modeloEnCache(motor.configuracion.modelo)
+    fase.value = 'listo'
+  } catch (fallo) {
+    tonoError.value = 'error'
+    error.value = mensajeDe(fallo, 'No se pudo preparar el analisis del documento.')
+  }
+}
+
+/** La plantilla activa: la instruccion y el esquema los decide el servidor. */
+async function pedirLaPlantilla(): Promise<PlantillaAnalisis> {
+  const respuesta = await cliente.GET('/api/v1/plantillas/activa')
+  if (!respuesta.response.ok) {
+    throw errorDeLaRespuesta(respuesta.error, respuesta.response.status)
+  }
+  const datos = respuesta.data?.data
+  if (datos === null || datos === undefined) {
+    throw new Error('La API no devolvio la plantilla activa.')
+  }
+  return {
+    plantillaId: datos.plantilla_id,
+    version: datos.version,
+    instruccion: datos.instruccion,
+    esquema: datos.esquema,
+  }
+}
+
+/**
+ * El PDF, en este equipo.
+ *
+ * Se pide la URL firmada y se descarga del almacenamiento privado: los
+ * bytes **no** van a la API (CA-10). La peticion con contenido del documento
+ * es la del resultado ya procesado.
+ */
+async function pedirElPdf(): Promise<File> {
+  const respuesta = await cliente.GET('/api/v1/documentos/{documento_id}/descarga', {
+    params: { path: { documento_id: documentoId.value } },
+  })
+  if (!respuesta.response.ok) {
+    throw errorDeLaRespuesta(respuesta.error, respuesta.response.status)
+  }
+  const datos = respuesta.data?.data
+  if (datos === null || datos === undefined) {
+    throw new Error('La API no devolvio la direccion de descarga del documento.')
+  }
+  const descarga = await fetch(datos.url_firmada)
+  if (!descarga.ok) {
+    throw new Error('No se pudo descargar el PDF del almacenamiento privado.')
+  }
+  const bytes = await descarga.blob()
+  return new File([bytes], 'documento.pdf', { type: 'application/pdf' })
+}
+
+/**
+ * Corre el pipeline y envia el resultado.
+ *
+ * El orden es el de la HU: el PDF, el texto, los bloques, el mapa y el
+ * reduce, y al final el envio.
+ */
+async function analizar(): Promise<void> {
+  if (!puedeAnalizar.value) return
+  const config = motor.configuracion
+  const plantillaActiva = plantilla.value
+  if (config === null || plantillaActiva === null) return
+
+  error.value = null
+  resultado.value = null
+  envioPendiente.value = false
+  progreso.value = null
+  porcentaje.value = 0
+  totalDeBloques.value = 0
+  eventosConsola.value = []
+  registrarEventoConsola('Analisis iniciado en este equipo.')
+  fase.value = 'analizando'
+
+  // El modelo tiene que estar en el equipo antes de empezar (HU-05).
+  if (!(await modeloEnCache(config.modelo))) {
+    modeloListo.value = false
+    fase.value = 'listo'
+    tonoError.value = 'alerta'
+    error.value =
+      'El modelo no esta en este equipo. Descargalo para poder analizar el documento: se descarga una sola vez.'
+    dialogoModelo.value = true
+    return
+  }
+
+  let motorDelNavegador: { motor: MotorAnalisis; cerrar: () => void } | null = null
+  try {
+    // 1. El PDF, en este equipo.
+    registrarEventoConsola('Solicitando el PDF al almacenamiento privado.')
+    const archivo = await pedirElPdf()
+    registrarEventoConsola('PDF descargado en este equipo.')
+    // 2. El texto, pagina a pagina.
+    const paginas = await extraerPaginasPdf(archivo)
+    const texto = paginas.map(limpiarTextoPagina)
+    registrarEventoConsola(`Texto extraido localmente: ${paginas.length} paginas.`)
+    // 3. Los bloques, con el tamano derivado de la ventana del modelo.
+    const bloquesPorBloque = paginasPorBloque(config.ventana_contexto)
+    const tokensDisponiblesEntrada = calcularTokensDisponiblesEntradaMap(
+      config.ventana_contexto,
+      plantillaActiva,
+    )
+    totalDeBloques.value = contarBloquesDeInferencia(
+      texto,
+      bloquesPorBloque,
+      config.overlap_paginas,
+      tokensDisponiblesEntrada,
+    )
+    registrarEventoConsola(`Solicitudes de inferencia previstas: ${totalDeBloques.value}.`)
+    // 4. El mapa y el reduce, con el motor del navegador.
+    motorDelNavegador = await crearMotorAnalisisWebllm(config.modelo)
+    registrarEventoConsola('Motor local listo. Inferencia local iniciada; generando y validando JSON.')
+    iniciarTemporizadorInferencia()
+    const salida = await analizarPaginas(texto, {
+      plantilla: plantillaActiva,
+      paginasPorBloque: bloquesPorBloque,
+      solapamiento: config.overlap_paginas,
+      tokensDisponiblesEntrada,
+      temperatura: config.temperatura,
+      motor: motorDelNavegador.motor,
+      alProgresar: registrarProgreso,
+    })
+    resultado.value = salida
+    registrarEventoConsola('Inferencias completadas y salida validada.')
+    // 5. El envio: la unica peticion con contenido del documento.
+    fase.value = 'enviando'
+    registrarEventoConsola('Enviando solo el resultado procesado al servidor.')
+    await enviarElResultado(salida)
+    envioPendiente.value = false
+    fase.value = 'terminado'
+    registrarEventoConsola('Analisis completado y resultado guardado.')
+  } catch (fallo) {
+    // Un fallo de envio no es un fallo de analisis: el resultado local esta
+    // y lo que falta es mandarlo (SP-09).
+    if (resultado.value !== null) {
+      envioPendiente.value = true
+      tonoError.value = 'alerta'
+      error.value =
+        'El analisis se completo en este equipo, pero el resultado no se pudo enviar. Se puede reintentar el envio sin volver a analizar.'
+    } else {
+      tonoError.value = 'error'
+      error.value = mensajeDe(fallo, 'No se pudo completar el analisis del documento.')
+      registrarEventoConsola('Analisis detenido. Consulta el detalle del error mostrado arriba.')
+    }
+    fase.value = resultado.value === null ? 'listo' : 'terminado'
+  } finally {
+    detenerTemporizadorInferencia()
+    // El motor se cierra siempre: si no, el Web Worker queda vivo en el
+    // equipo y la proxima analyze no puede empezar.
+    motorDelNavegador?.cerrar()
+  }
+}
+
+function iniciarTemporizadorInferencia(): void {
+  detenerTemporizadorInferencia()
+  segundosInferencia.value = 0
+  inferenciaEnCurso.value = true
+  temporizadorInferencia = setInterval(() => {
+    segundosInferencia.value += 1
+  }, 1000)
+}
+
+function detenerTemporizadorInferencia(): void {
+  if (temporizadorInferencia !== null) clearInterval(temporizadorInferencia)
+  temporizadorInferencia = null
+  inferenciaEnCurso.value = false
+}
+
+/** Registra el avance del pipeline. El porcentaje nunca baja. */
+function registrarProgreso(evento: ProgresoAnalisis): void {
+  progreso.value = evento
+  if (evento.etapa === 'bloque') {
+    registrarEventoConsola(
+      `Bloque ${evento.completados} de ${evento.total} completado (paginas ${evento.paginaInicio}-${evento.paginaFin}).`,
+    )
+  } else if (evento.etapa === 'reduce') {
+    registrarEventoConsola(`Consolidacion: ${evento.completados} de ${evento.total}.`)
+  }
+  const avance = evento.total > 0 ? Math.round((evento.completados / evento.total) * 100) : 0
+  if (avance > porcentaje.value) porcentaje.value = avance
+}
+
+/**
+ * Envia el resultado del analisis.
+ *
+ * Lo que se manda es el resultado ya procesado: el texto del documento no
+ * viaja (CA-10). El backend lo valida todo otra vez (CA-05).
+ */
+async function enviarElResultado(salida: ResultadoAnalisis): Promise<void> {
+  const respuesta = await cliente.POST('/api/v1/documentos/{documento_id}/analisis', {
+    params: { path: { documento_id: documentoId.value } },
+    body: {
+      // El contrato del API es camelCase (lo define `RegistrarAnalisisRequest`).
+      plantillaId: salida.plantillaId,
+      plantillaVersion: salida.plantillaVersion,
+      resumenEjecutivo: salida.resumenEjecutivo,
+      riesgos: salida.riesgos,
+      bloques: salida.bloques.map((bloque) => ({
+        indice: bloque.indice,
+        paginaInicio: bloque.paginaInicio,
+        paginaFin: bloque.paginaFin,
+        resumen: bloque.resumen,
+        riesgos: bloque.riesgos,
+      })),
+    },
+  })
+  if (!respuesta.response.ok) {
+    throw errorDeLaRespuesta(respuesta.error, respuesta.response.status)
+  }
+}
+
+/** Reintenta el envio del resultado, sin volver a analizar (SP-09). */
+async function reenviarElResultado(): Promise<void> {
+  if (resultado.value === null) return
+  fase.value = 'enviando'
+  error.value = null
+  try {
+    await enviarElResultado(resultado.value)
+    envioPendiente.value = false
+    fase.value = 'terminado'
+  } catch {
+    envioPendiente.value = true
+    tonoError.value = 'alerta'
+    error.value =
+      'El resultado sigue sin poder enviarse. Revise la conexion e intentelo de nuevo.'
+    fase.value = 'terminado'
+  }
+}
+
+/** Descarga el modelo en este equipo (HU-05). */
+async function descargarElModelo(): Promise<void> {
+  const config = motor.configuracion
+  if (config === null) return
+  await descargas.descargar(
+    config.modelo,
+    bytesDelModelo.value,
+    undefined,
+    capacidad.espacio?.libreMb,
+  )
+  modeloListo.value = await modeloEnCache(config.modelo)
+  if (modeloListo.value) {
+    dialogoModelo.value = false
+    error.value = null
+  }
+}
+
+/** El tono de la insignia de la confianza de un riesgo. */
+function tonoDeConfianza(confianza: string): 'exito' | 'alerta' | 'neutro' {
+  if (confianza === 'alta') return 'exito'
+  if (confianza === 'media') return 'alerta'
+  return 'neutro'
+}
+</script>
+
+<template>
+  <div class="space-y-6">
+    <header class="border-b border-borde pb-4">
+      <h1 class="text-xl font-semibold text-texto">
+        Analizar documento
+      </h1>
+      <p class="mt-1 text-sm text-texto-3">
+        El analisis ocurre en este equipo: el documento no sale de aqui.
+      </p>
+    </header>
+
+    <Panel titulo="Preparacion">
+      <div class="space-y-4">
+        <p class="text-sm text-texto-2">
+          Un documento de 100 paginas tarda minutos, no segundos. El modelo
+          trabaja en este equipo y el avance se muestra aqui.
+        </p>
+
+        <AvisoEnLinea
+          v-if="error !== null"
+          :mensaje="error"
+          :tono="tonoError"
+        />
+
+        <dl class="grid gap-2 border border-borde bg-superficie-2 p-3 text-sm sm:grid-cols-3">
+          <div>
+            <dt class="text-texto-3">
+              Plantilla
+            </dt>
+            <dd class="break-all text-texto">
+              {{ plantilla?.plantillaId ?? 'No hay plantilla activa' }}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-texto-3">
+              Modelo
+            </dt>
+            <dd class="text-texto">
+              {{ modeloEnCatalogo?.nombre ?? configuracion?.modelo ?? 'Sin configurar' }}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-texto-3">
+              Tamano de bloque
+            </dt>
+            <dd class="text-texto">
+              {{ paginasPorBloqueDelModelo }} paginas por bloque
+            </dd>
+          </div>
+        </dl>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <InsigniaEstado
+            v-if="modeloListo === true"
+            texto="Modelo en el equipo"
+            tono="exito"
+          />
+          <InsigniaEstado
+            v-else-if="modeloListo === false"
+            texto="Falta el modelo"
+            tono="alerta"
+          />
+
+          <Boton
+            id="analizar-documento"
+            variante="primario"
+            :deshabilitado="!puedeAnalizar"
+            @click="analizar"
+          >
+            {{ fase === 'analizando' || fase === 'enviando' ? 'Analizando...' : 'Analizar documento' }}
+          </Boton>
+
+          <Boton
+            v-if="modeloListo === false"
+            id="descargar-modelo"
+            variante="secundario"
+            @click="dialogoModelo = true"
+          >
+            Descargar el modelo
+          </Boton>
+        </div>
+
+        <div class="mt-4 border border-borde bg-superficie p-3">
+          <p class="text-xs font-semibold text-texto">
+            Consola del analisis
+          </p>
+          <ol
+            class="mt-2 max-h-48 space-y-1 overflow-y-auto font-mono text-xs text-texto-2"
+            aria-label="Consola del analisis"
+            aria-live="polite"
+            role="log"
+          >
+            <li
+              v-for="(evento, indice) in eventosConsola"
+              :key="`${indice}-${evento}`"
+            >
+              {{ evento }}
+            </li>
+          </ol>
+          <p
+            v-if="estadoInferencia !== null"
+            class="mt-2 text-xs text-texto-2"
+            role="status"
+          >
+            {{ estadoInferencia }}
+          </p>
+        </div>
+      </div>
+    </Panel>
+
+    <Panel
+      v-if="progreso !== null"
+      titulo="Avance"
+    >
+      <BarraProgreso
+        :porcentaje="porcentaje"
+        etiqueta="Avance del analisis"
+      />
+      <p
+        class="mt-2 text-sm text-texto-2"
+        role="status"
+      >
+        {{ descripcionProgreso }}
+      </p>
+      <p
+        v-if="totalDeBloques > 0"
+        class="mt-1 text-xs text-texto-3"
+      >
+        El analisis requiere {{ totalDeBloques }} solicitudes de inferencia.
+      </p>
+    </Panel>
+
+    <Panel
+      v-if="resultado !== null"
+      titulo="Resultado"
+    >
+      <h2 class="text-base font-semibold text-texto">
+        Resumen ejecutivo
+      </h2>
+      <p class="mt-1 text-sm text-texto-2">
+        {{ resultado.resumenEjecutivo }}
+      </p>
+
+      <h2 class="mt-4 text-base font-semibold text-texto">
+        Riesgos
+      </h2>
+
+      <EstadoVacio
+        v-if="resultado.riesgos.length === 0"
+        titulo="No se encontraron riesgos"
+        texto="El modelo no encontro riesgos en este documento. Eso no significa que el documento no tenga ninguno."
+      />
+
+      <table
+        v-else
+        class="w-full border-collapse text-sm"
+      >
+        <caption class="sr-only">
+          Riesgos encontrados, con su confianza y las paginas de evidencia
+        </caption>
+        <thead>
+          <tr>
+            <th
+              scope="col"
+              class="border-b border-borde bg-superficie-2 px-2 py-1.5 text-left"
+            >
+              <span class="text-xs uppercase tracking-wide text-texto-3">
+                Riesgo
+              </span>
+            </th>
+            <th
+              scope="col"
+              class="border-b border-borde bg-superficie-2 px-2 py-1.5 text-left"
+            >
+              <span class="text-xs uppercase tracking-wide text-texto-3">
+                Confianza
+              </span>
+            </th>
+            <th
+              scope="col"
+              class="border-b border-borde bg-superficie-2 px-2 py-1.5 text-left"
+            >
+              <span class="text-xs uppercase tracking-wide text-texto-3">
+                Evidencia
+              </span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            v-for="riesgo in resultado.riesgos"
+            :key="riesgo.clave"
+            class="border-b border-borde"
+          >
+            <td class="px-2 py-1.5 align-top">
+              <p class="font-medium text-texto">
+                {{ riesgo.titulo }}
+              </p>
+              <p class="text-texto-2">
+                {{ riesgo.descripcion }}
+              </p>
+            </td>
+            <td class="px-2 py-1.5 align-top">
+              <InsigniaEstado
+                :texto="riesgo.confianza"
+                :tono="tonoDeConfianza(riesgo.confianza)"
+              />
+            </td>
+            <td class="px-2 py-1.5 align-top text-texto-2">
+              Paginas {{ riesgo.evidencia.paginas.join(', ') }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div
+        v-if="envioPendiente"
+        class="mt-4 flex flex-wrap items-center gap-2"
+      >
+        <Boton
+          id="reenviar-resultado"
+          variante="secundario"
+          @click="reenviarElResultado"
+        >
+          Reintentar el envio
+        </Boton>
+      </div>
+    </Panel>
+
+    <DialogoDescargaModelo
+      :abierto="dialogoModelo"
+      :nombre-modelo="modeloEnCatalogo?.nombre ?? configuracion?.modelo ?? ''"
+      :bytes-totales="bytesDelModelo"
+      :descargando="estadoDelModelo?.estado === 'descargando'"
+      :progreso="
+        estadoDelModelo === null
+          ? null
+          : {
+            porcentaje: estadoDelModelo.porcentaje,
+            bytesDescargados: estadoDelModelo.bytesDescargados,
+            bytesTotales: estadoDelModelo.bytesTotales,
+            segundosRestantes: estadoDelModelo.segundosRestantes,
+          }
+      "
+      :error="estadoDelModelo?.error?.mensaje ?? null"
+      @cerrar="dialogoModelo = false"
+      @descargar="descargarElModelo"
+      @reintentar="descargarElModelo"
+    />
+  </div>
+</template>

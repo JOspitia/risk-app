@@ -1519,8 +1519,9 @@ Si una sola pagina excede el maximo, se procesa sola y el caso queda marcado par
 revision: es un documento con una pagina imposible, no un error del troceador.
 
 El `tokens_por_pagina` que se guarda en la configuracion es **una estimacion para el
-troceado inicial**, no una garantia. El limite que manda es `ventana_contexto -
-tokens_reservados`, y se comprueba bloque a bloque.
+troceado inicial**, no una garantia. En ejecucion, el Map usa un presupuesto efectivo mas
+estricto: descuenta de la ventana la salida maxima, el prompt y el esquema, con un margen
+de seguridad. Ese presupuesto se comprueba bloque a bloque; nunca se parte una pagina.
 
 #### 10.2.3 El tamano de bloque se deriva de la ventana de contexto
 

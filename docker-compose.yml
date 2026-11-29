@@ -75,6 +75,10 @@ services:
       # token lo emite el navegador contra `127.0.0.1`. Sin esto, todo token
       # valido se rechaza por emisor.
       SUPABASE_JWT_ISSUER: ${SUPABASE_JWT_ISSUER:-http://127.0.0.1:54321/auth/v1}
+      # La URL **publica** del proyecto: la que usa el navegador. Las URL
+      # firmadas que devuelve la API se las lleva el navegador, asi que no
+      # pueden apuntar a `host.docker.internal` (no resuelve fuera de Docker).
+      SUPABASE_URL_PUBLIC: ${SUPABASE_URL_PUBLIC:-http://127.0.0.1:54321}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     extra_hosts:

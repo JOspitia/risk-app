@@ -5,7 +5,7 @@
 > cierre** y **que bloquea**.
 
 - **Estado:** vigente
-- **Ultima actualizacion:** 2026-11-28
+- **Ultima actualizacion:** 2026-11-29
 
 Cuando una pregunta se cierra: se responde aqui, se registra como ADR en
 [ARQUITECTURA.md](ARQUITECTURA.md#10-registro-de-decisiones-adr) y se actualiza el documento
@@ -434,7 +434,7 @@ que son documentos de trabajo y no la fuente de verdad.
 | PP-18 | **403 o 404 para un usuario de otra organizacion**: la lectura responde 404 (ADR-30) y la escritura 403 (HU-03 SP-11) | HU-03 (implementacion, seccion 11.2) | Medio. Hoy conviven los dos: el 403 dice "existe, pero no es tuyo" y el 404 no confirma nada. **Pregunta para el cliente:** ¿se unifica en 404 (la politica de no confirmar existencia) o se unifica en 403 (la distincion que quiere la HU-03)? |
 | PP-19 | **Paginacion del listado de usuarios**: hoy devuelve la lista completa | HU-03 (implementacion, seccion 11.5) | Bajo. `SKILL.md` 8 pide `(page, size)` con metadatos, y el envelope (`success`, `message`, `data`, `errors`, `timestamp`) no tiene donde ponerlos. Con ~200 usuarios por organizacion la lista completa cabe. Cuando se decida la forma del envelope paginado, se aplica aqui y en el resto de listas |
 | PP-20 | **El puerto SMTP del stack local**: el CLI de Supabase 3.4.0 publica el puerto HTTP de Mailpit (8025) en el 1025 del host, y su SMTP no se publica | HU-03 (implementacion, seccion 4.1) | Bajo, pero bloquea el flujo local. El buzon esta en `http://127.0.0.1:1025`; para enviar por SMTP hay que publicar el puerto SMTP del contenedor (un relé en la red de Supabase) y apuntar `EMAIL_SMTP_PORT` ahi. Las pruebas no dependen de eso: levantan su propio servidor SMTP |
-| PP-22 | **La fila de `trabajos` y el `trabajo_id` del alta**: la HU-06 (seccion 7.2, "El backend crea el documento y el trabajo", y seccion 3, "HU-08: el trabajo nace aqui") promete que el alta del documento registra tambien el trabajo y devuelve `trabajo_id`, pero el backend solo crea el documento y devuelve `documento_id` y `ruta` | HU-06 (implementacion, seccion 7.2), ARQUITECTURA.md 7.0 (ciclo de vida del trabajo) | Medio. La HU-06 y el ciclo de vida vigente se contradicen. Por la regla de DP-17 (manda el documento mas especifico) la HU-06 pediria crear la fila aqui, pero el trabajo nace con el analisis, que es de HU-08: crearla en el alta deja un trabajo sin analisis que hay que cerrar aparte. **Decidir antes de HU-08:** el alta solo registra el documento, o registra tambien el trabajo |
+| PP-22 | **La fila de `trabajos` y el `trabajo_id` del alta** | HU-06 §7.2, HU-08 §7.1, ARQUITECTURA.md §7.0 | **Cerrada — ADR-47:** el alta crea solo el documento; el trabajo nace al iniciar un análisis |
 | PP-21 | **Quien puede cambiar la configuracion del motor de la organizacion**: con la regla de SP-01, el permiso `configuracion.editar` concede el ambito de organizacion, y la migracion 003 lo da tambien al rol `analista` | HU-04 (implementacion, seccion 11.2) | Medio. La matriz de `ARQUITECTURA.md` 5.5 dice para el analista "si (propia)", y con la regla de SP-01 el analista puede cambiar **la politica del equipo**. Si lo que se quiere es que solo el administrador lo haga, es la **matriz** (que vive en datos) la que hay que cambiar: `delete from rol_permisos where rol = 'analista' and permiso = 'configuracion.editar'` |
 | PP-14 | **Como se comparte el algoritmo de troceado** entre Python y TypeScript | ARQUITECTURA.md 1.2, `shared/chunking-casos.json` | Medio. La estructura de carpetas ya esta decidida; falta el mecanismo |
 | PP-15 | Si el **resultado del analisis tiene ciclo de vida** (estado, responsable, fecha, decision) o es solo una consulta | Analisis de referencia §6.2, `docs/CONTRATO-RESULTADO-ANALISIS.md` | **Alto.** Depende del cliente. Si es si, cambia el modelo de datos y exige ADR |
@@ -651,6 +651,21 @@ que el permiso decide el ambito.
 
 **Que bloquea.** Nada: hoy el sistema es coherente con la HU. Lo que cambia es
 una fila de `rol_permisos`.
+
+### PP-22 — Cuando se crea el trabajo — CERRADA
+
+**Decision.** `[DECIDIDO]` El alta de HU-06 registra solamente el documento. El trabajo
+se crea cuando el usuario inicia un analisis, mediante el flujo de HU-08, y ese flujo
+devuelve el `trabajo_id`.
+
+**Por que.** Documento y trabajo tienen ciclos de vida distintos: el documento puede
+quedar archivado sin analizarse, y un reanalisis crea un trabajo nuevo para el mismo
+documento. Crear el trabajo durante la carga produciria trabajos sin ejecucion y
+confundiria el archivo con el proceso (ADR-29, ADR-47).
+
+**Como se refleja.** HU-06 no devuelve `trabajo_id`; HU-07 recibe el `trabajo_id` del
+inicio de analisis y reporta el avance por el contrato de HU-08. El cierre de PP-22 no
+adelanta la implementacion de la consola ni del seguimiento persistido de HU-08.
 
 ---
 

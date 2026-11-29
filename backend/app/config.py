@@ -76,6 +76,17 @@ class Config(BaseSettings):
         ),
     )
 
+    supabase_url_public: str | None = Field(
+        default=None,
+        description=(
+            "URL **publica** del proyecto de Supabase: la que usa el "
+            "navegador. Hace falta separarla de `SUPABASE_URL` cuando el "
+            "backend corre en un contenedor: dentro se conecta por "
+            "`host.docker.internal`, pero las URL que se le devuelven al "
+            "navegador tienen que ser las publicas."
+        ),
+    )
+
     # --- Otros ----------------------------------------------------------
 
     database_url: str | None = Field(
@@ -182,6 +193,21 @@ class Config(BaseSettings):
         if self.supabase_jwt_issuer:
             return self.supabase_jwt_issuer.rstrip("/")
         return f"{self.supabase_url.rstrip('/')}/auth/v1"
+
+    @property
+    def url_public(self) -> str:
+        """URL **publica** del proyecto de Supabase.
+
+        Es la que el navegador puede pedir. Dentro de un contenedor, el
+        backend se conecta por `host.docker.internal`, pero cualquier URL que
+        se le devuelva al navegador tiene que ser la publica: `host.docker`
+        no resuelve fuera de Docker y la peticion falla con "Failed to
+        fetch". Si no se fija, se usa la de conexion, que es lo correcto
+        cuando ambas coinciden (la nube).
+        """
+        if self.supabase_url_public:
+            return self.supabase_url_public.rstrip("/")
+        return self.supabase_url.rstrip("/")
 
     @property
     def jwks_url(self) -> str:
