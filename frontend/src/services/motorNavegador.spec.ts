@@ -1,9 +1,13 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { descargarModelo } from '@/services/motorNavegador'
+import {
+  descargarModelo,
+  REINTENTOS_DESCARGA,
+} from '@/services/motorNavegador'
+import { simularCoordinacionWebllm } from '@/testing/webllmNavegadorSimulado'
 
 /**
  * El motor, simulado.
@@ -12,6 +16,7 @@ import { descargarModelo } from '@/services/motorNavegador'
  * cache del navegador.
  */
 const motor = vi.hoisted(() => ({
+  enCache: new Set<string>(),
   crear: vi.fn(),
   borrar: vi.fn(),
   tiene: vi.fn(),
@@ -19,6 +24,7 @@ const motor = vi.hoisted(() => ({
 
 vi.mock('@mlc-ai/web-llm', () => ({
   CreateMLCEngine: motor.crear,
+  CreateWebWorkerMLCEngine: motor.crear,
   hasModelInCache: motor.tiene,
   deleteModelAllInfoInCache: motor.borrar,
 }))
@@ -71,7 +77,11 @@ function archivosQueEscribenCookies(): string[] {
 }
 
 describe('motorNavegador', () => {
+  let restaurarCoordinacion: () => void
+
   beforeEach(() => {
+    restaurarCoordinacion = simularCoordinacionWebllm()
+    motor.enCache.clear()
     motor.crear.mockReset()
     motor.borrar.mockReset()
     motor.tiene.mockReset()
@@ -89,5 +99,166 @@ describe('motorNavegador', () => {
     expect(motor.tiene).toHaveBeenCalledWith(MODELO)
     expect(archivosQueEscribenCookies()).toEqual([])
     expect(document.cookie).toBe('')
+  })
+
+  afterEach(() => {
+    restaurarCoordinacion()
+  })
+
+  it('rechaza un modelo que supera el limite de 3072 MB antes de cargar WebLLM', async () => {
+    await expect(
+      descargarModelo(MODELO, {
+        bytesTotales: 3400 * 1024 * 1024,
+      }),
+    ).rejects.toMatchObject({ codigo: 'modelo_supera_limite' })
+    expect(motor.crear).not.toHaveBeenCalled()
+  })
+
+  it('usa un bloqueo exclusivo del origen para coordinar las pestanas', async () => {
+    const worker = { terminate: vi.fn() }
+    const pedirBloqueo = vi.fn(
+      async (_nombre: string, _opciones: { mode: string }, tarea: () => Promise<unknown>) =>
+        tarea(),
+    )
+    const descriptor = Object.getOwnPropertyDescriptor(navigator, 'locks')
+    Object.defineProperty(navigator, 'locks', {
+      configurable: true,
+      value: { request: pedirBloqueo },
+    })
+    vi.stubGlobal(
+      'Worker',
+      class WorkerSimulado {
+        terminate = worker.terminate
+      },
+    )
+
+    try {
+      await descargarModelo(MODELO, { bytesTotales: BYTES })
+
+      expect(pedirBloqueo).toHaveBeenCalledWith(
+        'risk-app:webllm-engine',
+        { mode: 'exclusive' },
+        expect.any(Function),
+      )
+    } finally {
+      if (descriptor === undefined) {
+        Reflect.deleteProperty(navigator, 'locks')
+      } else {
+        Object.defineProperty(navigator, 'locks', descriptor)
+      }
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('dos pestanas esperan a que termine la carga activa', async () => {
+    let terminarPrimera: (() => void) | undefined
+    let llamadas = 0
+    let activas = 0
+    let maximoDeActivas = 0
+    let cola = Promise.resolve()
+    const pedirBloqueo = vi.fn(
+      (_nombre: string, _opciones: { mode: string }, tarea: () => Promise<unknown>) => {
+        const turno = cola.then(tarea)
+        cola = turno.then(
+          () => undefined,
+          () => undefined,
+        )
+        return turno
+      },
+    )
+    const descriptor = Object.getOwnPropertyDescriptor(navigator, 'locks')
+    Object.defineProperty(navigator, 'locks', {
+      configurable: true,
+      value: { request: pedirBloqueo },
+    })
+    vi.stubGlobal(
+      'Worker',
+      class WorkerSimulado {
+        terminate = vi.fn()
+      },
+    )
+    motor.tiene.mockImplementation(async (modeloId: string) => motor.enCache.has(modeloId))
+    motor.crear.mockImplementation(() => {
+      llamadas += 1
+      activas += 1
+      maximoDeActivas = Math.max(maximoDeActivas, activas)
+      if (llamadas === 1) {
+        return new Promise((resolve) => {
+          terminarPrimera = () => {
+            motor.enCache.add(MODELO)
+            activas -= 1
+            resolve({})
+          }
+        })
+      }
+      activas -= 1
+      return Promise.resolve({})
+    })
+
+    try {
+      const primera = descargarModelo(MODELO, { bytesTotales: BYTES })
+      const segunda = descargarModelo(MODELO, { bytesTotales: BYTES })
+      await vi.waitFor(() => expect(motor.crear).toHaveBeenCalledOnce())
+
+      terminarPrimera?.()
+      await Promise.all([primera, segunda])
+
+      expect(pedirBloqueo).toHaveBeenCalledTimes(2)
+      expect(maximoDeActivas).toBe(1)
+    } finally {
+      if (descriptor === undefined) {
+        Reflect.deleteProperty(navigator, 'locks')
+      } else {
+        Object.defineProperty(navigator, 'locks', descriptor)
+      }
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('termina el worker, limpia la cache y acota los reintentos del timeout', async () => {
+    vi.useFakeTimers()
+    const crearWorker = vi.fn(
+      class WorkerSimulado {
+        terminate = vi.fn()
+      },
+    )
+    const descriptor = Object.getOwnPropertyDescriptor(navigator, 'locks')
+    Object.defineProperty(navigator, 'locks', {
+      configurable: true,
+      value: {
+        request: async (_nombre: string, _opciones: unknown, tarea: () => Promise<unknown>) =>
+          tarea(),
+      },
+    })
+    vi.stubGlobal('Worker', crearWorker)
+    motor.crear.mockImplementation(() => new Promise(() => {}))
+
+    try {
+      const descarga = descargarModelo(MODELO, {
+        bytesTotales: BYTES,
+        timeoutMs: 1000,
+      })
+      const resultado = descarga.catch((error: unknown) => error)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(motor.crear).toHaveBeenCalledOnce()
+      await vi.advanceTimersByTimeAsync(1000 * (REINTENTOS_DESCARGA + 1))
+      expect(await resultado).toMatchObject({ codigo: 'timeout' })
+
+      expect(crearWorker.mock.results[0]?.value.terminate).toHaveBeenCalledOnce()
+      expect(motor.borrar).toHaveBeenCalledWith(MODELO)
+      expect(motor.crear).toHaveBeenCalledTimes(REINTENTOS_DESCARGA + 1)
+      expect(crearWorker).toHaveBeenCalledTimes(REINTENTOS_DESCARGA + 1)
+      for (const resultadoWorker of crearWorker.mock.results) {
+        expect(resultadoWorker.value.terminate).toHaveBeenCalledOnce()
+      }
+    } finally {
+      vi.useRealTimers()
+      if (descriptor === undefined) {
+        Reflect.deleteProperty(navigator, 'locks')
+      } else {
+        Object.defineProperty(navigator, 'locks', descriptor)
+      }
+      vi.unstubAllGlobals()
+    }
   })
 })

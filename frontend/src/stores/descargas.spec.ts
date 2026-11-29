@@ -1,7 +1,8 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useDescargasStore } from '@/stores/descargas'
+import { simularCoordinacionWebllm } from '@/testing/webllmNavegadorSimulado'
 
 /**
  * El motor, simulado.
@@ -18,16 +19,18 @@ const motor = vi.hoisted(() => ({
 }))
 
 vi.mock('@mlc-ai/web-llm', () => ({
-  CreateMLCEngine: motor.crear,
+  CreateWebWorkerMLCEngine: motor.crear,
   hasModelInCache: motor.tiene,
   deleteModelAllInfoInCache: motor.borrar,
 }))
 
 const MODELO = 'Llama-3.2-3B-Instruct-q4f16_1-MLC'
 const BYTES = 2200 * 1024 * 1024
+let restaurarCoordinacion: () => void
 
 describe('useDescargasStore', () => {
   beforeEach(() => {
+    restaurarCoordinacion = simularCoordinacionWebllm()
     setActivePinia(createPinia())
     motor.enCache.clear()
     motor.crear.mockReset()
@@ -35,6 +38,10 @@ describe('useDescargasStore', () => {
     motor.borrar.mockResolvedValue(undefined)
     motor.tiene.mockReset()
     motor.tiene.mockImplementation(async (modeloId: string) => motor.enCache.has(modeloId))
+  })
+
+  afterEach(() => {
+    restaurarCoordinacion()
   })
 
   it('la segunda visita no descarga: el modelo de la cache se reconoce', async () => {
@@ -97,11 +104,12 @@ describe('useDescargasStore', () => {
     motor.crear.mockRejectedValue(new Error('QuotaExceededError: not enough space'))
     const store = useDescargasStore()
 
-    await store.descargar(MODELO, BYTES)
+    await store.descargar(MODELO, BYTES, undefined, 512)
 
     const estado = store.estadoDe(MODELO)
     expect(estado.error?.codigo).toBe('sin_espacio')
     expect(estado.error?.mensaje).toContain('2.2 GB')
+    expect(estado.error?.mensaje).toContain('512 MB')
   })
 
   it('una cache danada se limpia y se vuelve a descargar', async () => {

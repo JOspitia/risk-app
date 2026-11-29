@@ -1,0 +1,50 @@
+Feature: HU-05 compatibility checks and local model download.
+Branch: `feat/hu-05-compatibilidad-y-descarga-modelo` | Delivery: ask-on-risk | Runner: `frontend/` npm scripts.
+
+## Specs
+
+### S1 — Resume HU-05
+User request: “estos cambios se realizanron en una rama puedes continuar en la rama anterior con el proceso, estaba usando la ia de minimax para ese proceso ahora estoy usando gpt-6 luna por lo que ncesitarías contexto estoy usando engram o puedes seguir los documentos en la carpeta docs”.
+
+Implement and verify the acceptance criteria and error paths in `docs/HU/HU-05-compatibilidad-y-descarga-modelo.md`. Exact requirements relevant to the resumed blockers:
+
+> `TAMANO_MAXIMO_MODELO_MB` | `3072` | Por encima del limite de 3 GB
+>
+> | EC-03 | El usuario abre la app en dos pestanas a la vez | Ambas detectan la cache. Si una esta descargando, la otra espera. WebLLM no admite dos motores en el mismo origen a la vez |
+>
+> | SP-04 | La descarga **supera el timeout** (10 min) | Se cancela con un mensaje claro |
+>
+> | SP-06 | No hay espacio en disco | Se detecta por el error de la descarga. El mensaje dice cuanto se necesita y cuanto hay |
+>
+> | EC-01 | El equipo reporta 0 MB de VRAM | Se trata como "VRAM desconocida": no se bloquea, se sugiere el modelo mas pequeno |
+>
+> ### CA-11: Sin conexion, el analisis local funciona
+> **Dado** un equipo con el modelo ya descargado y sin conexion
+> **Cuando** el usuario analiza un documento
+> **Entonces** la extraccion y el analisis se completan
+> **Y** los resultados quedan en cola para enviarse al servidor cuando vuelva la conexion
+> **Y** la cola esta en **IndexedDB**, no en `localStorage`: 50 bloques con sus resumenes y datos estructurados no caben en el limite de `localStorage`
+> **Y** la cola sobrevive a cerrar la pestana
+
+Decision from user: “Tope estricto (Recomendado)” for the 3072 MB maximum, despite HU-04's Qwen3 4B catalog entry at 3400 MB. Align selection and download eligibility to that limit.
+
+## Tasks
+
+- T1 | S1 | inline | done; commit `1959d47` (initial HU-05 download flow and tests).
+- T2 | S1 | inline | done; implementation and independent recheck passed; work-unit commit follows.
+- T3 | S1 | inline | pending; real-browser/WebGPU/download validation; do not fetch model weights automatically.
+- T4 | S1 | inline | pending dependency: CA-11's analysis pipeline and IndexedDB result queue belong to HU-07, which is not implemented yet.
+
+## Log
+
+### L1 — Original request
+“se realizo lo siguientes en lugar de continuar con la actividad que se estaba realziando de implementar los hu para validar el front, sería continuar la actividad que se estaba realizando hu-04 -05 Se ha implementado la solución en una nueva rama a partir de main, siguiendo el estándar del repositorio (CONTRIBUTING.md, AGENTS.md y docs/ARQUITECTURA-FRONTEND.md).”
+
+### L2 — Evidence and decisions
+- Resumed the saved HU-05 work on `feat/hu-05-compatibilidad-y-descarga-modelo`; retained both the original HU-05 WIP stash and the unrelated untracked navigation placeholder in separate stashes.
+- Initial verification exposed a progress test that completed its mocked download before rendering progress. The test now holds the engine promise open, and the success state closes the stale confirmation dialog.
+- Commit `1959d47`; typecheck, all 120 frontend tests, lint, and build passed; design checker reviewed 71 files with no violations.
+- Independent verification found timeout/retry and cross-tab races, missing available-space figure, zero-VRAM suggestion gap, and CA-11 dependency on HU-07.
+- The user chose a strict 3072 MB cap. Native review assessment for commit `1959d47` was medium / `under_budget`; no native review was due.
+- T2 fixes: WebLLM now runs in a dedicated terminable worker under an origin-wide exclusive Web Lock; timeout cleanup completes before releasing the lock, then retries are bounded. Quota errors include browser-reported free space when available. Zero VRAM is treated as unknown and recommends the smallest eligible model; models above 3072 MB cannot be newly selected, saved, or downloaded, while an existing oversized setting remains visible and can be replaced.
+- T2 verification: focused tests passed (5 files / 25 tests); `npm run typecheck`, full `npm run test` (29 files / 128 tests), `npm run lint`, and `npm run build` passed. Design checker reviewed 74 files without violations. Independent verifier recheck passed all five original blockers; its isolated probe passed (1 file / 2 tests). Real browser/WebGPU validation remains pending; no model weights were downloaded.

@@ -136,6 +136,7 @@ export const useDescargasStore = defineStore('descargas', () => {
     modeloId: string,
     bytesTotales: number,
     timeoutMs: number = TIMEOUT_DESCARGA_MS,
+    espacioLibreMb?: number,
   ): Promise<void> {
     const estado = estadoDe(modeloId)
 
@@ -158,15 +159,21 @@ export const useDescargasStore = defineStore('descargas', () => {
     estado.persistenciaDenegada = !persistido
 
     try {
-      await descargarModelo(modeloId, {
+      const opciones = {
         bytesTotales,
         timeoutMs,
-        alProgresar: (progreso) => {
+        ...(espacioLibreMb === undefined ? {} : { espacioLibreMb }),
+        alProgresar: (progreso: {
+          porcentaje: number
+          bytesDescargados: number
+          segundosRestantes: number | null
+        }) => {
           estado.porcentaje = progreso.porcentaje
           estado.bytesDescargados = progreso.bytesDescargados
           estado.segundosRestantes = progreso.segundosRestantes
         },
-      })
+      }
+      await descargarModelo(modeloId, opciones)
 
       estado.estado = 'descargado'
       estado.porcentaje = 100

@@ -30,6 +30,8 @@ import {
   formatoTamano,
   formatoTiempoRestante,
 } from '@/services/motorNavegador'
+import { TAMANO_MAXIMO_MODELO_MB } from '@/services/capacidad'
+import { useCapacidadStore } from '@/stores/capacidad'
 import { useDescargasStore } from '@/stores/descargas'
 import type { ModeloMotor } from '@/stores/motor'
 
@@ -52,6 +54,7 @@ const props = defineProps<{
 }>()
 
 const descargas = useDescargasStore()
+const capacidad = useCapacidadStore()
 
 /** El dialogo de aceptacion de la descarga esta abierto. */
 const descargandoAhora = ref(false)
@@ -67,6 +70,11 @@ const estado = computed(() =>
 /** Los bytes que ocupa el modelo. */
 const bytesTotales = computed(() =>
   props.modelo === null ? 0 : bytesDeModelo(props.modelo.vram_estimada_mb),
+)
+
+/** El modelo no se puede descargar por encima del tope estricto de HU-05. */
+const superaLimite = computed(
+  () => props.modelo !== null && props.modelo.vram_estimada_mb > TAMANO_MAXIMO_MODELO_MB,
 )
 
 /** El tamano del modelo, en palabras. */
@@ -128,7 +136,12 @@ async function descargar(): Promise<void> {
   if (props.modelo === null) {
     return
   }
-  await descargas.descargar(props.modelo.clave, bytesTotales.value)
+  await descargas.descargar(
+    props.modelo.clave,
+    bytesTotales.value,
+    undefined,
+    capacidad.espacio?.libreMb,
+  )
 }
 
 /** Reintenta una descarga que fallo. */
@@ -172,6 +185,16 @@ async function borrar(): Promise<void> {
         rel="noreferrer"
       >Documentacion de WebGPU</a>
     </p>
+
+    <template v-else-if="modelo !== null && estado !== null && superaLimite">
+      <p class="text-sm text-texto-2">
+        {{ modelo.nombre }} ({{ tamano }})
+      </p>
+      <AvisoEnLinea
+        tono="error"
+        :mensaje="`Este modelo supera el limite de descarga de ${TAMANO_MAXIMO_MODELO_MB} MB. Elija uno mas pequeno.`"
+      />
+    </template>
 
     <template v-else-if="modelo !== null && estado !== null">
       <div class="flex items-center justify-between gap-3">

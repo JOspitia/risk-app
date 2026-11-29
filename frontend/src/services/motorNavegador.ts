@@ -17,6 +17,7 @@
  */
 
 import { bytesDeMegabytes } from '@/services/almacenamiento'
+import { TAMANO_MAXIMO_MODELO_MB } from '@/services/capacidad'
 
 /**
  * El tiempo maximo de una descarga, en milisegundos (HU-05, seccion 4).
@@ -61,6 +62,10 @@ export type CodigoErrorMotor =
   | 'timeout'
   /** La cache del modelo esta danada (SP-07). */
   | 'cache_invalida'
+  /** El modelo supera el limite estricto de descarga de la HU-05. */
+  | 'modelo_supera_limite'
+  /** El navegador no ofrece un bloqueo seguro entre pestanas. */
+  | 'sin_bloqueo'
   /** El modelo no esta en el catalogo de WebLLM (CE-05). */
   | 'modelo_desconocido'
   /** Una falla que no se sabe clasificar. */
@@ -118,11 +123,14 @@ export type OpcionesDescarga = {
   alProgresar?: (progreso: ProgresoDescarga) => void
   /** El tiempo maximo. Por defecto, `TIMEOUT_DESCARGA_MS`. */
   timeoutMs?: number
+  /** Espacio libre que reporto el navegador, en megabytes. */
+  espacioLibreMb?: number
 }
 
 /** La forma del paquete de WebLLM que este modulo usa. */
 type MotorDeWebllm = {
-  CreateMLCEngine: (
+  CreateWebWorkerMLCEngine: (
+    worker: Worker,
     modeloId: string,
     configuracion: {
       initProgressCallback?: (reporte: ReporteDeProgreso) => void
@@ -131,6 +139,13 @@ type MotorDeWebllm = {
   ) => Promise<unknown>
   hasModelInCache: (modeloId: string) => Promise<boolean>
   deleteModelAllInfoInCache: (modeloId: string) => Promise<void>
+}
+
+/** El Web Lock compartido por todas las pestanas de este origen. */
+const BLOQUEO_MOTOR = 'risk-app:webllm-engine'
+
+function gestorDeBloqueos(): LockManager | undefined {
+  return (navigator as Navigator & { locks?: LockManager }).locks
 }
 
 /**
@@ -215,6 +230,7 @@ export function clasificarError(
   fallo: unknown,
   estabaEnCache: boolean,
   bytesTotales: number,
+  espacioLibreMb?: number,
 ): ErrorMotor {
   if (fallo instanceof ErrorMotor) {
     return fallo
@@ -237,9 +253,13 @@ export function clasificarError(
   }
 
   if (/quota|not enough space|no space|disk full/i.test(mensaje)) {
+    const espacio =
+      espacioLibreMb === undefined
+        ? 'El navegador no informa cuanto espacio hay disponible.'
+        : `El navegador reporta ${formatoTamano(bytesDeMegabytes(espacioLibreMb))} disponibles.`
     return new ErrorMotor(
       'sin_espacio',
-      `No hay espacio en el equipo para el modelo: hacen falta ${formatoTamano(bytesTotales)} y el navegador no tiene mas.`,
+      `No hay espacio en el equipo para el modelo: hacen falta ${formatoTamano(bytesTotales)}. ${espacio}`,
     )
   }
 
@@ -264,14 +284,9 @@ export function clasificarError(
 }
 
 /**
- * Espera una promesa, pero no mas de `timeoutMs`.
- *
- * Al vencerse, la descarga **sigue corriendo por debajo**: WebLLM no expone
- * una forma de cancelarla. Por eso, cuando la descarga abandonada **falla**,
- * se limpia la cache despues (SP-04, CE-02): si no, quedaria una cache a
- * medias ocupando gigabytes. Si la descarga abandonada **termina bien**, el
- * modelo queda guardado y no se borra: descargar medio gigabyte para tirar el
- * trabajo despues seria peor que un aviso.
+ * Espera una promesa, pero no mas de `timeoutMs`. Al vencer, termina el
+ * Web Worker antes de borrar la cache: asi el motor no puede seguir
+ * escribiendo despues de que otro intento empiece (SP-04, EC-03).
  */
 async function conTimeout<T>(
   promesa: Promise<T>,
@@ -281,18 +296,20 @@ async function conTimeout<T>(
   let temporizador: ReturnType<typeof setTimeout> | undefined
 
   const tiempo = new Promise<never>((_resolver, rechazar) => {
-    temporizador = setTimeout(() => {
-      void promesa.then(
-        () => undefined,
-        () => alAbandonar(),
-      )
-      const minutos = Math.max(1, Math.round(timeoutMs / 60000))
-      rechazar(
-        new ErrorMotor(
-          'timeout',
-          `La descarga supero el tiempo limite (${minutos} ${minutos === 1 ? 'minuto' : 'minutos'}) y se cancelo. Se puede reintentar.`,
-        ),
-      )
+      temporizador = setTimeout(() => {
+        void (async () => {
+          try {
+            await alAbandonar()
+          } finally {
+            const minutos = Math.max(1, Math.round(timeoutMs / 60000))
+            rechazar(
+              new ErrorMotor(
+                'timeout',
+                `La descarga supero el tiempo limite (${minutos} ${minutos === 1 ? 'minuto' : 'minutos'}) y se cancelo. Se puede reintentar.`,
+              ),
+            )
+          }
+        })()
     }, timeoutMs)
   })
 
@@ -320,56 +337,100 @@ async function conTimeout<T>(
  *   (HU-05, seccion 4). Las demas no se reintentan: sin WebGPU o sin espacio
  *   en disco, reintentar es volver a fallar.
  *
- * **El tiempo agotado no se reintenta solo**: la descarga abandonada sigue
- * corriendo por debajo, y WebLLM no admite dos motores a la vez en el mismo
- * origen (EC-03). El error sale en la pantalla y el reintento lo decide la
- * persona (SP-04).
+ * El timeout termina el worker y limpia la cache bajo el bloqueo del origen.
+ * Despues se reintenta hasta el limite configurado; el ultimo fallo se muestra
+ * en la pantalla (SP-04, EC-03).
  */
 export async function descargarModelo(
   modeloId: string,
   opciones: OpcionesDescarga,
 ): Promise<void> {
+  const limiteEnBytes = bytesDeMegabytes(TAMANO_MAXIMO_MODELO_MB)
+  if (opciones.bytesTotales > limiteEnBytes) {
+    throw new ErrorMotor(
+      'modelo_supera_limite',
+      `El modelo supera el limite de descarga de ${TAMANO_MAXIMO_MODELO_MB} MB. Elija uno mas pequeno.`,
+    )
+  }
+
+  const locks = gestorDeBloqueos()
+  if (locks === undefined) {
+    throw new ErrorMotor(
+      'sin_bloqueo',
+      'Este navegador no permite coordinar la descarga entre pestanas. Actualice el navegador para continuar.',
+    )
+  }
+
   const motor = await cargarMotor()
   const timeoutMs = opciones.timeoutMs ?? TIMEOUT_DESCARGA_MS
 
-  // Si el modelo ya estaba en la cache y no se puede inicializar, la cache
-  // esta danada (SP-07).
-  const estabaEnCache = await motor.hasModelInCache(modeloId).catch(() => false)
+  await locks.request(BLOQUEO_MOTOR, { mode: 'exclusive' }, async () => {
+    // Se comprueba dentro del bloqueo: otra pestana pudo completar la cache
+    // mientras esta esperaba turno (EC-03).
+    const estabaEnCache = await motor.hasModelInCache(modeloId).catch(() => false)
 
-  for (let intento = 0; intento <= REINTENTOS_DESCARGA; intento += 1) {
-    try {
-      const carga = motor.CreateMLCEngine(modeloId, {
-        initProgressCallback: (reporte: ReporteDeProgreso) => {
-          opciones.alProgresar?.(interpretarProgreso(reporte, opciones.bytesTotales))
-        },
-        logLevel: 'WARN',
-      })
+    for (let intento = 0; intento <= REINTENTOS_DESCARGA; intento += 1) {
+      let worker: Worker | undefined
+      let workerTerminado = false
+      const terminarWorker = (): void => {
+        if (worker !== undefined && !workerTerminado) {
+          worker.terminate()
+          workerTerminado = true
+        }
+      }
+      try {
+        worker = new Worker(new URL('./webllm.worker.ts', import.meta.url), {
+          type: 'module',
+        })
+        const carga = motor.CreateWebWorkerMLCEngine(worker, modeloId, {
+          initProgressCallback: (reporte: ReporteDeProgreso) => {
+            opciones.alProgresar?.(interpretarProgreso(reporte, opciones.bytesTotales))
+          },
+          logLevel: 'WARN',
+        })
 
-      await conTimeout(carga, timeoutMs, async () => {
+        await conTimeout(carga, timeoutMs, async () => {
+          terminarWorker()
+          await borrarModeloDeCache(modeloId)
+        })
+        terminarWorker()
+        return
+      } catch (fallo) {
+        terminarWorker()
+        const error = clasificarError(
+          fallo,
+          estabaEnCache,
+          opciones.bytesTotales,
+          opciones.espacioLibreMb,
+        )
+
+        // El timeout ya termino el worker y limpio la cache antes de liberar
+        // el bloqueo. Los reintentos son acotados por la HU.
+        if (error.codigo === 'timeout') {
+          if (intento < REINTENTOS_DESCARGA) {
+            continue
+          }
+          throw error
+        }
+
+        // Una cache a medias no sirve: se limpia antes de reintentar.
         await borrarModeloDeCache(modeloId)
-      })
-      return
-    } catch (fallo) {
-      const error = clasificarError(fallo, estabaEnCache, opciones.bytesTotales)
 
-      // Una cache a medias no sirve: se limpia siempre antes de reintentar
-      // (SP-03, CA-08).
-      await borrarModeloDeCache(modeloId)
+        const seReintenta =
+          (error.codigo === 'cache_invalida' && intento === 0) ||
+          (error.codigo === 'red' && intento < REINTENTOS_DESCARGA)
 
-      const seReintenta =
-        (error.codigo === 'cache_invalida' && intento === 0) ||
-        (error.codigo === 'red' && intento < REINTENTOS_DESCARGA)
-
-      if (!seReintenta) {
-        throw error
+        if (!seReintenta) {
+          throw error
+        }
       }
     }
-  }
 
-  throw new ErrorMotor(
-    'desconocido',
-    'No se pudo preparar el modelo en este equipo. Revise la conexion e intentelo de nuevo.',
-  )
+    throw new ErrorMotor(
+      'desconocido',
+      'No se pudo preparar el modelo en este equipo. Revise la conexion e intentelo de nuevo.',
+    )
+  })
 }
 
 /** El tamano de un modelo, en bytes, a partir de los megabytes del catalogo. */

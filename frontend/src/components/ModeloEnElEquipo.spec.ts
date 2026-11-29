@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ModeloEnElEquipo from '@/components/ModeloEnElEquipo.vue'
 import type { ModeloMotor } from '@/stores/motor'
 import { simularAlmacenamiento } from '@/testing/almacenamientoSimulado'
+import { simularCoordinacionWebllm } from '@/testing/webllmNavegadorSimulado'
 
 /**
  * El motor, simulado.
@@ -20,7 +21,7 @@ const motor = vi.hoisted(() => ({
 }))
 
 vi.mock('@mlc-ai/web-llm', () => ({
-  CreateMLCEngine: motor.crear,
+  CreateWebWorkerMLCEngine: motor.crear,
   hasModelInCache: motor.tiene,
   deleteModelAllInfoInCache: motor.borrar,
 }))
@@ -38,11 +39,12 @@ const MODELO: ModeloMotor = {
 
 const MOTIVO =
   'Este navegador no tiene WebGPU, que es lo que el motor necesita para correr en el equipo. Chrome o Edge en un equipo con GPU compatible lo tienen.'
+let restaurarCoordinacion: () => void
 
-async function montar(compatible = true) {
+async function montar(compatible = true, modelo = MODELO) {
   const wrapper = mount(ModeloEnElEquipo, {
     props: {
-      modelo: MODELO,
+      modelo,
       compatible,
       motivo: compatible ? null : MOTIVO,
     },
@@ -53,6 +55,7 @@ async function montar(compatible = true) {
 
 describe('ModeloEnElEquipo', () => {
   beforeEach(() => {
+    restaurarCoordinacion = simularCoordinacionWebllm()
     setActivePinia(createPinia())
     motor.enCache.clear()
     motor.crear.mockReset()
@@ -64,6 +67,7 @@ describe('ModeloEnElEquipo', () => {
   })
 
   afterEach(() => {
+    restaurarCoordinacion()
     vi.restoreAllMocks()
   })
 
@@ -114,7 +118,11 @@ describe('ModeloEnElEquipo', () => {
     await wrapper.find('#confirmar-descarga').trigger('click')
     await flushPromises()
 
-    expect(motor.crear).toHaveBeenCalledWith(MODELO.clave, expect.anything())
+    expect(motor.crear).toHaveBeenCalledWith(
+      expect.anything(),
+      MODELO.clave,
+      expect.anything(),
+    )
     expect(wrapper.text()).toContain('Listo')
   })
 
@@ -130,5 +138,13 @@ describe('ModeloEnElEquipo', () => {
     expect(motor.crear).toHaveBeenCalled()
     expect(wrapper.text()).toContain('no permite guardar el modelo')
     almacenamiento.restaurar()
+  })
+
+  it('bloquea la descarga de un modelo que supera los 3072 MB', async () => {
+    const modeloGrande = { ...MODELO, vram_estimada_mb: 3400 }
+    const wrapper = await montar(true, modeloGrande)
+
+    expect(wrapper.text()).toContain('supera el limite de descarga de 3072 MB')
+    expect(wrapper.find('#descargar-modelo').exists()).toBe(false)
   })
 })

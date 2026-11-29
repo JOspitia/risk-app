@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ConfiguracionMotor, ModeloMotor } from '@/stores/motor'
 
@@ -80,17 +80,19 @@ const webllm = vi.hoisted(() => ({
 }))
 
 vi.mock('@mlc-ai/web-llm', () => ({
-  CreateMLCEngine: webllm.crear,
+  CreateWebWorkerMLCEngine: webllm.crear,
   hasModelInCache: webllm.tiene,
   deleteModelAllInfoInCache: webllm.borrar,
 }))
 
 import MotorConfigView from '@/views/MotorConfigView.vue'
 import { simularAlmacenamiento } from '@/testing/almacenamientoSimulado'
+import { simularCoordinacionWebllm } from '@/testing/webllmNavegadorSimulado'
 
 const MODELO_LIGERO = 'gemma3-1b-it-q4f16_1-MLC'
 const MODELO_EQUILIBRIO = 'Llama-3.2-3B-Instruct-q4f16_1-MLC'
 const MODELO_PESADO = 'Qwen3-4B-q4f16_1-MLC'
+let restaurarCoordinacion: () => void
 
 const MODELOS: ModeloMotor[] = [
   {
@@ -149,6 +151,7 @@ async function montar() {
 
 describe('MotorConfigView', () => {
   beforeEach(() => {
+    restaurarCoordinacion = simularCoordinacionWebllm()
     setActivePinia(createPinia())
     motor.configuracion = configuracionDe(MODELO_LIGERO)
     motor.configuracionDeOrganizacion = null
@@ -196,6 +199,21 @@ describe('MotorConfigView', () => {
       MODELO_EQUILIBRIO,
     )
     expect(motor.guardar).not.toHaveBeenCalled()
+  })
+
+  it('mantiene visible un modelo antiguo sobre el tope y exige cambiarlo', async () => {
+    motor.configuracion = configuracionDe(MODELO_PESADO)
+
+    const wrapper = await montar()
+    const opcionPesada = wrapper.find(`#modelo option[value="${MODELO_PESADO}"]`)
+
+    expect(opcionPesada.exists()).toBe(true)
+    expect(opcionPesada.text()).toContain('supera el limite de 3072 MB')
+    expect(wrapper.text()).toContain('El modelo guardado supera el limite')
+    expect(wrapper.find('#guardar-configuracion').attributes('disabled')).toBeDefined()
+
+    await wrapper.find('#modelo').setValue(MODELO_EQUILIBRIO)
+    expect(wrapper.find('#guardar-configuracion').attributes('disabled')).toBeUndefined()
   })
 
   it('advierte con la cifra cuando el modelo no cabe en el equipo', async () => {
@@ -253,6 +271,7 @@ describe('MotorConfigView', () => {
     let terminarDescarga: (() => void) | undefined
     webllm.crear.mockImplementation(
       async (
+        _worker: Worker,
         _modeloId: string,
         configuracion: {
           initProgressCallback?: (reporte: {
@@ -287,5 +306,9 @@ describe('MotorConfigView', () => {
     terminarDescarga?.()
     await flushPromises()
     expect(wrapper.find('#confirmar-descarga').exists()).toBe(false)
+  })
+
+  afterEach(() => {
+    restaurarCoordinacion()
   })
 })

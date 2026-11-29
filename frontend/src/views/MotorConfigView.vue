@@ -36,7 +36,11 @@ import Deslizador from '@/components/Deslizador.vue'
 import Dialogo from '@/components/Dialogo.vue'
 import ModeloEnElEquipo from '@/components/ModeloEnElEquipo.vue'
 import Panel from '@/components/Panel.vue'
-import { advertenciaDeMemoria, sugerirModelo } from '@/services/capacidad'
+import {
+  advertenciaDeMemoria,
+  sugerirModelo,
+  TAMANO_MAXIMO_MODELO_MB,
+} from '@/services/capacidad'
 import { motivoDelTamano, paginasPorBloque } from '@/services/tamanoBloque'
 import { useCapacidadStore } from '@/stores/capacidad'
 import { useMotorStore, type Ambito, type ModeloMotor } from '@/stores/motor'
@@ -92,6 +96,29 @@ const modeloActual = computed<ModeloMotor | null>(
   () => motor.modelos.find((unModelo) => unModelo.clave === modelo.value) ?? null,
 )
 
+/** Opciones descargables; conserva la actual aunque supere el limite. */
+const opcionesDeModelo = computed(() =>
+  motor.modelos
+    .filter(
+      (unModelo) =>
+        unModelo.vram_estimada_mb <= TAMANO_MAXIMO_MODELO_MB ||
+        unModelo.clave === modelo.value,
+    )
+    .map((unModelo) => ({
+      valor: unModelo.clave,
+      texto:
+        unModelo.vram_estimada_mb > TAMANO_MAXIMO_MODELO_MB
+          ? `${unModelo.nombre} (supera el limite de ${TAMANO_MAXIMO_MODELO_MB} MB)`
+          : unModelo.nombre,
+    })),
+)
+
+const modeloSuperaLimite = computed(
+  () =>
+    modeloActual.value !== null &&
+    modeloActual.value.vram_estimada_mb > TAMANO_MAXIMO_MODELO_MB,
+)
+
 /** La ventana maxima: la del modelo. La ventana pertenece al modelo. */
 const maximoVentana = computed(() => modeloActual.value?.ventana_contexto ?? 4096)
 
@@ -126,7 +153,11 @@ const modeloPensador = computed(() => modeloActual.value?.modo_thinking === true
 
 /** No se puede guardar un modelo que no esta en el catalogo. */
 const puedeGuardar = computed(
-  () => modelo.value !== '' && modeloActual.value !== null && !guardando.value,
+  () =>
+    modelo.value !== '' &&
+    modeloActual.value !== null &&
+    !modeloSuperaLimite.value &&
+    !guardando.value,
 )
 
 /** Llena el formulario con los valores de una configuracion. */
@@ -147,8 +178,16 @@ function aplicar(configuracion: typeof motor.configuracion): void {
  * **pertenece** al modelo (suposicion 4 de la HU-04).
  */
 function elegirModelo(nuevo: string): void {
-  modelo.value = nuevo
   const elegido = motor.modelos.find((unModelo) => unModelo.clave === nuevo)
+  if (elegido !== undefined && elegido.vram_estimada_mb > TAMANO_MAXIMO_MODELO_MB) {
+    aviso.value = {
+      texto: `El modelo supera el limite de descarga de ${TAMANO_MAXIMO_MODELO_MB} MB. Elija uno mas pequeno.`,
+      tono: 'error',
+    }
+    return
+  }
+
+  modelo.value = nuevo
   if (elegido !== undefined) {
     ventana.value = elegido.ventana_contexto
   }
@@ -303,7 +342,7 @@ function formatoTemperatura(valor: number): string {
           id="modelo"
           etiqueta="Modelo"
           :model-value="modelo"
-          :opciones="motor.modelos.map((unModelo) => ({ valor: unModelo.clave, texto: unModelo.nombre }))"
+          :opciones="opcionesDeModelo"
           :deshabilitado="guardando"
           @update:model-value="elegirModelo"
         />
@@ -327,6 +366,13 @@ function formatoTemperatura(valor: number): string {
           class="mt-3"
           tono="error"
           mensaje="El modelo guardado ya no esta en el catalogo. La configuracion sigue siendo valida para leer, pero no se puede volver a guardar con el."
+        />
+
+        <AvisoEnLinea
+          v-if="modeloSuperaLimite"
+          class="mt-3"
+          tono="error"
+          :mensaje="`El modelo guardado supera el limite de descarga de ${TAMANO_MAXIMO_MODELO_MB} MB. Elija uno mas pequeno para guardar otra configuracion.`"
         />
 
         <AvisoEnLinea
