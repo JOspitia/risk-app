@@ -227,9 +227,10 @@ Supuesto explicito, a confirmar con el cliente:
   (el reanálisis que falla a mitad). Se agrego a `tests/integration/test_reanalisis.py`: el
   fallo deja el documento en `error`, el analisis anterior sigue vigente y el reanálisis se
   puede reintentar. Con ella, CA-06 tiene prueba y no solo argumento.
-- **L12** (corte de la entrega): la rama son **9 commits, 4.883 lineas** de cambio sobre `main`.
+- **L12** (corte de la entrega): la rama son **12 commits** (11 tras el rebase, mas el `fix` del
+  linter) y unas **5.020 lineas** de cambio sobre `main`.
   Es mas que el corte de 400 lineas que se usa para un PR, asi que la forma de publicacion la
-  decide el usuario: el PR puede ir completo (9 commits) o encadenado. El limite de la
+  decide el usuario: el PR puede ir completo (12 commits) o encadenado. El limite de la
   verificacion automatica esta cubierto; la **verificacion manual en el navegador** ( reanálisis
   de punta a punta con un PDF real) queda pendiente: el pipeline y la UI ya estan, pero el
   camino completo con el motor en el equipo no se ha ejecutado a mano.
@@ -237,3 +238,23 @@ Supuesto explicito, a confirmar con el cliente:
   `CompararAnalisisDocumento` no exigian permiso; ahora exigen `documentos.analizar` (deny by
   default, y el permiso se comprueba en el caso de uso). Y las columnas de las tablas nuevas se
   movieron al modulo compartido `adapters/supabase/columnas.py` (Gate 4.2 del checklist).
+- **L14** (main se movio, 2026-11-29) **HU-09 fue mergeado** (`ad584c1`, PR #41) mientras HU-10
+  estaba en curso: la rama quedo con base `0b9caf6`, o sea 11 commits por detras del main actual.
+- **L15** (rebase, 2026-11-29) La rama se rebaseo sobre `main@ad584c1`. **Dos conflictos
+  reales**, ambos resueltos a mano:
+  - `backend/tests/contract/openapi.json` y `frontend/src/api/types.ts`: son **generados**, no se
+    resuelven a mano: se regeneran (`ACTUALIZAR_CONTRATO=1 uv run pytest tests/contract` y
+    `npm run api:types`).
+  - `frontend/src/views/DocumentoDetalleView.vue`: HU-09 lo reescribio entero (872 lineas). Se
+    tomo **la version de HU-09** y se le volvio a aplicar la accion de reanálisis: la consulta
+    del estado, el `puedeReanalizar` (estado de la API **y** permiso) y el boton. El archivo de
+    pruebas tambien lo habia creado HU-09: se tomo su version y se le agregaron las pruebas de
+    HU-10.
+  - `deps.py`, `schemas/documentos.py` y `use_cases/documentos.py` **auto-mergearon** sin
+    conflicto: HU-09 no toca `RegistrarAnalisis` ni su recurso.
+  - Despues del rebase: **448 pruebas del backend** en verde y **257 del frontend** (45
+    archivos), mas `ruff`, `mypy`, `lint-imports`, `typecheck`, `lint` y el verificador de diseno
+    limpios. Quedo un `fix` (`ba439b1`) por una linea de mas de 100 caracteres.
+- **L16** (que sigue pendiente) La **verificacion manual en el navegador**: el reanálisis de
+  punta a punta con un PDF real y el motor en el equipo. La automatizacion esta; el camino a
+  mano no se ha ejecutado. Y la rama sigue **sin pushear**: el push y el PR son del usuario.
