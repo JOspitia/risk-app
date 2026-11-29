@@ -43,6 +43,11 @@ from app.domain.errors import (
 # por falta de pertenencia. PostgREST lo devuelve en el cuerpo del error.
 CODIGO_SIN_PERMISO = "42501"
 
+# Codigo SQLState con que Postgres rechaza una escritura que rompe un indice
+# unico. PostgREST lo devuelve con 409, y es la respuesta que el caso de uso
+# espera de un duplicado (CE-08: dos subidas simultaneas).
+CODIGO_UNICIDAD = "23505"
+
 # Los codigos con que las funciones del catalogo de roles rechazan una
 # operacion. Cada uno tiene su error de dominio, con su propio status: la
 # funcion dice que paso, y aqui se traduce a la respuesta de la API.
@@ -152,22 +157,29 @@ class ClienteDatos:
         tabla: str,
         filtros: dict[str, str],
         cambios: dict[str, Any],
-    ) -> None:
-        """Una actualizacion parametrizada. Devuelve el error si la politica la rechaza.
+    ) -> int:
+        """Una actualizacion parametrizada. Devuelve las filas que toco.
 
         Los filtros son la **expresion completa** de PostgREST, como en
         `seleccionar`, y los cambios viajan como parametros del cuerpo.
 
         La politica de RLS es la que decide a que filas llega la escritura: la
         peticion lleva el JWT del usuario, no la llave de servicio.
+
+        `Prefer: count=exact` hace que PostgREST diga cuantas filas toco el
+        cambio, en la cabecera `Content-Range`. Sin esa cuenta, un `PATCH`
+        que no toca ninguna fila responde 204 igual que uno que las toca, y
+        el caso de uso no puede distinguir "quedo escrito" de "no quedo
+        escrito".
         """
         respuesta = await self.http.patch(
             tabla,
             params=filtros,
             json=cambios,
-            headers=self._cabeceras(),
+            headers={**self._cabeceras(), "Prefer": "count=exact"},
         )
         _verificar(respuesta)
+        return _filas_afectadas(respuesta)
 
     async def insertar(self, tabla: str, fila: dict[str, Any]) -> None:
         """Una escritura. Devuelve el error si la politica la rechaza."""
@@ -206,6 +218,21 @@ def _cuerpo_de_error(respuesta: httpx.Response) -> dict[str, Any]:
     return cuerpo if isinstance(cuerpo, dict) else {}
 
 
+def _filas_afectadas(respuesta: httpx.Response) -> int:
+    """Cuantas filas toco el `PATCH`, segun la cabecera `Content-Range`.
+
+    PostgREST responde `0-0/1` cuando toco una fila y `*/0` cuando no toco
+    ninguna. Sin la cabecera no se puede saber, y se devuelve 0: la
+    respuesta honesta es "no se puede afirmar que se escribio".
+    """
+    rango = respuesta.headers.get("content-range", "")
+    total = rango.rsplit("/", 1)[-1].strip()
+    try:
+        return int(total)
+    except ValueError:
+        return 0
+
+
 def _verificar(respuesta: httpx.Response) -> None:
     """Traduce un error de PostgREST al error de dominio que corresponde.
 
@@ -224,6 +251,10 @@ def _verificar(respuesta: httpx.Response) -> None:
     if error_de_funcion is not None:
         raise error_de_funcion(detalle)
 
+    if codigo == CODIGO_UNICIDAD or respuesta.status_code == 409:
+        # El indice unico rechazo la escritura: el estado actual del recurso
+        # contradice la operacion. Es 409, no un 500 (CE-08).
+        raise ConflictoError(detalle)
     if codigo == CODIGO_SIN_PERMISO:
         raise SesionNoRevocableError(detalle)
     if respuesta.status_code == 401:
