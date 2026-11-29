@@ -184,23 +184,31 @@ def validar_resultado_analisis(
     `riesgos` es la lista consolidada del analisis.
     """
     rangos_esperados = rangos_de_paginas(total_paginas, paginas_por_bloque, solapamiento)
-    if len(bloques) != len(rangos_esperados):
-        raise BloquesAnalisisInvalidosError(
-            f"$bloques: se esperaban {len(rangos_esperados)} bloques y llegaron {len(bloques)}"
-        )
-
     rangos_recibidos: set[tuple[int, int]] = set()
     paginas_cubiertas: set[int] = set()
-    for indice, (bloque, esperado) in enumerate(zip(bloques, rangos_esperados, strict=True)):
-        rango = (bloque.get("pagina_inicio"), bloque.get("pagina_fin"))
-        if bloque.get("indice") != indice or rango != esperado:
+    for indice, bloque in enumerate(bloques):
+        inicio = bloque.get("pagina_inicio")
+        fin = bloque.get("pagina_fin")
+        if not isinstance(inicio, int) or not isinstance(fin, int):
             raise BloquesAnalisisInvalidosError(
-                f"$bloques[{indice}]: se esperaba el bloque {indice} "
-                f"(paginas {esperado[0]}-{esperado[1]}) y llego "
-                f"(indice {bloque.get('indice')}, paginas {rango[0]}-{rango[1]})"
+                f"$bloques[{indice}]: el rango de paginas no es un numero"
             )
-        rangos_recibidos.add(esperado)
-        inicio, fin = esperado
+        if bloque.get("indice") != indice:
+            raise BloquesAnalisisInvalidosError(
+                f"$bloques[{indice}]: se esperaba el indice {indice} "
+                f"y llego {bloque.get('indice')}"
+            )
+        # El navegador puede **subdividir** un bloque cuando el texto no cabe
+        # en la ventana del modelo (SKILL 10.2.2). El rango recibido tiene que
+        # estar dentro de un bloque esperado, no ser exactamente el mismo: si
+        # se exigiera el mismo numero de bloques, un documento largo perderia
+        # el analisis entero al final, despues de los minutos de inferencia.
+        if not any(inicio >= esperado[0] and fin <= esperado[1] for esperado in rangos_esperados):
+            raise BloquesAnalisisInvalidosError(
+                f"$bloques[{indice}]: las paginas {inicio}-{fin} no pertenecen "
+                f"a ningun bloque esperado"
+            )
+        rangos_recibidos.add((inicio, fin))
         paginas_cubiertas.update(range(inicio, fin + 1))
 
         if not isinstance(bloque.get("resumen"), str):
@@ -231,6 +239,18 @@ def validar_resultado_analisis(
                     f"la clave '{clave}' esta repetida en el bloque"
                 )
             claves_del_bloque.add(clave)
+
+    # Las paginas cubiertas por los bloques recibidos tienen que ser las mismas
+    # que cubren los esperados: ni una de menos, ni una de mas. Un bloque que
+    # se salta una pagina deja paginas sin analizar.
+    paginas_esperadas: set[int] = set()
+    for inicio_esperado, fin_esperado in rangos_esperados:
+        paginas_esperadas.update(range(inicio_esperado, fin_esperado + 1))
+    if paginas_cubiertas != paginas_esperadas:
+        raise BloquesAnalisisInvalidosError(
+            "$bloques: las paginas cubiertas por los bloques recibidos no son "
+            "las que cubren los bloques esperados"
+        )
 
     claves: set[str] = set()
     for indice, riesgo in enumerate(riesgos):

@@ -86,8 +86,8 @@ def test_acepta_resultado_coherente_con_plantilla_y_rangos() -> None:
         lambda bloques, _riesgos: bloques[0]["datos_estructurados"][0].update(
             datos={"campo_inventado": "x"}
         ),
-        # El rango del bloque no es el del troceado (SP-07).
-        lambda bloques, _riesgos: bloques[1].update(pagina_inicio=3),
+        # El rango del bloque no pertenece a ningun bloque del troceado (SP-07).
+        lambda bloques, _riesgos: bloques[1].update(pagina_inicio=9, pagina_fin=9),
         # Faltan bloques (SP-06).
         lambda bloques, _riesgos: bloques.pop(),
         # La evidencia cita una pagina que ningun bloque cubrio (SP-13).
@@ -131,6 +131,43 @@ def test_todo_rechazo_es_422() -> None:
     assert excepcion.value.codigo == "riesgo_analisis_invalido"
 
 
+def test_acepta_bloques_subdivididos_dentro_de_un_bloque_esperado() -> None:
+    """El navegador puede partir un bloque cuando el texto no cabe en la ventana.
+
+    Los rangos esperados son (1, 2) y (2, 3). Un bloque subdividido son
+    sub-rangos de esos: el analisis tiene que aceptarlo.
+    """
+    bloques, riesgos = resultado()
+    subdividos = [
+        {**bloques[0], "indice": 0, "pagina_inicio": 1, "pagina_fin": 1, "datos_estructurados": []},
+        {**bloques[0], "indice": 1, "pagina_inicio": 2, "pagina_fin": 2},
+        {**bloques[1], "indice": 2, "pagina_inicio": 2, "pagina_fin": 3},
+    ]
+    validar(subdividos, riesgos)
+
+
+def test_rechaza_un_bloque_con_paginas_fuera_de_los_rangos_esperados() -> None:
+    bloques, riesgos = resultado()
+    bloques[0]["pagina_inicio"] = 9
+    bloques[0]["pagina_fin"] = 9
+    with pytest.raises(AnalisisInvalidoError) as excepcion:
+        validar(bloques, riesgos)
+    assert "no pertenecen" in str(excepcion.value)
+
+
+def test_rechaza_bloques_que_no_cubren_las_mismas_paginas() -> None:
+    """Un bloque que se salta una pagina deja paginas sin cubrir."""
+    bloques, riesgos = resultado()
+    bloques[0]["datos_estructurados"] = []
+    bloques[0]["pagina_inicio"] = 1
+    bloques[0]["pagina_fin"] = 1
+    bloques[1]["pagina_inicio"] = 3
+    bloques[1]["pagina_fin"] = 3
+    with pytest.raises(AnalisisInvalidoError) as excepcion:
+        validar(bloques, riesgos)
+    assert "no son las que cubren" in str(excepcion.value)
+
+
 def test_el_rechazo_dice_que_fallo_y_donde() -> None:
     """El mensaje lleva la ruta del dato: sin eso, un 422 no dice que corregir."""
     bloques, riesgos = resultado()
@@ -142,8 +179,12 @@ def test_el_rechazo_dice_que_fallo_y_donde() -> None:
     assert "$riesgos[0].evidencia.paginas" in excepcion.value.mensaje
 
 
-def test_el_numero_de_bloques_dice_cuantos_se_esperaban() -> None:
-    """SP-06: el rechazo dice cuantos bloques se esperaban y cuantos llegaron."""
+def test_el_rechazo_dice_que_las_paginas_no_cubren_lo_esperado() -> None:
+    """SP-06: si faltan paginas, el rechazo lo dice.
+
+    Con la subdivision por tokens el numero de bloques puede ser mayor, pero
+    las paginas cubiertas tienen que ser las mismas.
+    """
     bloques, riesgos = resultado()
     bloques.pop()
 
@@ -151,8 +192,7 @@ def test_el_numero_de_bloques_dice_cuantos_se_esperaban() -> None:
         validar(bloques, riesgos)
 
     assert excepcion.value.codigo == "bloques_analisis_invalidos"
-    assert "2 bloques" in excepcion.value.mensaje
-    assert "1" in excepcion.value.mensaje
+    assert "no son las que cubren" in excepcion.value.mensaje
 
 
 def test_el_esquema_aplica_enum_y_tipo_como_lista() -> None:
