@@ -197,7 +197,8 @@ El indice parcial `trabajos (estado, ultimo_latido_en)` soporta la consulta de e
 ### 7.1 Abrir el trabajo
 
 1. El usuario selecciona un PDF (HU-06 ya lo registro).
-2. El frontend llama a `POST /api/v1/trabajos` con el `documento_id`.
+2. El frontend llama a `POST /api/v1/trabajos` con el `documento_id` al iniciar el
+   analisis, no durante la carga/archivo (PP-22, ADR-47).
 3. El backend:
    - comprueba el permiso `documentos.analizar` **en el caso de uso**,
    - comprueba que el trabajo no este ya abierto para ese documento,

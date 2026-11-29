@@ -1,4 +1,4 @@
-"""Rutas HTTP de carga directa, confirmacion y descarga de archivos."""
+"""Rutas HTTP de carga directa, confirmacion, descarga y analisis."""
 
 from __future__ import annotations
 
@@ -9,15 +9,18 @@ from fastapi import APIRouter, Depends, status
 from app.adapters.http.deps import (
     caso_confirmar_archivo,
     caso_descargar_archivo,
+    caso_registrar_analisis,
     caso_registrar_documento,
     contexto_auditoria,
     requiere_perfil,
 )
 from app.adapters.http.responses import Respuesta
 from app.adapters.http.schemas.documentos import (
+    AnalisisRegistradoResource,
     ArchivoConfirmadoResource,
     DescargaDocumentoResource,
     DocumentoRegistradoResource,
+    RegistrarAnalisisRequest,
     RegistrarDocumentoRequest,
 )
 from app.application.audit.contexto import AuditContext
@@ -25,6 +28,7 @@ from app.application.dto.perfil import PerfilDTO
 from app.application.use_cases.documentos import (
     ConfirmarArchivoDocumento,
     DescargarArchivoDocumento,
+    RegistrarAnalisis,
     RegistrarDocumento,
 )
 
@@ -80,4 +84,28 @@ async def descargar_archivo(
     return Respuesta.ok(
         DescargaDocumentoResource.desde_dto(resultado),
         mensaje="Enlace de descarga generado",
+    )
+
+
+@router.post(
+    "/{documento_id}/analisis",
+    response_model=Respuesta[AnalisisRegistradoResource],
+    status_code=status.HTTP_201_CREATED,
+)
+async def registrar_analisis(
+    documento_id: UUID,
+    cmd: RegistrarAnalisisRequest,
+    perfil: PerfilDTO = Depends(requiere_perfil),
+    ctx: AuditContext = Depends(contexto_auditoria),
+    caso: RegistrarAnalisis = Depends(caso_registrar_analisis),
+) -> Respuesta[AnalisisRegistradoResource]:
+    """Registra el resultado del analisis del navegador.
+
+    El backend revalida **todo** contra la plantilla activa antes de
+    persistir, y persiste en una sola transaccion (HU-07, 7.5).
+    """
+    resultado = await caso.ejecutar(cmd.a_command(documento_id), ctx)
+    return Respuesta.ok(
+        AnalisisRegistradoResource.desde_dto(resultado),
+        mensaje="Analisis registrado",
     )

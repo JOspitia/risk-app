@@ -244,6 +244,14 @@ async function continuarConElDocumentoExistente(): Promise<void> {
             {{ archivado ? 'Archivado' : documentoId ? 'Reintentar subida' : 'Archivar PDF' }}
           </Boton>
           <Boton
+            v-if="archivado && documentoId !== null"
+            variante="secundario"
+            :deshabilitado="ocupado"
+            @click="router.push({ name: 'documento-analisis', params: { id: documentoId } })"
+          >
+            Analizar documento
+          </Boton>
+          <Boton
             :deshabilitado="ocupado"
             @click="router.push({ name: 'documentos' })"
           >

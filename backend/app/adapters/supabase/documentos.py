@@ -8,13 +8,22 @@ from uuid import UUID
 
 from app.adapters.supabase.cliente import ClienteDatos
 from app.domain.entities.documento import Documento
-from app.domain.errors import NoEncontradoError
+from app.domain.errors import (
+    ErrorDominio,
+    ErrorInesperado,
+    NoEncontradoError,
+    ProhibidoError,
+)
+from app.domain.ports.documentos import AnalisisAPersistir
 
 TABLA_DOCUMENTOS = "documentos"
 COLUMNAS_DOCUMENTO = (
     "id,usuario_id,organizacion_id,nombre_archivo,hash_sha256,total_paginas,"
     "tamano_bytes,ruta_archivo,tipo_mime,archivado_en"
 )
+
+# La funcion de Postgres que persiste el resultado en una sola transaccion.
+NOMBRE_FUNCION_GUARDAR_ANALISIS = "guardar_analisis"
 
 
 class DocumentoRepositorySupabase:
@@ -97,6 +106,56 @@ class DocumentoRepositorySupabase:
         )
         if filas == 0:
             raise NoEncontradoError("El documento ya no existe")
+
+
+class AnalisisRepositorySupabase:
+    """Implementa el puerto de analisis con la funcion RPC `guardar_analisis`.
+
+    La RPC es `security definer` y hace la unidad de trabajo completa:
+    documento, bloques, analisis e historial, y el cierre del trabajo si
+    existe (CA-08 y ADR-29).
+    """
+
+    def __init__(self, cliente: ClienteDatos) -> None:
+        self._cliente = cliente
+
+    async def guardar(self, analisis: AnalisisAPersistir) -> UUID:
+        """Persiste el resultado y devuelve el identificador del analisis."""
+        try:
+            resultado = await self._cliente.llamar_rpc(
+                NOMBRE_FUNCION_GUARDAR_ANALISIS,
+                {
+                    "p_documento_id": str(analisis.documento_id),
+                    "p_plantilla_id": str(analisis.plantilla_id),
+                    "p_plantilla_version": analisis.plantilla_version,
+                    "p_modelo": analisis.modelo,
+                    "p_total_bloques": analisis.total_bloques,
+                    "p_resumen_ejecutivo": analisis.resumen_ejecutivo,
+                    "p_riesgos": analisis.riesgos,
+                    "p_resumenes": analisis.resumenes,
+                    "p_bloques": analisis.bloques,
+                },
+            )
+        except ErrorInesperado as error:
+            raise _error_de_la_funcion(error) from error
+        return UUID(str(resultado))
+
+
+def _error_de_la_funcion(error: ErrorInesperado) -> ErrorDominio:
+    """Traduce el rechazo de la funcion al error de dominio que corresponde.
+
+    La funcion comprueba la pertenencia del documento y el permiso dentro
+    de su cuerpo. Sus errores llegan aqui como un error generico, porque el
+    mapa de codigos de funcion vive en el cliente de PostgREST, que no es de
+    este modulo. Aqui se separan los dos rechazos que el caso de uso puede
+    encontrar: el documento que no es del actor y el permiso que falta.
+    """
+    detalle = error.detalle or ""
+    if "documento no encontrado" in detalle:
+        return NoEncontradoError(detalle)
+    if "sin permiso" in detalle:
+        return ProhibidoError(detalle)
+    return error
 
 
 def _a_documento(fila: dict[str, Any]) -> Documento:

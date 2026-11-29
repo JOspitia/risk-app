@@ -103,6 +103,30 @@ class TestUrlDeDescarga:
         assert url.startswith(f"{URL}/storage/v1/object/sign/documentos/x.pdf")
         assert "download" in url
 
+    async def test_la_url_firmada_usa_la_direccion_publica(self) -> None:
+        """La URL se la lleva el navegador: tiene que ser la publica.
+
+        Dentro de un contenedor, `host.docker.internal` no resuelve en el
+        navegador: la peticion falla con "Failed to fetch".
+        """
+        adaptador = ArchivoPrivadoSupabase(
+            supabase_url="http://host.docker.internal:54321",
+            anon_key="pub",
+            token="el-jwt",
+            url_public="http://127.0.0.1:54321",
+            transporte=httpx.MockTransport(
+                lambda _peticion: httpx.Response(
+                    200,
+                    json={"signedURL": "/object/sign/documentos/x.pdf?token=abc"},
+                )
+            ),
+        )
+        url = await adaptador.url_descarga(RUTA, 3600)
+        assert url.startswith(
+            "http://127.0.0.1:54321/storage/v1/object/sign/documentos/x.pdf"
+        )
+        assert "host.docker.internal" not in url
+
     async def test_un_objeto_inexistente_es_404_con_el_mensaje_de_sp08(self) -> None:
         """SP-08: el documento no tiene archivo archivado."""
         adaptador = _adaptador(_de_storage(404, "Object not found"))

@@ -4,7 +4,7 @@
 
 - **HU ID:** `HU-06`
 - **Fecha:** 2026-11-27
-- **Estado:** Implementada y verificada contra el stack local (revision del 2026-11-29). La carga nativa con el SDK del navegador es la vigente (ADR-45); se corrigio el camino de reintento y se cerraron las pruebas de CA-09 y CA-10
+- **Estado:** Implementada y verificada contra el stack local (revision del 2026-11-29). La carga nativa con el SDK del navegador es la vigente (ADR-45); el documento se registra sin crear trabajo (PP-22, ADR-47)
 - **Cubre:** RF-03 (seleccionar un PDF y registrar sus metadatos sin que el archivo salga del equipo, salvo el archivado), RF-22 (archivar el documento en almacenamiento privado)
 - **ADR relacionados:** ADR-20 (Supabase Storage, bucket privado, subida directa), ADR-15 (hash como identidad del contenido), ADR-45 (SDK nativo de Storage)
 - **Bloquea:** HU-07 (analisis), HU-08 (seguimiento)
@@ -188,8 +188,8 @@ create policy archivos_insertar on storage.objects
    crear el documento.
 4. El backend comprueba el hash: si ya existe un documento de esta persona con el mismo
    contenido, responde 409 con la referencia al documento existente.
-5. El backend crea el documento (`estado = en_proceso`). La apertura del trabajo pertenece
-   a HU-08 y se hace por el flujo propio de esa historia.
+5. El backend crea el documento (`estado = en_proceso`). No crea un trabajo: el trabajo
+   nace cuando el usuario inicia el analisis, por el flujo propio de HU-08 (PP-22, ADR-47).
 6. El backend devuelve la ruta privada `{organizacion_id}/{usuario_id}/{documento_id}.pdf`;
    no firma ni devuelve una URL de subida.
 7. Responde `201`:

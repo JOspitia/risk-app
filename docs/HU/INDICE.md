@@ -57,6 +57,7 @@ Todas las HU usan las mismas 10 secciones, en este orden:
 | [HU-05](HU-05-compatibilidad-y-descarga-modelo.md) | Compatibilidad del equipo y descarga del modelo | RF-13, ADR-06, ADR-19 | Escrita |
 | [HU-06](HU-06-carga-y-archivo.md) | Carga y archivo de un documento | RF-03, RF-22, ADR-20 | Escrita |
 | [HU-07](HU-07-analisis-documento.md) | Analisis del documento (ETL + Map-Reduce) | RF-04 a RF-07, ADR-08, ADR-09, ADR-11 | Escrita |
+| [GUIA HU-07](HU-07-verificacion-manual.md) | Como comprobar el analisis a mano, paso a paso | - | Guia |
 | [HU-08](HU-08-seguimiento-del-trabajo.md) | Seguimiento del trabajo | RF-17, RF-18, RF-21, ADR-14 | Escrita |
 | [HU-09](HU-09-consulta-de-resultados.md) | Consulta de resultados y descarga | RF-09, RF-19, RF-23, ADR-15 | Escrita |
 | [HU-10](HU-10-reanalisis-con-plantilla-vigente.md) | Reanalisis con la plantilla vigente | RF-24, DP-13, ADR-20 | Escrita |

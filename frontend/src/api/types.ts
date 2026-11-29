@@ -163,6 +163,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documentos/{documento_id}/analisis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registrar Analisis
+         * @description Registra el resultado del analisis del navegador.
+         *
+         *     El backend revalida **todo** contra la plantilla activa antes de
+         *     persistir, y persiste en una sola transaccion (HU-07, 7.5).
+         */
+        post: operations["registrar_analisis_api_v1_documentos__documento_id__analisis_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documentos/{documento_id}/archivo": {
         parameters: {
             query?: never;
@@ -213,6 +236,29 @@ export interface paths {
          *     (SP-03).
          */
         get: operations["consultar_permisos_api_v1_permisos_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plantillas/activa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consultar Plantilla Activa
+         * @description La plantilla activa de la organizacion.
+         *
+         *     Es la que el navegador usa para armar el prompt y el JSON Schema: sin
+         *     ella, el cliente no puede inventar el esquema (SP-08).
+         */
+        get: operations["consultar_plantilla_activa_api_v1_plantillas_activa_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -472,6 +518,21 @@ export interface components {
             /** Permisos */
             permisos?: string[] | null;
         };
+        /**
+         * AnalisisRegistradoResource
+         * @description Lo que se responde tras persistir el analisis.
+         */
+        AnalisisRegistradoResource: {
+            /**
+             * Documento Id
+             * Format: uuid
+             */
+            documento_id: string;
+            /** Resumen Ejecutivo */
+            resumen_ejecutivo: string;
+            /** Total Bloques */
+            total_bloques: number;
+        };
         /** ArchivoConfirmadoResource */
         ArchivoConfirmadoResource: {
             /**
@@ -485,6 +546,42 @@ export interface components {
             tamano_bytes: number;
             /** Tipo Mime */
             tipo_mime: string;
+        };
+        /**
+         * BloqueRequest
+         * @description Un bloque del navegador: su rango, su resumen y los riesgos que produjo.
+         *
+         *     El navegador manda tambien `texto`: el texto del bloque. Se recibe y se
+         *     **descarta**: el servidor no guarda texto del documento, y el texto no
+         *     es parte del resultado (`SKILL.md` 10.5).
+         */
+        BloqueRequest: {
+            /** Datos Estructurados */
+            datos_estructurados?: components["schemas"]["RiesgoRequest"][] | null;
+            /**
+             * Indice
+             * @default 0
+             */
+            indice: number;
+            /**
+             * Paginafin
+             * @default 0
+             */
+            paginaFin: number;
+            /**
+             * Paginainicio
+             * @default 0
+             */
+            paginaInicio: number;
+            /**
+             * Resumen
+             * @default
+             */
+            resumen: string;
+            /** Riesgos */
+            riesgos?: components["schemas"]["RiesgoRequest"][];
+            /** Texto */
+            texto?: string | null;
         };
         /**
          * CambioContrasenaResource
@@ -688,6 +785,22 @@ export interface components {
             ruta: string;
         };
         /**
+         * EvidenciaRequest
+         * @description Donde esta el riesgo en el documento.
+         *
+         *     Sin paginas, el riesgo no es verificable: el usuario no puede
+         *     comprobarlo sin releer el documento entero.
+         */
+        EvidenciaRequest: {
+            /**
+             * Cita
+             * @default
+             */
+            cita: string;
+            /** Paginas */
+            paginas?: number[];
+        };
+        /**
          * GuardarConfiguracionMotorRequest
          * @description Guardar la configuracion del motor.
          *
@@ -842,6 +955,69 @@ export interface components {
             permisos: string[];
         };
         /**
+         * PlantillaActivaResource
+         * @description La plantilla que el navegador usa para armar el prompt y el esquema.
+         *
+         *     Es la frontera de seguridad de la API: de la plantilla sale solo lo que
+         *     el cliente necesita, ni el `organizacion_id` ni la `nombre` interno.
+         */
+        PlantillaActivaResource: {
+            /** Esquema */
+            esquema: {
+                [key: string]: unknown;
+            };
+            /** Instruccion */
+            instruccion: string;
+            /**
+             * Plantilla Id
+             * Format: uuid
+             */
+            plantilla_id: string;
+            /** Version */
+            version: number;
+        };
+        /**
+         * RegistrarAnalisisRequest
+         * @description El resultado del pipeline del navegador.
+         *
+         *     El navegador produce `resumen` y `riesgos` por bloque; el nombre de la
+         *     columna es otro (`datos_estructurados`), y el mapeo lo hace
+         *     `a_bloque`.
+         *
+         *     La lista de bloques se acepta con los dos nombres que usan las dos
+         *     puntas: `bloques` (la forma de `ResultadoAnalisis`) y `resumenes` (la
+         *     forma que viaja en la peticion HTTP). Las dos llevan lo mismo: indice,
+         *     rango de paginas, resumen y riesgos.
+         *
+         *     Las claves se aceptan en camelCase (como las produce el navegador) y en
+         *     snake_case (como las nombra el resto de la API).
+         */
+        RegistrarAnalisisRequest: {
+            /** Bloques */
+            bloques?: components["schemas"]["BloqueRequest"][];
+            /**
+             * Plantillaid
+             * Format: uuid
+             */
+            plantillaId: string;
+            /**
+             * Plantillaversion
+             * @default 1
+             */
+            plantillaVersion: number;
+            /**
+             * Resumenejecutivo
+             * @default
+             */
+            resumenEjecutivo: string;
+            /** Resumenes */
+            resumenes?: components["schemas"]["BloqueRequest"][];
+            /** Riesgos */
+            riesgos?: components["schemas"]["RiesgoRequest"][];
+            /** Total Bloques */
+            total_bloques?: number | null;
+        };
+        /**
          * RegistrarDocumentoRequest
          * @description Metadatos calculados por el navegador; no recibe el PDF.
          */
@@ -859,6 +1035,18 @@ export interface components {
             tipo_mime: string;
             /** Total Paginas */
             total_paginas: number;
+        };
+        /** Respuesta[AnalisisRegistradoResource] */
+        Respuesta_AnalisisRegistradoResource_: {
+            data?: components["schemas"]["AnalisisRegistradoResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["DetalleError"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
         };
         /** Respuesta[ArchivoConfirmadoResource] */
         Respuesta_ArchivoConfirmadoResource_: {
@@ -980,6 +1168,18 @@ export interface components {
             /** Timestamp */
             timestamp: string;
         };
+        /** Respuesta[PlantillaActivaResource] */
+        Respuesta_PlantillaActivaResource_: {
+            data?: components["schemas"]["PlantillaActivaResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["DetalleError"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
         /** Respuesta[RolResource] */
         Respuesta_RolResource_: {
             data?: components["schemas"]["RolResource"] | null;
@@ -1059,6 +1259,40 @@ export interface components {
             success: boolean;
             /** Timestamp */
             timestamp: string;
+        };
+        /**
+         * RiesgoRequest
+         * @description El riesgo del navegador: nuestro envoltorio y los datos de la plantilla.
+         *
+         *     `datos` es lo que define la plantilla (PP-13); el resto es nuestro
+         *     (`docs/CONTRATO-RESULTADO-ANALISIS.md`).
+         */
+        RiesgoRequest: {
+            /**
+             * Clave
+             * @default
+             */
+            clave: string;
+            /**
+             * Confianza
+             * @default
+             */
+            confianza: string;
+            /** Datos */
+            datos?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Descripcion
+             * @default
+             */
+            descripcion: string;
+            evidencia?: components["schemas"]["EvidenciaRequest"];
+            /**
+             * Titulo
+             * @default
+             */
+            titulo: string;
         };
         /**
          * RolResource
@@ -1344,6 +1578,41 @@ export interface operations {
             };
         };
     };
+    registrar_analisis_api_v1_documentos__documento_id__analisis_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documento_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegistrarAnalisisRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_AnalisisRegistradoResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     confirmar_archivo_api_v1_documentos__documento_id__archivo_post: {
         parameters: {
             query?: never;
@@ -1422,6 +1691,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Respuesta_PermisosResource_"];
+                };
+            };
+        };
+    };
+    consultar_plantilla_activa_api_v1_plantillas_activa_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_PlantillaActivaResource_"];
                 };
             };
         };
