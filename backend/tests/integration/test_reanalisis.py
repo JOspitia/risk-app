@@ -540,9 +540,10 @@ def test_un_reanalisis_que_falla_deja_el_analisis_anterior_vigente(
     trabajo_id = respuesta.json()["data"]["trabajo_id"]
 
     # El motor se detiene a mitad: el cliente reporta el fallo.
+    fallo_mensaje = "El análisis falló en el navegador."
     fallo = cliente.post(
         f"/api/v1/trabajos/{trabajo_id}/progreso",
-        json={"estado": "error", "progreso": 40, "error_mensaje": "El análisis falló en el navegador."},
+        json={"estado": "error", "progreso": 40, "error_mensaje": fallo_mensaje},
         headers={"Authorization": f"Bearer {usuario.token}"},
     )
     assert fallo.status_code == 200, fallo.text
