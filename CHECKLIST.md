@@ -413,6 +413,15 @@ criterio de cierre del gate es: **no queda ningun item sin marcar**.
       pero con 40 px de padding): la diferencia entre dos pantallas contiguas es la que
       lo delata. Las pantallas publicas (acceso, cambio de credencial) si declaran su
       `<main>`, porque no viven dentro del shell
+- [x] **La pantalla de acceso ocupa la pantalla y dice que pasa con el documento** --
+      verificado el 2026-11-28: era un formulario de 384 px en el centro de una pantalla
+      de 1440 px, con el 73 % vacio. Ahora son dos columnas: panel informativo a la
+      izquierda (46 %, fondo `--color-superficie` y borde derecho de 1 px) y la columna de
+      acceso a la derecha. El contenido del panel son **hechos verificados** de
+      `docs/CONTEXTO.md` seccion 3: el analisis ocurre en el navegador, no hay envio a
+      APIs de terceros, y el archivo se archiva en almacenamiento privado. Sin cifras ni
+      promesas. En 375 px el panel desaparece y el aviso de privacidad del pie del
+      formulario se mantiene
 - [x] **El modo se aplica antes de pintar** -- verificado el 2026-11-28: `stores/tema.ts`
       lee la preferencia de `localStorage` y pone `data-tema` en `<html>` desde `main.ts`,
       antes de montar la aplicacion, para que no haya un destello. 7 pruebas en

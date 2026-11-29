@@ -546,6 +546,7 @@ extrae; tres veces, se vuelve parte del sistema.
 | `Cargando` | Estado de carga de un bloque | Texto "Cargando..." en `--color-texto-3` + barra de 2 px. **Sin esqueleto animado** |
 | `TarjetaCifra` | Una cifra destacada | Fondo `--color-superficie`, borde 1 px, **sin radio** |
 | `ConsolaAnalisis` | Progreso del analisis en vivo | Lista de actividades, barra de progreso, marcas de tiempo (HU-08) |
+| `PanelAcceso` | Panel informativo de la pantalla de acceso | Fondo `--color-superficie`, borde derecho 1 px, esquinas rectas. Ver 11.2 |
 | `Icono` | Los SVG del proyecto | `currentColor`, 1.5 px de trazo |
 
 ### 10.1 Campos de formulario
@@ -643,6 +644,43 @@ No es una pantalla de bienvenida con un "Hola". Es la **bandeja de trabajo**: lo
 documentos en proceso que tiene la persona, los que fallaron y lo que requiere su
 atencion. Tres bloques, en tablas. Si no hay nada, un estado vacio que dice que no hay
 trabajo pendiente.
+
+### 11.2 La pantalla de acceso
+
+`[DECIDIDO]` La pantalla de acceso es la unica que ve **quien todavia no entro**, y es la
+que tiene que decir **en que se esta metiendo** esa persona. Un formulario de dos campos
+en el centro de una pantalla vacia dice "esto es un formulario generico"; no dice que el
+documento no sale del equipo de la persona.
+
+La pantalla esta partida en **dos columnas**:
+
+| Parte | Que va | Medida |
+|---|---|---|
+| Panel informativo (izquierda) | Que pasa con el documento: tres propiedades | 46 % del ancho, hasta 640 px |
+| Acceso (derecha) | Marca, interruptor de modo, formulario | El resto |
+
+- El panel informativo va con `--color-superficie` y **borde derecho de 1 px**. No es
+  una tarjeta flotante: es una region con un limite, y se separa con un borde (seccion 7).
+- La columna de acceso lleva una **barra superior** con la marca a la izquierda y el
+  interruptor de modo a la derecha, con borde inferior de 1 px. Es el mismo lenguaje del
+  shell, para que la pantalla publica se vea como parte de la misma aplicacion.
+- El formulario **no crece**: 384 px de ancho maximo, como antes. Un formulario de acceso
+  mas ancho no aporta nada; lo que faltaba no era ancho de formulario, era que no habia
+  nada mas que mirar.
+- El formulario se **alinea al borde izquierdo** de su columna, no al centro. Centrado
+  dentro de una columna de 780 px deja un hueco grande a su derecha.
+- **En pantalla angosta el panel informativo desaparece** (`hidden lg:flex`). No hay
+  ancho para las dos columnas, y un bloque que se apila sin querer empuja el formulario
+  fuera de la vista. El aviso de privacidad del pie del formulario **se mantiene**: es la
+  misma informacion, en el punto donde la persona decide si entra.
+
+> **El contenido del panel son hechos verificados del proyecto, no copy de marketing.**
+> Son los tres puntos de `docs/CONTEXTO.md` seccion 3 (requisito critico de privacidad):
+> el analisis ocurre en el navegador, no hay envio a APIs de terceros, y el archivo se
+> archiva en almacenamiento privado. **No hay cifras, ni promesas, ni adjetivos**: lo que
+> dice es lo que el sistema hace. Si el comportamiento cambia, el panel cambia con el;
+> un panel de acceso que promete algo que el sistema no cumple es peor que un panel en
+> blanco.
 
 ---
 
