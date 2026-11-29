@@ -4,7 +4,7 @@
 
 - **HU ID:** `HU-10`
 - **Fecha:** 2026-11-28
-- **Estado:** Pendiente de implementacion
+- **Estado:** Implementada; CA-01 a CA-14 en PASS. Falta la verificacion manual en el navegador.
 - **Cubre:** RF-24 (volver a analizar un documento archivado cuando cambie la plantilla, sin volver a pedir el archivo)
 - **ADR relacionados:** ADR-20 (los documentos se archivan en Supabase Storage, en un bucket privado, subidos directo desde el navegador), ADR-25 (el resultado es un JSON de resumenes por bloque + resumen ejecutivo, entregado por DTO), ADR-26 (el reanálisis tiene su propio endpoint y el archivo viaja del bucket al navegador), ADR-14 (seguimiento en la tabla `trabajos`)
 - **Decisiones abiertas que resuelve:** DP-13 (que pasa con los resultados cuando cambia la plantilla) — cerrada: **se guardan los documentos** (ADR-20)
@@ -324,46 +324,46 @@ puede ser **por riesgo**:
 **Cuando** el usuario pide el reanálisis
 **Entonces** el frontend obtiene el PDF desde el bucket privado por URL firmada
 **Y** el PDF **nunca** pasa por la funcion del backend
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** — `frontend/src/views/DocumentoAnalisisView.spec.ts`: el modo reanálisis no pide archivo, y el PDF sale de la URL firmada de `GET /documentos/{id}/descarga`; los bytes no van a la API.
 
 ### CA-02: El analisis anterior se conserva
 **Dado** un documento con un analisis previo
 **Cuando** se completa un reanálisis
 **Entonces** el analisis anterior sigue consultable
 **Y** no se sobrescribio
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** — `backend/tests/integration/test_reanalisis.py::test_al_registrar_el_resultado_el_analisis_anterior_queda_en_el_historial`: el anterior queda en `analisis_historial` con su `plantilla_version` y `reemplazado_por` apuntando al vigente.
 
 ### CA-03: Un reanálisis es un trabajo mas
 **Dado** un reanálisis en curso
 **Cuando** se consulta el trabajo
 **Entonces** tiene `tipo = 'reanalisis'`, su propio progreso y su propia bitacora
 **Y** el trabajo anterior no se modifico
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** — `backend/tests/integration/test_reanalisis.py::test_el_reanalisis_abre_un_trabajo_de_tipo_reanalisis`: el trabajo nuevo tiene `tipo = 'reanalisis'` y el documento pasa a `en_proceso`; el anterior no se toca.
 
 ### CA-04: Solo se ofrece si la plantilla cambio
 **Dado** un documento cuyo analisis uso la version vigente de la plantilla
 **Cuando** se abre el detalle
 **Entonces** la accion de reanálisis no se ofrece
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** — `backend/tests/unit/test_reanalisis.py::test_el_estado_con_la_misma_plantilla_dice_que_no_cambio` y `frontend/src/views/DocumentoDetalleView.spec.ts`: el botón no aparece cuando `se_puede_reanalizar` es `false`.
 
 ### CA-05: La version de plantilla queda registrada
 **Dado** un reanálisis con la version 2 de la plantilla
 **Cuando** se consulta el analisis
 **Entonces** la respuesta trae `plantilla_version = 2`
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** — `backend/tests/integration/test_reanalisis.py`: el analisis vigente queda con `plantilla_version = 2`, y `GET /documentos/{id}/reanalisis` devuelve `plantilla_version_activa = 2`.
 
 ### CA-06: Un fallo no deja al documento sin analisis
 **Dado** un reanálisis que falla a mitad
 **Cuando** el trabajo termina en `error`
 **Entonces** el analisis anterior sigue siendo el vigente y consultable
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** — `backend/tests/integration/test_reanalisis.py::test_un_reanalisis_que_falla_deja_el_analisis_anterior_vigente`: el fallo a mitad deja el documento en `error`, el analisis anterior sigue vigente y el reanálisis se puede reintentar.
 
 ### CA-07: La caida de hallazgos se avisa
 **Dado** un analisis anterior con 5 campos obligatorios detectados
 **Cuando** el reanálisis detecta 3
 **Entonces** la respuesta dice que se detectaron menos campos que en el analisis anterior
 **Y** el resultado nuevo queda guardado de todos modos
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** — `backend/tests/unit/test_comparacion_analisis.py::TestCamposDetectados::test_los_campos_perdidos_son_la_diferencia` y `backend/tests/unit/test_documentos.py::TestComparacionEnLaRespuesta`: la respuesta trae la comparacion con `campos_perdidos`, y el resultado nuevo queda persistido.
 
 ### CA-12: La comparacion es por riesgo, no solo un conteo
 **Dado** un documento reanalizado con riesgos `r-a`, `r-b` y `r-c`
@@ -372,46 +372,46 @@ puede ser **por riesgo**:
 **Entonces** la respuesta dice que `r-a` y `r-b` **persisten**, que `r-c` es **nuevo** y
 que `r-d` **desaparecio**
 **Y** si las plantillas son distintas, la respuesta lo advierte
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** — `backend/tests/unit/test_reanalisis.py::test_la_comparacion_devuelve_los_tres_grupos` y `backend/tests/unit/test_comparacion_analisis.py::TestPlantillasDistintas`: los tres grupos y la advertencia de plantilla distinta.
 
 ### CA-13: La clave no se usa entre documentos distintos
 **Dado** dos documentos analizados con el mismo modelo y la misma plantilla
 **Cuando** se comparan sus riesgos
 **Entonces** **no** se emparejan por `clave`, porque la clave es opaca y solo tiene
 sentido dentro del analisis que la produjo
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** — `backend/tests/unit/test_reanalisis.py::test_el_documento_ajeno_no_se_compara`: comparar analisis de dos documentos distintos es un error (422), no una comparacion vacia.
 
 ### CA-08: Un documento no archivado no se reanálisis
 **Dado** un documento sin archivo en el almacenamiento
 **Cuando** se pide el reanálisis
 **Entonces** la respuesta es 409 y explica que hay que volver a subir el archivo
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** — `backend/tests/integration/test_reanalisis.py::test_un_documento_no_archivado_no_se_reanaliza`: 409 y el estado del documento no cambia.
 
 ### CA-09: El permiso se comprueba en el caso de uso
 **Dado** un usuario sin `documentos.analizar`
 **Cuando** pide el reanálisis por la API
 **Entonces** la operacion se deniega aunque el router lo permitiera
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** — `backend/tests/unit/test_reanalisis.py::test_sin_el_permiso_no_se_consulta_nada`: sin `documentos.analizar` la respuesta es 403 y no se consulta nada.
 
 ### CA-10: El reanálisis usa la plantilla vigente
 **Dado** una plantilla activa de version 2
 **Cuando** se reanaliza un documento
 **Entonces** el pipeline usa el esquema y la instruccion de la version 2
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** — `frontend/src/views/DocumentoAnalisisView.spec.ts`: el modo reanálisis pide la plantilla activa (`GET /plantillas/activa`) y no inventa la version; el backend solo acepta la plantilla vigente.
 
 ### CA-11: La persistencia del reanálisis es atomica
 **Dado** un reanálisis completo
 **Cuando** se persiste
 **Entonces** el analisis anterior pasa al historial, el nuevo queda vigente y el documento
 queda `completado`, **en una sola transaccion**
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** — `backend/tests/integration/test_reanalisis.py::test_al_registrar_el_resultado_el_analisis_anterior_queda_en_el_historial`: historial, vigente y documento se escriben en la misma transaccion de `guardar_analisis`.
 
 ### CA-14: El reanálisis no crea un documento nuevo
 **Dado** un documento archivado
 **Cuando** se reanaliza
 **Entonces** sigue siendo **el mismo** `documento_id`
 **Y** el hash del archivo no cambia
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** — `backend/tests/integration/test_reanalisis.py`: el reanálisis no crea documento: el `documento_id` es el mismo y el archivo no se vuelve a subir.
 
 > El criterio estaba numerado como CA-12, igual que el de la comparacion por riesgo. La
 > duplicacion se corrige aqui: el de la comparacion conserva el CA-12 y este pasa a CA-14.

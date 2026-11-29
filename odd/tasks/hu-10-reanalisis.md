@@ -161,14 +161,14 @@ Supuesto explicito, a confirmar con el cliente:
 
 | ID | Spec | Tarea | Ruta | Commit |
 |---|---|---|---|---|
-| T1 | S3, S4, S6, S11 | Migracion `027_reanalisis.sql`: RPC `abrir_reanalisis` (documento archivado, en `completado`, plantilla vigente distinta, trabajo `tipo = 'reanalisis'`) | writer backend | _pendiente_ |
-| T2 | S8, S9, S10, S15 | Dominio y aplicacion: comparacion pura de analisis (campos detectados, persistentes/nuevos/desaparecidos, aviso de plantillas distintas) y casos de uso | writer backend | _pendiente_ |
-| T3 | S5, S11, S13 | HTTP: `POST` y `GET /api/v1/documentos/{id}/reanalisis`, schemas, recursos y permisos | writer backend | _pendiente_ |
-| T4 | S2..S12 | Pruebas de backend de los criterios de aceptacion y de los caminos tristes | writer backend | _pendiente_ |
-| T5 | S2, S6, S7, S8 | Frontend: servicio de reanalisis (descarga firmada -> PDF en memoria -> pipeline) y modo reanalisis de la vista de analisis | writer frontend | _pendiente_ |
-| T6 | S5, S9, S12 | Frontend: accion de reanalisis en el detalle, aviso de comparacion y su prueba | writer frontend | _pendiente_ |
-| T7 | S1, S13, S14 | Documentacion: ADR, decisiones pendientes, CHECKLIST, correccion de CA duplicada, ARQUITECTURA y contrato OpenAPI | inline (parent) | _pendiente_ |
-| T8 | S1..S15 | Verificacion completa: pytest, ruff, mypy, lint-imports, test/typecheck/build del frontend | inline (parent) | _pendiente_ |
+| T1 | S3, S4, S6, S11 | Migracion `027_reanalisis.sql`: RPC `abrir_reanalisis` (documento archivado, en `completado`, plantilla vigente distinta, trabajo `tipo = 'reanalisis'`) | writer backend | `f5a39dc` |
+| T2 | S8, S9, S10, S15 | Dominio y aplicacion: comparacion pura de analisis (campos detectados, persistentes/nuevos/desaparecidos, aviso de plantillas distintas) y casos de uso | writer backend | `f5a39dc`, `5853b7d`, `62646cf` |
+| T3 | S5, S11, S13 | HTTP: `POST` y `GET /api/v1/documentos/{id}/reanalisis`, schemas, recursos y permisos | writer backend | `5853b7d`, `7849d3b` |
+| T4 | S2..S12 | Pruebas de backend de los criterios de aceptacion y de los caminos tristes | writer backend | `62646cf`, `c919026` |
+| T5 | S2, S6, S7, S8 | Frontend: servicio de reanalisis (descarga firmada -> PDF en memoria -> pipeline) y modo reanalisis de la vista de analisis | writer frontend | `05b77bb` |
+| T6 | S5, S9, S12 | Frontend: accion de reanalisis en el detalle, aviso de comparacion y su prueba | writer frontend | `05b77bb`, `6a453e8` |
+| T7 | S1, S13, S14 | Documentacion: ADR, decisiones pendientes, CHECKLIST, correccion de CA duplicada, ARQUITECTURA y contrato OpenAPI | inline (parent) | `7cd85a6`, `8d9d507` |
+| T8 | S1..S15 | Verificacion completa: pytest, ruff, mypy, lint-imports, test/typecheck/build del frontend | inline (parent) | este commit |
 
 ---
 
@@ -212,3 +212,28 @@ Supuesto explicito, a confirmar con el cliente:
   `adapters/http/routers/reanalisis.py` son de HU-10. El caso de uso del reanálisis vive en un
   router aparte, con el mismo prefijo `/api/v1/documentos`, para no competir con las rutas que
   HU-09 agrega a `routers/documentos.py`.
+- **L11** (verificacion, 2026-11-29, worktree): `uv run pytest -q` -> **431 passed** (unitarias,
+  contrato e integracion contra el stack local; la migracion 027 quedo aplicada con
+  `supabase migration up --local`, sin `db reset`). `uv run ruff check .` -> limpio. `uv run mypy
+  app` -> sin problemas en 120 archivos. `uv run lint-imports` -> los 4 contratos intactos.
+  `uv run ruff format --check .` -> 19 archivos **preexistentes** sin formatear (ninguno de
+  HU-10): no se tocaron. Frontend: `npm run test` -> **231 pruebas en 44 archivos**, todas
+  verdes; `npm run typecheck`, `npm run lint` y `npm run verificar:diseno` limpios.
+  Nota de entorno: el worktree no tiene `.env` (esta en `.gitignore`), asi que la suite del
+  backend necesita `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` y
+  `SUPABASE_JWT_SECRET`, y la del frontend `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`
+  y `VITE_API_BASE_URL`.
+- **L11b** (hueco que cerro el padre al pausar el writer): faltaba la prueba del **SP-08**
+  (el reanálisis que falla a mitad). Se agrego a `tests/integration/test_reanalisis.py`: el
+  fallo deja el documento en `error`, el analisis anterior sigue vigente y el reanálisis se
+  puede reintentar. Con ella, CA-06 tiene prueba y no solo argumento.
+- **L12** (corte de la entrega): la rama son **9 commits, 4.883 lineas** de cambio sobre `main`.
+  Es mas que el corte de 400 lineas que se usa para un PR, asi que la forma de publicacion la
+  decide el usuario: el PR puede ir completo (9 commits) o encadenado. El limite de la
+  verificacion automatica esta cubierto; la **verificacion manual en el navegador** ( reanálisis
+  de punta a punta con un PDF real) queda pendiente: el pipeline y la UI ya estan, pero el
+  camino completo con el motor en el equipo no se ha ejecutado a mano.
+- **L13** (dos arreglos que hizo el padre al pausar el writer): `ConsultarEstadoReanalisis` y
+  `CompararAnalisisDocumento` no exigian permiso; ahora exigen `documentos.analizar` (deny by
+  default, y el permiso se comprueba en el caso de uso). Y las columnas de las tablas nuevas se
+  movieron al modulo compartido `adapters/supabase/columnas.py` (Gate 4.2 del checklist).
