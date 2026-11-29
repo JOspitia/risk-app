@@ -5,12 +5,18 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 /**
- * La pantalla que dispara el analisis del documento (HU-07).
+ * La pantalla que dispara el analisis del documento (HU-07) y el reanálisis
+ * con la plantilla vigente (HU-10).
  *
  * Aqui se comprueba el **flujo de la pantalla**: que pide la plantilla, que
  * pide el PDF por la URL firmada, que el pipeline corre con el texto de las
  * paginas, que el resultado se envia con el cuerpo del contrato, que el
  * avance se ve y que un fallo se muestra sin perder el resultado (SP-09).
+ *
+ * En el modo reanálisis se comprueba ademas que el trabajo se abre con su
+ * propio endpoint, que sin reanálisis posible el flujo termina con el motivo
+ * en pantalla (sin trabajo y sin PDF) y que la comparacion con el analisis
+ * anterior se muestra cuando la API la devuelve.
  *
  * El pipeline, `pdf.js` y el motor del navegador van de mentira: lo que se
  * prueba es lo que decide la pantalla, no el motor.
@@ -186,7 +192,7 @@ function respuestaError(
 /** Las URLs de descarga que se pidieron al almacenamiento privado. */
 let urlsDescargadas: string[] = []
 
-async function montar(): Promise<VueWrapper> {
+async function montar(modo: 'analisis' | 'reanalisis' = 'analisis'): Promise<VueWrapper> {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -195,9 +201,18 @@ async function montar(): Promise<VueWrapper> {
         name: 'documento-analisis',
         component: DocumentoAnalisisView,
       },
+      {
+        path: '/documentos/:id/reanalisis',
+        name: 'documento-reanalisis',
+        component: DocumentoAnalisisView,
+      },
     ],
   })
-  await router.push(`/documentos/${DOCUMENTO_ID}/analisis`)
+  await router.push(
+    modo === 'reanalisis'
+      ? `/documentos/${DOCUMENTO_ID}/reanalisis`
+      : `/documentos/${DOCUMENTO_ID}/analisis`,
+  )
   await router.isReady()
   const wrapper = mount(DocumentoAnalisisView, { global: { plugins: [router] } })
   await flushPromises()
@@ -207,6 +222,12 @@ async function montar(): Promise<VueWrapper> {
 /** Pulsa el boton de analizar y espera a que la pantalla se quede quieta. */
 async function pulsaAnalizar(wrapper: VueWrapper): Promise<void> {
   await wrapper.find('#analizar-documento').trigger('click')
+  await flushPromises()
+}
+
+/** Pulsa el boton de reanalizar y espera a que la pantalla se quede quieta. */
+async function pulsaReanalizar(wrapper: VueWrapper): Promise<void> {
+  await wrapper.find('#reanalizar-documento').trigger('click')
   await flushPromises()
 }
 
@@ -251,6 +272,9 @@ describe('DocumentoAnalisisView', () => {
     // La plantilla la decide el servidor (SP-08).
     dobles.get.mockImplementation(async (ruta: string) => {
       if (ruta.includes('/plantillas/activa')) return respuestaOk(PLANTILLA)
+      if (ruta.includes('/reanalisis')) {
+        return respuestaOk({ se_puede_reanalizar: true, motivo: null })
+      }
       if (ruta.includes('/descarga')) {
         return respuestaOk({ url_firmada: URL_FIRMADA, caduca_en: 3600 })
       }
@@ -275,6 +299,17 @@ describe('DocumentoAnalisisView', () => {
     dobles.post.mockImplementation(async (ruta: string) => {
       if (ruta === '/api/v1/trabajos') {
         return { ...respuestaOk({ id: TRABAJO_ID, estado: 'en_cola', progreso: 0 }), response: { ok: true, status: 201 } }
+      }
+      if (ruta === '/api/v1/documentos/{documento_id}/reanalisis') {
+        return {
+          ...respuestaOk({
+            trabajo_id: TRABAJO_ID,
+            documento_id: DOCUMENTO_ID,
+            plantilla_id: PLANTILLA.plantilla_id,
+            plantilla_version: PLANTILLA.version,
+          }),
+          response: { ok: true, status: 201 },
+        }
       }
       if (ruta.includes('/progreso')) return respuestaOk({ id: TRABAJO_ID })
       return respuestaOk({ documento_id: DOCUMENTO_ID })
@@ -491,5 +526,102 @@ describe('DocumentoAnalisisView', () => {
     expect(
       dobles.post.mock.calls.some(([ruta]) => ruta === '/api/v1/documentos/{documento_id}/analisis'),
     ).toBe(false)
+  })
+
+  it('en la ruta de reanálisis abre el trabajo con su propio endpoint y no con el de trabajos', async () => {
+    const wrapper = await montar('reanalisis')
+
+    await pulsaReanalizar(wrapper)
+
+    const aperturas = dobles.post.mock.calls.filter(
+      ([ruta]) => ruta === '/api/v1/documentos/{documento_id}/reanalisis',
+    )
+    expect(aperturas).toHaveLength(1)
+    expect(dobles.post.mock.calls.some(([ruta]) => ruta === '/api/v1/trabajos')).toBe(false)
+
+    // El reanálisis no pide el archivo a la persona: el PDF se descarga del
+    // almacenamiento privado por la URL firmada (CA-01).
+    expect(dobles.get).toHaveBeenCalledWith('/api/v1/documentos/{documento_id}/descarga', {
+      params: { path: { documento_id: DOCUMENTO_ID } },
+    })
+    expect(urlsDescargadas).toEqual([URL_FIRMADA])
+  })
+
+  it('sin reanálisis posible no abre trabajo, no descarga el PDF y muestra el motivo', async () => {
+    dobles.get.mockImplementation(async (ruta: string) => {
+      if (ruta.includes('/plantillas/activa')) return respuestaOk(PLANTILLA)
+      if (ruta.includes('/reanalisis')) {
+        return respuestaOk({ se_puede_reanalizar: false, motivo: 'plantilla_sin_cambio' })
+      }
+      throw new Error(`Ruta sin stub: ${ruta}`)
+    })
+
+    const wrapper = await montar('reanalisis')
+
+    expect(wrapper.text()).toContain('La plantilla no cambió desde el análisis anterior')
+    expect(
+      dobles.post.mock.calls.some(
+        ([ruta]) => ruta === '/api/v1/documentos/{documento_id}/reanalisis',
+      ),
+    ).toBe(false)
+    expect(dobles.get.mock.calls.some(([ruta]) => ruta.includes('/descarga'))).toBe(false)
+    expect(urlsDescargadas).toEqual([])
+    // El boton queda deshabilitado: no hay nada que reanálisis.
+    expect(wrapper.find('#reanalizar-documento').attributes('disabled')).toBeDefined()
+  })
+
+  it('muestra la comparación con el análisis anterior cuando la API la devuelve', async () => {
+    dobles.post.mockImplementation(async (ruta: string) => {
+      if (ruta === '/api/v1/trabajos') {
+        return { ...respuestaOk({ id: TRABAJO_ID, estado: 'en_cola', progreso: 0 }), response: { ok: true, status: 201 } }
+      }
+      if (ruta === '/api/v1/documentos/{documento_id}/reanalisis') {
+        return {
+          ...respuestaOk({
+            trabajo_id: TRABAJO_ID,
+            documento_id: DOCUMENTO_ID,
+            plantilla_id: PLANTILLA.plantilla_id,
+            plantilla_version: PLANTILLA.version,
+          }),
+          response: { ok: true, status: 201 },
+        }
+      }
+      if (ruta.includes('/progreso')) return respuestaOk({ id: TRABAJO_ID })
+      if (ruta === '/api/v1/documentos/{documento_id}/analisis') {
+        return respuestaOk({
+          documento_id: DOCUMENTO_ID,
+          resumen_ejecutivo: 'El documento tiene una credencial en texto plano.',
+          total_bloques: 1,
+          comparacion: {
+            campos_detectados_anterior: 5,
+            campos_detectados_actual: 3,
+            campos_perdidos: 2,
+            persisten: [{ clave: 'r-a', titulo: 'Riesgo que persiste', datos_cambiaron: false }],
+            nuevos: [{ clave: 'r-c', titulo: 'Riesgo nuevo', datos_cambiaron: false }],
+            desaparecidos: [
+              { clave: 'r-d', titulo: 'Riesgo que desapareció', datos_cambiaron: false },
+            ],
+            aviso: 'El reanálisis detectó 2 campos menos que el análisis anterior.',
+            advertencia_plantilla:
+              'Las plantillas son distintas: los riesgos se extrajeron con criterios diferentes.',
+          },
+        })
+      }
+      return respuestaOk({ documento_id: DOCUMENTO_ID })
+    })
+
+    const wrapper = await montar('reanalisis')
+
+    await pulsaReanalizar(wrapper)
+
+    expect(wrapper.text()).toContain('Comparación con el análisis anterior')
+    expect(wrapper.text()).toContain('Campos detectados antes')
+    expect(wrapper.text()).toContain('Campos detectados ahora')
+    expect(wrapper.text()).toContain('Campos perdidos')
+    expect(wrapper.text()).toContain('Riesgo que persiste')
+    expect(wrapper.text()).toContain('Riesgo nuevo')
+    expect(wrapper.text()).toContain('Riesgo que desapareció')
+    expect(wrapper.text()).toContain('El reanálisis detectó 2 campos menos que el análisis anterior.')
+    expect(wrapper.text()).toContain('Las plantillas son distintas')
   })
 })
