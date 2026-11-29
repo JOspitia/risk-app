@@ -52,7 +52,7 @@ const permisosDelCatalogo = computed(() => {
 </script>
 
 <template>
-  <main class="p-5">
+  <div>
     <header class="border-b border-borde pb-4">
       <h1 class="text-xl font-semibold text-texto">
         Roles y permisos
@@ -182,5 +182,5 @@ const permisosDelCatalogo = computed(() => {
         </table>
       </Panel>
     </template>
-  </main>
+  </div>
 </template>

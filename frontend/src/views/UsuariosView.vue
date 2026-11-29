@@ -260,7 +260,7 @@ async function reenviarCredencial(usuario: Usuario): Promise<void> {
 </script>
 
 <template>
-  <main class="p-5">
+  <div>
     <header class="flex items-start justify-between gap-4 border-b border-borde pb-4">
       <div>
         <h1 class="text-xl font-semibold text-texto">
@@ -502,5 +502,5 @@ async function reenviarCredencial(usuario: Usuario): Promise<void> {
         </Boton>
       </template>
     </Dialogo>
-  </main>
+  </div>
 </template>
