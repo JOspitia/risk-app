@@ -327,6 +327,61 @@ export interface paths {
         patch: operations["actualizar_rol_api_v1_roles__clave__patch"];
         trace?: never;
     };
+    "/api/v1/trabajos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar Trabajos
+         * @description Lista los trabajos recientes del usuario para la bandeja de seguimiento.
+         */
+        get: operations["listar_trabajos_api_v1_trabajos_get"];
+        put?: never;
+        /** Abrir Trabajo */
+        post: operations["abrir_trabajo_api_v1_trabajos_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trabajos/{trabajo_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consultar Trabajo */
+        get: operations["consultar_trabajo_api_v1_trabajos__trabajo_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trabajos/{trabajo_id}/progreso": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reportar Progreso */
+        post: operations["reportar_progreso_api_v1_trabajos__trabajo_id__progreso_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/usuarios": {
         parameters: {
             query?: never;
@@ -503,6 +558,55 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AbrirTrabajoRequest */
+        AbrirTrabajoRequest: {
+            /**
+             * Documento Id
+             * Format: uuid
+             */
+            documento_id: string;
+        };
+        /** ActividadRequest */
+        ActividadRequest: {
+            /** Duracion Ms */
+            duracion_ms?: number | null;
+            /** Id Reporte */
+            id_reporte: string;
+            /**
+             * Mensaje
+             * @default
+             */
+            mensaje: string;
+            /** Pagina Fin */
+            pagina_fin?: number | null;
+            /** Pagina Inicio */
+            pagina_inicio?: number | null;
+            /**
+             * Tipo
+             * @enum {string}
+             */
+            tipo: "extraccion" | "bloque" | "reduce" | "persistencia";
+        };
+        /** ActividadResource */
+        ActividadResource: {
+            /**
+             * Creado En
+             * Format: date-time
+             */
+            creado_en: string;
+            /** Duracion Ms */
+            duracion_ms: number | null;
+            /** Id Reporte */
+            id_reporte: string;
+            /** Mensaje */
+            mensaje: string | null;
+            /** Pagina Fin */
+            pagina_fin: number | null;
+            /** Pagina Inicio */
+            pagina_inicio: number | null;
+            /** Tipo */
+            tipo: string;
+        };
         /**
          * ActualizarRolRequest
          * @description Modificacion de un rol del catalogo.
@@ -1036,6 +1140,23 @@ export interface components {
             /** Total Paginas */
             total_paginas: number;
         };
+        /** ReportarTrabajoRequest */
+        ReportarTrabajoRequest: {
+            /** Actividades */
+            actividades?: components["schemas"]["ActividadRequest"][];
+            /** Error Mensaje */
+            error_mensaje?: string | null;
+            /**
+             * Estado
+             * @default en_proceso
+             * @enum {string}
+             */
+            estado: "en_proceso" | "error" | "cancelado";
+            /** Paso Actual */
+            paso_actual?: string | null;
+            /** Progreso */
+            progreso: number;
+        };
         /** Respuesta[AnalisisRegistradoResource] */
         Respuesta_AnalisisRegistradoResource_: {
             data?: components["schemas"]["AnalisisRegistradoResource"] | null;
@@ -1192,6 +1313,18 @@ export interface components {
             /** Timestamp */
             timestamp: string;
         };
+        /** Respuesta[TrabajoResource] */
+        Respuesta_TrabajoResource_: {
+            data?: components["schemas"]["TrabajoResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["DetalleError"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
         /** Respuesta[UsuarioResource] */
         Respuesta_UsuarioResource_: {
             data?: components["schemas"]["UsuarioResource"] | null;
@@ -1238,6 +1371,19 @@ export interface components {
         Respuesta_list_ModeloMotorResource__: {
             /** Data */
             data?: components["schemas"]["ModeloMotorResource"][] | null;
+            /** Errors */
+            errors?: components["schemas"]["DetalleError"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** Respuesta[list[TrabajoResource]] */
+        Respuesta_list_TrabajoResource__: {
+            /** Data */
+            data?: components["schemas"]["TrabajoResource"][] | null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
             /** Message */
@@ -1312,6 +1458,47 @@ export interface components {
             nombre: string;
             /** Permisos */
             permisos: string[];
+        };
+        /** TrabajoResource */
+        TrabajoResource: {
+            /** Actividades */
+            actividades?: components["schemas"]["ActividadResource"][];
+            /**
+             * Creado En
+             * Format: date-time
+             */
+            creado_en: string;
+            /**
+             * Documento Id
+             * Format: uuid
+             */
+            documento_id: string;
+            /** Duracion Ms */
+            duracion_ms: number | null;
+            /** Error Mensaje */
+            error_mensaje: string | null;
+            /** Estado */
+            estado: string;
+            /** Finalizado En */
+            finalizado_en: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Iniciado En */
+            iniciado_en: string | null;
+            /** Modo */
+            modo: string;
+            /** Paso Actual */
+            paso_actual: string | null;
+            /** Progreso */
+            progreso: number;
+            /**
+             * Reintentos Reanudacion
+             * @default 0
+             */
+            reintentos_reanudacion: number;
         };
         /**
          * UsuarioResource
@@ -1821,6 +2008,136 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Respuesta_RolResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listar_trabajos_api_v1_trabajos_get: {
+        parameters: {
+            query?: {
+                limite?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_list_TrabajoResource__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    abrir_trabajo_api_v1_trabajos_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AbrirTrabajoRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_TrabajoResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    consultar_trabajo_api_v1_trabajos__trabajo_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trabajo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_TrabajoResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reportar_progreso_api_v1_trabajos__trabajo_id__progreso_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trabajo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportarTrabajoRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_TrabajoResource_"];
                 };
             };
             /** @description Validation Error */

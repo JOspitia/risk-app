@@ -151,6 +151,15 @@ class AdministracionSupabase:
         respuesta = self._http.delete(f"rest/v1/{tabla}", params=filtros)
         respuesta.raise_for_status()
 
+    def actualizar(self, tabla: str, filtros: dict[str, str], cambios: dict[str, Any]) -> None:
+        respuesta = self._http.patch(
+            f"rest/v1/{tabla}",
+            params=filtros,
+            json=cambios,
+            headers={"Prefer": "return=representation"},
+        )
+        respuesta.raise_for_status()
+
 
 def intentar_iniciar_sesion(
     url: str,

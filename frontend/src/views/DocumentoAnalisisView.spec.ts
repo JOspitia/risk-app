@@ -73,6 +73,7 @@ import type {
 } from '@/services/pipelineAnalisis'
 import type { ConfiguracionMotor, ModeloMotor } from '@/stores/motor'
 import DocumentoAnalisisView from '@/views/DocumentoAnalisisView.vue'
+import { encolarDocumento } from '@/services/colaAnalisis'
 
 /** Lo que la pantalla recibe del pipeline. */
 type OpcionesDeAnalisis = {
@@ -85,6 +86,7 @@ type OpcionesDeAnalisis = {
 }
 
 const DOCUMENTO_ID = 'd0c00000-0000-0000-0000-000000000000'
+const TRABAJO_ID = 'a0b00000-0000-0000-0000-000000000000'
 const URL_FIRMADA = 'https://almacenamiento.example/documento.pdf?firma=abc'
 
 const MODELO = 'Llama-3.2-3B-Instruct-q4f16_1-MLC'
@@ -230,6 +232,7 @@ describe('DocumentoAnalisisView', () => {
     dobles.crearMotorAnalisisWebllm.mockReset()
 
     urlsDescargadas = []
+    localStorage.clear()
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string) => {
@@ -251,9 +254,31 @@ describe('DocumentoAnalisisView', () => {
       if (ruta.includes('/descarga')) {
         return respuestaOk({ url_firmada: URL_FIRMADA, caduca_en: 3600 })
       }
+      if (ruta.includes('/trabajos/')) {
+        return respuestaOk({
+          id: TRABAJO_ID,
+          documento_id: DOCUMENTO_ID,
+          estado: 'en_proceso',
+          progreso: 5,
+          paso_actual: 'Extrayendo texto',
+          modo: 'navegador_local',
+          iniciado_en: new Date().toISOString(),
+          finalizado_en: null,
+          duracion_ms: null,
+          error_mensaje: null,
+          creado_en: new Date().toISOString(),
+          actividades: [],
+        })
+      }
       throw new Error(`Ruta sin stub: ${ruta}`)
     })
-    dobles.post.mockResolvedValue(respuestaOk({ documento_id: DOCUMENTO_ID }))
+    dobles.post.mockImplementation(async (ruta: string) => {
+      if (ruta === '/api/v1/trabajos') {
+        return { ...respuestaOk({ id: TRABAJO_ID, estado: 'en_cola', progreso: 0 }), response: { ok: true, status: 201 } }
+      }
+      if (ruta.includes('/progreso')) return respuestaOk({ id: TRABAJO_ID })
+      return respuestaOk({ documento_id: DOCUMENTO_ID })
+    })
     dobles.modeloEnCache.mockResolvedValue(true)
     dobles.extraerPaginasPdf.mockResolvedValue([...PAGINAS])
     dobles.crearMotorAnalisisWebllm.mockResolvedValue({ motor: MOTOR, cerrar: vi.fn() })
@@ -279,6 +304,32 @@ describe('DocumentoAnalisisView', () => {
       params: { path: { documento_id: DOCUMENTO_ID } },
     })
     expect(urlsDescargadas).toEqual([URL_FIRMADA])
+  })
+
+  it('procesa los documentos de la cola secuencialmente y crea un trabajo por documento', async () => {
+    const documentos = [
+      DOCUMENTO_ID,
+      ...Array.from({ length: 4 }, (_, indice) =>
+        `d0c00000-0000-0000-0000-${String(indice + 2).padStart(12, '0')}`,
+      ),
+    ]
+    documentos.forEach(encolarDocumento)
+
+    const wrapper = await montar()
+    await flushPromises()
+
+    const aperturas = dobles.post.mock.calls.filter(([ruta]) => ruta === '/api/v1/trabajos')
+    const resultados = dobles.post.mock.calls.filter(
+      ([ruta]) => ruta === '/api/v1/documentos/{documento_id}/analisis',
+    )
+    expect(aperturas).toHaveLength(5)
+    expect(aperturas.map(([, opciones]) => (opciones as { body: { documento_id: string } }).body.documento_id))
+      .toEqual(documentos)
+    expect(resultados).toHaveLength(5)
+    expect(resultados.map(([, opciones]) =>
+      (opciones as { params: { path: { documento_id: string } } }).params.path.documento_id,
+    )).toEqual(documentos)
+    expect(wrapper.text()).toContain('Analizar documento')
   })
 
   it('el pipeline recibe el texto de las paginas, la plantilla y el motor, y el resultado se envia al backend', async () => {
@@ -319,7 +370,10 @@ describe('DocumentoAnalisisView', () => {
       },
     })
     // Y el texto del documento no viaja: solo el resultado ya procesado.
-    const cuerpo = dobles.post.mock.calls[0]?.[1] as { body: Record<string, unknown> }
+    const llamadaAnalisis = dobles.post.mock.calls.find(
+      ([ruta]) => ruta === '/api/v1/documentos/{documento_id}/analisis',
+    )
+    const cuerpo = llamadaAnalisis?.[1] as { body: Record<string, unknown> }
     expect(JSON.stringify(cuerpo.body)).not.toContain('Texto de la pagina uno')
   })
 
@@ -372,8 +426,8 @@ describe('DocumentoAnalisisView', () => {
       async (_paginas: string[], opciones: OpcionesDeAnalisis) => {
         opciones.alProgresar?.({
           etapa: 'bloque',
-          completados: 1,
-          total: 3,
+          completados: 17,
+          total: 50,
           paginaInicio: 1,
           paginaFin: 2,
         })
@@ -385,7 +439,7 @@ describe('DocumentoAnalisisView', () => {
 
     await pulsaAnalizar(wrapper)
 
-    expect(wrapper.text()).toContain('Bloque 1 de 3 analizado')
+    expect(wrapper.text()).toContain('Bloque 17 de 50 analizado')
     const barra = wrapper.find('[role="progressbar"]')
     expect(barra.exists()).toBe(true)
     expect(barra.attributes('aria-valuenow')).toBe('33')
@@ -393,9 +447,13 @@ describe('DocumentoAnalisisView', () => {
 
   it('un fallo del envio se muestra y deja reintentar el envio sin volver a analizar', async () => {
     // SP-09: el analisis esta hecho, lo que falta es mandarlo.
-    dobles.post.mockResolvedValue(
-      respuestaError('El analisis no cumple la plantilla.', 'analisis_invalido', 422),
-    )
+    dobles.post.mockImplementation(async (ruta: string) => {
+      if (ruta === '/api/v1/trabajos') {
+        return { ...respuestaOk({ id: TRABAJO_ID, estado: 'en_cola', progreso: 0 }), response: { ok: true, status: 201 } }
+      }
+      if (ruta.includes('/progreso')) return respuestaOk({ id: TRABAJO_ID })
+      return respuestaError('El analisis no cumple la plantilla.', 'analisis_invalido', 422)
+    })
 
     const wrapper = await montar()
 
@@ -409,7 +467,9 @@ describe('DocumentoAnalisisView', () => {
     await flushPromises()
 
     // El reintento manda el resultado otra vez, sin volver a analizar.
-    expect(dobles.post).toHaveBeenCalledTimes(2)
+    expect(
+      dobles.post.mock.calls.filter(([ruta]) => ruta === '/api/v1/documentos/{documento_id}/analisis'),
+    ).toHaveLength(2)
     expect(dobles.analizarPaginas).toHaveBeenCalledTimes(1)
   })
 
@@ -428,6 +488,8 @@ describe('DocumentoAnalisisView', () => {
     const aviso = wrapper.find('[role="alert"]')
     expect(aviso.exists()).toBe(true)
     expect(aviso.text()).toContain('Este documento no tiene texto seleccionable')
-    expect(dobles.post).not.toHaveBeenCalled()
+    expect(
+      dobles.post.mock.calls.some(([ruta]) => ruta === '/api/v1/documentos/{documento_id}/analisis'),
+    ).toBe(false)
   })
 })

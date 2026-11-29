@@ -34,6 +34,7 @@ from app.adapters.supabase.membresias import MembresiaRepositorySupabase
 from app.adapters.supabase.perfiles import PerfilRepositorySupabase
 from app.adapters.supabase.plantillas import PlantillaRepositorySupabase
 from app.adapters.supabase.sesiones import SesionRevocadaRepositorySupabase
+from app.adapters.supabase.trabajos import TrabajoRepositorySupabase
 from app.application.audit.contexto import AuditContext
 from app.application.dto.perfil import PerfilDTO
 from app.application.use_cases.cambiar_contrasena import (
@@ -71,6 +72,12 @@ from app.application.use_cases.plantillas import ConsultarPlantillaActiva
 from app.application.use_cases.reenviar_credencial import (
     ACCION_CREDENCIAL_REENVIADA,
     ReenviarCredencial,
+)
+from app.application.use_cases.trabajos import (
+    AbrirTrabajo,
+    ConsultarTrabajo,
+    ListarTrabajos,
+    ReportarTrabajo,
 )
 from app.config import Config
 from app.domain.entities.credencial import CredencialSesion
@@ -117,6 +124,17 @@ def cliente_datos(request: Request) -> ClienteDatos:
     if cliente is None:
         raise NoAutenticadoError()
     return cliente
+
+
+def caso_trabajos(request: Request) -> tuple[AbrirTrabajo, ConsultarTrabajo, ReportarTrabajo]:
+    """Compone los casos de uso del ciclo de vida de un trabajo."""
+    repositorio = TrabajoRepositorySupabase(cliente_datos(request))
+    return AbrirTrabajo(repositorio), ConsultarTrabajo(repositorio), ReportarTrabajo(repositorio)
+
+
+def caso_listar_trabajos(request: Request) -> ListarTrabajos:
+    """Compone el caso de uso de la bandeja de trabajos."""
+    return ListarTrabajos(TrabajoRepositorySupabase(cliente_datos(request)))
 
 
 def caso_cerrar_sesion(request: Request) -> CerrarSesion:

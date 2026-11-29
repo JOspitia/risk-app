@@ -32,6 +32,7 @@ onMounted(() => {
 const puedeVerMotor = computed(() => permisos.tiene('configuracion.ver'))
 const puedeVerMatriz = computed(() => permisos.tiene('organizacion.gestionar'))
 const puedeVerUsuarios = computed(() => permisos.tiene('usuarios.gestionar'))
+const puedeVerTrabajos = computed(() => permisos.tiene('documentos.ver'))
 const DOCUMENTACION_WEBGPU = 'https://developer.chrome.com/docs/web-platform/webgpu'
 
 async function salir(): Promise<void> {
@@ -90,6 +91,20 @@ async function salir(): Promise<void> {
           <span class="mt-4 text-xs font-medium text-enlace">
             Abrir documentos -&gt;
           </span>
+        </RouterLink>
+
+        <RouterLink
+          v-if="puedeVerTrabajos"
+          to="/trabajos"
+          class="flex flex-col justify-between border border-borde bg-superficie-2 p-4 transition-colors hover:border-borde-control hover:bg-superficie-3"
+        >
+          <div>
+            <h3 class="text-base font-semibold text-texto">Seguimiento de análisis</h3>
+            <p class="mt-1 text-sm text-texto-3">
+              Consulta el progreso y las actividades de tus análisis.
+            </p>
+          </div>
+          <span class="mt-4 text-xs font-medium text-enlace">Ver trabajos -&gt;</span>
         </RouterLink>
 
         <!-- Configuración del motor -->

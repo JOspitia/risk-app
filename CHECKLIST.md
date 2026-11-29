@@ -271,15 +271,14 @@ criterio de cierre del gate es: **no queda ningun item sin marcar**.
 
 ## Gate 3.2 — Seguimiento del trabajo
 
-- [ ] `progreso` es un entero de 0 a 100 y **nunca disminuye**
-- [ ] `progreso` se calcula por fraccion de trabajo conocido, no por tiempo transcurrido
-- [ ] `duracion_ms` lo calcula el servidor, no el cliente
-- [ ] Un cliente que no es el dueno del trabajo no puede reportar su progreso
-- [ ] El cliente reporta el progreso **por el endpoint**, no escribiendo en la base
-- [ ] Un trabajo sin latido por mas de N minutos se marca como `interrumpido` y libera el
-      documento
-- [ ] El cliente procesa **varios documentos en cola**, uno a uno, sin bloquear la interfaz
-- [ ] La UI muestra porcentaje, paso actual en lenguaje llano y tiempo transcurrido
+- [x] `progreso` es un entero de 0 a 100 y **nunca disminuye** — `022_seguimiento_trabajo.sql` limita el rango y usa `greatest`; `backend/tests/integration/test_trabajos.py::test_reporte_persistido_es_monotono_y_idempotente`
+- [x] `progreso` se calcula por fraccion de trabajo conocido, no por tiempo transcurrido — `frontend/src/views/DocumentoAnalisisView.vue::registrarProgreso` deriva porcentaje de bloques y etapas; `DocumentoAnalisisView.spec.ts::el avance muestra el bloque actual y el total`
+- [x] `duracion_ms` lo calcula el servidor, no el cliente — RPC `reportar_trabajo`/`guardar_analisis` calculan duración con `now()`; `backend/tests/integration/test_trabajos.py` prueba la consulta persistida
+- [x] Un cliente que no es el dueno del trabajo no puede reportar su progreso — `backend/tests/integration/test_trabajos.py::test_otro_usuario_no_puede_reportar_el_trabajo`
+- [x] El cliente reporta el progreso **por el endpoint**, no escribiendo en la base — el frontend usa `POST /trabajos/{id}/progreso`; `test_usuario_no_puede_insertar_actividad_directamente` y migración 025
+- [x] Un trabajo sin latido por mas de N minutos se marca como `interrumpido` y libera el documento — lectura perezosa en `022_seguimiento_trabajo.sql`; `test_consulta_expira_trabajo_y_permita_reabrirlo`
+- [x] El cliente procesa **varios documentos en cola**, uno a uno, sin bloquear la interfaz — `frontend/src/services/colaAnalisis.ts`; `DocumentoAnalisisView.spec.ts::procesa los documentos de la cola secuencialmente y crea un trabajo por documento`
+- [x] La UI muestra porcentaje, paso actual en lenguaje llano y tiempo transcurrido — `frontend/src/views/TrabajosView.vue`; pruebas `frontend/src/views/TrabajosView.spec.ts`
 
 ---
 
@@ -502,7 +501,8 @@ criterio de cierre del gate es: **no queda ningun item sin marcar**.
 - [x] Los DTO de salida no exponen ningun campo sensible (inspeccion del cuerpo real) -- `tests/unit/test_auth_http.py` comprueba que ni el hash ni la llave de servicio aparecen en el cuerpo
 - [ ] El registro de un analisis devuelve 201/202 y el documento queda persistido
 - [ ] El estado del documento es consultable
-- [ ] `GET /trabajos/{id}` devuelve progreso, paso actual, duracion y actividades
+- [x] `GET /trabajos/{id}` devuelve progreso, paso actual, duracion y actividades — `backend/tests/integration/test_trabajos.py::test_reporte_persistido_es_monotono_y_idempotente` y `test_consulta_expira_trabajo_y_permita_reabrirlo` contra Supabase local
+- [x] `GET /trabajos` permite acceder desde la interfaz a los análisis recientes del usuario — `backend/tests/integration/test_trabajos.py::test_listar_trabajos_muestra_solo_los_del_usuario` y `frontend/src/views/TrabajosView.spec.ts`
 - [ ] `GET /documentos/{id}/analisis` devuelve el JSON mapeado por el DTO, con el resumen
       ejecutivo y los resumenes por bloque
 - [ ] `POST /usuarios` crea el usuario, le asigna rol y organizacion, y deja rastro en

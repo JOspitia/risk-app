@@ -13,18 +13,19 @@
  * 3. El PDF, que se lee **en este equipo**: se pide la URL firmada y se
  *    descarga del almacenamiento privado. Los bytes **no** pasan por la API
  *    (CA-10).
- * 4. El pipeline, con el avance en vivo bloque a bloque (CA-09).
+ * 4. El pipeline local y su avance persistido en el trabajo de HU-08.
  * 5. El envio del resultado, que es la **unica** peticion con contenido.
  * 6. El resultado: el resumen ejecutivo y los riesgos con su evidencia.
  *
  * El tamano de bloque **no se escribe**: sale de la ventana de contexto del
  * modelo que hay en la configuracion (CA-03).
  *
- * Lo que **no** hay aqui es el seguimiento persistido del trabajo: es de
- * HU-08. Si la pestana se cierra a mitad, el trabajo se abandona (SP-10).
+ * El seguimiento es persistido por la API; el PDF y el texto permanecen en
+ * el navegador.
  */
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { useRouter } from 'vue-router'
 
 import { cliente, errorDeLaRespuesta } from '@/api/cliente'
 import AvisoEnLinea from '@/components/AvisoEnLinea.vue'
@@ -48,11 +49,13 @@ import {
 import { extraerPaginasPdf } from '@/services/pipelinePdf'
 import { limpiarTextoPagina } from '@/services/pipelineTexto'
 import { paginasPorBloque } from '@/services/tamanoBloque'
+import { completarDocumentoEnCola, siguienteDocumentoEnCola } from '@/services/colaAnalisis'
 import { useCapacidadStore } from '@/stores/capacidad'
 import { useDescargasStore } from '@/stores/descargas'
 import { useMotorStore } from '@/stores/motor'
 
 const route = useRoute()
+const router = useRouter()
 const motor = useMotorStore()
 const descargas = useDescargasStore()
 const capacidad = useCapacidadStore()
@@ -71,6 +74,20 @@ const tonoError = ref<'error' | 'alerta'>('error')
 const progreso = ref<ProgresoAnalisis | null>(null)
 /** El porcentaje que se ve: nunca baja (CA-09). */
 const porcentaje = ref(0)
+const trabajoId = ref<string | null>(null)
+const tiempoTranscurrido = ref('00:00')
+const estadoTrabajo = ref<string | null>(null)
+const actividadesTrabajo = ref<Array<{
+  id_reporte: string
+  tipo: string
+  mensaje: string | null
+  pagina_inicio: number | null
+  pagina_fin: number | null
+  duracion_ms: number | null
+  creado_en: string
+}>>([])
+let temporizadorTrabajo: ReturnType<typeof setInterval> | null = null
+let colaDeReportes: Promise<void> = Promise.resolve()
 /** El resultado del analisis, cuando termino. */
 const resultado = ref<ResultadoAnalisis | null>(null)
 /** El analisis termino, pero el resultado no se pudo enviar (SP-09). */
@@ -158,8 +175,13 @@ onMounted(() => {
   void preparar()
 })
 
+watch(documentoId, (nuevo, anterior) => {
+  if (nuevo !== anterior) void preparar()
+})
+
 onUnmounted(() => {
   detenerTemporizadorInferencia()
+  detenerPollingTrabajo()
 })
 
 /**
@@ -182,6 +204,7 @@ async function preparar(): Promise<void> {
     plantilla.value = await pedirLaPlantilla()
     modeloListo.value = await modeloEnCache(motor.configuracion.modelo)
     fase.value = 'listo'
+    if (siguienteDocumentoEnCola() === documentoId.value) void analizar()
   } catch (fallo) {
     tonoError.value = 'error'
     error.value = mensajeDe(fallo, 'No se pudo preparar el analisis del documento.')
@@ -265,6 +288,24 @@ async function analizar(): Promise<void> {
     return
   }
 
+  try {
+    const apertura = await cliente.POST('/api/v1/trabajos', {
+      body: { documento_id: documentoId.value },
+    })
+    if (!apertura.response.ok) throw errorDeLaRespuesta(apertura.error, apertura.response.status)
+    const trabajo = apertura.data?.data
+    if (trabajo === null || trabajo === undefined) throw new Error('La API no devolvió el trabajo.')
+    trabajoId.value = trabajo.id
+    estadoTrabajo.value = trabajo.estado
+    await reportarTrabajo(0, 'Trabajo iniciado', 'extraccion', 'Análisis en cola.')
+    iniciarPollingTrabajo()
+  } catch (fallo) {
+    tonoError.value = 'error'
+    error.value = mensajeDe(fallo, 'No se pudo abrir el seguimiento del análisis.')
+    fase.value = 'listo'
+    return
+  }
+
   let motorDelNavegador: { motor: MotorAnalisis; cerrar: () => void } | null = null
   try {
     // 1. El PDF, en este equipo.
@@ -275,6 +316,7 @@ async function analizar(): Promise<void> {
     const paginas = await extraerPaginasPdf(archivo)
     const texto = paginas.map(limpiarTextoPagina)
     registrarEventoConsola(`Texto extraido localmente: ${paginas.length} paginas.`)
+    await reportarTrabajo(5, 'Extrayendo texto', 'extraccion', 'Texto extraído localmente.')
     // 3. Los bloques, con el tamano derivado de la ventana del modelo.
     const bloquesPorBloque = paginasPorBloque(config.ventana_contexto)
     const tokensDisponiblesEntrada = calcularTokensDisponiblesEntradaMap(
@@ -307,9 +349,17 @@ async function analizar(): Promise<void> {
     fase.value = 'enviando'
     registrarEventoConsola('Enviando solo el resultado procesado al servidor.')
     await enviarElResultado(salida)
+    await esperarReportes()
     envioPendiente.value = false
     fase.value = 'terminado'
     registrarEventoConsola('Analisis completado y resultado guardado.')
+    const esCabezaDeCola = siguienteDocumentoEnCola() === documentoId.value
+    const siguiente = esCabezaDeCola
+      ? completarDocumentoEnCola(documentoId.value)
+      : null
+    if (siguiente !== null) {
+      await router.push({ name: 'documento-analisis', params: { id: siguiente } })
+    }
   } catch (fallo) {
     // Un fallo de envio no es un fallo de analisis: el resultado local esta
     // y lo que falta es mandarlo (SP-09).
@@ -319,6 +369,16 @@ async function analizar(): Promise<void> {
       error.value =
         'El analisis se completo en este equipo, pero el resultado no se pudo enviar. Se puede reintentar el envio sin volver a analizar.'
     } else {
+      if (trabajoId.value !== null) {
+        void reportarTrabajo(
+          porcentaje.value,
+          'Análisis detenido',
+          'persistencia',
+          'El análisis terminó con error.',
+          'error',
+          'El análisis falló en el navegador.',
+        )
+      }
       tonoError.value = 'error'
       error.value = mensajeDe(fallo, 'No se pudo completar el analisis del documento.')
       registrarEventoConsola('Analisis detenido. Consulta el detalle del error mostrado arriba.')
@@ -357,8 +417,104 @@ function registrarProgreso(evento: ProgresoAnalisis): void {
   } else if (evento.etapa === 'reduce') {
     registrarEventoConsola(`Consolidacion: ${evento.completados} de ${evento.total}.`)
   }
-  const avance = evento.total > 0 ? Math.round((evento.completados / evento.total) * 100) : 0
+  const avance = evento.total > 0
+    ? evento.etapa === 'bloque'
+      ? Math.floor(5 + (evento.completados * 85) / evento.total)
+      : Math.floor(90 + (evento.completados * 8) / evento.total)
+    : 0
   if (avance > porcentaje.value) porcentaje.value = avance
+  const tipo = evento.etapa === 'bloque' ? 'bloque' : 'reduce'
+  const mensaje = evento.etapa === 'bloque'
+    ? `Bloque ${evento.completados} de ${evento.total} completado.`
+    : `Consolidación ${evento.completados} de ${evento.total}.`
+  colaDeReportes = colaDeReportes.then(() => reportarTrabajo(
+    porcentaje.value,
+    descripcionProgreso.value,
+    tipo,
+    mensaje,
+    'en_proceso',
+    undefined,
+    evento.paginaInicio,
+    evento.paginaFin,
+  ))
+}
+
+async function reportarTrabajo(
+  avance: number,
+  paso: string,
+  tipo: 'extraccion' | 'bloque' | 'reduce' | 'persistencia',
+  mensaje: string,
+  estado: 'en_proceso' | 'error' = 'en_proceso',
+  errorMensaje?: string,
+  paginaInicio?: number,
+  paginaFin?: number,
+): Promise<void> {
+  const id = trabajoId.value
+  if (id === null) return
+  const actividad = {
+    id_reporte: crypto.randomUUID(),
+    tipo,
+    mensaje,
+    ...(paginaInicio === undefined ? {} : { pagina_inicio: paginaInicio }),
+    ...(paginaFin === undefined ? {} : { pagina_fin: paginaFin }),
+  }
+  let ultimoError: Error | null = null
+  for (let intento = 0; intento < 3; intento += 1) {
+    try {
+      const respuesta = await cliente.POST('/api/v1/trabajos/{trabajo_id}/progreso', {
+        params: { path: { trabajo_id: id } },
+        body: {
+          estado,
+          progreso: avance,
+          paso_actual: paso,
+          error_mensaje: errorMensaje ?? null,
+          actividades: [actividad],
+        },
+      })
+      if (respuesta.response.ok) return
+      ultimoError = errorDeLaRespuesta(respuesta.error, respuesta.response.status)
+    } catch (fallo) {
+      ultimoError = fallo instanceof Error ? fallo : new Error('No se pudo reportar el progreso.')
+    }
+    if (intento < 2) await new Promise((resolver) => setTimeout(resolver, 250 * (intento + 1)))
+  }
+  throw ultimoError ?? new Error('No se pudo reportar el progreso.')
+}
+
+async function esperarReportes(): Promise<void> {
+  await colaDeReportes
+}
+
+function iniciarPollingTrabajo(): void {
+  detenerPollingTrabajo()
+  void consultarTrabajo()
+  temporizadorTrabajo = setInterval(() => void consultarTrabajo(), 2000)
+}
+
+function detenerPollingTrabajo(): void {
+  if (temporizadorTrabajo !== null) clearInterval(temporizadorTrabajo)
+  temporizadorTrabajo = null
+}
+
+async function consultarTrabajo(): Promise<void> {
+  const id = trabajoId.value
+  if (id === null) return
+  try {
+    const respuesta = await cliente.GET('/api/v1/trabajos/{trabajo_id}', {
+      params: { path: { trabajo_id: id } },
+    })
+    if (!respuesta.response.ok) return
+    const trabajo = respuesta.data?.data
+    if (trabajo === null || trabajo === undefined) return
+    estadoTrabajo.value = trabajo.estado
+    porcentaje.value = Math.max(porcentaje.value, trabajo.progreso)
+    const segundos = Math.floor((trabajo.duracion_ms ?? 0) / 1000)
+    tiempoTranscurrido.value = `${String(Math.floor(segundos / 60)).padStart(2, '0')}:${String(Math.max(0, segundos % 60)).padStart(2, '0')}`
+    actividadesTrabajo.value = trabajo.actividades ?? []
+    if (!['en_cola', 'en_proceso'].includes(trabajo.estado)) detenerPollingTrabajo()
+  } catch {
+    // El análisis sigue en el Worker; el siguiente ciclo vuelve a intentar la lectura.
+  }
 }
 
 /**
@@ -544,9 +700,15 @@ function tonoDeConfianza(confianza: string): 'exito' | 'alerta' | 'neutro' {
     </Panel>
 
     <Panel
-      v-if="progreso !== null"
+      v-if="progreso !== null || trabajoId !== null"
       titulo="Avance"
     >
+      <p
+        class="mb-2 text-sm text-texto-2"
+        role="status"
+      >
+        Estado: {{ estadoTrabajo ?? 'Preparando' }} · Tiempo transcurrido: {{ tiempoTranscurrido }}
+      </p>
       <BarraProgreso
         :porcentaje="porcentaje"
         etiqueta="Avance del analisis"
@@ -557,6 +719,18 @@ function tonoDeConfianza(confianza: string): 'exito' | 'alerta' | 'neutro' {
       >
         {{ descripcionProgreso }}
       </p>
+      <ol
+        v-if="actividadesTrabajo.length > 0"
+        class="mt-3 space-y-1 border-t border-borde pt-3 text-xs text-texto-3"
+        aria-label="Actividades del trabajo"
+      >
+        <li
+          v-for="actividad in actividadesTrabajo"
+          :key="actividad.id_reporte"
+        >
+          {{ actividad.mensaje }}<span v-if="actividad.pagina_inicio !== null"> · páginas {{ actividad.pagina_inicio }}-{{ actividad.pagina_fin }}</span>
+        </li>
+      </ol>
       <p
         v-if="totalDeBloques > 0"
         class="mt-1 text-xs text-texto-3"

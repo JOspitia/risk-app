@@ -107,6 +107,12 @@ export function crearRouter(
         component: () => import('@/views/DocumentosView.vue'),
       },
       {
+        path: '/trabajos',
+        name: 'trabajos',
+        component: () => import('@/views/TrabajosView.vue'),
+        meta: { permiso: 'documentos.ver' },
+      },
+      {
         path: '/documentos/nuevo',
         name: 'documento-nuevo',
         component: () => import('@/views/DocumentoNuevoView.vue'),
