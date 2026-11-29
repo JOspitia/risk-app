@@ -81,10 +81,23 @@ El reanálisis es un **analisis nuevo**, no una edicion del anterior:
 
 | Parametro | Default | Nota |
 |---|---|---|
-| `permitir_reanalisis` | true | Interruptor por organizacion. `[PROPUESTO]` El cliente puede querer que el reanálisis solo lo haga un admin |
-| `version_maxima_analisis` | sin limite | `[PROPUESTO]` Poner un tope evita crecimiento de la tabla |
-| `comparar_con_anterior` | true | El reanálisis compara el resultado con el anterior y avisa si **cayo** el numero de campos obligatorios detectados |
-| `max_reanalisis_por_dia` | `[PENDIENTE]` | Depende del uso. No se define sin conocer al cliente |
+| `permitir_reanalisis` | true | Interruptor por organizacion. `[PROPUESTO]` El cliente puede querer que el reanálisis solo lo haga un admin. **Supuesto aplicado:** sin interruptor; basta el permiso `documentos.analizar` |
+| `version_maxima_analisis` | sin limite | `[PROPUESTO]` Poner un tope evita crecimiento de la tabla. **Supuesto aplicado:** sin tope |
+| `comparar_con_anterior` | true | El reanálisis compara el resultado con el anterior y avisa si **cayo** el numero de campos obligatorios detectados. **Supuesto aplicado:** activo |
+| `max_reanalisis_por_dia` | `[PENDIENTE]` | Depende del uso. No se define sin conocer al cliente. **Supuesto aplicado:** sin limite, asi que **SP-11 (429) no aplica** hasta que el cliente lo defina |
+
+### Que es "un campo obligatorio detectado"
+
+La comparacion necesita contar los campos que el analisis detecto, y esta historia no lo
+define: los campos concretos los define el cliente (PP-13). El supuesto que se implementa
+es:
+
+> **Campos detectados** de un analisis = el numero de claves distintas de `datos` (los campos
+> que define la plantilla) que aparecen con un valor distinto de `null` en al menos un riesgo
+> del analisis.
+
+Es contable con la plantilla generica vigente y explica el aviso en palabras. Con la plantilla
+generica el conteo es cero, y el aviso aparecera cuando el cliente defina los campos.
 
 ### La plantilla que se usa
 
@@ -393,9 +406,12 @@ sentido dentro del analisis que la produjo
 queda `completado`, **en una sola transaccion**
 &nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
 
-### CA-12: El reanálisis no crea un documento nuevo
+### CA-14: El reanálisis no crea un documento nuevo
 **Dado** un documento archivado
 **Cuando** se reanaliza
 **Entonces** sigue siendo **el mismo** `documento_id`
 **Y** el hash del archivo no cambia
 &nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+
+> El criterio estaba numerado como CA-12, igual que el de la comparacion por riesgo. La
+> duplicacion se corrige aqui: el de la comparacion conserva el CA-12 y este pasa a CA-14.

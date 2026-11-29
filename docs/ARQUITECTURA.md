@@ -1689,6 +1689,8 @@ cada respuesta. Por eso el JSON se guarda con la referencia a la plantilla y la 
 | POST | `/api/v1/documentos/{id}/archivo` | Confirma la subida y guarda la ruta | Si, dueno |
 | GET | `/api/v1/documentos/{id}/descarga` | URL firmada de descarga (1 h) | Si, `documentos.ver` |
 | POST | `/api/v1/documentos/{id}/reanalisis` | Reanaliza un documento archivado con la plantilla vigente | Si, `documentos.analizar` |
+| GET | `/api/v1/documentos/{id}/reanalisis` | Estado de la reanalisis: si se puede, con que plantilla y por que no | Si, `documentos.analizar` |
+| GET | `/api/v1/documentos/{id}/comparacion` | Comparacion entre el analisis vigente y el anterior, por `clave` | Si, `documentos.analizar` |
 | GET | `/api/v1/trabajos/{id}` | Progreso, paso actual, duracion y actividades | Si |
 | POST | `/api/v1/trabajos` | Abre un trabajo para un documento (el cliente lo reporta) | Si |
 | POST | `/api/v1/trabajos/{id}/progreso` | El cliente reporta progreso y actividades | Si (dueno) |
@@ -1740,6 +1742,21 @@ obligaria a que el documento existiera antes de saber si se podia procesar.
 el documento es la entrada, el trabajo es el proceso. Un reanálisis (ADR-25) crea un
 trabajo nuevo sobre el mismo documento. Si el trabajo se creara al registrar el
 documento, no habria forma de reanalizar sin crear otro documento.
+
+**El reanálisis (HU-10, ADR-48) repite los pasos 4 a 6, con dos diferencias.** El trabajo
+es nuevo y de otro tipo, y el PDF sale del bucket en lugar de venir del equipo:
+
+| # | Quien | Endpoint | Que hace |
+|---|---|---|---|
+| 0 | Cliente | `GET /api/v1/documentos/{id}/reanalisis` | Dice si se puede reanalizar y por que no. Es de solo lectura: la UI lo consulta para **ofrecer** la accion, no para decidir si se ejecuta |
+| 4' | Cliente | `POST /api/v1/documentos/{id}/reanalisis` | Abre el trabajo de reanalisis (`tipo = 'reanalisis'`) y devuelve `trabajo_id`. Exige el documento archivado, sin trabajo vivo, con analisis anterior y con la plantilla vigente distinta de la del analisis original |
+| 5' | Cliente | `GET /api/v1/documentos/{id}/descarga` | Pide la URL firmada y **descarga el PDF del bucket privado**. Los bytes no pasan por la funcion |
+| 6' | Cliente | `POST /api/v1/documentos/{id}/analisis` | Registra el resultado, como en el paso 6 |
+
+El paso 6' es el **mismo** endpoint del analisis: el reanálisis es un analisis nuevo, no una
+edicion del anterior. Lo que cambia es que la respuesta trae `comparacion`: los riesgos que
+persisten, los nuevos y los que desaparecieron, emparejados por `clave` (ADR-49), y el aviso
+informativo cuando el numero de campos detectados cayo.
 
 ### 7.1 Envelope
 
@@ -2063,6 +2080,8 @@ es un archivo nuevo, no un proyecto nuevo**.
 | ADR-45 | HU-06 sube al bucket Supabase desde el SDK nativo, con JWT y RLS; S3 queda preservado pero inactivo | 2026-11-29 | Aceptada | El usuario confirma usar `supabase.storage.from('documentos').upload()` con la sesion de Auth del navegador, sin proveedor S3 ni credenciales S3. Esto elimina la dependencia operativa del protocolo S3 y de cualquier URL temporal de subida; el permiso `documentos.analizar`, el prefijo del objeto y la existencia de un documento registrado se exigen en RLS. Se mantiene intacto el adaptador S3-compatible y `botocore` para una futura alternativa, sin incluirlos en el flujo ni requerir sus variables. La confirmacion y el enlace firmado de descarga de una hora se conservan |
 | ADR-46 | HU-06 permite reescribir y leer el objeto de un documento propio que todavia no esta archivado, para que el reintento de la subida no quede en un callejon | 2026-11-29 | Aceptada | El objeto va siempre a la misma ruta (`{documento_id}.pdf`). Si la subida funcionaba y la confirmacion fallo, o si la subida se interrumpio a mitad, el reintento chocaba contra "el objeto ya existe" y el documento quedaba registrado sin archivar para siempre (CA-10, SP-04, EC-06). La politica `archivos_actualizar` exige el mismo permiso, prefijo y documento registrado sin archivar que la politica de insercion; la politica `archivos_leer` se amplia para que la confirmacion, que solo exige `documentos.analizar`, pueda leer los metadatos del objeto propio. `ruta_archivo IS NULL` es la condicion de las dos: un documento ya archivado no se reescribe nunca |
 | ADR-47 | El trabajo nace al iniciar el analisis, no al registrar el documento | 2026-11-29 | Aceptada | El documento puede archivarse y quedar sin analizar; el trabajo representa una ejecucion concreta y HU-10 debe poder crear uno nuevo para el mismo documento. Crear trabajos durante HU-06 dejaría filas sin ejecucion y obligaria a tratar el alta documental como si siempre iniciara el pipeline. El flujo de HU-08 crea el trabajo y entrega `trabajo_id`; HU-07 reporta progreso y la persistencia final cierra ese trabajo cuando exista |
+| ADR-48 | El reanálisis abre su propio trabajo, con `tipo = 'reanalisis'`, y su propia RPC | 2026-11-29 | Aceptada | La RPC `abrir_trabajo` rechaza los documentos en `completado` —que son justamente los que se pueden reanalizar— y crea el trabajo con `tipo = 'analisis'` fijo. Anadirle un parametro de tipo la dejaria con **dos juegos de precondiciones opuestas**: el analisis abre un trabajo en un documento que no ha terminado, y el reanálisis abre uno en un documento que ya termino y que ademas tiene que estar archivado. Una funcion con las dos reglas mezcladas esconde el caso raro en un `if`; dos funciones dicen cada una lo que hace, y cada una se puede revisar sola. El tipo propio tambien es lo que hace legible el historial: sin `tipo = 'reanalisis'` el trabajo del reanálisis seria indistinguible del analisis original, y la tabla `trabajos` no diria que el documento se volvio a procesar (CA-03). El trabajo anterior no se toca: `guardar_analisis` solo cierra los que estan en `en_cola` o `en_proceso` |
+| ADR-49 | La comparacion de dos analisis del mismo documento se calcula en el servidor, emparejando riesgos por `clave` | 2026-11-29 | Aceptada | La `clave` de un riesgo es opaca y solo tiene sentido dentro del analisis que la produjo (`docs/CONTRATO-RESULTADO-ANALISIS.md` seccion 3): emparejarla entre dos analisis **del mismo documento** es exacto, y emparejarla entre documentos distintos no significa nada (CA-13). Por eso la comparacion se calcula en el servidor, en codigo puro, leyendo el analisis vigente y la entrada del historial que lo sustituyo, y nunca en el cliente: el cliente no es una frontera de confianza. Es **informativa**: avisa que el numero de campos detectados cayo (CA-07) y que las plantillas son distintas (CA-12), pero no bloquea ni revierte; quien decide sobre el documento es el usuario. **Que es un campo detectado** no lo decide la HU, porque los campos concretos los define el cliente (PP-13): el supuesto aplicado es el numero de claves distintas de `datos` (los campos que define la plantilla) con valor distinto de `null` en al menos un riesgo del analisis. Es contable con la plantilla generica vigente y explica el aviso en palabras |
 
 ### 10.1 Como se registra una decision nueva
 
