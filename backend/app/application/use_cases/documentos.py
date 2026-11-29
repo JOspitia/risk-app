@@ -515,7 +515,7 @@ class PaginaDocumentosDTO:
     def total_paginas(self) -> int:
         if self.tamano <= 0:
             return 0
-        return max(1, -(-self.total // self.tamano))
+        return -(-self.total // self.tamano)
 
     @property
     def hay_siguiente(self) -> bool:
@@ -584,7 +584,7 @@ class BloquesDocumentoDTO:
     def total_paginas(self) -> int:
         if self.tamano <= 0:
             return 0
-        return max(1, -(-self.total // self.tamano))
+        return -(-self.total // self.tamano)
 
     @property
     def hay_siguiente(self) -> bool:

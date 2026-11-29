@@ -356,10 +356,11 @@ def _error_de_la_funcion(error: ErrorInesperado) -> ErrorDominio:
 
 def _a_documento(fila: dict[str, Any]) -> Documento:
     archivado_en = fila.get("archivado_en")
+    organizacion_id = fila.get("organizacion_id")
     return Documento(
         id=UUID(str(fila["id"])),
         usuario_id=UUID(str(fila["usuario_id"])),
-        organizacion_id=UUID(str(fila["organizacion_id"])),
+        organizacion_id=(UUID(str(organizacion_id)) if organizacion_id is not None else None),
         nombre_archivo=str(fila["nombre_archivo"]),
         hash_sha256=str(fila["hash_sha256"]),
         total_paginas=int(fila["total_paginas"] or 0),

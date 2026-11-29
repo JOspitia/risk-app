@@ -51,14 +51,14 @@ import DocumentoDetalleView from '@/views/DocumentoDetalleView.vue'
 const ID = 'd1c00000-0000-0000-0000-000000000000'
 
 const DOCUMENTO = {
-  id: ID,
+  documento_id: ID,
   nombre_archivo: 'contrato-de-prueba.pdf',
   estado: 'completado',
   total_paginas: 42,
-  tamano_bytes: 1048576,
   error_mensaje: null,
+  tiene_archivo: true,
   creado_en: '2026-11-29T10:00:00Z',
-  archivado_en: '2026-11-29T10:01:00Z',
+  trabajo: null,
   // La ruta del bucket no existe en el DTO (CA-14). Va aqui a proposito:
   // la pantalla tiene que ignorarla aunque alguien la meta en la respuesta.
   ruta_archivo: 'organizaciones/c41a/documentos/d1c0/contrato-de-prueba.pdf',
@@ -102,6 +102,26 @@ function envelopeOk(data: unknown): unknown {
   }
 }
 
+function envelopeBloques(bloques: unknown[], total = bloques.length): unknown {
+  return {
+    data: {
+      success: true,
+      message: 'Bloques consultados',
+      data: { bloques },
+      errors: null,
+      timestamp: '2026-11-29T12:00:00Z',
+      page: 1,
+      size: 20,
+      total,
+      totalPages: Math.ceil(total / 20),
+      hasNext: total > 20,
+      hasPrevious: false,
+    },
+    error: undefined,
+    response: new Response(null, { status: 200 }),
+  }
+}
+
 /** El envelope de error: el mismo formato, con `data` nulo. */
 function envelopeError(mensaje: string, codigo: string, estado: number): unknown {
   return {
@@ -134,10 +154,14 @@ describe('DocumentoDetalleView', () => {
       if (ruta === '/api/v1/permisos') return envelopePermisos(permisosEfectivos)
       if (ruta === '/api/v1/documentos/{documento_id}') return envelopeOk(DOCUMENTO)
       if (ruta === '/api/v1/documentos/{documento_id}/analisis') return envelopeOk(ANALISIS)
+      if (ruta === '/api/v1/documentos/{documento_id}/bloques') {
+        return envelopeBloques([
+          { indice: 0, paginas: '1-3', resumen: 'Resumen del bloque.', datos: [{ clave: 'r-3f9a2c' }] },
+        ])
+      }
       if (ruta === '/api/v1/documentos/{documento_id}/descarga') {
         return envelopeOk({ url_firmada: 'https://almacenamiento/firmado.pdf', caduca_en: 3600 })
       }
-      if (ruta === '/api/v1/trabajos') return envelopeOk([])
       return envelopeError('Ruta sin stub', 'desconocido', 500)
     })
 
@@ -195,12 +219,23 @@ describe('DocumentoDetalleView', () => {
     expect(wrapper.text()).toContain('Las credenciales aparecen en texto plano')
     expect(wrapper.text()).toContain('alta')
     expect(wrapper.text()).toContain('12, 13')
+    expect(wrapper.text()).toContain('El sistema almacena las claves en texto plano.')
   })
 
-  it('muestra los resumenes por bloque', async () => {
+  it('muestra los datos estructurados y el resumen por bloque', async () => {
     const wrapper = await montar()
 
-    expect(wrapper.text()).toContain('El primer bloque describe el objeto del contrato.')
+    expect(wrapper.text()).toContain('Resumen del bloque.')
+    expect(wrapper.text()).toContain('r-3f9a2c')
+    const llamada = cliente.GET.mock.calls.find(
+      (c) => c[0] === '/api/v1/documentos/{documento_id}/bloques',
+    )
+    expect(llamada?.[1]).toEqual({
+      params: {
+        path: { documento_id: ID },
+        query: { page: 1, size: 20 },
+      },
+    })
   })
 
   it('la ruta del bucket no aparece en la pantalla', async () => {
@@ -214,29 +249,19 @@ describe('DocumentoDetalleView', () => {
     cliente.GET.mockImplementation((ruta: string) => {
       if (ruta === '/api/v1/permisos') return envelopePermisos(permisosEfectivos)
       if (ruta === '/api/v1/documentos/{documento_id}') {
-        return envelopeOk({ ...DOCUMENTO, estado: 'en_proceso', archivado_en: null })
-      }
-      if (ruta === '/api/v1/documentos/{documento_id}/analisis') {
-        return envelopeError('El analisis no existe todavia', 'no_encontrado', 404)
-      }
-      if (ruta === '/api/v1/trabajos') {
-        return envelopeOk([
-          {
-            id: '7a1b0000-0000-0000-0000-000000000000',
-            documento_id: ID,
+        return envelopeOk({
+          ...DOCUMENTO,
+          estado: 'en_proceso',
+          trabajo: {
             estado: 'en_proceso',
             progreso: 40,
             paso_actual: 'Analizando bloque 7 de 34',
-            modo: 'navegador_local',
-            iniciado_en: '2026-11-29T10:05:00Z',
-            finalizado_en: null,
             duracion_ms: null,
-            error_mensaje: null,
-            creado_en: '2026-11-29T10:05:00Z',
-            actividades: [],
-            reintentos_reanudacion: 0,
           },
-        ])
+        })
+      }
+      if (ruta === '/api/v1/documentos/{documento_id}/analisis') {
+        return envelopeError('El analisis no existe todavia', 'no_encontrado', 404)
       }
       return envelopeError('Ruta sin stub', 'desconocido', 500)
     })
@@ -331,6 +356,33 @@ describe('DocumentoDetalleView', () => {
 
     expect(abierto).toHaveBeenCalledWith(
       'https://almacenamiento/firmado.pdf',
+      '_blank',
+      'noopener',
+    )
+  })
+
+  it('la vista previa abre el PDF inline y no activa la descarga', async () => {
+    const abierto = vi.spyOn(window, 'open').mockImplementation(() => null)
+    cliente.GET.mockImplementation((ruta: string) => {
+      if (ruta === '/api/v1/permisos') return envelopePermisos(permisosEfectivos)
+      if (ruta === '/api/v1/documentos/{documento_id}') return envelopeOk(DOCUMENTO)
+      if (ruta === '/api/v1/documentos/{documento_id}/analisis') return envelopeOk(ANALISIS)
+      if (ruta === '/api/v1/documentos/{documento_id}/descarga') {
+        return envelopeOk({
+          url_firmada: 'https://almacenamiento/firmado.pdf?token=temporal&download=',
+          caduca_en: 3600,
+        })
+      }
+      if (ruta === '/api/v1/documentos/{documento_id}/bloques') return envelopeBloques([])
+      return envelopeError('Ruta sin stub', 'desconocido', 500)
+    })
+
+    const wrapper = await montar()
+    await wrapper.find('#previsualizar-documento').trigger('click')
+    await flushPromises()
+
+    expect(abierto).toHaveBeenCalledWith(
+      'https://almacenamiento/firmado.pdf?token=temporal',
       '_blank',
       'noopener',
     )

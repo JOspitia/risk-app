@@ -49,12 +49,12 @@ vi.mock('@/api/cliente', () => {
 import DocumentosView from '@/views/DocumentosView.vue'
 
 const DOCUMENTO = {
-  id: 'd1c00000-0000-0000-0000-000000000000',
+  documento_id: 'd1c00000-0000-0000-0000-000000000000',
   nombre_archivo: 'contrato-de-prueba.pdf',
   estado: 'completado',
   total_paginas: 42,
-  tamano_bytes: 1048576,
   error_mensaje: null,
+  tiene_archivo: true,
   creado_en: '2026-11-29T10:00:00Z',
   // La ruta del bucket no existe en el DTO (CA-14). Va aqui a proposito:
   // la pantalla tiene que ignorarla aunque alguien la meta en la respuesta.
@@ -70,7 +70,7 @@ function envelopeListado(
     data: {
       success: true,
       message: 'Documentos consultados',
-      data: documentos,
+      data: { documentos: documentos },
       errors: null,
       timestamp: '2026-11-29T12:00:00Z',
       page: 1,
@@ -192,7 +192,7 @@ describe('DocumentosView', () => {
   it('cada fila lleva al detalle del documento', async () => {
     const wrapper = await montar()
 
-    const enlace = wrapper.find(`a[href="/documentos/${DOCUMENTO.id}"]`)
+    const enlace = wrapper.find(`a[href="/documentos/${DOCUMENTO.documento_id}"]`)
     expect(enlace.exists()).toBe(true)
   })
 

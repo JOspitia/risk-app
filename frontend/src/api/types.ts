@@ -153,10 +153,37 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Listar Documentos
+         * @description El listado de documentos visibles para quien pregunta.
+         *
+         *     El ambito lo decide el permiso: pedir `organizacion` sin
+         *     `analisis.ver_todos` devuelve la lista propia, no un error (SP-04).
+         */
+        get: operations["listar_documentos_api_v1_documentos_get"];
         put?: never;
         /** Registrar Documento */
         post: operations["registrar_documento_api_v1_documentos_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documentos/{documento_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener Documento
+         * @description El detalle de un documento: su estado y su avance.
+         */
+        get: operations["obtener_documento_api_v1_documentos__documento_id__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -170,7 +197,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Obtener Analisis
+         * @description El analisis del documento, mapeado por el DTO.
+         *
+         *     Si el documento todavia no tiene analisis, es 404: nunca un analisis
+         *     vacio (SP-11 y SP-12).
+         */
+        get: operations["obtener_analisis_api_v1_documentos__documento_id__analisis_get"];
         put?: never;
         /**
          * Registrar Analisis
@@ -197,6 +231,26 @@ export interface paths {
         put?: never;
         /** Confirmar Archivo */
         post: operations["confirmar_archivo_api_v1_documentos__documento_id__archivo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documentos/{documento_id}/bloques": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener Bloques
+         * @description Los bloques del documento: de que pagina salio cada dato.
+         */
+        get: operations["obtener_bloques_api_v1_documentos__documento_id__bloques_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -637,6 +691,30 @@ export interface components {
             /** Total Bloques */
             total_bloques: number;
         };
+        /**
+         * AnalisisResource
+         * @description Lo que el cliente ve del analisis. La frontera de seguridad.
+         *
+         *     No sale `usuario_id`, ni `hash_sha256`, ni `ruta_archivo`, ni el
+         *     `organizacion_id` interno (HU-09, seccion 6).
+         */
+        AnalisisResource: {
+            /**
+             * Documento Id
+             * Format: uuid
+             */
+            documento_id: string;
+            /** Plantilla Version */
+            plantilla_version?: number | null;
+            /** Resumen Ejecutivo */
+            resumen_ejecutivo?: string | null;
+            /** Resumenes */
+            resumenes: components["schemas"]["ResumenBloqueResource"][];
+            /** Riesgos */
+            riesgos: components["schemas"]["RiesgoResource"][];
+            /** Total Bloques */
+            total_bloques: number;
+        };
         /** ArchivoConfirmadoResource */
         ArchivoConfirmadoResource: {
             /**
@@ -686,6 +764,28 @@ export interface components {
             riesgos?: components["schemas"]["RiesgoRequest"][];
             /** Texto */
             texto?: string | null;
+        };
+        /**
+         * BloqueResource
+         * @description Un bloque del documento: su rango, su resumen y sus datos.
+         */
+        BloqueResource: {
+            /** Datos */
+            datos: components["schemas"]["RiesgoResource"][];
+            /** Indice */
+            indice: number;
+            /** Paginas */
+            paginas: string;
+            /** Resumen */
+            resumen: string;
+        };
+        /**
+         * BloquesDocumentoResource
+         * @description Los bloques de la pagina. Los metadatos van en el envelope.
+         */
+        BloquesDocumentoResource: {
+            /** Bloques */
+            bloques: components["schemas"]["BloqueResource"][];
         };
         /**
          * CambioContrasenaResource
@@ -878,6 +978,57 @@ export interface components {
              */
             roles_cargados: number;
         };
+        /**
+         * DocumentoDetalleResource
+         * @description El detalle de un documento: su estado y su avance.
+         */
+        DocumentoDetalleResource: {
+            /** Creado En */
+            creado_en?: string | null;
+            /**
+             * Documento Id
+             * Format: uuid
+             */
+            documento_id: string;
+            /** Error Mensaje */
+            error_mensaje?: string | null;
+            /** Estado */
+            estado: string;
+            /** Nombre Archivo */
+            nombre_archivo: string;
+            /** Tiene Archivo */
+            tiene_archivo: boolean;
+            /** Total Paginas */
+            total_paginas: number;
+            trabajo?: components["schemas"]["app__adapters__http__schemas__documentos__TrabajoResource"] | null;
+        };
+        /**
+         * DocumentoListadoResource
+         * @description Un documento en el listado.
+         *
+         *     `tiene_archivo` si no `ruta_archivo`: la ruta en el bucket privado no
+         *     sale de la API (CA-14).
+         */
+        DocumentoListadoResource: {
+            /** Creado En */
+            creado_en?: string | null;
+            /**
+             * Documento Id
+             * Format: uuid
+             */
+            documento_id: string;
+            /** Error Mensaje */
+            error_mensaje?: string | null;
+            /** Estado */
+            estado: string;
+            /** Nombre Archivo */
+            nombre_archivo: string;
+            /** Tiene Archivo */
+            tiene_archivo: boolean;
+            /** Total Paginas */
+            total_paginas: number;
+            trabajo?: components["schemas"]["app__adapters__http__schemas__documentos__TrabajoResource"] | null;
+        };
         /** DocumentoRegistradoResource */
         DocumentoRegistradoResource: {
             /**
@@ -896,6 +1047,19 @@ export interface components {
          *     comprobarlo sin releer el documento entero.
          */
         EvidenciaRequest: {
+            /**
+             * Cita
+             * @default
+             */
+            cita: string;
+            /** Paginas */
+            paginas?: number[];
+        };
+        /**
+         * EvidenciaResource
+         * @description Evidencia publica de un riesgo, sin campos ajenos al contrato.
+         */
+        EvidenciaResource: {
             /**
              * Cita
              * @default
@@ -1011,6 +1175,18 @@ export interface components {
             organizacion_id?: string | null;
             /** Rol */
             rol?: string | null;
+        };
+        /**
+         * PaginaDocumentosResource
+         * @description Los documentos de la pagina.
+         *
+         *     Los metadatos de pagina viajan en el envelope, al lado de `data`
+         *     (`SKILL.md` 8): un cliente que recibe solo el array no puede pintar los
+         *     controles de paginacion sin una segunda peticion.
+         */
+        PaginaDocumentosResource: {
+            /** Documentos */
+            documentos: components["schemas"]["DocumentoListadoResource"][];
         };
         /**
          * PerfilResource
@@ -1157,9 +1333,69 @@ export interface components {
             /** Progreso */
             progreso: number;
         };
+        /** RespuestaPaginada[BloquesDocumentoResource] */
+        RespuestaPaginada_BloquesDocumentoResource_: {
+            data?: components["schemas"]["BloquesDocumentoResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["DetalleError"][] | null;
+            /** Hasnext */
+            hasNext: boolean;
+            /** Hasprevious */
+            hasPrevious: boolean;
+            /** Message */
+            message: string;
+            /** Page */
+            page: number;
+            /** Size */
+            size: number;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+            /** Total */
+            total: number;
+            /** Totalpages */
+            totalPages: number;
+        };
+        /** RespuestaPaginada[PaginaDocumentosResource] */
+        RespuestaPaginada_PaginaDocumentosResource_: {
+            data?: components["schemas"]["PaginaDocumentosResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["DetalleError"][] | null;
+            /** Hasnext */
+            hasNext: boolean;
+            /** Hasprevious */
+            hasPrevious: boolean;
+            /** Message */
+            message: string;
+            /** Page */
+            page: number;
+            /** Size */
+            size: number;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+            /** Total */
+            total: number;
+            /** Totalpages */
+            totalPages: number;
+        };
         /** Respuesta[AnalisisRegistradoResource] */
         Respuesta_AnalisisRegistradoResource_: {
             data?: components["schemas"]["AnalisisRegistradoResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["DetalleError"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** Respuesta[AnalisisResource] */
+        Respuesta_AnalisisResource_: {
+            data?: components["schemas"]["AnalisisResource"] | null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
             /** Message */
@@ -1253,6 +1489,18 @@ export interface components {
             /** Timestamp */
             timestamp: string;
         };
+        /** Respuesta[DocumentoDetalleResource] */
+        Respuesta_DocumentoDetalleResource_: {
+            data?: components["schemas"]["DocumentoDetalleResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["DetalleError"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
         /** Respuesta[DocumentoRegistradoResource] */
         Respuesta_DocumentoRegistradoResource_: {
             data?: components["schemas"]["DocumentoRegistradoResource"] | null;
@@ -1315,7 +1563,7 @@ export interface components {
         };
         /** Respuesta[TrabajoResource] */
         Respuesta_TrabajoResource_: {
-            data?: components["schemas"]["TrabajoResource"] | null;
+            data?: components["schemas"]["app__adapters__http__schemas__trabajos__TrabajoResource"] | null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
             /** Message */
@@ -1383,7 +1631,7 @@ export interface components {
         /** Respuesta[list[TrabajoResource]] */
         Respuesta_list_TrabajoResource__: {
             /** Data */
-            data?: components["schemas"]["TrabajoResource"][] | null;
+            data?: components["schemas"]["app__adapters__http__schemas__trabajos__TrabajoResource"][] | null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
             /** Message */
@@ -1405,6 +1653,18 @@ export interface components {
             success: boolean;
             /** Timestamp */
             timestamp: string;
+        };
+        /**
+         * ResumenBloqueResource
+         * @description El resumen de un bloque: su indice, su rango de paginas y su resumen.
+         */
+        ResumenBloqueResource: {
+            /** Indice */
+            indice: number;
+            /** Paginas */
+            paginas: string;
+            /** Resumen */
+            resumen: string;
         };
         /**
          * RiesgoRequest
@@ -1441,6 +1701,25 @@ export interface components {
             titulo: string;
         };
         /**
+         * RiesgoResource
+         * @description Forma publica de un riesgo; descarta cualquier columna interna.
+         */
+        RiesgoResource: {
+            /** Clave */
+            clave: string;
+            /** Confianza */
+            confianza: string;
+            /** Datos */
+            datos?: {
+                [key: string]: unknown;
+            };
+            /** Descripcion */
+            descripcion: string;
+            evidencia?: components["schemas"]["EvidenciaResource"];
+            /** Titulo */
+            titulo: string;
+        };
+        /**
          * RolResource
          * @description Un rol del catalogo, con los permisos que tiene concedidos.
          */
@@ -1458,47 +1737,6 @@ export interface components {
             nombre: string;
             /** Permisos */
             permisos: string[];
-        };
-        /** TrabajoResource */
-        TrabajoResource: {
-            /** Actividades */
-            actividades?: components["schemas"]["ActividadResource"][];
-            /**
-             * Creado En
-             * Format: date-time
-             */
-            creado_en: string;
-            /**
-             * Documento Id
-             * Format: uuid
-             */
-            documento_id: string;
-            /** Duracion Ms */
-            duracion_ms: number | null;
-            /** Error Mensaje */
-            error_mensaje: string | null;
-            /** Estado */
-            estado: string;
-            /** Finalizado En */
-            finalizado_en: string | null;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Iniciado En */
-            iniciado_en: string | null;
-            /** Modo */
-            modo: string;
-            /** Paso Actual */
-            paso_actual: string | null;
-            /** Progreso */
-            progreso: number;
-            /**
-             * Reintentos Reanudacion
-             * @default 0
-             */
-            reintentos_reanudacion: number;
         };
         /**
          * UsuarioResource
@@ -1558,6 +1796,63 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /**
+         * TrabajoResource
+         * @description El ultimo trabajo del documento: su avance.
+         */
+        app__adapters__http__schemas__documentos__TrabajoResource: {
+            /** Duracion Ms */
+            duracion_ms?: number | null;
+            /** Error Mensaje */
+            error_mensaje?: string | null;
+            /** Estado */
+            estado: string;
+            /** Paso Actual */
+            paso_actual?: string | null;
+            /** Progreso */
+            progreso: number;
+        };
+        /** TrabajoResource */
+        app__adapters__http__schemas__trabajos__TrabajoResource: {
+            /** Actividades */
+            actividades?: components["schemas"]["ActividadResource"][];
+            /**
+             * Creado En
+             * Format: date-time
+             */
+            creado_en: string;
+            /**
+             * Documento Id
+             * Format: uuid
+             */
+            documento_id: string;
+            /** Duracion Ms */
+            duracion_ms: number | null;
+            /** Error Mensaje */
+            error_mensaje: string | null;
+            /** Estado */
+            estado: string;
+            /** Finalizado En */
+            finalizado_en: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Iniciado En */
+            iniciado_en: string | null;
+            /** Modo */
+            modo: string;
+            /** Paso Actual */
+            paso_actual: string | null;
+            /** Progreso */
+            progreso: number;
+            /**
+             * Reintentos Reanudacion
+             * @default 0
+             */
+            reintentos_reanudacion: number;
         };
     };
     responses: never;
@@ -1732,6 +2027,45 @@ export interface operations {
             };
         };
     };
+    listar_documentos_api_v1_documentos_get: {
+        parameters: {
+            query?: {
+                /** @description Pagina del listado. Se recorta, no se rechaza */
+                page?: number;
+                /** @description Documentos por pagina. Se recorta a 100 */
+                size?: number;
+                /** @description en_proceso | completado | error | interrumpido | todos */
+                filtro_estado?: string;
+                /** @description mis_documentos | organizacion */
+                filtro_ambito?: string;
+                filtro_plantilla?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespuestaPaginada_PaginaDocumentosResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     registrar_documento_api_v1_documentos_post: {
         parameters: {
             query?: never;
@@ -1752,6 +2086,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Respuesta_DocumentoRegistradoResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    obtener_documento_api_v1_documentos__documento_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documento_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_DocumentoDetalleResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    obtener_analisis_api_v1_documentos__documento_id__analisis_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documento_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_AnalisisResource_"];
                 };
             };
             /** @description Validation Error */
@@ -1818,6 +2214,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Respuesta_ArchivoConfirmadoResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    obtener_bloques_api_v1_documentos__documento_id__bloques_get: {
+        parameters: {
+            query?: {
+                /** @description Pagina de bloques. Se recorta */
+                page?: number;
+                /** @description Bloques por pagina. Se recorta a 100 */
+                size?: number;
+            };
+            header?: never;
+            path: {
+                documento_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespuestaPaginada_BloquesDocumentoResource_"];
                 };
             };
             /** @description Validation Error */

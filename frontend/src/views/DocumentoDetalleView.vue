@@ -41,30 +41,31 @@ import { usePermisosStore } from '@/stores/permisos'
  * no la busca.
  */
 type Documento = {
-  id: string
+  documento_id: string
   nombre_archivo: string
+  total_paginas: number
   estado: string
-  total_paginas: number | null
-  tamano_bytes: number | null
-  error_mensaje: string | null
-  creado_en: string | null
-  archivado_en: string | null
+  error_mensaje?: string | null
+  tiene_archivo: boolean
+  creado_en?: string | null
+  trabajo?: Trabajo | null
 }
 
-/** El avance del trabajo que analiza el documento (CA-10). */
-type Avance = {
+/** El ultimo trabajo del documento: su avance (CA-10). */
+type Trabajo = {
   estado: string
   progreso: number
-  paso_actual: string | null
-  duracion_ms: number | null
+  paso_actual?: string | null
+  duracion_ms?: number | null
 }
 
 /**
- * Un riesgo del analisis.
+ * Un riesgo del analisis, con los campos que la pantalla muestra.
  *
- * Es el envoltorio de `docs/CONTRATO-RESULTADO-ANALISIS.md`: lo nuestro
- * (clave, titulo, descripcion, evidencia y confianza) y lo de la plantilla
- * (datos).
+ * El backend los manda como `list[dict]`: la forma la fija el pipeline
+ * (`docs/CONTRATO-RESULTADO-ANALISIS.md`), no el DTO de la API. Por eso los
+ * campos se leen con una comprobacion: lo que no llega con la forma
+ * esperada no se muestra, y la pantalla no se rompe.
  */
 type Riesgo = {
   clave: string
@@ -86,14 +87,18 @@ type ResumenBloque = {
 type Analisis = {
   documento_id: string
   total_bloques: number
-  resumen_ejecutivo: string | null
+  resumen_ejecutivo?: string | null
   riesgos: Riesgo[]
   resumenes: ResumenBloque[]
-  plantilla_version: number | null
+  plantilla_version?: number | null
 }
 
-/** Cuantos trabajos se miran para encontrar el de este documento. */
-const LIMITE_DE_TRABAJOS = 50
+type Bloque = {
+  indice: number
+  paginas: string
+  resumen: string
+  datos: Record<string, unknown>[]
+}
 
 const route = useRoute()
 const router = useRouter()
@@ -114,9 +119,20 @@ const cargandoAnalisis = ref(true)
 const errorAnalisis = ref<string | null>(null)
 /** El analisis no existe todavia: 404, no un analisis vacio (CA-11). */
 const analisisAusente = ref(false)
+/** La pagina de bloques actualmente visible. */
+const bloques = ref<Bloque[]>([])
+const cargandoBloques = ref(false)
+const errorBloques = ref<string | null>(null)
+const paginaBloques = ref(1)
+const totalBloques = ref(0)
+const tamanoPaginaBloques = 20
 
-/** El avance del trabajo, si el documento esta en proceso (CA-10). */
-const avance = ref<Avance | null>(null)
+/**
+ * El avance del trabajo, si el documento esta en proceso (CA-10).
+ *
+ * Lo trae el detalle: el ultimo trabajo del documento.
+ */
+const avance = computed<Trabajo | null>(() => documento.value?.trabajo ?? null)
 
 /** Se esta generando el enlace de descarga. */
 const descargando = ref(false)
@@ -148,11 +164,10 @@ function mensajeDe(fallo: unknown, porDefecto: string): string {
   return fallo instanceof Error ? fallo.message : porDefecto
 }
 
-/** Carga el documento, su analisis y su avance. */
+/** Carga el documento y su analisis. */
 async function cargar(): Promise<void> {
   await cargarElDocumento()
   await cargarElAnalisis()
-  await cargarElAvance()
 }
 
 /** Pide el documento. */
@@ -189,6 +204,10 @@ async function cargarElAnalisis(): Promise<void> {
   cargandoAnalisis.value = true
   errorAnalisis.value = null
   analisisAusente.value = false
+  paginaBloques.value = 1
+  totalBloques.value = 0
+  bloques.value = []
+  errorBloques.value = null
   try {
     const respuesta = await cliente.GET('/api/v1/documentos/{documento_id}/analisis', {
       params: { path: { documento_id: documentoId.value } },
@@ -201,7 +220,19 @@ async function cargarElAnalisis(): Promise<void> {
     if (!respuesta.response.ok) {
       throw errorDeLaRespuesta(respuesta.error, respuesta.response.status)
     }
-    analisis.value = respuesta.data?.data ?? null
+    const datos = respuesta.data?.data
+    if (datos === null || datos === undefined) {
+      analisis.value = null
+      return
+    }
+    analisis.value = {
+      ...datos,
+      riesgos: (datos.riesgos ?? []).flatMap((riesgo) => {
+        const normalizado = normalizarRiesgo(riesgo)
+        return normalizado === null ? [] : [normalizado]
+      }),
+    }
+    await cargarBloques()
   } catch (fallo) {
     analisis.value = null
     errorAnalisis.value = mensajeDe(
@@ -213,42 +244,76 @@ async function cargarElAnalisis(): Promise<void> {
   }
 }
 
-/**
- * Pide el avance del documento que esta en proceso (CA-10).
- *
- * El avance vive en el trabajo (HU-08). Un documento puede tener varios
- * trabajos: el backend los ordena, y el primero de ese documento es el
- * ultimo que se abrio.
- */
-async function cargarElAvance(): Promise<void> {
-  avance.value = null
-  const estado = documento.value?.estado
-  if (estado !== 'en_proceso' && estado !== 'interrumpido') {
-    return
+/** Convierte un riesgo del JSONB a la forma que consume la pantalla. */
+function normalizarRiesgo(valor: unknown): Riesgo | null {
+  if (typeof valor !== 'object' || valor === null || Array.isArray(valor)) return null
+  const riesgo = valor as Record<string, unknown>
+  const evidencia = riesgo['evidencia']
+  if (typeof evidencia !== 'object' || evidencia === null || Array.isArray(evidencia)) return null
+  const evidenciaObjeto = evidencia as Record<string, unknown>
+  const paginas = evidenciaObjeto['paginas']
+  if (
+    typeof riesgo['clave'] !== 'string' ||
+    typeof riesgo['titulo'] !== 'string' ||
+    typeof riesgo['descripcion'] !== 'string' ||
+    typeof riesgo['confianza'] !== 'string' ||
+    !Array.isArray(paginas) ||
+    !paginas.every((pagina) => typeof pagina === 'number')
+  ) {
+    return null
   }
-  try {
-    const respuesta = await cliente.GET('/api/v1/trabajos', {
-      params: { query: { limite: LIMITE_DE_TRABAJOS } },
-    })
-    if (!respuesta.response.ok) {
-      return
-    }
-    const trabajos = respuesta.data?.data ?? []
-    const trabajo = trabajos.find((otro) => otro.documento_id === documentoId.value)
-    if (trabajo === undefined) {
-      return
-    }
-    avance.value = {
-      estado: trabajo.estado,
-      progreso: trabajo.progreso,
-      paso_actual: trabajo.paso_actual,
-      duracion_ms: trabajo.duracion_ms,
-    }
-  } catch {
-    // El avance es un extra: si no se puede consultar, el documento se ve
-    // igual.
+  const datos = riesgo['datos']
+  return {
+    clave: riesgo['clave'],
+    titulo: riesgo['titulo'],
+    descripcion: riesgo['descripcion'],
+    datos: typeof datos === 'object' && datos !== null && !Array.isArray(datos)
+      ? datos as Record<string, unknown>
+      : {},
+    evidencia: {
+      paginas,
+      cita: typeof evidenciaObjeto['cita'] === 'string' ? evidenciaObjeto['cita'] : '',
+    },
+    confianza: riesgo['confianza'],
   }
 }
+
+/** Pide una pagina de bloques con los datos que originaron cada riesgo. */
+async function cargarBloques(): Promise<void> {
+  cargandoBloques.value = true
+  errorBloques.value = null
+  try {
+    const respuesta = await cliente.GET('/api/v1/documentos/{documento_id}/bloques', {
+      params: {
+        path: { documento_id: documentoId.value },
+        query: { page: paginaBloques.value, size: tamanoPaginaBloques },
+      },
+    })
+    if (!respuesta.response.ok) {
+      throw errorDeLaRespuesta(respuesta.error, respuesta.response.status)
+    }
+    const pagina = respuesta.data
+    bloques.value = pagina?.data?.bloques ?? []
+    totalBloques.value = pagina?.total ?? 0
+  } catch (fallo) {
+    bloques.value = []
+    errorBloques.value = mensajeDe(
+      fallo,
+      'No se pudieron consultar los bloques del analisis.',
+    )
+  } finally {
+    cargandoBloques.value = false
+  }
+}
+
+function cambiarPaginaBloques(delta: number): void {
+  paginaBloques.value = Math.max(1, paginaBloques.value + delta)
+  void cargarBloques()
+}
+
+const totalPaginasBloques = computed(() =>
+  totalBloques.value === 0 ? 0 : Math.ceil(totalBloques.value / tamanoPaginaBloques),
+)
 
 /**
  * Pide el enlace de descarga.
@@ -273,6 +338,35 @@ async function pedirElEnlace(): Promise<{ url: string; caduca: number } | null> 
 /** Abre el enlace en una pestana nueva. */
 function abrirElEnlace(url: string): void {
   window.open(url, '_blank', 'noopener')
+}
+
+/** Abre el PDF en el visor del navegador, quitando el modo de descarga forzada. */
+function abrirVistaPrevia(url: string): void {
+  const urlVistaPrevia = new URL(url)
+  urlVistaPrevia.searchParams.delete('download')
+  window.open(urlVistaPrevia.toString(), '_blank', 'noopener')
+}
+
+/** Abre una vista previa temporal sin iniciar la descarga local del PDF. */
+async function previsualizar(): Promise<void> {
+  descargando.value = true
+  errorDescarga.value = null
+  avisoDescarga.value = null
+  try {
+    const enlace = await pedirElEnlace()
+    if (enlace === null) {
+      errorDescarga.value = 'No se pudo generar el enlace para previsualizar el documento.'
+      return
+    }
+    abrirVistaPrevia(enlace.url)
+  } catch (fallo) {
+    errorDescarga.value = mensajeDe(
+      fallo,
+      'No se pudo abrir la vista previa. Revise la conexion e intentelo de nuevo.',
+    )
+  } finally {
+    descargando.value = false
+  }
 }
 
 /**
@@ -382,18 +476,6 @@ function fechaDe(iso: string | null): string {
   return fecha.toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' })
 }
 
-/** El tamano del archivo, en la unidad que lo deja legible. */
-function tamanoDe(bytes: number | null): string {
-  if (bytes === null) return '—'
-  const numero = new Intl.NumberFormat('es-CO', {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  })
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${numero.format(bytes / 1024)} KB`
-  return `${numero.format(bytes / (1024 * 1024))} MB`
-}
-
 /** El tiempo que lleva el trabajo en marcha. */
 function duracionDe(milisegundos: number | null): string {
   if (milisegundos === null) return '—'
@@ -450,6 +532,15 @@ const tituloDelResultado = computed(() =>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
+        <Boton
+          v-if="puedeDescargar"
+          id="previsualizar-documento"
+          variante="secundario"
+          :deshabilitado="descargando"
+          @click="previsualizar"
+        >
+          {{ descargando ? 'Preparando...' : 'Vista previa' }}
+        </Boton>
         <Boton
           v-if="puedeDescargar"
           id="descargar-documento"
@@ -526,14 +617,6 @@ const tituloDelResultado = computed(() =>
           </div>
           <div>
             <dt class="text-xs uppercase tracking-wide text-texto-3">
-              Tamano
-            </dt>
-            <dd class="mt-1 text-sm text-texto-2">
-              {{ tamanoDe(documento?.tamano_bytes ?? null) }}
-            </dd>
-          </div>
-          <div>
-            <dt class="text-xs uppercase tracking-wide text-texto-3">
               Cargado
             </dt>
             <dd class="mt-1 text-sm text-texto-2">
@@ -543,7 +626,7 @@ const tituloDelResultado = computed(() =>
         </dl>
 
         <AvisoEnLinea
-          v-if="documento?.estado === 'error' && documento.error_mensaje !== null"
+          v-if="documento?.estado === 'error' && documento.error_mensaje != null"
           class="mt-3"
           :mensaje="documento.error_mensaje"
         />
@@ -568,7 +651,7 @@ const tituloDelResultado = computed(() =>
           {{ avance.paso_actual ?? 'Esperando el siguiente paso' }}
         </p>
         <p class="mt-1 text-xs text-texto-3">
-          {{ textoDelEstado(avance.estado) }} · Duracion: {{ duracionDe(avance.duracion_ms) }}
+          {{ textoDelEstado(avance.estado) }} · Duracion: {{ duracionDe(avance.duracion_ms ?? null) }}
         </p>
       </Panel>
 
@@ -613,7 +696,7 @@ const tituloDelResultado = computed(() =>
             class="w-full border-collapse text-sm"
           >
             <caption class="sr-only">
-              Riesgos encontrados, con su confianza y las paginas de evidencia
+              Riesgos encontrados, con sus datos, confianza y paginas de evidencia
             </caption>
             <thead>
               <tr>
@@ -656,6 +739,10 @@ const tituloDelResultado = computed(() =>
                   <p class="text-texto-2">
                     {{ riesgo.descripcion }}
                   </p>
+                  <pre
+                    v-if="Object.keys(riesgo.datos).length > 0"
+                    class="mt-1 whitespace-pre-wrap font-mono text-xs text-texto-3"
+                  >{{ JSON.stringify(riesgo.datos, null, 2) }}</pre>
                 </td>
                 <td class="px-2 py-1.5 align-top">
                   <InsigniaEstado
@@ -665,28 +752,40 @@ const tituloDelResultado = computed(() =>
                 </td>
                 <td class="px-2 py-1.5 align-top text-texto-2">
                   Paginas {{ riesgo.evidencia.paginas.join(', ') }}
+                  <p
+                    v-if="riesgo.evidencia.cita !== ''"
+                    class="mt-1 text-xs text-texto-3"
+                  >
+                    {{ riesgo.evidencia.cita }}
+                  </p>
                 </td>
               </tr>
             </tbody>
           </table>
 
           <h2 class="mt-4 text-base font-semibold text-texto">
-            Resumenes por bloque
+            Detalle por bloques
           </h2>
 
           <EstadoVacio
-            v-if="analisis.resumenes.length === 0"
+            v-if="!cargandoBloques && errorBloques === null && bloques.length === 0"
             titulo="El analisis no tiene bloques"
-            texto="Un documento sin bloques no tiene resumenes que mostrar."
+            texto="Un documento sin bloques no tiene datos de origen que mostrar."
+          />
+
+          <Cargando v-else-if="cargandoBloques" />
+          <AvisoEnLinea
+            v-else-if="errorBloques !== null"
+            :mensaje="errorBloques"
           />
 
           <div
-            v-else
+            v-else-if="bloques.length > 0"
             class="mt-2 max-h-96 overflow-y-auto"
           >
             <table class="w-full border-collapse text-sm">
               <caption class="sr-only">
-                Resumen de cada bloque del analisis, con su rango de paginas
+                Datos estructurados y resumen de cada bloque, con su rango de paginas
               </caption>
               <thead>
                 <tr>
@@ -712,32 +811,59 @@ const tituloDelResultado = computed(() =>
                     class="border-b border-borde bg-superficie-2 px-2 py-1.5 text-left"
                   >
                     <span class="text-xs uppercase tracking-wide text-texto-3">
-                      Resumen
+                      Resumen y datos extraidos
                     </span>
                   </th>
                 </tr>
               </thead>
               <tbody>
                 <tr
-                  v-for="resumen in analisis.resumenes"
-                  :key="resumen.indice"
+                  v-for="bloque in bloques"
+                  :key="bloque.indice"
                   class="border-b border-borde"
                 >
                   <th
                     scope="row"
                     class="px-2 py-1.5 text-left font-normal font-mono text-xs text-texto-2"
                   >
-                    {{ resumen.indice }}
+                    {{ bloque.indice }}
                   </th>
                   <td class="px-2 py-1.5 font-mono text-xs text-texto-2">
-                    {{ resumen.paginas }}
+                    {{ bloque.paginas }}
                   </td>
                   <td class="px-2 py-1.5 text-texto-2">
-                    {{ resumen.resumen }}
+                    <p>{{ bloque.resumen }}</p>
+                    <pre
+                      v-if="bloque.datos.length > 0"
+                      class="mt-1 whitespace-pre-wrap font-mono text-xs"
+                    >{{ JSON.stringify(bloque.datos, null, 2) }}</pre>
                   </td>
                 </tr>
               </tbody>
             </table>
+            <nav
+              v-if="totalPaginasBloques > 1"
+              class="mt-2 flex items-center justify-between"
+              aria-label="Paginacion de bloques"
+            >
+              <Boton
+                id="pagina-bloques-anterior"
+                variante="secundario"
+                :deshabilitado="paginaBloques <= 1"
+                @click="cambiarPaginaBloques(-1)"
+              >
+                Anterior
+              </Boton>
+              <span class="text-xs text-texto-3">Pagina {{ paginaBloques }} de {{ totalPaginasBloques }} · {{ totalBloques }} bloques</span>
+              <Boton
+                id="pagina-bloques-siguiente"
+                variante="secundario"
+                :deshabilitado="paginaBloques >= totalPaginasBloques"
+                @click="cambiarPaginaBloques(1)"
+              >
+                Siguiente
+              </Boton>
+            </nav>
           </div>
         </template>
       </Panel>

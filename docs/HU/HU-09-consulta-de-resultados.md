@@ -4,7 +4,7 @@
 
 - **HU ID:** `HU-09`
 - **Fecha:** 2026-11-27
-- **Estado:** Pendiente de implementacion
+- **Estado:** Implementada y verificada
 - **Cubre:** RF-09 (listar y consultar documentos y resultados, con paginacion y filtro por ambito), RF-19 (entregar el resultado como JSON de resumenes por bloque mas el resumen ejecutivo, mapeado por DTO), RF-23 (descargar el documento mediante un enlace temporal, solo para quien tenga permiso), RF-10 (aplicar las politicas de visibilidad acordadas)
 - **ADR relacionados:** ADR-15 (el resultado es un JSON de resumenes por bloque + resumen ejecutivo, entregado por DTO), ADR-17 (la visibilidad la determina el permiso), ADR-20 (el archivo esta en almacenamiento privado)
 - **Bloquea:** HU-10 (reanalisis)
@@ -46,6 +46,7 @@ Tres cosas resuelven la visibilidad, que es el objetivo declarado del sistema de
 | 6 | Descargar el archivo original mediante URL firmada de 1 hora |
 | 7 | Ocultar los documentos que el usuario no puede ver, sin listarlos |
 | 8 | Indicar que un documento esta en proceso y a cuanto va |
+| 9 | Previsualizar el PDF archivado en el navegador, sin forzar su descarga |
 
 ### Fuera de alcance
 
@@ -126,6 +127,7 @@ El permiso ausente se deniega **para la accion**, no para la lectura de lo propi
    "en proceso" para siempre.
 10. El listado ordena por `created_at desc`. Es el orden que espera el usuario.
 11. **El auditor ve en solo lectura.** Sus endpoints de escritura responden 403.
+12. La cuenta sin organizacion no tiene permisos efectivos (HU-02, SP-02); la consulta de documentos responde 403 hasta que se asocie a una organizacion.
 
 ---
 
@@ -222,6 +224,13 @@ el bucket privado, y aunque sola no sirva para nada, no tiene por que viajar.
    - responde 200 con la URL y la fecha de expiracion.
 4. El navegador abre la URL. El archivo baja directamente desde el almacenamiento privado.
 
+### 7.7 Previsualizar el archivo
+
+1. El usuario pulsa "Vista previa".
+2. El frontend solicita el mismo enlace firmado, sujeto al mismo permiso de descarga.
+3. En una pestaña nueva, abre la URL sin el parametro `download`, para que el navegador muestre el PDF en linea si tiene visor integrado.
+4. La vista previa no elimina ni sustituye "Descargar original".
+
 ---
 
 ## 8. Caminos tristes
@@ -252,7 +261,7 @@ el bucket privado, y aunque sola no sirva para nada, no tiene por que viajar.
 
 | # | Caso | Comportamiento del sistema |
 |---|---|---|
-| EC-01 | El usuario **no pertenece a ninguna organizacion** | Solo ve sus propios documentos. La pertenencia nula no le da acceso a nada |
+| EC-01 | El usuario **no pertenece a ninguna organizacion** | No tiene permisos efectivos (HU-02, SP-02); la consulta de documentos responde 403 hasta que se asocie a una organizacion |
 | EC-02 | El documento esta **completado pero sin resumen ejecutivo** (la plantilla no lo exige) | Se devuelve `resumen_ejecutivo = null`. La UI lo muestra como "sin resumen". No es un error |
 | EC-03 | El analisis tiene **0 bloques** | `total_bloques = 0` y la lista de resumenes vacia. La UI lo dice |
 | EC-04 | El documento tiene **1 solo bloque** | Se devuelve igual que con 50. La paginacion del detalle no muestra controles inútiles |
@@ -282,7 +291,7 @@ el bucket privado, y aunque sola no sirva para nada, no tiene por que viajar.
 **Dado** un analisis persistido con `usuario_id` y `hash_sha256`
 **Cuando** se consulta el endpoint de analisis
 **Entonces** la respuesta no contiene `usuario_id`, `hash_sha256` ni `ruta_archivo`
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — `backend/tests/integration/test_documentos_consulta.py::test_el_analisis_se_consulta_y_no_expone_la_ruta_del_bucket`.
 
 ### CA-02: La respuesta distingue permiso de aislamiento
 **Dado** un documento de **otra organizacion**
@@ -292,78 +301,104 @@ el bucket privado, y aunque sola no sirva para nada, no tiene por que viajar.
 **Dado** un documento de la **misma organizacion** sobre el que falta el permiso
 **Cuando** se pide su detalle
 **Entonces** la respuesta es 403
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — `backend/tests/integration/test_documentos_consulta.py::test_un_documento_de_otra_organizacion_es_404` y `::test_sin_documentos_ver_el_detalle_se_deniega_antes_de_consultar`.
 
 ### CA-03: La paginacion trae metadatos
 **Dado** 47 documentos visibles
 **Cuando** se pide la pagina 1 con tamano 20
 **Entonces** la respuesta trae `data`, `page`, `size`, `total`, `totalPages`, `hasNext` y
 `hasPrevious`
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — `backend/tests/integration/test_documentos_consulta.py::test_el_listado_devuelve_los_documentos_y_los_metadatos_de_pagina`.
 
 ### CA-04: Los parametros fuera de rango se recortan
 **Dado** una peticion con `size = 500` y `page = 0`
 **Cuando** se procesa
 **Entonces** se responde 200 con `size = 100` y `page = 1`
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — `backend/tests/integration/test_documentos_consulta.py::test_la_paginacion_se_recorta_y_no_se_rechaza`.
 
 ### CA-05: El ambito lo decide el permiso
 **Dado** un `analista` sin `analisis.ver_todos`
 **Cuando** pide `ambito = organizacion`
 **Entonces** la respuesta es 200 con solo sus documentos
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — `backend/tests/integration/test_documentos_consulta.py::test_un_analista_sin_ver_todos_que_pide_organizacion_ve_solo_lo_propio`.
 
 ### CA-06: El permiso se comprueba en el caso de uso
 **Dado** un usuario sin `documentos.ver`
 **Cuando** invoca el endpoint de listado por la API
 **Entonces** la operacion se deniega aunque el router lo permitiera
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — `backend/tests/integration/test_documentos_consulta.py::test_sin_documentos_ver_es_403`.
 
 ### CA-07: La descarga va por URL firmada
 **Dado** un documento con archivo archivado
 **Cuando** se pide la descarga
 **Entonces** la respuesta es una URL firmada con expiracion de 1 hora
 **Y** el PDF no pasa por la funcion del backend
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — `backend/tests/integration/test_documentos.py::test_el_documento_se_archiva_y_descarga_como_adjunto`.
 
 ### CA-08: La descarga exige permiso
 **Dado** un usuario sin `archivos.descargar`
 **Cuando** pide la descarga
 **Entonces** la respuesta es 403 y no se genera ninguna URL
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — `backend/tests/integration/test_documentos.py::test_sin_archivos_descargar_la_api_no_devuelve_la_descarga`.
 
 ### CA-09: El detalle por bloque dice de que pagina salio cada dato
 **Dado** un analisis de 50 bloques
 **Cuando** se consulta el detalle por bloques
 **Entonces** cada bloque trae su indice, su rango de paginas y sus datos estructurados
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — `backend/tests/integration/test_documentos_consulta.py::test_los_bloques_dicen_de_que_pagina_salio_cada_dato`.
 
 ### CA-10: Un documento en proceso muestra su avance
 **Dado** un documento cuyo trabajo va en el bloque 7 de 34
 **Cuando** se consulta el detalle
 **Entonces** la respuesta incluye el progreso y el paso actual
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — `backend/tests/integration/test_documentos_consulta.py::test_el_detalle_muestra_el_avance_del_trabajo`.
 
 ### CA-11: Un documento sin analisis no devuelve analisis vacio
 **Dado** un documento en `en_proceso` o en `error`
 **Cuando** se pide el endpoint de analisis
 **Entonces** la respuesta es 404, no un analisis con campos vacios
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — `backend/tests/integration/test_documentos_consulta.py::test_el_analisis_de_un_documento_sin_analisis_es_404`.
 
 ### CA-12: El auditor solo lee
 **Dado** un usuario con rol `auditor`
 **Cuando** intenta una operacion de escritura sobre documentos
 **Entonces** la respuesta es 403
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — `backend/tests/integration/test_documentos.py::test_usuario_sin_permiso_no_registra_documentos` y `::test_storage_directo_rechaza_usuario_sin_permiso_de_analizar`.
 
 ### CA-13: El filtro vive en la URL
 **Dado** una lista filtrada por estado
 **Cuando** el usuario recarga la pagina
 **Entonces** el filtro se mantiene y la lista es la misma
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — `frontend/src/views/DocumentosView.spec.ts::el filtro se escribe en la URL y el listado se vuelve a pedir`.
 
 ### CA-14: La ruta del bucket nunca se expone
 **Dado** cualquier listado o detalle
 **Cuando** se revisa la respuesta
 **Entonces** ningun campo contiene la ruta del objeto en el almacenamiento
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — `backend/tests/integration/test_documentos_consulta.py::test_el_listado_no_expone_la_ruta_del_bucket` y `::test_el_analisis_se_consulta_y_no_expone_la_ruta_del_bucket`.
+
+### CA-15: El PDF se puede previsualizar sin forzar la descarga
+**Dado** un documento archivado y permiso `archivos.descargar`
+**Cuando** el usuario pulsa "Vista previa"
+**Entonces** el navegador abre el PDF en una pestaña nueva sin el parametro `download`
+**PASS** — `frontend/src/views/DocumentoDetalleView.spec.ts::la vista previa abre el PDF inline y no activa la descarga`.
+
+## 11. Evidencia de verificacion
+
+- HU-09: `uv run pytest tests/integration/test_documentos_consulta.py -m integration` — 13 passed contra Supabase local.
+- Backend unitarios/contract: 276 passed; Ruff, mypy e import-linter sin errores.
+- Frontend: 242 tests; typecheck, lint y build pasaron.
+- Integración completa del backend: 130 passed.
+
+### CA-15: El PDF se puede previsualizar sin forzar la descarga
+**Dado** un documento archivado y permiso `archivos.descargar`
+**Cuando** el usuario pulsa "Vista previa"
+**Entonces** el navegador abre el PDF en una pestaña nueva sin el parametro `download`
+&nbsp;&nbsp;&nbsp;&nbsp;PASS — `frontend/src/views/DocumentoDetalleView.spec.ts::la vista previa abre el PDF inline y no activa la descarga`.
+
+## 11. Evidencia de verificacion
+
+- HU-09: `uv run pytest tests/integration/test_documentos_consulta.py -m integration` — 13 passed contra Supabase local.
+- Backend unitarios/contract: 276 passed; Ruff, mypy e import-linter sin errores.
+- Frontend: 242 tests; typecheck, lint y build pasaron.
+- Integración completa del backend: 130 passed.

@@ -11,7 +11,7 @@ import InsigniaEstado from '@/components/InsigniaEstado.vue'
 import Panel from '@/components/Panel.vue'
 import type { components } from '@/api/types'
 
-type Trabajo = components['schemas']['TrabajoResource']
+type Trabajo = components['schemas']['app__adapters__http__schemas__trabajos__TrabajoResource']
 
 const trabajos = ref<Trabajo[]>([])
 const router = useRouter()

@@ -183,6 +183,10 @@ class ClienteDatos:
             params=params,
             headers={**self._cabeceras(), "Prefer": "count=exact"},
         )
+        if respuesta.status_code == 416:
+            # PostgREST usa 416 cuando el offset supera el total. La consulta
+            # es válida: la página debe ser vacía, no un error de servidor.
+            return [], _total_de(respuesta)
         _verificar(respuesta)
         cuerpo = respuesta.json()
         filas = list(cuerpo) if isinstance(cuerpo, list) else []

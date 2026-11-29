@@ -232,6 +232,64 @@
         "title": "AnalisisRegistradoResource",
         "type": "object"
       },
+      "AnalisisResource": {
+        "description": "Lo que el cliente ve del analisis. La frontera de seguridad.\n\nNo sale `usuario_id`, ni `hash_sha256`, ni `ruta_archivo`, ni el\n`organizacion_id` interno (HU-09, seccion 6).",
+        "properties": {
+          "documento_id": {
+            "format": "uuid",
+            "title": "Documento Id",
+            "type": "string"
+          },
+          "plantilla_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plantilla Version"
+          },
+          "resumen_ejecutivo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resumen Ejecutivo"
+          },
+          "resumenes": {
+            "items": {
+              "$ref": "#/components/schemas/ResumenBloqueResource"
+            },
+            "title": "Resumenes",
+            "type": "array"
+          },
+          "riesgos": {
+            "items": {
+              "$ref": "#/components/schemas/RiesgoResource"
+            },
+            "title": "Riesgos",
+            "type": "array"
+          },
+          "total_bloques": {
+            "title": "Total Bloques",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "documento_id",
+          "total_bloques",
+          "riesgos",
+          "resumenes"
+        ],
+        "title": "AnalisisResource",
+        "type": "object"
+      },
       "ArchivoConfirmadoResource": {
         "properties": {
           "documento_id": {
@@ -318,6 +376,55 @@
           }
         },
         "title": "BloqueRequest",
+        "type": "object"
+      },
+      "BloqueResource": {
+        "description": "Un bloque del documento: su rango, su resumen y sus datos.",
+        "properties": {
+          "datos": {
+            "items": {
+              "$ref": "#/components/schemas/RiesgoResource"
+            },
+            "title": "Datos",
+            "type": "array"
+          },
+          "indice": {
+            "title": "Indice",
+            "type": "integer"
+          },
+          "paginas": {
+            "title": "Paginas",
+            "type": "string"
+          },
+          "resumen": {
+            "title": "Resumen",
+            "type": "string"
+          }
+        },
+        "required": [
+          "indice",
+          "paginas",
+          "resumen",
+          "datos"
+        ],
+        "title": "BloqueResource",
+        "type": "object"
+      },
+      "BloquesDocumentoResource": {
+        "description": "Los bloques de la pagina. Los metadatos van en el envelope.",
+        "properties": {
+          "bloques": {
+            "items": {
+              "$ref": "#/components/schemas/BloqueResource"
+            },
+            "title": "Bloques",
+            "type": "array"
+          }
+        },
+        "required": [
+          "bloques"
+        ],
+        "title": "BloquesDocumentoResource",
         "type": "object"
       },
       "CambioContrasenaResource": {
@@ -627,6 +734,142 @@
         "title": "DisponibilidadResource",
         "type": "object"
       },
+      "DocumentoDetalleResource": {
+        "description": "El detalle de un documento: su estado y su avance.",
+        "properties": {
+          "creado_en": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Creado En"
+          },
+          "documento_id": {
+            "format": "uuid",
+            "title": "Documento Id",
+            "type": "string"
+          },
+          "error_mensaje": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Mensaje"
+          },
+          "estado": {
+            "title": "Estado",
+            "type": "string"
+          },
+          "nombre_archivo": {
+            "title": "Nombre Archivo",
+            "type": "string"
+          },
+          "tiene_archivo": {
+            "title": "Tiene Archivo",
+            "type": "boolean"
+          },
+          "total_paginas": {
+            "title": "Total Paginas",
+            "type": "integer"
+          },
+          "trabajo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/app__adapters__http__schemas__documentos__TrabajoResource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "documento_id",
+          "nombre_archivo",
+          "total_paginas",
+          "estado",
+          "tiene_archivo"
+        ],
+        "title": "DocumentoDetalleResource",
+        "type": "object"
+      },
+      "DocumentoListadoResource": {
+        "description": "Un documento en el listado.\n\n`tiene_archivo` si no `ruta_archivo`: la ruta en el bucket privado no\nsale de la API (CA-14).",
+        "properties": {
+          "creado_en": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Creado En"
+          },
+          "documento_id": {
+            "format": "uuid",
+            "title": "Documento Id",
+            "type": "string"
+          },
+          "error_mensaje": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Mensaje"
+          },
+          "estado": {
+            "title": "Estado",
+            "type": "string"
+          },
+          "nombre_archivo": {
+            "title": "Nombre Archivo",
+            "type": "string"
+          },
+          "tiene_archivo": {
+            "title": "Tiene Archivo",
+            "type": "boolean"
+          },
+          "total_paginas": {
+            "title": "Total Paginas",
+            "type": "integer"
+          },
+          "trabajo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/app__adapters__http__schemas__documentos__TrabajoResource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "documento_id",
+          "nombre_archivo",
+          "total_paginas",
+          "estado",
+          "tiene_archivo"
+        ],
+        "title": "DocumentoListadoResource",
+        "type": "object"
+      },
       "DocumentoRegistradoResource": {
         "properties": {
           "documento_id": {
@@ -663,6 +906,25 @@
           }
         },
         "title": "EvidenciaRequest",
+        "type": "object"
+      },
+      "EvidenciaResource": {
+        "description": "Evidencia publica de un riesgo, sin campos ajenos al contrato.",
+        "properties": {
+          "cita": {
+            "default": "",
+            "title": "Cita",
+            "type": "string"
+          },
+          "paginas": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Paginas",
+            "type": "array"
+          }
+        },
+        "title": "EvidenciaResource",
         "type": "object"
       },
       "GuardarConfiguracionMotorRequest": {
@@ -851,6 +1113,23 @@
           }
         },
         "title": "ModificarUsuarioRequest",
+        "type": "object"
+      },
+      "PaginaDocumentosResource": {
+        "description": "Los documentos de la pagina.\n\nLos metadatos de pagina viajan en el envelope, al lado de `data`\n(`SKILL.md` 8): un cliente que recibe solo el array no puede pintar los\ncontroles de paginacion sin una segunda peticion.",
+        "properties": {
+          "documentos": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentoListadoResource"
+            },
+            "title": "Documentos",
+            "type": "array"
+          }
+        },
+        "required": [
+          "documentos"
+        ],
+        "title": "PaginaDocumentosResource",
         "type": "object"
       },
       "PerfilResource": {
@@ -1128,6 +1407,160 @@
         "title": "ReportarTrabajoRequest",
         "type": "object"
       },
+      "RespuestaPaginada_BloquesDocumentoResource_": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BloquesDocumentoResource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DetalleError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "hasNext": {
+            "title": "Hasnext",
+            "type": "boolean"
+          },
+          "hasPrevious": {
+            "title": "Hasprevious",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "totalPages": {
+            "title": "Totalpages",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "timestamp",
+          "page",
+          "size",
+          "total",
+          "totalPages",
+          "hasNext",
+          "hasPrevious"
+        ],
+        "title": "RespuestaPaginada[BloquesDocumentoResource]",
+        "type": "object"
+      },
+      "RespuestaPaginada_PaginaDocumentosResource_": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaginaDocumentosResource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DetalleError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "hasNext": {
+            "title": "Hasnext",
+            "type": "boolean"
+          },
+          "hasPrevious": {
+            "title": "Hasprevious",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "totalPages": {
+            "title": "Totalpages",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "timestamp",
+          "page",
+          "size",
+          "total",
+          "totalPages",
+          "hasNext",
+          "hasPrevious"
+        ],
+        "title": "RespuestaPaginada[PaginaDocumentosResource]",
+        "type": "object"
+      },
       "Respuesta_AnalisisRegistradoResource_": {
         "properties": {
           "data": {
@@ -1173,6 +1606,53 @@
           "timestamp"
         ],
         "title": "Respuesta[AnalisisRegistradoResource]",
+        "type": "object"
+      },
+      "Respuesta_AnalisisResource_": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalisisResource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DetalleError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "timestamp"
+        ],
+        "title": "Respuesta[AnalisisResource]",
         "type": "object"
       },
       "Respuesta_ArchivoConfirmadoResource_": {
@@ -1504,6 +1984,53 @@
         "title": "Respuesta[DisponibilidadResource]",
         "type": "object"
       },
+      "Respuesta_DocumentoDetalleResource_": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocumentoDetalleResource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DetalleError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "timestamp"
+        ],
+        "title": "Respuesta[DocumentoDetalleResource]",
+        "type": "object"
+      },
       "Respuesta_DocumentoRegistradoResource_": {
         "properties": {
           "data": {
@@ -1744,7 +2271,7 @@
           "data": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/TrabajoResource"
+                "$ref": "#/components/schemas/app__adapters__http__schemas__trabajos__TrabajoResource"
               },
               {
                 "type": "null"
@@ -1999,7 +2526,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/TrabajoResource"
+                  "$ref": "#/components/schemas/app__adapters__http__schemas__trabajos__TrabajoResource"
                 },
                 "type": "array"
               },
@@ -2095,6 +2622,30 @@
         "title": "Respuesta[list[UsuarioResource]]",
         "type": "object"
       },
+      "ResumenBloqueResource": {
+        "description": "El resumen de un bloque: su indice, su rango de paginas y su resumen.",
+        "properties": {
+          "indice": {
+            "title": "Indice",
+            "type": "integer"
+          },
+          "paginas": {
+            "title": "Paginas",
+            "type": "string"
+          },
+          "resumen": {
+            "title": "Resumen",
+            "type": "string"
+          }
+        },
+        "required": [
+          "indice",
+          "paginas",
+          "resumen"
+        ],
+        "title": "ResumenBloqueResource",
+        "type": "object"
+      },
       "RiesgoRequest": {
         "description": "El riesgo del navegador: nuestro envoltorio y los datos de la plantilla.\n\n`datos` es lo que define la plantilla (PP-13); el resto es nuestro\n(`docs/CONTRATO-RESULTADO-ANALISIS.md`).",
         "properties": {
@@ -2128,6 +2679,43 @@
           }
         },
         "title": "RiesgoRequest",
+        "type": "object"
+      },
+      "RiesgoResource": {
+        "description": "Forma publica de un riesgo; descarta cualquier columna interna.",
+        "properties": {
+          "clave": {
+            "title": "Clave",
+            "type": "string"
+          },
+          "confianza": {
+            "title": "Confianza",
+            "type": "string"
+          },
+          "datos": {
+            "additionalProperties": true,
+            "title": "Datos",
+            "type": "object"
+          },
+          "descripcion": {
+            "title": "Descripcion",
+            "type": "string"
+          },
+          "evidencia": {
+            "$ref": "#/components/schemas/EvidenciaResource"
+          },
+          "titulo": {
+            "title": "Titulo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "clave",
+          "titulo",
+          "descripcion",
+          "confianza"
+        ],
+        "title": "RiesgoResource",
         "type": "object"
       },
       "RolResource": {
@@ -2172,121 +2760,6 @@
           "permisos"
         ],
         "title": "RolResource",
-        "type": "object"
-      },
-      "TrabajoResource": {
-        "properties": {
-          "actividades": {
-            "items": {
-              "$ref": "#/components/schemas/ActividadResource"
-            },
-            "title": "Actividades",
-            "type": "array"
-          },
-          "creado_en": {
-            "format": "date-time",
-            "title": "Creado En",
-            "type": "string"
-          },
-          "documento_id": {
-            "format": "uuid",
-            "title": "Documento Id",
-            "type": "string"
-          },
-          "duracion_ms": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Duracion Ms"
-          },
-          "error_mensaje": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Error Mensaje"
-          },
-          "estado": {
-            "title": "Estado",
-            "type": "string"
-          },
-          "finalizado_en": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Finalizado En"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "iniciado_en": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Iniciado En"
-          },
-          "modo": {
-            "title": "Modo",
-            "type": "string"
-          },
-          "paso_actual": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Paso Actual"
-          },
-          "progreso": {
-            "title": "Progreso",
-            "type": "integer"
-          },
-          "reintentos_reanudacion": {
-            "default": 0,
-            "title": "Reintentos Reanudacion",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "documento_id",
-          "estado",
-          "progreso",
-          "paso_actual",
-          "modo",
-          "iniciado_en",
-          "finalizado_en",
-          "duracion_ms",
-          "error_mensaje",
-          "creado_en"
-        ],
-        "title": "TrabajoResource",
         "type": "object"
       },
       "UsuarioResource": {
@@ -2410,6 +2883,173 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "app__adapters__http__schemas__documentos__TrabajoResource": {
+        "description": "El ultimo trabajo del documento: su avance.",
+        "properties": {
+          "duracion_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duracion Ms"
+          },
+          "error_mensaje": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Mensaje"
+          },
+          "estado": {
+            "title": "Estado",
+            "type": "string"
+          },
+          "paso_actual": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paso Actual"
+          },
+          "progreso": {
+            "title": "Progreso",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "estado",
+          "progreso"
+        ],
+        "title": "TrabajoResource",
+        "type": "object"
+      },
+      "app__adapters__http__schemas__trabajos__TrabajoResource": {
+        "properties": {
+          "actividades": {
+            "items": {
+              "$ref": "#/components/schemas/ActividadResource"
+            },
+            "title": "Actividades",
+            "type": "array"
+          },
+          "creado_en": {
+            "format": "date-time",
+            "title": "Creado En",
+            "type": "string"
+          },
+          "documento_id": {
+            "format": "uuid",
+            "title": "Documento Id",
+            "type": "string"
+          },
+          "duracion_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duracion Ms"
+          },
+          "error_mensaje": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Mensaje"
+          },
+          "estado": {
+            "title": "Estado",
+            "type": "string"
+          },
+          "finalizado_en": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finalizado En"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "iniciado_en": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Iniciado En"
+          },
+          "modo": {
+            "title": "Modo",
+            "type": "string"
+          },
+          "paso_actual": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paso Actual"
+          },
+          "progreso": {
+            "title": "Progreso",
+            "type": "integer"
+          },
+          "reintentos_reanudacion": {
+            "default": 0,
+            "title": "Reintentos Reanudacion",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "documento_id",
+          "estado",
+          "progreso",
+          "paso_actual",
+          "modo",
+          "iniciado_en",
+          "finalizado_en",
+          "duracion_ms",
+          "error_mensaje",
+          "creado_en"
+        ],
+        "title": "TrabajoResource",
         "type": "object"
       }
     }
@@ -2619,6 +3259,103 @@
       }
     },
     "/api/v1/documentos": {
+      "get": {
+        "description": "El listado de documentos visibles para quien pregunta.\n\nEl ambito lo decide el permiso: pedir `organizacion` sin\n`analisis.ver_todos` devuelve la lista propia, no un error (SP-04).",
+        "operationId": "listar_documentos_api_v1_documentos_get",
+        "parameters": [
+          {
+            "description": "Pagina del listado. Se recorta, no se rechaza",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "Pagina del listado. Se recorta, no se rechaza",
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Documentos por pagina. Se recorta a 100",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Documentos por pagina. Se recorta a 100",
+              "title": "Size",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "en_proceso | completado | error | interrumpido | todos",
+            "in": "query",
+            "name": "filtro_estado",
+            "required": false,
+            "schema": {
+              "default": "todos",
+              "description": "en_proceso | completado | error | interrumpido | todos",
+              "title": "Filtro Estado",
+              "type": "string"
+            }
+          },
+          {
+            "description": "mis_documentos | organizacion",
+            "in": "query",
+            "name": "filtro_ambito",
+            "required": false,
+            "schema": {
+              "default": "mis_documentos",
+              "description": "mis_documentos | organizacion",
+              "title": "Filtro Ambito",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "filtro_plantilla",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Filtro Plantilla"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaPaginada_PaginaDocumentosResource_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Listar Documentos",
+        "tags": [
+          "documentos"
+        ]
+      },
       "post": {
         "operationId": "registrar_documento_api_v1_documentos_post",
         "requestBody": {
@@ -2659,7 +3396,93 @@
         ]
       }
     },
+    "/api/v1/documentos/{documento_id}": {
+      "get": {
+        "description": "El detalle de un documento: su estado y su avance.",
+        "operationId": "obtener_documento_api_v1_documentos__documento_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "documento_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Documento Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Respuesta_DocumentoDetalleResource_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Obtener Documento",
+        "tags": [
+          "documentos"
+        ]
+      }
+    },
     "/api/v1/documentos/{documento_id}/analisis": {
+      "get": {
+        "description": "El analisis del documento, mapeado por el DTO.\n\nSi el documento todavia no tiene analisis, es 404: nunca un analisis\nvacio (SP-11 y SP-12).",
+        "operationId": "obtener_analisis_api_v1_documentos__documento_id__analisis_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "documento_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Documento Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Respuesta_AnalisisResource_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Obtener Analisis",
+        "tags": [
+          "documentos"
+        ]
+      },
       "post": {
         "description": "Registra el resultado del analisis del navegador.\n\nEl backend revalida **todo** contra la plantilla activa antes de\npersistir, y persiste en una sola transaccion (HU-07, 7.5).",
         "operationId": "registrar_analisis_api_v1_documentos__documento_id__analisis_post",
@@ -2751,6 +3574,74 @@
           }
         },
         "summary": "Confirmar Archivo",
+        "tags": [
+          "documentos"
+        ]
+      }
+    },
+    "/api/v1/documentos/{documento_id}/bloques": {
+      "get": {
+        "description": "Los bloques del documento: de que pagina salio cada dato.",
+        "operationId": "obtener_bloques_api_v1_documentos__documento_id__bloques_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "documento_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Documento Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Pagina de bloques. Se recorta",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "Pagina de bloques. Se recorta",
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Bloques por pagina. Se recorta a 100",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Bloques por pagina. Se recorta a 100",
+              "title": "Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaPaginada_BloquesDocumentoResource_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Obtener Bloques",
         "tags": [
           "documentos"
         ]

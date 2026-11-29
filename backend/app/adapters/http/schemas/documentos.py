@@ -339,6 +339,28 @@ class ResumenBloqueResource(BaseModel):
     resumen: str
 
 
+class EvidenciaResource(BaseModel):
+    """Evidencia publica de un riesgo, sin campos ajenos al contrato."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    paginas: list[int] = Field(default_factory=list)
+    cita: str = ""
+
+
+class RiesgoResource(BaseModel):
+    """Forma publica de un riesgo; descarta cualquier columna interna."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    clave: str
+    titulo: str
+    descripcion: str
+    datos: dict[str, Any] = Field(default_factory=dict)
+    evidencia: EvidenciaResource = Field(default_factory=EvidenciaResource)
+    confianza: str
+
+
 class AnalisisResource(BaseModel):
     """Lo que el cliente ve del analisis. La frontera de seguridad.
 
@@ -349,7 +371,7 @@ class AnalisisResource(BaseModel):
     documento_id: UUID
     total_bloques: int
     resumen_ejecutivo: str | None = None
-    riesgos: list[dict[str, Any]]
+    riesgos: list[RiesgoResource]
     resumenes: list[ResumenBloqueResource]
     plantilla_version: int | None = None
 
@@ -359,7 +381,7 @@ class AnalisisResource(BaseModel):
             documento_id=dto.documento_id,
             total_bloques=dto.total_bloques,
             resumen_ejecutivo=dto.resumen_ejecutivo,
-            riesgos=dto.riesgos,
+            riesgos=[RiesgoResource.model_validate(riesgo) for riesgo in dto.riesgos],
             resumenes=[
                 ResumenBloqueResource(
                     indice=resumen.indice,
@@ -378,7 +400,7 @@ class BloqueResource(BaseModel):
     indice: int
     paginas: str
     resumen: str
-    datos: list[dict[str, Any]]
+    datos: list[RiesgoResource]
 
 
 class BloquesDocumentoResource(BaseModel):
@@ -394,7 +416,7 @@ class BloquesDocumentoResource(BaseModel):
                     indice=bloque.indice,
                     paginas=bloque.paginas,
                     resumen=bloque.resumen,
-                    datos=bloque.datos,
+                    datos=[RiesgoResource.model_validate(riesgo) for riesgo in bloque.datos],
                 )
                 for bloque in dto.bloques
             ],

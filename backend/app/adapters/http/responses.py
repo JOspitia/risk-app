@@ -95,7 +95,7 @@ class RespuestaPaginada[T](Respuesta[T]):
         mensaje: str = "OK",
     ) -> RespuestaPaginada[T]:
         """Respuesta exitosa con los metadatos de la pagina."""
-        total_paginas = max(1, -(-total // tamano)) if tamano > 0 else 1
+        total_paginas = -(-total // tamano) if tamano > 0 else 0
         return cls(
             success=True,
             message=mensaje,

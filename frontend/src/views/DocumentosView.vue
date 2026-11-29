@@ -50,13 +50,11 @@ type AmbitoFiltro = 'mis_documentos' | 'organizacion'
  * del bucket (CA-14), y esta pantalla no la busca.
  */
 type Documento = {
-  id: string
+  documento_id: string
   nombre_archivo: string
+  total_paginas: number
   estado: string
-  total_paginas: number | null
-  tamano_bytes: number | null
-  error_mensaje: string | null
-  creado_en: string | null
+  creado_en?: string | null
 }
 
 /** Los estados por los que se filtra, con su texto. */
@@ -244,10 +242,10 @@ async function cargarDocumentos(): Promise<void> {
       throw errorDeLaRespuesta(respuesta.error, respuesta.response.status)
     }
 
-    // El envelope trae la lista y, al lado, los metadatos de la pagina
-    // (SKILL.md 8).
+    // El envelope trae la pagina con sus documentos y, al lado, los
+    // metadatos de la pagina (SKILL.md 8).
     const cuerpo = respuesta.data
-    documentos.value = cuerpo?.data ?? []
+    documentos.value = cuerpo?.data?.documentos ?? []
     total.value = cuerpo?.total ?? documentos.value.length
     tamano.value = cuerpo?.size ?? tamano.value
     pagina.value = cuerpo?.page ?? pagina.value
@@ -307,18 +305,6 @@ function fechaDe(iso: string | null): string {
   const fecha = new Date(iso)
   if (Number.isNaN(fecha.getTime())) return '—'
   return fecha.toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' })
-}
-
-/** El tamano del archivo, en la unidad que lo deja legible. */
-function tamanoDe(bytes: number | null): string {
-  if (bytes === null) return '—'
-  const numero = new Intl.NumberFormat('es-CO', {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  })
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${numero.format(bytes / 1024)} KB`
-  return `${numero.format(bytes / (1024 * 1024))} MB`
 }
 
 /** Se puede analizar: hay permiso para analizar. */
@@ -481,14 +467,6 @@ const tituloEstadoVacio = computed(() =>
               class="border-b border-borde bg-superficie-2 px-2 py-1.5 text-left"
             >
               <span class="text-xs uppercase tracking-wide text-texto-3">
-                Tamano
-              </span>
-            </th>
-            <th
-              scope="col"
-              class="border-b border-borde bg-superficie-2 px-2 py-1.5 text-left"
-            >
-              <span class="text-xs uppercase tracking-wide text-texto-3">
                 Cargado
               </span>
             </th>
@@ -497,7 +475,7 @@ const tituloEstadoVacio = computed(() =>
         <tbody>
           <tr
             v-for="documento in documentos"
-            :key="documento.id"
+            :key="documento.documento_id"
             class="border-b border-borde"
           >
             <th
@@ -505,7 +483,7 @@ const tituloEstadoVacio = computed(() =>
               class="px-2 py-1.5 text-left font-normal"
             >
               <RouterLink
-                :to="`/documentos/${documento.id}`"
+                :to="`/documentos/${documento.documento_id}`"
                 class="font-semibold text-texto-2 hover:text-texto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primario"
               >
                 {{ documento.nombre_archivo }}
@@ -524,11 +502,7 @@ const tituloEstadoVacio = computed(() =>
             </td>
 
             <td class="px-2 py-1.5 text-texto-2">
-              {{ tamanoDe(documento.tamano_bytes) }}
-            </td>
-
-            <td class="px-2 py-1.5 text-texto-2">
-              {{ fechaDe(documento.creado_en) }}
+              {{ fechaDe(documento.creado_en ?? null) }}
             </td>
           </tr>
         </tbody>
