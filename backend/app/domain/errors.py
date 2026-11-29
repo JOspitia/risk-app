@@ -428,3 +428,58 @@ class SesionNoRevocableError(ErrorDominio):
     codigo = "sesion_no_revocable"
     status_http = 403
     mensaje = "La sesion no pertenece al usuario autenticado"
+
+
+class DocumentoNoArchivadoError(ConflictoError):
+    """El documento no tiene el archivo en el almacenamiento privado (SP-01).
+
+    Sin el archivo en el bucket no hay reanálisis: el reanálisis vuelve a
+    leer el PDF en el navegador, y el PDF no esta. Es 409: el estado actual
+    del documento contradice la operacion.
+
+    El mensaje dice que hacer (volver a subir el archivo), porque el usuario
+    no puede resolverlo solo con el codigo.
+    """
+
+    codigo = "documento_no_archivado"
+    status_http = 409
+    mensaje = "El documento no está archivado: hay que volver a subir el archivo para reanalizarlo"
+
+
+class PlantillaSinCambioError(ConflictoError):
+    """La plantilla vigente es la misma del analisis anterior (SP-02).
+
+    Si la plantilla no cambio, no hay nada que actualizar: el reananalysis
+    seria el mismo analisis con el mismo trabajo. Es 409.
+    """
+
+    codigo = "plantilla_sin_cambio"
+    status_http = 409
+    mensaje = "La plantilla no cambió desde el análisis anterior: no hay nada que actualizar"
+
+
+class DocumentoEnProcesoError(ConflictoError):
+    """El documento se esta analizando ahora mismo (SP-03).
+
+    No se reananaliza un documento que ya tiene un trabajo vivo: el
+    reanálisis leeria un resultado a medio hacer. Es 409.
+    """
+
+    codigo = "documento_en_proceso"
+    status_http = 409
+    mensaje = "El documento se está analizando: no se puede reanalizar ahora"
+
+
+class ComparacionEntreDocumentosError(OperacionInvalidaError):
+    """Se quieren comparar los riesgos de dos documentos distintos (CA-13).
+
+    La `clave` de un riesgo es **opaca**: la genera el pipeline y solo
+    significa algo dentro del analisis que la produjo. Emparejar por clave
+    dos analisis de documentos distintos compararia cosas que no tienen
+    relacion. Es 422: la peticion es valida, lo que no tiene sentido es la
+    comparacion.
+    """
+
+    codigo = "comparacion_entre_documentos"
+    status_http = 422
+    mensaje = "No se puede comparar el análisis de dos documentos distintos"
