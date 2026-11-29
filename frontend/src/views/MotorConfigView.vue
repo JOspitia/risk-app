@@ -34,19 +34,21 @@ import Cargando from '@/components/Cargando.vue'
 import CampoSeleccion from '@/components/CampoSeleccion.vue'
 import Deslizador from '@/components/Deslizador.vue'
 import Dialogo from '@/components/Dialogo.vue'
+import ModeloEnElEquipo from '@/components/ModeloEnElEquipo.vue'
 import Panel from '@/components/Panel.vue'
 import {
   advertenciaDeMemoria,
-  detectarCapacidad,
   sugerirModelo,
-  type CapacidadEquipo,
+  TAMANO_MAXIMO_MODELO_MB,
 } from '@/services/capacidad'
 import { motivoDelTamano, paginasPorBloque } from '@/services/tamanoBloque'
+import { useCapacidadStore } from '@/stores/capacidad'
 import { useMotorStore, type Ambito, type ModeloMotor } from '@/stores/motor'
 import { usePermisosStore } from '@/stores/permisos'
 
 const motor = useMotorStore()
 const permisos = usePermisosStore()
+const capacidad = useCapacidadStore()
 
 /** El ambito que se esta editando. */
 const ambito = ref<Ambito>('usuario')
@@ -58,11 +60,7 @@ const solapamiento = ref(1)
 const temperatura = ref(0.1)
 
 /** Lo que el equipo reporta. La deteccion nunca lanza: si falla, se dice. */
-const capacidad = ref<CapacidadEquipo>({
-  webgpu: false,
-  vram_estimada_mb: null,
-  motivo: null,
-})
+const capacidadEquipo = computed(() => capacidad.capacidad)
 
 /** El aviso de la ultima accion. Vive en la pantalla: un error no es un toast. */
 const aviso = ref<{ texto: string; tono: 'error' | 'alerta' | 'exito' } | null>(null)
@@ -80,7 +78,7 @@ onMounted(() => {
   void (async () => {
     await motor.cargar()
     aplicar(motor.configuracion)
-    capacidad.value = await detectarCapacidad()
+    await capacidad.detectar()
   })()
 })
 
@@ -98,6 +96,29 @@ const modeloActual = computed<ModeloMotor | null>(
   () => motor.modelos.find((unModelo) => unModelo.clave === modelo.value) ?? null,
 )
 
+/** Opciones descargables; conserva la actual aunque supere el limite. */
+const opcionesDeModelo = computed(() =>
+  motor.modelos
+    .filter(
+      (unModelo) =>
+        unModelo.vram_estimada_mb <= TAMANO_MAXIMO_MODELO_MB ||
+        unModelo.clave === modelo.value,
+    )
+    .map((unModelo) => ({
+      valor: unModelo.clave,
+      texto:
+        unModelo.vram_estimada_mb > TAMANO_MAXIMO_MODELO_MB
+          ? `${unModelo.nombre} (supera el limite de ${TAMANO_MAXIMO_MODELO_MB} MB)`
+          : unModelo.nombre,
+    })),
+)
+
+const modeloSuperaLimite = computed(
+  () =>
+    modeloActual.value !== null &&
+    modeloActual.value.vram_estimada_mb > TAMANO_MAXIMO_MODELO_MB,
+)
+
 /** La ventana maxima: la del modelo. La ventana pertenece al modelo. */
 const maximoVentana = computed(() => modeloActual.value?.ventana_contexto ?? 4096)
 
@@ -112,14 +133,14 @@ const maximoSolapamiento = computed(() => Math.max(0, paginas.value - 1))
 
 /** El modelo que el equipo puede correr, si se puede saber. */
 const sugerencia = computed(() =>
-  sugerirModelo(motor.modelos, capacidad.value.vram_estimada_mb),
+  sugerirModelo(motor.modelos, capacidad.vramEstimadaMb),
 )
 
 /** El aviso cuando el modelo elegido no cabe en el equipo (CA-07). */
 const advertenciaMemoria = computed(() =>
   modeloActual.value === null
     ? null
-    : advertenciaDeMemoria(modeloActual.value, capacidad.value.vram_estimada_mb),
+    : advertenciaDeMemoria(modeloActual.value, capacidad.vramEstimadaMb),
 )
 
 /** El modelo guardado ya no esta en el catalogo (SP-08). */
@@ -132,7 +153,11 @@ const modeloPensador = computed(() => modeloActual.value?.modo_thinking === true
 
 /** No se puede guardar un modelo que no esta en el catalogo. */
 const puedeGuardar = computed(
-  () => modelo.value !== '' && modeloActual.value !== null && !guardando.value,
+  () =>
+    modelo.value !== '' &&
+    modeloActual.value !== null &&
+    !modeloSuperaLimite.value &&
+    !guardando.value,
 )
 
 /** Llena el formulario con los valores de una configuracion. */
@@ -153,8 +178,16 @@ function aplicar(configuracion: typeof motor.configuracion): void {
  * **pertenece** al modelo (suposicion 4 de la HU-04).
  */
 function elegirModelo(nuevo: string): void {
-  modelo.value = nuevo
   const elegido = motor.modelos.find((unModelo) => unModelo.clave === nuevo)
+  if (elegido !== undefined && elegido.vram_estimada_mb > TAMANO_MAXIMO_MODELO_MB) {
+    aviso.value = {
+      texto: `El modelo supera el limite de descarga de ${TAMANO_MAXIMO_MODELO_MB} MB. Elija uno mas pequeno.`,
+      tono: 'error',
+    }
+    return
+  }
+
+  modelo.value = nuevo
   if (elegido !== undefined) {
     ventana.value = elegido.ventana_contexto
   }
@@ -309,7 +342,7 @@ function formatoTemperatura(valor: number): string {
           id="modelo"
           etiqueta="Modelo"
           :model-value="modelo"
-          :opciones="motor.modelos.map((unModelo) => ({ valor: unModelo.clave, texto: unModelo.nombre }))"
+          :opciones="opcionesDeModelo"
           :deshabilitado="guardando"
           @update:model-value="elegirModelo"
         />
@@ -333,6 +366,13 @@ function formatoTemperatura(valor: number): string {
           class="mt-3"
           tono="error"
           mensaje="El modelo guardado ya no esta en el catalogo. La configuracion sigue siendo valida para leer, pero no se puede volver a guardar con el."
+        />
+
+        <AvisoEnLinea
+          v-if="modeloSuperaLimite"
+          class="mt-3"
+          tono="error"
+          :mensaje="`El modelo guardado supera el limite de descarga de ${TAMANO_MAXIMO_MODELO_MB} MB. Elija uno mas pequeno para guardar otra configuracion.`"
         />
 
         <AvisoEnLinea
@@ -362,10 +402,29 @@ function formatoTemperatura(valor: number): string {
         </div>
 
         <p
-          v-if="capacidad.motivo !== null"
+          v-if="capacidadEquipo !== null && capacidadEquipo.motivo !== null"
           class="mt-3 text-xs text-texto-3"
         >
-          {{ capacidad.motivo }}
+          {{ capacidadEquipo.motivo }}
+        </p>
+      </Panel>
+
+      <Panel
+        class="mt-4"
+        titulo="Modelo en este equipo"
+      >
+        <ModeloEnElEquipo
+          :modelo="modeloActual"
+          :compatible="capacidad.compatible"
+          :motivo="capacidad.motivo"
+        />
+
+        <p
+          v-if="modeloActual === null"
+          class="text-sm text-texto-2"
+        >
+          No hay ningun modelo disponible para preparar en este equipo. Elija
+          un modelo del catalogo.
         </p>
       </Panel>
 
