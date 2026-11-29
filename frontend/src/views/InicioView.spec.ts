@@ -35,6 +35,30 @@ vi.mock('@/stores/permisos', () => ({
   usePermisosStore: () => permisos,
 }))
 
+/**
+ * La capacidad del equipo.
+ *
+ * WebGPU no existe en el navegador de pruebas: lo que se comprueba aqui es
+ * **que la comprobacion ocurre y que su resultado decide lo que se muestra**.
+ */
+const capacidad = vi.hoisted(() => ({
+  capacidad: null as {
+    webgpu: boolean
+    vram_estimada_mb: number | null
+    motivo: string | null
+  } | null,
+  espacio: null as { cuotaMb: number; libreMb: number } | null,
+  detectando: false,
+  compatible: true,
+  motivo: null as string | null,
+  vramEstimadaMb: 4000 as number | null,
+  detectar: vi.fn(async () => {}),
+}))
+
+vi.mock('@/stores/capacidad', () => ({
+  useCapacidadStore: () => capacidad,
+}))
+
 import InicioView from '@/views/InicioView.vue'
 
 async function montarInicio() {
@@ -67,6 +91,13 @@ describe('InicioView', () => {
     permisos.cargar.mockClear()
     permisos.tiene.mockReset()
     permisos.tiene.mockReturnValue(false)
+    capacidad.capacidad = { webgpu: true, vram_estimada_mb: 4000, motivo: null }
+    capacidad.espacio = { cuotaMb: 102400, libreMb: 101376 }
+    capacidad.detectando = false
+    capacidad.compatible = true
+    capacidad.motivo = null
+    capacidad.vramEstimadaMb = 4000
+    capacidad.detectar.mockClear()
   })
 
   it('se monta y muestra el titulo', () => {
@@ -127,5 +158,46 @@ describe('InicioView', () => {
     expect(conPermiso.wrapper.find('a[href="/organizacion"]').exists()).toBe(
       true,
     )
+  })
+
+  it('la capacidad del equipo se comprueba al entrar y su resultado decide lo que se muestra', async () => {
+    // CA-01: la comprobacion ocurre al entrar, antes de que la persona elija
+    // un archivo, y el resultado decide que se muestra.
+    const { wrapper } = await montarInicio()
+    await flushPromises()
+
+    expect(capacidad.detectar).toHaveBeenCalled()
+    expect(wrapper.text()).toContain('Este equipo')
+    expect(wrapper.text()).toContain('WebGPU')
+    expect(wrapper.text()).toContain('Disponible')
+  })
+
+  it('sin WebGPU el mensaje dice que falta, por que y que hacer', async () => {
+    // CA-02: no es un error generico ni una pantalla vacia.
+    capacidad.compatible = false
+    capacidad.motivo =
+      'Este navegador no tiene WebGPU, que es lo que el motor necesita para correr en el equipo. Chrome o Edge en un equipo con GPU compatible lo tienen.'
+
+    const { wrapper } = await montarInicio()
+    await flushPromises()
+
+    const texto = wrapper.text()
+    expect(texto).toContain('WebGPU')
+    expect(texto).toContain('Chrome o Edge')
+    expect(texto).toContain('bloqueado')
+  })
+
+  it('el aviso de WebGPU lleva a la documentacion del navegador', async () => {
+    // SP-08: el aviso tiene que decir donde mirar.
+    capacidad.compatible = false
+    capacidad.motivo = 'Este navegador no tiene WebGPU.'
+
+    const { wrapper } = await montarInicio()
+    await flushPromises()
+
+    const enlace = wrapper.find(
+      'a[href="https://developer.chrome.com/docs/web-platform/webgpu"]',
+    )
+    expect(enlace.exists()).toBe(true)
   })
 })

@@ -34,19 +34,17 @@ import Cargando from '@/components/Cargando.vue'
 import CampoSeleccion from '@/components/CampoSeleccion.vue'
 import Deslizador from '@/components/Deslizador.vue'
 import Dialogo from '@/components/Dialogo.vue'
+import ModeloEnElEquipo from '@/components/ModeloEnElEquipo.vue'
 import Panel from '@/components/Panel.vue'
-import {
-  advertenciaDeMemoria,
-  detectarCapacidad,
-  sugerirModelo,
-  type CapacidadEquipo,
-} from '@/services/capacidad'
+import { advertenciaDeMemoria, sugerirModelo } from '@/services/capacidad'
 import { motivoDelTamano, paginasPorBloque } from '@/services/tamanoBloque'
+import { useCapacidadStore } from '@/stores/capacidad'
 import { useMotorStore, type Ambito, type ModeloMotor } from '@/stores/motor'
 import { usePermisosStore } from '@/stores/permisos'
 
 const motor = useMotorStore()
 const permisos = usePermisosStore()
+const capacidad = useCapacidadStore()
 
 /** El ambito que se esta editando. */
 const ambito = ref<Ambito>('usuario')
@@ -58,11 +56,7 @@ const solapamiento = ref(1)
 const temperatura = ref(0.1)
 
 /** Lo que el equipo reporta. La deteccion nunca lanza: si falla, se dice. */
-const capacidad = ref<CapacidadEquipo>({
-  webgpu: false,
-  vram_estimada_mb: null,
-  motivo: null,
-})
+const capacidadEquipo = computed(() => capacidad.capacidad)
 
 /** El aviso de la ultima accion. Vive en la pantalla: un error no es un toast. */
 const aviso = ref<{ texto: string; tono: 'error' | 'alerta' | 'exito' } | null>(null)
@@ -80,7 +74,7 @@ onMounted(() => {
   void (async () => {
     await motor.cargar()
     aplicar(motor.configuracion)
-    capacidad.value = await detectarCapacidad()
+    await capacidad.detectar()
   })()
 })
 
@@ -112,14 +106,14 @@ const maximoSolapamiento = computed(() => Math.max(0, paginas.value - 1))
 
 /** El modelo que el equipo puede correr, si se puede saber. */
 const sugerencia = computed(() =>
-  sugerirModelo(motor.modelos, capacidad.value.vram_estimada_mb),
+  sugerirModelo(motor.modelos, capacidad.vramEstimadaMb),
 )
 
 /** El aviso cuando el modelo elegido no cabe en el equipo (CA-07). */
 const advertenciaMemoria = computed(() =>
   modeloActual.value === null
     ? null
-    : advertenciaDeMemoria(modeloActual.value, capacidad.value.vram_estimada_mb),
+    : advertenciaDeMemoria(modeloActual.value, capacidad.vramEstimadaMb),
 )
 
 /** El modelo guardado ya no esta en el catalogo (SP-08). */
@@ -362,10 +356,29 @@ function formatoTemperatura(valor: number): string {
         </div>
 
         <p
-          v-if="capacidad.motivo !== null"
+          v-if="capacidadEquipo !== null && capacidadEquipo.motivo !== null"
           class="mt-3 text-xs text-texto-3"
         >
-          {{ capacidad.motivo }}
+          {{ capacidadEquipo.motivo }}
+        </p>
+      </Panel>
+
+      <Panel
+        class="mt-4"
+        titulo="Modelo en este equipo"
+      >
+        <ModeloEnElEquipo
+          :modelo="modeloActual"
+          :compatible="capacidad.compatible"
+          :motivo="capacidad.motivo"
+        />
+
+        <p
+          v-if="modeloActual === null"
+          class="text-sm text-texto-2"
+        >
+          No hay ningun modelo disponible para preparar en este equipo. Elija
+          un modelo del catalogo.
         </p>
       </Panel>
 

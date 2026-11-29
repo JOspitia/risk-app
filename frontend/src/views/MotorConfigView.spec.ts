@@ -1,4 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ConfiguracionMotor, ModeloMotor } from '@/stores/motor'
@@ -42,27 +43,50 @@ vi.mock('@/stores/permisos', () => ({
 }))
 
 /**
- * La deteccion de la capacidad se sustituye: WebGPU no existe en el
- * navegador de pruebas. **La logica de la sugerencia y de la advertencia es
- * la de verdad**: solo se cambia de donde sale la cifra del equipo.
+ * La capacidad del equipo.
+ *
+ * WebGPU no existe en el navegador de pruebas: lo que se comprueba aqui es
+ * lo que la pantalla decide con ese resultado.
  */
 const capacidad = vi.hoisted(() => ({
-  vram: 4000,
+  capacidad: null as {
+    webgpu: boolean
+    vram_estimada_mb: number | null
+    motivo: string | null
+  } | null,
+  espacio: null as { cuotaMb: number; libreMb: number } | null,
+  detectando: false,
+  compatible: true,
+  motivo: null as string | null,
+  vramEstimadaMb: 4000 as number | null,
+  detectar: vi.fn(async () => {}),
 }))
 
-vi.mock('@/services/capacidad', async (importOriginal) => {
-  const original = await importOriginal<typeof import('@/services/capacidad')>()
-  return {
-    ...original,
-    detectarCapacidad: vi.fn(async () => ({
-      webgpu: true,
-      vram_estimada_mb: capacidad.vram,
-      motivo: null,
-    })),
-  }
-})
+vi.mock('@/stores/capacidad', () => ({
+  useCapacidadStore: () => capacidad,
+}))
+
+/**
+ * El motor, simulado.
+ *
+ * La descarga real son cientos de megabytes: aqui se simula el motor y la
+ * cache del navegador.
+ */
+const webllm = vi.hoisted(() => ({
+  enCache: new Set<string>(),
+  crear: vi.fn(),
+  borrar: vi.fn(),
+  tiene: vi.fn(),
+}))
+
+vi.mock('@mlc-ai/web-llm', () => ({
+  CreateMLCEngine: webllm.crear,
+  hasModelInCache: webllm.tiene,
+  deleteModelAllInfoInCache: webllm.borrar,
+}))
 
 import MotorConfigView from '@/views/MotorConfigView.vue'
+import { simularAlmacenamiento } from '@/testing/almacenamientoSimulado'
 
 const MODELO_LIGERO = 'gemma3-1b-it-q4f16_1-MLC'
 const MODELO_EQUILIBRIO = 'Llama-3.2-3B-Instruct-q4f16_1-MLC'
@@ -125,6 +149,7 @@ async function montar() {
 
 describe('MotorConfigView', () => {
   beforeEach(() => {
+    setActivePinia(createPinia())
     motor.configuracion = configuracionDe(MODELO_LIGERO)
     motor.configuracionDeOrganizacion = null
     motor.modelos = [...MODELOS]
@@ -136,7 +161,22 @@ describe('MotorConfigView', () => {
     motor.guardar.mockClear()
     motor.borrarPersonal.mockClear()
     permisos.concedidos = ['configuracion.ver']
-    capacidad.vram = 4000
+    capacidad.capacidad = { webgpu: true, vram_estimada_mb: 4000, motivo: null }
+    capacidad.espacio = { cuotaMb: 102400, libreMb: 101376 }
+    capacidad.detectando = false
+    capacidad.compatible = true
+    capacidad.motivo = null
+    capacidad.vramEstimadaMb = 4000
+    capacidad.detectar.mockClear()
+    webllm.enCache.clear()
+    webllm.crear.mockReset()
+    webllm.borrar.mockReset()
+    webllm.tiene.mockReset()
+    webllm.tiene.mockImplementation(
+      async (modeloId: string) => webllm.enCache.has(modeloId),
+    )
+    webllm.borrar.mockResolvedValue(undefined)
+    webllm.crear.mockResolvedValue({})
   })
 
   it('sugiere el modelo del equipo y no lo aplica solo', async () => {
@@ -160,7 +200,7 @@ describe('MotorConfigView', () => {
 
   it('advierte con la cifra cuando el modelo no cabe en el equipo', async () => {
     // CA-07 y SP-03: la advertencia lleva la cifra, y el guardado no falla.
-    capacidad.vram = 1000
+    capacidad.vramEstimadaMb = 1000
     motor.configuracion = configuracionDe(MODELO_EQUILIBRIO)
 
     const wrapper = await montar()
@@ -184,5 +224,68 @@ describe('MotorConfigView', () => {
     const opcionesConPermiso = conPermiso.findAll('#ambito option')
     expect(opcionesConPermiso).toHaveLength(2)
     expect(opcionesConPermiso[1]?.text()).toBe('La de la organizacion')
+  })
+
+  it('la persistencia se pide dentro del manejador del clic', async () => {
+    // CA-04: `navigator.storage.persist()` sale del manejador del boton de
+    // descarga, y no al cargar la pagina.
+    const almacenamiento = simularAlmacenamiento()
+    motor.configuracion = configuracionDe(MODELO_EQUILIBRIO)
+
+    const wrapper = await montar()
+    await flushPromises()
+
+    // Al entrar no se pide: pedirlo al cargar es pedirlo sin que nadie haya
+    // hecho nada.
+    expect(almacenamiento.llamadasPersist).toBe(0)
+
+    await wrapper.find('#descargar-modelo').trigger('click')
+    await wrapper.find('#confirmar-descarga').trigger('click')
+    await flushPromises()
+
+    expect(almacenamiento.llamadasPersist).toBe(1)
+    almacenamiento.restaurar()
+  })
+
+  it('el progreso de la descarga muestra porcentaje, bytes y tiempo restante', async () => {
+    // CA-05: el progreso es visible y dice las tres cosas.
+    motor.configuracion = configuracionDe(MODELO_EQUILIBRIO)
+    let terminarDescarga: (() => void) | undefined
+    webllm.crear.mockImplementation(
+      async (
+        _modeloId: string,
+        configuracion: {
+          initProgressCallback?: (reporte: {
+            progress: number
+            timeElapsed: number
+            text: string
+          }) => void
+        },
+      ) => {
+        configuracion.initProgressCallback?.({
+          progress: 43,
+          timeElapsed: 120,
+          text: 'Fetching param cache[12/38]: 950 MB fetched. 43% completed.',
+        })
+        return new Promise((resolve) => {
+          terminarDescarga = () => resolve({})
+        })
+      },
+    )
+
+    const wrapper = await montar()
+    await wrapper.find('#descargar-modelo').trigger('click')
+    await wrapper.find('#confirmar-descarga').trigger('click')
+    await flushPromises()
+
+    const texto = wrapper.text()
+    expect(texto).toContain('43%')
+    expect(texto).toContain('950 MB')
+    expect(texto).toContain('2.2 GB')
+    expect(texto).toContain('Faltan unos 3 minutos')
+
+    terminarDescarga?.()
+    await flushPromises()
+    expect(wrapper.find('#confirmar-descarga').exists()).toBe(false)
   })
 })
