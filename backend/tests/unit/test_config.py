@@ -90,9 +90,12 @@ class TestOrigenesCors:
             supabase_url="https://ejemplo.supabase.co",
             supabase_anon_key="pub",
             supabase_service_role_key="srv",
-            cors_origins="http://localhost:5173, http://localhost:4173",
+            cors_origins="http://localhost:5173, http://127.0.0.1:5173",
         )
-        assert config.cors_origins == ["http://localhost:5173", "http://localhost:4173"]
+        assert config.cors_origins == [
+            "http://localhost:5173",
+            "http://127.0.0.1:5173",
+        ]
 
     def test_rechaza_el_comodin(self) -> None:
         with pytest.raises(ValidationError, match="CORS_ORIGINS"):
