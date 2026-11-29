@@ -13,7 +13,7 @@ class Documento:
 
     id: UUID
     usuario_id: UUID
-    organizacion_id: UUID
+    organizacion_id: UUID | None
     nombre_archivo: str
     hash_sha256: str
     total_paginas: int
@@ -21,3 +21,7 @@ class Documento:
     ruta_archivo: str | None = None
     tipo_mime: str = "application/pdf"
     archivado_en: datetime | None = None
+    estado: str = "en_proceso"
+    error_mensaje: str | None = None
+    creado_en: datetime | None = None
+    actualizado_en: datetime | None = None

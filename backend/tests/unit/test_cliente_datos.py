@@ -161,6 +161,30 @@ class TestErroresDePostgRest:
             await cliente.insertar("documentos", {"id": "1"})
 
 
+class TestPaginaFueraDeRango:
+    """Un offset mayor al total es una pagina vacia, no un error de API."""
+
+    async def test_un_416_de_paginacion_devuelve_pagina_vacia_y_total(self) -> None:
+        cliente, _ = _cliente(
+            lambda _: httpx.Response(
+                416,
+                json={"code": "PGRST103", "message": "Requested range not satisfiable"},
+                headers={"Content-Range": "*/3"},
+            ),
+        )
+
+        filas, total = await cliente.seleccionar_paginado(
+            "documentos",
+            "id",
+            {},
+            pagina=4,
+            tamano=1,
+        )
+
+        assert filas == []
+        assert total == 3
+
+
 class TestFilasAfectadas:
     """El `PATCH` dice cuantas filas toco: sin eso no se sabe si escribio."""
 

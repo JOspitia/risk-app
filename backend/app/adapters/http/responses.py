@@ -15,7 +15,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
-from pydantic import BaseModel, field_serializer
+from pydantic import BaseModel, Field, field_serializer
 
 
 def marca_de_tiempo() -> datetime:
@@ -69,3 +69,43 @@ class Respuesta[T](BaseModel):
     def _serializar_timestamp(self, valor: datetime) -> str:
         """RFC 3339 con `Z`: es lo que `new Date(valor)` entiende sin ambiguedad."""
         return valor.astimezone(UTC).isoformat().replace("+00:00", "Z")
+
+
+class RespuestaPaginada[T](Respuesta[T]):
+    """El envelope con los **metadatos de pagina** (`SKILL.md` 8).
+
+    Los metadatos van al lado de `data`, no dentro: el cliente lee la misma
+    forma en todos los endpoints, y los que no paginan no los tienen.
+    """
+
+    page: int
+    size: int
+    total: int
+    total_pages: int = Field(serialization_alias="totalPages")
+    has_next: bool = Field(serialization_alias="hasNext")
+    has_previous: bool = Field(serialization_alias="hasPrevious")
+
+    @classmethod
+    def ok_paginada(
+        cls,
+        data: T,
+        pagina: int,
+        tamano: int,
+        total: int,
+        mensaje: str = "OK",
+    ) -> RespuestaPaginada[T]:
+        """Respuesta exitosa con los metadatos de la pagina."""
+        total_paginas = -(-total // tamano) if tamano > 0 else 0
+        return cls(
+            success=True,
+            message=mensaje,
+            data=data,
+            errors=None,
+            timestamp=marca_de_tiempo(),
+            page=pagina,
+            size=tamano,
+            total=total,
+            total_pages=total_paginas,
+            has_next=pagina < total_paginas,
+            has_previous=pagina > 1,
+        )

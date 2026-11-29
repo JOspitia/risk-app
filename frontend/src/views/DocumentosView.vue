@@ -1,40 +1,346 @@
 <script setup lang="ts">
 /**
- * Listado de documentos. Llega con la HU de consulta de resultados.
+ * Listado de documentos (HU-09).
  *
- * Es una pantalla **pendiente**: la implementa la HU correspondiente. Por
- * ahora deja la estructura y la tipografia del sistema de diseno, para que
- * no se vea rota mientras tanto (seccion 11 del mapa de pantallas).
+ * La pantalla es `/documentos`. Muestra los documentos visibles con su
+ * estado y su fecha, pagina con los metadatos que devuelve la API y filtra
+ * por ambito, estado y plantilla.
  *
- * Lo que si es de HU-06 es la **entrada a la carga**: el boton lleva a
- * `/documentos/nuevo`, que es la pantalla de HU-06. Solo se muestra con el
- * permiso `documentos.analizar`, que es lo que exige esa ruta: un boton
- * que no abre no puede ofrecerse.
+ * **El filtro vive en la URL** (CA-13): el ambito y el estado se leen de la
+ * query y se escriben al cambiar, para que el enlace de la vista se pueda
+ * compartir. No hay un estado suelto al lado de la URL: hay una sola fuente,
+ * la URL.
+ *
+ * **El ambito lo decide el permiso** (SP-04): el selector solo ofrece
+ * `organizacion` si la persona tiene `analisis.ver_todos`. Sin ese permiso,
+ * la API responde con la lista propia: menos resultados, no un error. La
+ * pantalla no inventa un 403.
+ *
+ * **Los parametros fuera de rango se recortan, no se rechazan** (SP-05 a
+ * SP-07): los recorta la API. Si la pagina esta mas alla del total, la
+ * lista sale vacia con los metadatos correctos, y eso no es un error.
+ *
+ * **La ruta del bucket no se pide ni se muestra** (CA-14): el DTO no la
+ * trae y esta pantalla tampoco la busca.
  */
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
+import { cliente, errorDeLaRespuesta } from '@/api/cliente'
+import AvisoEnLinea from '@/components/AvisoEnLinea.vue'
+import Boton from '@/components/Boton.vue'
+import CampoSeleccion from '@/components/CampoSeleccion.vue'
+import CampoTexto from '@/components/CampoTexto.vue'
+import Cargando from '@/components/Cargando.vue'
 import EstadoVacio from '@/components/EstadoVacio.vue'
+import InsigniaEstado from '@/components/InsigniaEstado.vue'
+import Panel from '@/components/Panel.vue'
 import { usePermisosStore } from '@/stores/permisos'
 
+/** El estado por el que se puede filtrar. */
+type EstadoFiltro = 'todos' | 'en_proceso' | 'completado' | 'error' | 'interrumpido'
+
+/** El ambito por el que se puede filtrar. */
+type AmbitoFiltro = 'mis_documentos' | 'organizacion'
+
+/**
+ * Un documento del listado.
+ *
+ * Son los campos que la tabla muestra. El DTO del backend no expone la ruta
+ * del bucket (CA-14), y esta pantalla no la busca.
+ */
+type Documento = {
+  documento_id: string
+  nombre_archivo: string
+  total_paginas: number
+  estado: string
+  creado_en?: string | null
+}
+
+/** Los estados por los que se filtra, con su texto. */
+const ESTADOS: { valor: EstadoFiltro; texto: string }[] = [
+  { valor: 'todos', texto: 'Todos' },
+  { valor: 'en_proceso', texto: 'En proceso' },
+  { valor: 'completado', texto: 'Completado' },
+  { valor: 'error', texto: 'Error' },
+  { valor: 'interrumpido', texto: 'Interrumpido' },
+]
+
+/** Los ambitos por los que se filtra, con su texto. */
+const AMBITOS: { valor: AmbitoFiltro; texto: string }[] = [
+  { valor: 'mis_documentos', texto: 'Mis documentos' },
+  { valor: 'organizacion', texto: 'Organizacion' },
+]
+
+/** El tamano de pagina por defecto (HU-09, seccion 4). */
+const TAMANO_POR_DEFECTO = 20
+/** El tamano maximo que acepta la API. */
+const TAMANO_MAXIMO = 100
+
+const route = useRoute()
+const router = useRouter()
 const permisos = usePermisosStore()
+
+/** Los documentos de la pagina que se esta viendo. */
+const documentos = ref<Documento[]>([])
+/** La pantalla esta pidiendo el listado. */
+const cargando = ref(true)
+/** El mensaje de la API, si la consulta fallo. Vive en la pantalla. */
+const error = ref<string | null>(null)
+
+/** El filtro por estado. Lo que devuelve el selector. */
+const filtroEstado = ref('todos')
+/** El filtro por ambito. Lo que devuelve el selector. */
+const filtroAmbito = ref('mis_documentos')
+/** El filtro por plantilla: su identificador. */
+const filtroPlantilla = ref('')
+/** La pagina que se esta viendo. */
+const pagina = ref(1)
+/** El tamano de pagina. */
+const tamano = ref(TAMANO_POR_DEFECTO)
+/** El total de documentos visibles. */
+const total = ref(0)
+/** Cuantas paginas hay. */
+const totalPaginas = ref(0)
+/** Hay una pagina siguiente. */
+const haySiguiente = ref(false)
+/** Hay una pagina anterior. */
+const hayAnterior = ref(false)
 
 onMounted(() => {
   // Los permisos son de la sesion y se consultan una vez. Sin esto, quien
-  // entra directo a esta pantalla tendria la lista vacia y el boton no se
-  // mostraria nunca.
+  // entra directo a esta pantalla tendria la lista vacia y el boton de
+  // carga no se mostraria nunca.
   void permisos.cargar()
+  leerElFiltroDeLaUrl()
+  void cargarDocumentos()
 })
 
+// El filtro vive en la URL: si la URL cambia, el listado se vuelve a pedir.
+// Asi funciona tambien el boton de atras del navegador y un enlace
+// compartido con el filtro puesto.
+watch(
+  () => route.fullPath,
+  () => {
+    leerElFiltroDeLaUrl()
+    void cargarDocumentos()
+  },
+)
+
+/** El valor de un parametro de la query. La query siempre trae texto. */
+function valorDeLaQuery(clave: string): string {
+  const valor = route.query[clave]
+  if (typeof valor === 'string') return valor
+  if (Array.isArray(valor)) {
+    const primero = valor[0]
+    return typeof primero === 'string' ? primero : ''
+  }
+  return ''
+}
+
+/** El texto de un estado es uno de los que acepta el filtro. */
+function esEstado(valor: string): valor is EstadoFiltro {
+  return ESTADOS.some((estado) => estado.valor === valor)
+}
+
+/** El texto de un ambito es uno de los que acepta el filtro. */
+function esAmbito(valor: string): valor is AmbitoFiltro {
+  return AMBITOS.some((ambito) => ambito.valor === valor)
+}
+
+/**
+ * Lee el filtro de la URL.
+ *
+ * Lo que no esta en la URL es el valor por defecto: un enlace con un filtro
+ * que no existe se abre con el filtro de siempre, no con un error.
+ */
+function leerElFiltroDeLaUrl(): void {
+  const estado = valorDeLaQuery('filtro_estado')
+  filtroEstado.value = esEstado(estado) ? estado : 'todos'
+
+  const ambito = valorDeLaQuery('filtro_ambito')
+  filtroAmbito.value = esAmbito(ambito) ? ambito : 'mis_documentos'
+
+  filtroPlantilla.value = valorDeLaQuery('filtro_plantilla')
+
+  const paginaDeLaUrl = Number.parseInt(valorDeLaQuery('page'), 10)
+  pagina.value = Number.isFinite(paginaDeLaUrl) && paginaDeLaUrl > 0 ? paginaDeLaUrl : 1
+
+  const tamanoDeLaUrl = Number.parseInt(valorDeLaQuery('size'), 10)
+  tamano.value =
+    Number.isFinite(tamanoDeLaUrl) && tamanoDeLaUrl > 0
+      ? Math.min(tamanoDeLaUrl, TAMANO_MAXIMO)
+      : TAMANO_POR_DEFECTO
+}
+
+/** El estado validado: el que se manda a la API. */
+function estadoParaLaApi(): EstadoFiltro {
+  return esEstado(filtroEstado.value) ? filtroEstado.value : 'todos'
+}
+
+/** El ambito validado: el que se manda a la API. */
+function ambitoParaLaApi(): AmbitoFiltro {
+  return esAmbito(filtroAmbito.value) ? filtroAmbito.value : 'mis_documentos'
+}
+
+/**
+ * Escribe el filtro en la URL.
+ *
+ * Con el filtro en la URL, el enlace de la vista se puede compartir: quien
+ * lo abre ve la misma lista (CA-13).
+ */
+async function escribirElFiltroEnLaUrl(): Promise<void> {
+  const query: Record<string, string> = {
+    filtro_estado: estadoParaLaApi(),
+    filtro_ambito: ambitoParaLaApi(),
+    page: String(pagina.value),
+    size: String(tamano.value),
+  }
+  if (filtroPlantilla.value !== '') {
+    query['filtro_plantilla'] = filtroPlantilla.value
+  }
+  await router.replace({ query })
+}
+
+/** Aplica el filtro: se escribe en la URL y el listado se vuelve a pedir. */
+async function aplicarElFiltro(): Promise<void> {
+  pagina.value = 1
+  await escribirElFiltroEnLaUrl()
+}
+
+/** Cambia de pagina. */
+async function irAPagina(nuevaPagina: number): Promise<void> {
+  if (nuevaPagina < 1) return
+  pagina.value = nuevaPagina
+  await escribirElFiltroEnLaUrl()
+}
+
+/**
+ * Pide el listado de documentos con el filtro y la pagina que se ven.
+ *
+ * Los parametros fuera de rango los recorta la API (SP-05 a SP-07): aqui no
+ * se rechazan, se mandan tal cual.
+ */
+async function cargarDocumentos(): Promise<void> {
+  cargando.value = true
+  error.value = null
+  try {
+    const respuesta = await cliente.GET('/api/v1/documentos', {
+      params: {
+        query: {
+          page: pagina.value,
+          size: tamano.value,
+          filtro_estado: estadoParaLaApi(),
+          filtro_ambito: ambitoParaLaApi(),
+          ...(filtroPlantilla.value === ''
+            ? {}
+            : { filtro_plantilla: filtroPlantilla.value }),
+        },
+      },
+    })
+    if (!respuesta.response.ok) {
+      throw errorDeLaRespuesta(respuesta.error, respuesta.response.status)
+    }
+
+    // El envelope trae la pagina con sus documentos y, al lado, los
+    // metadatos de la pagina (SKILL.md 8).
+    const cuerpo = respuesta.data
+    documentos.value = cuerpo?.data?.documentos ?? []
+    total.value = cuerpo?.total ?? documentos.value.length
+    tamano.value = cuerpo?.size ?? tamano.value
+    pagina.value = cuerpo?.page ?? pagina.value
+    totalPaginas.value = cuerpo?.totalPages ?? Math.ceil(total.value / tamano.value)
+    haySiguiente.value = cuerpo?.hasNext ?? false
+    hayAnterior.value = cuerpo?.hasPrevious ?? false
+  } catch (fallo) {
+    error.value =
+      fallo instanceof Error
+        ? fallo.message
+        : 'No se pudo consultar el listado de documentos. Revise la conexion e intentelo de nuevo.'
+  } finally {
+    cargando.value = false
+  }
+}
+
+/** El texto que dice el estado de un documento. */
+function textoDelEstado(estado: string): string {
+  switch (estado) {
+    case 'en_proceso':
+      return 'En proceso'
+    case 'completado':
+      return 'Completado'
+    case 'error':
+      return 'Error'
+    case 'interrumpido':
+      return 'Interrumpido'
+    case 'en_cola':
+      return 'En cola'
+    default:
+      return estado
+  }
+}
+
+/** El color de la insignia del estado. */
+function tonoDelEstado(
+  estado: string,
+): 'exito' | 'alerta' | 'error' | 'info' | 'neutro' {
+  switch (estado) {
+    case 'completado':
+      return 'exito'
+    case 'error':
+      return 'error'
+    case 'interrumpido':
+    case 'en_cola':
+      return 'alerta'
+    case 'en_proceso':
+      return 'info'
+    default:
+      return 'neutro'
+  }
+}
+
+/** La fecha de carga del documento. */
+function fechaDe(iso: string | null): string {
+  if (iso === null || iso === '') return '—'
+  const fecha = new Date(iso)
+  if (Number.isNaN(fecha.getTime())) return '—'
+  return fecha.toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' })
+}
+
+/** Se puede analizar: hay permiso para analizar. */
 const puedeAnalizar = computed(() => permisos.tiene('documentos.analizar'))
+
+/**
+ * El ambito que se ofrece.
+ *
+ * `organizacion` solo si la persona tiene `analisis.ver_todos`: sin ese
+ * permiso la API responde con la lista propia (SP-04).
+ */
+const opcionesDeAmbito = computed(() =>
+  AMBITOS.filter(
+    (ambito) => ambito.valor === 'mis_documentos' || permisos.tiene('analisis.ver_todos'),
+  ),
+)
+
+/** Los estados que se ofrecen. */
+const opcionesDeEstado = computed(() => ESTADOS)
 
 /**
  * El texto no promete lo que la persona no puede hacer: sin el permiso de
  * analizar, la carga no existe para ella.
  */
-const textoEstadoVacio = computed(() =>
-  puedeAnalizar.value
+const textoEstadoVacio = computed(() => {
+  if (total.value > 0) {
+    return 'Esta pagina no tiene documentos. Vuelve a la primera para verlos.'
+  }
+  return puedeAnalizar.value
     ? 'Puede cargar un PDF: se valida en el navegador y se archiva en el almacenamiento privado de la organizacion. El documento queda registrado desde el momento de la carga.'
-    : 'Cargar un documento en esta organizacion requiere el permiso documentos.analizar.',
+    : 'Cargar un documento en esta organizacion requiere el permiso documentos.analizar.'
+})
+
+/** El titulo del estado vacio: hay documentos o falta esta pagina. */
+const tituloEstadoVacio = computed(() =>
+  total.value > 0 ? 'No hay documentos en esta pagina' : 'Todavia no hay documentos',
 )
 </script>
 
@@ -58,9 +364,180 @@ const textoEstadoVacio = computed(() =>
       </RouterLink>
     </header>
 
-    <EstadoVacio
-      titulo="El listado de documentos todavia no esta disponible"
-      :texto="textoEstadoVacio"
+    <!--
+      Los filtros viven en la URL: por eso estan arriba de la tabla y no
+      dentro de ella. Cambiar un filtro escribe en la query y el listado se
+      vuelve a pedir.
+    -->
+    <div class="flex flex-wrap items-end gap-3">
+      <CampoSeleccion
+        id="filtro-estado"
+        v-model="filtroEstado"
+        class="w-44"
+        etiqueta="Estado"
+        :opciones="opcionesDeEstado"
+        @update:model-value="aplicarElFiltro"
+      />
+      <CampoSeleccion
+        id="filtro-ambito"
+        v-model="filtroAmbito"
+        class="w-56"
+        etiqueta="Ambito"
+        :opciones="opcionesDeAmbito"
+        @update:model-value="aplicarElFiltro"
+      />
+      <CampoTexto
+        id="filtro-plantilla"
+        v-model="filtroPlantilla"
+        class="w-72"
+        etiqueta="Plantilla"
+        ayuda="El identificador de la plantilla con la que se analizo."
+        placeholder="id de la plantilla"
+        @change="aplicarElFiltro"
+      />
+    </div>
+
+    <AvisoEnLinea
+      v-if="error !== null"
+      class="mt-6"
+      :mensaje="error"
     />
+
+    <Boton
+      v-if="error !== null"
+      id="reintentar-listado"
+      class="mt-3"
+      variante="secundario"
+      @click="cargarDocumentos"
+    >
+      Reintentar
+    </Boton>
+
+    <Cargando
+      v-if="cargando"
+      class="mt-6"
+    />
+
+    <Panel
+      v-else-if="error === null"
+      class="mt-6"
+      titulo="Documentos"
+    >
+      <EstadoVacio
+        v-if="documentos.length === 0"
+        :titulo="tituloEstadoVacio"
+        :texto="textoEstadoVacio"
+      />
+
+      <table
+        v-else
+        class="w-full border-collapse text-sm"
+      >
+        <caption class="sr-only">
+          Documentos visibles, con su estado, su tamano y su fecha de carga
+        </caption>
+        <thead>
+          <tr>
+            <th
+              scope="col"
+              class="border-b border-borde bg-superficie-2 px-2 py-1.5 text-left"
+            >
+              <span class="text-xs uppercase tracking-wide text-texto-3">
+                Documento
+              </span>
+            </th>
+            <th
+              scope="col"
+              class="border-b border-borde bg-superficie-2 px-2 py-1.5 text-left"
+            >
+              <span class="text-xs uppercase tracking-wide text-texto-3">
+                Estado
+              </span>
+            </th>
+            <th
+              scope="col"
+              class="border-b border-borde bg-superficie-2 px-2 py-1.5 text-left"
+            >
+              <span class="text-xs uppercase tracking-wide text-texto-3">
+                Paginas
+              </span>
+            </th>
+            <th
+              scope="col"
+              class="border-b border-borde bg-superficie-2 px-2 py-1.5 text-left"
+            >
+              <span class="text-xs uppercase tracking-wide text-texto-3">
+                Cargado
+              </span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            v-for="documento in documentos"
+            :key="documento.documento_id"
+            class="border-b border-borde"
+          >
+            <th
+              scope="row"
+              class="px-2 py-1.5 text-left font-normal"
+            >
+              <RouterLink
+                :to="`/documentos/${documento.documento_id}`"
+                class="font-semibold text-texto-2 hover:text-texto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primario"
+              >
+                {{ documento.nombre_archivo }}
+              </RouterLink>
+            </th>
+
+            <td class="px-2 py-1.5">
+              <InsigniaEstado
+                :texto="textoDelEstado(documento.estado)"
+                :tono="tonoDelEstado(documento.estado)"
+              />
+            </td>
+
+            <td class="px-2 py-1.5 text-texto-2">
+              {{ documento.total_paginas ?? '—' }}
+            </td>
+
+            <td class="px-2 py-1.5 text-texto-2">
+              {{ fechaDe(documento.creado_en ?? null) }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <!--
+        La paginacion se pinta con los metadatos que devuelve la API: la
+        pagina actual, el total y si hay pagina siguiente o anterior.
+      -->
+      <div
+        v-if="total > 0"
+        class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-borde pt-3"
+      >
+        <p class="text-xs text-texto-3">
+          Pagina {{ pagina }} de {{ totalPaginas }} · {{ total }} documentos
+        </p>
+        <div class="flex items-center gap-2">
+          <Boton
+            id="pagina-anterior"
+            variante="fantasma"
+            :deshabilitado="!hayAnterior"
+            @click="irAPagina(pagina - 1)"
+          >
+            Anterior
+          </Boton>
+          <Boton
+            id="pagina-siguiente"
+            variante="fantasma"
+            :deshabilitado="!haySiguiente"
+            @click="irAPagina(pagina + 1)"
+          >
+            Siguiente
+          </Boton>
+        </div>
+      </div>
+    </Panel>
   </div>
 </template>

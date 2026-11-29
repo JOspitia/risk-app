@@ -2,18 +2,25 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
 from app.application.use_cases.documentos import (
+    AnalisisDocumentoDTO,
     AnalisisRegistradoDTO,
     ArchivoConfirmadoDTO,
+    BloquesDocumentoDTO,
     DescargaDocumentoDTO,
+    DocumentoDetalleDTO,
+    DocumentoListadoDTO,
     DocumentoRegistradoDTO,
+    PaginaDocumentosDTO,
     RegistrarAnalisisCommand,
     RegistroDocumentoCommand,
+    TrabajoDTO,
 )
 
 
@@ -224,4 +231,193 @@ class AnalisisRegistradoResource(BaseModel):
             documento_id=dto.documento_id,
             resumen_ejecutivo=dto.resumen_ejecutivo,
             total_bloques=dto.total_bloques,
+        )
+
+
+class TrabajoResource(BaseModel):
+    """El ultimo trabajo del documento: su avance."""
+
+    estado: str
+    progreso: int
+    paso_actual: str | None = None
+    duracion_ms: int | None = None
+    error_mensaje: str | None = None
+
+    @classmethod
+    def desde_dto(cls, dto: TrabajoDTO | None) -> TrabajoResource | None:
+        if dto is None:
+            return None
+        return cls(
+            estado=dto.estado,
+            progreso=dto.progreso,
+            paso_actual=dto.paso_actual,
+            duracion_ms=dto.duracion_ms,
+            error_mensaje=dto.error_mensaje,
+        )
+
+
+class DocumentoListadoResource(BaseModel):
+    """Un documento en el listado.
+
+    `tiene_archivo` si no `ruta_archivo`: la ruta en el bucket privado no
+    sale de la API (CA-14).
+    """
+
+    documento_id: UUID
+    nombre_archivo: str
+    total_paginas: int
+    estado: str
+    error_mensaje: str | None = None
+    tiene_archivo: bool
+    creado_en: datetime | None = None
+    trabajo: TrabajoResource | None = None
+
+    @classmethod
+    def desde_dto(cls, dto: DocumentoListadoDTO) -> DocumentoListadoResource:
+        return cls(
+            documento_id=dto.documento_id,
+            nombre_archivo=dto.nombre_archivo,
+            total_paginas=dto.total_paginas,
+            estado=dto.estado,
+            error_mensaje=dto.error_mensaje,
+            tiene_archivo=dto.tiene_archivo,
+            creado_en=dto.creado_en,
+            trabajo=TrabajoResource.desde_dto(dto.trabajo),
+        )
+
+
+class PaginaDocumentosResource(BaseModel):
+    """Los documentos de la pagina.
+
+    Los metadatos de pagina viajan en el envelope, al lado de `data`
+    (`SKILL.md` 8): un cliente que recibe solo el array no puede pintar los
+    controles de paginacion sin una segunda peticion.
+    """
+
+    documentos: list[DocumentoListadoResource]
+
+    @classmethod
+    def desde_dto(cls, dto: PaginaDocumentosDTO) -> PaginaDocumentosResource:
+        return cls(
+            documentos=[
+                DocumentoListadoResource.desde_dto(documento) for documento in dto.documentos
+            ],
+        )
+
+
+class DocumentoDetalleResource(BaseModel):
+    """El detalle de un documento: su estado y su avance."""
+
+    documento_id: UUID
+    nombre_archivo: str
+    total_paginas: int
+    estado: str
+    error_mensaje: str | None = None
+    tiene_archivo: bool
+    creado_en: datetime | None = None
+    trabajo: TrabajoResource | None = None
+
+    @classmethod
+    def desde_dto(cls, dto: DocumentoDetalleDTO) -> DocumentoDetalleResource:
+        return cls(
+            documento_id=dto.documento_id,
+            nombre_archivo=dto.nombre_archivo,
+            total_paginas=dto.total_paginas,
+            estado=dto.estado,
+            error_mensaje=dto.error_mensaje,
+            tiene_archivo=dto.tiene_archivo,
+            creado_en=dto.creado_en,
+            trabajo=TrabajoResource.desde_dto(dto.trabajo),
+        )
+
+
+class ResumenBloqueResource(BaseModel):
+    """El resumen de un bloque: su indice, su rango de paginas y su resumen."""
+
+    indice: int
+    paginas: str
+    resumen: str
+
+
+class EvidenciaResource(BaseModel):
+    """Evidencia publica de un riesgo, sin campos ajenos al contrato."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    paginas: list[int] = Field(default_factory=list)
+    cita: str = ""
+
+
+class RiesgoResource(BaseModel):
+    """Forma publica de un riesgo; descarta cualquier columna interna."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    clave: str
+    titulo: str
+    descripcion: str
+    datos: dict[str, Any] = Field(default_factory=dict)
+    evidencia: EvidenciaResource = Field(default_factory=EvidenciaResource)
+    confianza: str
+
+
+class AnalisisResource(BaseModel):
+    """Lo que el cliente ve del analisis. La frontera de seguridad.
+
+    No sale `usuario_id`, ni `hash_sha256`, ni `ruta_archivo`, ni el
+    `organizacion_id` interno (HU-09, seccion 6).
+    """
+
+    documento_id: UUID
+    total_bloques: int
+    resumen_ejecutivo: str | None = None
+    riesgos: list[RiesgoResource]
+    resumenes: list[ResumenBloqueResource]
+    plantilla_version: int | None = None
+
+    @classmethod
+    def desde_dto(cls, dto: AnalisisDocumentoDTO) -> AnalisisResource:
+        return cls(
+            documento_id=dto.documento_id,
+            total_bloques=dto.total_bloques,
+            resumen_ejecutivo=dto.resumen_ejecutivo,
+            riesgos=[RiesgoResource.model_validate(riesgo) for riesgo in dto.riesgos],
+            resumenes=[
+                ResumenBloqueResource(
+                    indice=resumen.indice,
+                    paginas=resumen.paginas,
+                    resumen=resumen.resumen,
+                )
+                for resumen in dto.resumenes
+            ],
+            plantilla_version=dto.plantilla_version,
+        )
+
+
+class BloqueResource(BaseModel):
+    """Un bloque del documento: su rango, su resumen y sus datos."""
+
+    indice: int
+    paginas: str
+    resumen: str
+    datos: list[RiesgoResource]
+
+
+class BloquesDocumentoResource(BaseModel):
+    """Los bloques de la pagina. Los metadatos van en el envelope."""
+
+    bloques: list[BloqueResource]
+
+    @classmethod
+    def desde_dto(cls, dto: BloquesDocumentoDTO) -> BloquesDocumentoResource:
+        return cls(
+            bloques=[
+                BloqueResource(
+                    indice=bloque.indice,
+                    paginas=bloque.paginas,
+                    resumen=bloque.resumen,
+                    datos=[RiesgoResource.model_validate(riesgo) for riesgo in bloque.datos],
+                )
+                for bloque in dto.bloques
+            ],
         )

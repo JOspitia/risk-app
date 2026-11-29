@@ -18,7 +18,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.adapters.http.error_handlers import registrar_manejadores
-from app.adapters.http.responses import DetalleError, Respuesta
+from app.adapters.http.responses import DetalleError, Respuesta, RespuestaPaginada
 from app.domain.errors import ConflictoError, DocumentoDuplicadoError
 
 pytestmark = pytest.mark.unit
@@ -43,6 +43,18 @@ class TestExito:
 
     def test_el_mensaje_por_defecto_es_ok(self) -> None:
         assert Respuesta.ok(data=None).message == "OK"
+
+    def test_una_lista_vacia_tiene_cero_paginas(self) -> None:
+        pagina = RespuestaPaginada.ok_paginada(
+            {"documentos": []},
+            pagina=1,
+            tamano=20,
+            total=0,
+        )
+
+        assert pagina.total_pages == 0
+        assert pagina.has_next is False
+        assert pagina.has_previous is False
 
 
 class TestError:

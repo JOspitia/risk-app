@@ -497,14 +497,14 @@ criterio de cierre del gate es: **no queda ningun item sin marcar**.
 - [x] El contrato OpenAPI es estable (snapshot en `tests/contract/`) -- `tests/contract/test_openapi.py` falla cuando el contrato cambia
 - [x] El login devuelve un token usable de inmediato -- el SDK de Supabase emite el token y `GET /api/v1/auth/me` responde con el perfil en la misma sesion
 - [x] Las rutas protegidas rechazan token ausente, malformado y adulterado -- `tests/unit/test_auth_http.py`
-- [ ] El listado de documentos devuelve paginacion con metadatos
-- [x] Los DTO de salida no exponen ningun campo sensible (inspeccion del cuerpo real) -- `tests/unit/test_auth_http.py` comprueba que ni el hash ni la llave de servicio aparecen en el cuerpo
+- [x] El listado de documentos devuelve paginacion con metadatos — `backend/tests/integration/test_documentos_consulta.py::test_el_listado_devuelve_los_documentos_y_los_metadatos_de_pagina` y `::test_la_paginacion_se_recorta_y_no_se_rechaza`
+- [x] Los DTO de salida no exponen ningun campo sensible (inspeccion del cuerpo real) — `backend/tests/integration/test_documentos_consulta.py::test_el_analisis_se_consulta_y_no_expone_la_ruta_del_bucket` y `frontend/src/views/DocumentoDetalleView.spec.ts::la ruta del bucket no aparece en la pantalla`
 - [ ] El registro de un analisis devuelve 201/202 y el documento queda persistido
-- [ ] El estado del documento es consultable
+- [x] El estado del documento es consultable — `backend/tests/integration/test_documentos_consulta.py::test_el_detalle_muestra_el_avance_del_trabajo` y `frontend/src/views/DocumentoDetalleView.spec.ts::muestra el documento con su estado y sus paginas`
 - [x] `GET /trabajos/{id}` devuelve progreso, paso actual, duracion y actividades — `backend/tests/integration/test_trabajos.py::test_reporte_persistido_es_monotono_y_idempotente` y `test_consulta_expira_trabajo_y_permita_reabrirlo` contra Supabase local
 - [x] `GET /trabajos` permite acceder desde la interfaz a los análisis recientes del usuario — `backend/tests/integration/test_trabajos.py::test_listar_trabajos_muestra_solo_los_del_usuario` y `frontend/src/views/TrabajosView.spec.ts`
-- [ ] `GET /documentos/{id}/analisis` devuelve el JSON mapeado por el DTO, con el resumen
-      ejecutivo y los resumenes por bloque
+- [x] `GET /documentos/{id}/analisis` devuelve el JSON mapeado por el DTO, con el resumen
+      ejecutivo y los resumenes por bloque — `backend/tests/integration/test_documentos_consulta.py::test_el_analisis_se_consulta_y_no_expone_la_ruta_del_bucket`
 - [ ] `POST /usuarios` crea el usuario, le asigna rol y organizacion, y deja rastro en
       auditoria
 - [ ] Un usuario sin `usuarios.gestionar` recibe 403 en `/usuarios`

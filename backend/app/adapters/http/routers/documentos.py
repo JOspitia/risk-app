@@ -4,22 +4,30 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 
 from app.adapters.http.deps import (
     caso_confirmar_archivo,
     caso_descargar_archivo,
+    caso_listar_documentos,
+    caso_obtener_analisis,
+    caso_obtener_bloques,
+    caso_obtener_documento,
     caso_registrar_analisis,
     caso_registrar_documento,
     contexto_auditoria,
     requiere_perfil,
 )
-from app.adapters.http.responses import Respuesta
+from app.adapters.http.responses import Respuesta, RespuestaPaginada
 from app.adapters.http.schemas.documentos import (
     AnalisisRegistradoResource,
+    AnalisisResource,
     ArchivoConfirmadoResource,
+    BloquesDocumentoResource,
     DescargaDocumentoResource,
+    DocumentoDetalleResource,
     DocumentoRegistradoResource,
+    PaginaDocumentosResource,
     RegistrarAnalisisRequest,
     RegistrarDocumentoRequest,
 )
@@ -28,6 +36,11 @@ from app.application.dto.perfil import PerfilDTO
 from app.application.use_cases.documentos import (
     ConfirmarArchivoDocumento,
     DescargarArchivoDocumento,
+    FiltrosListado,
+    ListarDocumentos,
+    ObtenerAnalisisDocumento,
+    ObtenerBloquesDocumento,
+    ObtenerDetalleDocumento,
     RegistrarAnalisis,
     RegistrarDocumento,
 )
@@ -84,6 +97,113 @@ async def descargar_archivo(
     return Respuesta.ok(
         DescargaDocumentoResource.desde_dto(resultado),
         mensaje="Enlace de descarga generado",
+    )
+
+
+@router.get(
+    "",
+    response_model=RespuestaPaginada[PaginaDocumentosResource],
+)
+async def listar_documentos(
+    page: int = Query(1, description="Pagina del listado. Se recorta, no se rechaza"),
+    size: int = Query(20, description="Documentos por pagina. Se recorta a 100"),
+    filtro_estado: str = Query(
+        "todos",
+        description="en_proceso | completado | error | interrumpido | todos",
+    ),
+    filtro_ambito: str = Query(
+        "mis_documentos",
+        description="mis_documentos | organizacion",
+    ),
+    filtro_plantilla: UUID | None = Query(None),
+    perfil: PerfilDTO = Depends(requiere_perfil),
+    ctx: AuditContext = Depends(contexto_auditoria),
+    caso: ListarDocumentos = Depends(caso_listar_documentos),
+) -> RespuestaPaginada[PaginaDocumentosResource]:
+    """El listado de documentos visibles para quien pregunta.
+
+    El ambito lo decide el permiso: pedir `organizacion` sin
+    `analisis.ver_todos` devuelve la lista propia, no un error (SP-04).
+    """
+    resultado = await caso.ejecutar(
+        FiltrosListado(
+            pagina=page,
+            tamano=size,
+            estado=filtro_estado,
+            ambito=filtro_ambito,
+            plantilla_id=filtro_plantilla,
+        ),
+        ctx,
+    )
+    return RespuestaPaginada.ok_paginada(
+        PaginaDocumentosResource.desde_dto(resultado),
+        pagina=resultado.pagina,
+        tamano=resultado.tamano,
+        total=resultado.total,
+        mensaje="Documentos listados",
+    )
+
+
+@router.get(
+    "/{documento_id}",
+    response_model=Respuesta[DocumentoDetalleResource],
+)
+async def obtener_documento(
+    documento_id: UUID,
+    perfil: PerfilDTO = Depends(requiere_perfil),
+    ctx: AuditContext = Depends(contexto_auditoria),
+    caso: ObtenerDetalleDocumento = Depends(caso_obtener_documento),
+) -> Respuesta[DocumentoDetalleResource]:
+    """El detalle de un documento: su estado y su avance."""
+    resultado = await caso.ejecutar(documento_id, ctx)
+    return Respuesta.ok(
+        DocumentoDetalleResource.desde_dto(resultado),
+        mensaje="Documento consultado",
+    )
+
+
+@router.get(
+    "/{documento_id}/analisis",
+    response_model=Respuesta[AnalisisResource],
+)
+async def obtener_analisis(
+    documento_id: UUID,
+    perfil: PerfilDTO = Depends(requiere_perfil),
+    ctx: AuditContext = Depends(contexto_auditoria),
+    caso: ObtenerAnalisisDocumento = Depends(caso_obtener_analisis),
+) -> Respuesta[AnalisisResource]:
+    """El analisis del documento, mapeado por el DTO.
+
+    Si el documento todavia no tiene analisis, es 404: nunca un analisis
+    vacio (SP-11 y SP-12).
+    """
+    resultado = await caso.ejecutar(documento_id, ctx)
+    return Respuesta.ok(
+        AnalisisResource.desde_dto(resultado),
+        mensaje="Analisis consultado",
+    )
+
+
+@router.get(
+    "/{documento_id}/bloques",
+    response_model=RespuestaPaginada[BloquesDocumentoResource],
+)
+async def obtener_bloques(
+    documento_id: UUID,
+    page: int = Query(1, description="Pagina de bloques. Se recorta"),
+    size: int = Query(20, description="Bloques por pagina. Se recorta a 100"),
+    perfil: PerfilDTO = Depends(requiere_perfil),
+    ctx: AuditContext = Depends(contexto_auditoria),
+    caso: ObtenerBloquesDocumento = Depends(caso_obtener_bloques),
+) -> RespuestaPaginada[BloquesDocumentoResource]:
+    """Los bloques del documento: de que pagina salio cada dato."""
+    resultado = await caso.ejecutar(documento_id, page, size, ctx)
+    return RespuestaPaginada.ok_paginada(
+        BloquesDocumentoResource.desde_dto(resultado),
+        pagina=resultado.pagina,
+        tamano=resultado.tamano,
+        total=resultado.total,
+        mensaje="Bloques del documento",
     )
 
 
