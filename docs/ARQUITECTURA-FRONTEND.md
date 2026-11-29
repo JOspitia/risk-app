@@ -254,12 +254,27 @@ La consecuencia no es un problema: es la forma correcta de modelar el color.
 
 **Texto:**
 
-| Token | Modo oscuro | Modo claro | Uso | Contraste sobre el fondo |
+La columna de contraste da el valor **sobre la superficie mas clara de cada modo**, que
+es el caso peor: `--color-superficie-3` (`#23354F`) en el oscuro, `--color-superficie`
+(`#FFFFFF`) en el claro. Todos los niveles pasan 4.5:1 en esa superficie.
+
+| Token | Modo oscuro | Modo claro | Uso | Contraste (oscuro / claro) |
 |---|---|---|---|---|
-| `--color-texto` | `#F4F8FD` | `#0D1626` | Titulos, texto de enfasis | 17.4:1 / 15.7:1 |
-| `--color-texto-2` | `#C2D0E2` | `#2A3A52` | Texto normal | 11.6:1 / 10.2:1 |
-| `--color-texto-3` | `#92A5BE` | `#4D5F78` | Texto secundario, ayuda, metadatos | 7.2:1 / 6.5:1 |
-| `--color-texto-4` | `#6B7F9B` | `#6B7F9B` | Deshabilitado, marca de agua | 4.4:1 (exento: elemento deshabilitado) |
+| `--color-texto` | `#F4F8FD` | `#0D1626` | Titulos, texto de enfasis | 11.6:1 / 18.1:1 |
+| `--color-texto-2` | `#C2D0E2` | `#2A3A52` | Texto normal | 7.9:1 / 11.5:1 |
+| `--color-texto-3` | `#92A5BE` | `#4D5F78` | Texto secundario, ayuda, metadatos | 4.9:1 / 6.5:1 |
+| `--color-texto-4` | `#A3A3A3` | `#4D4D4D` | El gris mas apagado: titulo de seccion, pie, texto que no es de leer | 4.9:1 / 8.5:1 |
+
+> **El cuarto nivel de la escala es un gris neutro, no un azul mas apagado.** La razon
+> esta calculada, no elegida por gusto. Un azul de la familia que aun cumpla 4.5:1
+> sobre `--color-superficie-3` cae **dentro del rango perceptual** de
+> `--color-texto-3`: los dos niveles se leen igual. Un gris neutro (tinte cero) se
+> distingue de un azul apagado, y por eso si se lee como el ultimo escalon.
+>
+> Nota: `--color-texto-3` y `--color-texto-4` dan casi el mismo contraste en el modo
+> oscuro (4.93:1 y 4.92:1). Es lo esperado: tienen la misma luminancia y lo que los
+> distingue es el tinte, no el brillo. Por eso la progresion de la escala se
+> comprueba por tinte (seccion 16.2) y no por razon de contraste.
 
 **Azul de accion:** ver 4.2. Los cuatro tokens son los de ahi.
 
@@ -297,8 +312,13 @@ significado no cambia:
 - **La tabla de estados de los documentos** (en proceso, completado, error) usa
   `--color-*-tenue` con `--color-*-texto`, no los fondos completos: en una fila densa, un
   bloque de color saturado pesa demasiado.
-- **El gris `--color-texto-4` es el mismo en los dos modos**: marca lo que esta
-  deshabilitado, y en los dos se lee igual.
+- **`--color-texto-4` es un gris neutro y cambia con el modo.** Es el cuarto nivel de la
+  escala, y su funcion es estar *presente* sin competir con el texto que se lee. Cambia
+  de valor entre modos (mas claro en el oscuro, mas oscuro en el claro) porque el gris
+  tiene que seguir siendo legible sobre el fondo de ese modo.
+- **El gris no es un color de estado.** Si algo esta deshabilitado, eso lo dice el
+  atributo `disabled` y el `opacity`, no un gris especial. Un control deshabilitado es
+  una excepcion de WCAG 1.4.3; el resto de los usos de `--color-texto-4` **no** lo son.
 
 ### 4.5 El cambio de modo
 
@@ -479,6 +499,17 @@ shell.
   derecha. Separados por una linea de 1 px, como el resto.
 - Padding de 20 px.
 
+> **El `main` y el padding son del shell, no de la pantalla.** El `AppShell` ya aporta el
+> `<main>` con su padding de 20 px. Una pantalla autenticada **no** vuelve a declarar
+> `<main class="p-5">`: lo unico que hace es poner su contenido en un `<div>`.
+>
+> El error no es visible: el contenido se ve bien, pero con 40 px de padding en lugar de
+> 20, y las pantallas que lo hacen se ven mas aireadas que las que no. La diferencia
+> entre dos pantallas contiguas es la que delata el error.
+>
+> Las pantallas publicas (acceso, cambio de credencial) **si** declaran su `<main>`: no
+> viven dentro del shell y no tienen padding heredado.
+
 ---
 
 ## 10. Inventario de componentes
@@ -515,6 +546,7 @@ extrae; tres veces, se vuelve parte del sistema.
 | `Cargando` | Estado de carga de un bloque | Texto "Cargando..." en `--color-texto-3` + barra de 2 px. **Sin esqueleto animado** |
 | `TarjetaCifra` | Una cifra destacada | Fondo `--color-superficie`, borde 1 px, **sin radio** |
 | `ConsolaAnalisis` | Progreso del analisis en vivo | Lista de actividades, barra de progreso, marcas de tiempo (HU-08) |
+| `PanelAcceso` | Panel informativo de la pantalla de acceso | Fondo `--color-superficie`, borde derecho 1 px, esquinas rectas. Ver 11.2 |
 | `Icono` | Los SVG del proyecto | `currentColor`, 1.5 px de trazo |
 
 ### 10.1 Campos de formulario
@@ -585,15 +617,15 @@ como hechas.
 | `/login` | Acceso | HU-01 | -- | Hecha |
 | `/cambiar-contrasena` | Cambio de credencial | HU-01 | -- | Hecha |
 | `/` | Inicio | -- | Autenticado | Hecha |
-| `/documentos` | Listado de documentos | HU-09 | `documentos.ver` | Hecha (esqueleto) |
+| `/documentos` | Listado de documentos | HU-09 | `documentos.ver` | Esqueleto |
 | `/documentos/:id` | Detalle y resultado del analisis | HU-09 | `documentos.ver` | Esqueleto |
 | `/documentos/nuevo` | Carga de un documento | HU-06 | `documentos.analizar` | Pendiente |
 | `/documentos/:id/analisis` | Seguimiento del analisis en vivo | HU-08 | `documentos.ver` | Pendiente |
 | `/plantillas` | Listado de plantillas | HU-11 | `plantillas.ver` | Pendiente |
 | `/plantillas/:id` | Editor de plantilla | HU-11 | `plantillas.editar` | Pendiente |
-| `/motor` | Configuracion del motor | HU-04 | `configuracion.ver` | Esqueleto |
-| `/usuarios` | Administracion de usuarios | HU-03 | `usuarios.gestionar` | Pendiente |
-| `/organizacion` | Roles, permisos y miembros | HU-02 | `organizacion.gestionar` | Pendiente |
+| `/motor` | Configuracion del motor | HU-04 | `configuracion.ver` | Hecha |
+| `/usuarios` | Administracion de usuarios | HU-03 | `usuarios.gestionar` | Hecha |
+| `/organizacion` | Roles, permisos y miembros | HU-02 | `organizacion.gestionar` | Hecha |
 
 **Todas las pantallas autenticadas van dentro del shell.** Las dos publicas, no.
 
@@ -601,12 +633,54 @@ El nombre de la ruta y el del componente son los mismos en minusculas y con guio
 archivo de la vista lleva `View` de sufijo: `DocumentosView.vue` -> `/documentos`. Esa
 convencion ya se sigue en el router actual y no se cambia.
 
+> **Un esqueleto se ve como una pantalla, no como un hueco.** Una pantalla pendiente ya
+> lleva el encabezado de pagina del sistema (titulo, subtitulo, linea de separacion) y los
+> tokens que le tocan. Un esqueleto sin encabezado se distingue de golpe de una pantalla
+> terminada, y el conjunto se ve descuidado. El contenido es lo que falta; la forma no.
+
 ### 11.1 La pantalla de inicio
 
 No es una pantalla de bienvenida con un "Hola". Es la **bandeja de trabajo**: los
 documentos en proceso que tiene la persona, los que fallaron y lo que requiere su
 atencion. Tres bloques, en tablas. Si no hay nada, un estado vacio que dice que no hay
 trabajo pendiente.
+
+### 11.2 La pantalla de acceso
+
+`[DECIDIDO]` La pantalla de acceso es la unica que ve **quien todavia no entro**, y es la
+que tiene que decir **en que se esta metiendo** esa persona. Un formulario de dos campos
+en el centro de una pantalla vacia dice "esto es un formulario generico"; no dice que el
+documento no sale del equipo de la persona.
+
+La pantalla esta partida en **dos columnas**:
+
+| Parte | Que va | Medida |
+|---|---|---|
+| Panel informativo (izquierda) | Que pasa con el documento: tres propiedades | 46 % del ancho, hasta 640 px |
+| Acceso (derecha) | Marca, interruptor de modo, formulario | El resto |
+
+- El panel informativo va con `--color-superficie` y **borde derecho de 1 px**. No es
+  una tarjeta flotante: es una region con un limite, y se separa con un borde (seccion 7).
+- La columna de acceso lleva una **barra superior** con la marca a la izquierda y el
+  interruptor de modo a la derecha, con borde inferior de 1 px. Es el mismo lenguaje del
+  shell, para que la pantalla publica se vea como parte de la misma aplicacion.
+- El formulario **no crece**: 384 px de ancho maximo, como antes. Un formulario de acceso
+  mas ancho no aporta nada; lo que faltaba no era ancho de formulario, era que no habia
+  nada mas que mirar.
+- El formulario se **alinea al borde izquierdo** de su columna, no al centro. Centrado
+  dentro de una columna de 780 px deja un hueco grande a su derecha.
+- **En pantalla angosta el panel informativo desaparece** (`hidden lg:flex`). No hay
+  ancho para las dos columnas, y un bloque que se apila sin querer empuja el formulario
+  fuera de la vista. El aviso de privacidad del pie del formulario **se mantiene**: es la
+  misma informacion, en el punto donde la persona decide si entra.
+
+> **El contenido del panel son hechos verificados del proyecto, no copy de marketing.**
+> Son los tres puntos de `docs/CONTEXTO.md` seccion 3 (requisito critico de privacidad):
+> el analisis ocurre en el navegador, no hay envio a APIs de terceros, y el archivo se
+> archiva en almacenamiento privado. **No hay cifras, ni promesas, ni adjetivos**: lo que
+> dice es lo que el sistema hace. Si el comportamiento cambia, el panel cambia con el;
+> un panel de acceso que promete algo que el sistema no cumple es peor que un panel en
+> blanco.
 
 ---
 
@@ -867,7 +941,7 @@ Vive en `frontend/scripts/verificar-diseno.mjs` y **corre tambien dentro de
 `npm run build`**: un build que no incluye las pruebas del diseno reporta exito con el
 diseno roto, que es el mismo error que el repo ya evita en el backend.
 
-El verificador hace dos cosas:
+El verificador hace tres cosas:
 
 1. **Busca en el codigo** las violaciones de las reglas que se pueden violar por
    descuido: desenfoque, fondos semitransparentes, sombras, degradados y emoji. Los
@@ -876,6 +950,8 @@ El verificador hace dos cosas:
 2. **Compila Tailwind** con el bloque `@theme` real de `styles.css` y comprueba que la
    escala de radio produce esquinas rectas y que los tres casos permitidos conservan su
    radio. No mira el texto: mira el CSS que sale.
+3. **Calcula el contraste** de los pares de tokens de los dos modos, y comprueba que la
+   escala de texto siga siendo una escala.
 
 Verificado el 2026-11-28 con Tailwind 4.3.5: las doce utilidades de radio se
 comportan como dice la seccion 15.1 (`rounded`, `rounded-sm` a `rounded-4xl` dan
@@ -892,12 +968,21 @@ esquina recta; `rounded-full` conserva `calc(infinity * 1px)`; `rounded-insignia
 | Sin sombra | Ninguna clase `shadow-*` ni `drop-shadow*` en `frontend/src` |
 | Sin degradado | Ningun `bg-gradient-*` ni `linear-gradient` en `frontend/src` |
 | Sin emoji | Ningun emoji en el codigo ni en los textos de la interfaz |
-| Contraste | Los valores de la seccion 4.1 cumplen 4.5:1 (texto) y 3:1 (bordes de control) |
+| Contraste | El calculo de WCAG sobre los pares de tokens: 4.5:1 para el texto y 3:1 para los bordes de control, sobre **las cuatro superficies** de cada modo, no solo sobre el fondo |
+| La escala de texto | El tinte (canal azul menos canal rojo) de `--color-texto-4` tiene que ser **menor** que el de `--color-texto-3` |
 | Tipografia del sistema | No hay ninguna fuente cargada por red: ni `@font-face`, ni `<link>` a un CDN de fuentes |
 | El tema es propio | `color-scheme: dark` en `styles.css`, no `light dark` |
 
-El contraste y el `color-scheme` se comprueban a mano: son dos valores, no una regla que
-se pueda violar por descuido.
+> **La progresion de la escala de texto se mide por matiz, no por contraste.** Es la
+> unica comprobacion que no se resuelve con la razon de contraste, y conviene entender
+> por que: `--color-texto-3` es un azul y `--color-texto-4` es un gris neutro. Casi
+> tienen la misma luminancia, asi que la razon de contraste entre los dos da ~1.00:1
+> siempre. Lo que los distingue es el tinte, y eso es lo que se comprueba. Una razon
+> de contraste de 1.00 entre dos niveles **no** es un problema de accesibilidad: es un
+> problema de jerarquia visual, y se mide de otra forma.
+
+El `color-scheme` se comprueba a mano: es un valor, no una regla que se pueda violar por
+descuido.
 
 > **Un componente que incumpla una de estas reglas no se mergea.** Si de verdad hace
 > falta una excepcion, se escribe en la seccion 3 de este documento, con su motivo, y

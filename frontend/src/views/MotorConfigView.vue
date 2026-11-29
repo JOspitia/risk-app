@@ -249,7 +249,7 @@ function formatoTemperatura(valor: number): string {
 </script>
 
 <template>
-  <main class="p-5">
+  <div>
     <header class="flex items-start justify-between gap-4 border-b border-borde pb-4">
       <div>
         <h1 class="text-xl font-semibold text-texto">
@@ -492,5 +492,5 @@ function formatoTemperatura(valor: number): string {
         </Boton>
       </template>
     </Dialogo>
-  </main>
+  </div>
 </template>
