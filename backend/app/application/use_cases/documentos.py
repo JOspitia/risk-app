@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -35,7 +36,10 @@ from app.domain.ports.documentos import (
     AnalisisAPersistir,
     AnalisisRepository,
     ArchivoPrivado,
+    BloqueRepository,
+    CriterioListado,
     DocumentoRepository,
+    TrabajoDocumentoRepository,
 )
 from app.domain.ports.plantillas import PlantillaRepository
 from app.domain.services.configuracion_motor import (
@@ -47,7 +51,12 @@ from app.domain.services.validacion_analisis import validar_resultado_analisis
 
 PERMISO_ANALIZAR = "documentos.analizar"
 PERMISO_DESCARGAR = "archivos.descargar"
+PERMISO_VER = "documentos.ver"
+PERMISO_VER_TODOS = "analisis.ver_todos"
 URL_DESCARGA_TTL = 3600
+TAMANO_PAGINA_POR_DEFECTO = 20
+TAMANO_PAGINA_MAXIMO = 100
+MAXIMO_BLOQUES_POR_CONSULTA = 100
 
 
 @dataclass(frozen=True)
@@ -446,6 +455,331 @@ def _requerir_uuid(valor: UUID | None) -> UUID:
     if valor is None:
         raise NoAutenticadoError()
     return valor
+
+
+# ---------------------------------------------------------------------------
+# HU-09: la consulta de resultados.
+#
+# El **DTO** es la frontera de seguridad: lo que sale de aqui no lleva ni el
+# `usuario_id`, ni el `hash_sha256`, ni la `ruta_archivo` (la ruta en el
+# bucket privado), ni el `organizacion_id` interno.
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class FiltrosListado:
+    """Los filtros del listado, tal como llegan de la URL."""
+
+    pagina: int = 1
+    tamano: int = TAMANO_PAGINA_POR_DEFECTO
+    estado: str = "todos"
+    ambito: str = "mis_documentos"
+    plantilla_id: UUID | None = None
+
+
+@dataclass(frozen=True)
+class DocumentoListadoDTO:
+    """Un documento en el listado."""
+
+    documento_id: UUID
+    nombre_archivo: str
+    total_paginas: int
+    estado: str
+    error_mensaje: str | None
+    tiene_archivo: bool
+    creado_en: datetime | None
+    trabajo: TrabajoDTO | None = None
+
+
+@dataclass(frozen=True)
+class TrabajoDTO:
+    """El ultimo trabajo del documento: su avance."""
+
+    estado: str
+    progreso: int
+    paso_actual: str | None
+    duracion_ms: int | None
+    error_mensaje: str | None
+
+
+@dataclass(frozen=True)
+class PaginaDocumentosDTO:
+    """Una pagina de documentos y los metadatos que la UI necesita."""
+
+    documentos: list[DocumentoListadoDTO]
+    pagina: int
+    tamano: int
+    total: int
+
+    @property
+    def total_paginas(self) -> int:
+        if self.tamano <= 0:
+            return 0
+        return max(1, -(-self.total // self.tamano))
+
+    @property
+    def hay_siguiente(self) -> bool:
+        return self.pagina < self.total_paginas
+
+    @property
+    def hay_anterior(self) -> bool:
+        return self.pagina > 1
+
+
+@dataclass(frozen=True)
+class DocumentoDetalleDTO:
+    """El detalle de un documento: su estado y su avance."""
+
+    documento_id: UUID
+    nombre_archivo: str
+    total_paginas: int
+    estado: str
+    error_mensaje: str | None
+    tiene_archivo: bool
+    creado_en: datetime | None
+    trabajo: TrabajoDTO | None = None
+
+
+@dataclass(frozen=True)
+class ResumenBloqueDTO:
+    """El resumen de un bloque: su indice, su rango de paginas y su resumen."""
+
+    indice: int
+    paginas: str
+    resumen: str
+
+
+@dataclass(frozen=True)
+class AnalisisDocumentoDTO:
+    """El analisis del documento, en la forma que sale de la API."""
+
+    documento_id: UUID
+    total_bloques: int
+    resumen_ejecutivo: str | None
+    riesgos: list[dict[str, Any]]
+    resumenes: list[ResumenBloqueDTO]
+    plantilla_version: int | None
+
+
+@dataclass(frozen=True)
+class BloqueDocumentoDTO:
+    """Un bloque del documento: su rango, su resumen y sus datos."""
+
+    indice: int
+    paginas: str
+    resumen: str
+    datos: list[dict[str, Any]]
+
+
+@dataclass(frozen=True)
+class BloquesDocumentoDTO:
+    """Una pagina de bloques y los metadatos de la pagina."""
+
+    bloques: list[BloqueDocumentoDTO]
+    pagina: int
+    tamano: int
+    total: int
+
+    @property
+    def total_paginas(self) -> int:
+        if self.tamano <= 0:
+            return 0
+        return max(1, -(-self.total // self.tamano))
+
+    @property
+    def hay_siguiente(self) -> bool:
+        return self.pagina < self.total_paginas
+
+    @property
+    def hay_anterior(self) -> bool:
+        return self.pagina > 1
+
+
+@dataclass(frozen=True)
+class ListarDocumentos:
+    """El listado de documentos visibles para quien pregunta."""
+
+    documentos: DocumentoRepository
+    trabajos: TrabajoDocumentoRepository
+
+    async def ejecutar(
+        self,
+        filtros: FiltrosListado,
+        ctx: AuditContext,
+    ) -> PaginaDocumentosDTO:
+        ctx.exige(PERMISO_VER)
+        usuario_id = _requerir_uuid(ctx.usuario_id)
+        organizacion_id = _requerir_uuid(ctx.organizacion_id)
+        pagina = max(1, filtros.pagina)
+        tamano = min(max(1, filtros.tamano), TAMANO_PAGINA_MAXIMO)
+
+        # El ambito lo decide el permiso: sin `analisis.ver_todos`, pedir la
+        # organizacion devuelve **la lista propia**, no un error (SP-04).
+        ambito_organizacion = filtros.ambito == "organizacion" and ctx.permisos.permite(
+            PERMISO_VER_TODOS
+        )
+        criterio = CriterioListado(
+            pagina=pagina,
+            tamano=tamano,
+            estado=None if filtros.estado == "todos" else filtros.estado,
+            usuario_id=None if ambito_organizacion else usuario_id,
+            organizacion_id=organizacion_id if ambito_organizacion else None,
+            plantilla_id=filtros.plantilla_id,
+        )
+        resultado = await self.documentos.listar(criterio)
+
+        documentos: list[DocumentoListadoDTO] = []
+        for documento in resultado.documentos:
+            trabajo = None
+            if documento.estado == "en_proceso":
+                ultimo = await self.trabajos.ultimo_trabajo(documento.id)
+                if ultimo is not None:
+                    trabajo = TrabajoDTO(
+                        estado=ultimo.estado,
+                        progreso=ultimo.progreso,
+                        paso_actual=ultimo.paso_actual,
+                        duracion_ms=ultimo.duracion_ms,
+                        error_mensaje=ultimo.error_mensaje,
+                    )
+            documentos.append(
+                DocumentoListadoDTO(
+                    documento_id=documento.id,
+                    nombre_archivo=documento.nombre_archivo,
+                    total_paginas=documento.total_paginas,
+                    estado=documento.estado,
+                    error_mensaje=documento.error_mensaje,
+                    tiene_archivo=documento.ruta_archivo is not None,
+                    creado_en=documento.creado_en,
+                    trabajo=trabajo,
+                )
+            )
+        return PaginaDocumentosDTO(
+            documentos=documentos,
+            pagina=pagina,
+            tamano=tamano,
+            total=resultado.total,
+        )
+
+
+@dataclass(frozen=True)
+class ObtenerDetalleDocumento:
+    """El detalle de un documento."""
+
+    documentos: DocumentoRepository
+    trabajos: TrabajoDocumentoRepository
+
+    async def ejecutar(
+        self,
+        documento_id: UUID,
+        ctx: AuditContext,
+    ) -> DocumentoDetalleDTO:
+        ctx.exige(PERMISO_VER)
+        documento = await self.documentos.obtener_visible(documento_id)
+        if documento is None:
+            # 404 tambien cuando el documento es de otra organizacion: la
+            # respuesta no confirma que ese identificador exista (SP-02).
+            raise NoEncontradoError("El documento no existe")
+        ultimo = await self.trabajos.ultimo_trabajo(documento_id)
+        trabajo = (
+            TrabajoDTO(
+                estado=ultimo.estado,
+                progreso=ultimo.progreso,
+                paso_actual=ultimo.paso_actual,
+                duracion_ms=ultimo.duracion_ms,
+                error_mensaje=ultimo.error_mensaje,
+            )
+            if ultimo is not None
+            else None
+        )
+        return DocumentoDetalleDTO(
+            documento_id=documento.id,
+            nombre_archivo=documento.nombre_archivo,
+            total_paginas=documento.total_paginas,
+            estado=documento.estado,
+            error_mensaje=documento.error_mensaje,
+            tiene_archivo=documento.ruta_archivo is not None,
+            creado_en=documento.creado_en,
+            trabajo=trabajo,
+        )
+
+
+@dataclass(frozen=True)
+class ObtenerAnalisisDocumento:
+    """El analisis persistido de un documento."""
+
+    documentos: DocumentoRepository
+    analisis: AnalisisRepository
+
+    async def ejecutar(
+        self,
+        documento_id: UUID,
+        ctx: AuditContext,
+    ) -> AnalisisDocumentoDTO:
+        ctx.exige(PERMISO_VER)
+        documento = await self.documentos.obtener_visible(documento_id)
+        if documento is None:
+            raise NoEncontradoError("El documento no existe")
+        guardado = await self.analisis.obtener(documento_id)
+        if guardado is None:
+            # El documento todavia no tiene analisis: 404, nunca un analisis
+            # vacio (SP-11 y SP-12).
+            raise NoEncontradoError("El documento todavia no tiene analisis")
+        return AnalisisDocumentoDTO(
+            documento_id=guardado.documento_id,
+            total_bloques=guardado.total_bloques,
+            resumen_ejecutivo=guardado.resumen_ejecutivo,
+            riesgos=guardado.riesgos,
+            resumenes=[
+                ResumenBloqueDTO(
+                    indice=resumen.indice,
+                    paginas=resumen.paginas,
+                    resumen=resumen.resumen,
+                )
+                for resumen in guardado.resumenes
+            ],
+            plantilla_version=guardado.plantilla_version,
+        )
+
+
+@dataclass(frozen=True)
+class ObtenerBloquesDocumento:
+    """Los bloques del documento: de que pagina salio cada dato (CA-09)."""
+
+    documentos: DocumentoRepository
+    bloques: BloqueRepository
+
+    async def ejecutar(
+        self,
+        documento_id: UUID,
+        pagina: int,
+        tamano: int,
+        ctx: AuditContext,
+    ) -> BloquesDocumentoDTO:
+        ctx.exige(PERMISO_VER)
+        documento = await self.documentos.obtener_visible(documento_id)
+        if documento is None:
+            raise NoEncontradoError("El documento no existe")
+        pagina_ajustada = max(1, pagina)
+        tamano_ajustado = min(max(1, tamano), MAXIMO_BLOQUES_POR_CONSULTA)
+        resultado = await self.bloques.listar(
+            documento_id,
+            pagina_ajustada,
+            tamano_ajustado,
+        )
+        return BloquesDocumentoDTO(
+            bloques=[
+                BloqueDocumentoDTO(
+                    indice=bloque.indice,
+                    paginas=bloque.paginas,
+                    resumen=bloque.resumen,
+                    datos=bloque.datos,
+                )
+                for bloque in resultado.bloques
+            ],
+            pagina=pagina_ajustada,
+            tamano=tamano_ajustado,
+            total=resultado.total,
+        )
 
 
 def _ruta(documento: Documento) -> str:

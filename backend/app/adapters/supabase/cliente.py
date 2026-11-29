@@ -152,6 +152,42 @@ class ClienteDatos:
         cuerpo = respuesta.json()
         return list(cuerpo) if isinstance(cuerpo, list) else []
 
+    async def seleccionar_paginado(
+        self,
+        tabla: str,
+        columnas: str,
+        filtros: dict[str, str],
+        *,
+        orden: str | None = None,
+        pagina: int = 1,
+        tamano: int = 20,
+    ) -> tuple[list[dict[str, Any]], int]:
+        """Una pagina de filas **y el total** de las que hay.
+
+        La pagina de datos sola no alcanza: sin el total, la UI no puede
+        pintar los controles de paginacion sin una segunda peticion
+        (`SKILL.md` 8).
+
+        El total viaja en la cabecera `Content-Range` (`0-19/47`): es lo que
+        PostgREST responde con `Prefer: count=exact`.
+        """
+        params: dict[str, str] = {"select": columnas}
+        params.update(filtros)
+        if orden is not None:
+            params["order"] = orden
+        params["limit"] = str(tamano)
+        params["offset"] = str((pagina - 1) * tamano)
+
+        respuesta = await self.http.get(
+            tabla,
+            params=params,
+            headers={**self._cabeceras(), "Prefer": "count=exact"},
+        )
+        _verificar(respuesta)
+        cuerpo = respuesta.json()
+        filas = list(cuerpo) if isinstance(cuerpo, list) else []
+        return filas, _total_de(respuesta)
+
     async def actualizar(
         self,
         tabla: str,
@@ -216,6 +252,21 @@ def _cuerpo_de_error(respuesta: httpx.Response) -> dict[str, Any]:
     except ValueError:
         return {}
     return cuerpo if isinstance(cuerpo, dict) else {}
+
+
+def _total_de(respuesta: httpx.Response) -> int:
+    """Cuantas filas hay en total, segun la cabecera `Content-Range`.
+
+    PostgREST responde `0-19/47` cuando hay 47 filas y se pidieron 20. Sin
+    la cabecera no se puede saber, y se devuelve 0: la respuesta honesta es
+    "no se puede afirmar".
+    """
+    rango = respuesta.headers.get("content-range", "")
+    total = rango.rsplit("/", 1)[-1].strip()
+    try:
+        return int(total)
+    except ValueError:
+        return 0
 
 
 def _filas_afectadas(respuesta: httpx.Response) -> int:

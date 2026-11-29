@@ -28,7 +28,9 @@ from app.adapters.supabase.cliente import ClienteDatos
 from app.adapters.supabase.configuracion_motor import ConfiguracionMotorRepositorySupabase
 from app.adapters.supabase.documentos import (
     AnalisisRepositorySupabase,
+    BloqueRepositorySupabase,
     DocumentoRepositorySupabase,
+    TrabajoDocumentoRepositorySupabase,
 )
 from app.adapters.supabase.membresias import MembresiaRepositorySupabase
 from app.adapters.supabase.perfiles import PerfilRepositorySupabase
@@ -53,6 +55,10 @@ from app.application.use_cases.crear_usuario import ACCION_USUARIO_CREADO, Crear
 from app.application.use_cases.documentos import (
     ConfirmarArchivoDocumento,
     DescargarArchivoDocumento,
+    ListarDocumentos,
+    ObtenerAnalisisDocumento,
+    ObtenerBloquesDocumento,
+    ObtenerDetalleDocumento,
     RegistrarAnalisis,
     RegistrarDocumento,
 )
@@ -356,6 +362,38 @@ def _archivo_privado(request: Request) -> ArchivoPrivadoSupabase:
         anon_key=config.supabase_anon_key,
         token=cliente.token,
         url_public=config.url_public,
+    )
+
+
+def caso_listar_documentos(request: Request) -> ListarDocumentos:
+    cliente = cliente_datos(request)
+    return ListarDocumentos(
+        documentos=DocumentoRepositorySupabase(cliente),
+        trabajos=TrabajoDocumentoRepositorySupabase(cliente),
+    )
+
+
+def caso_obtener_documento(request: Request) -> ObtenerDetalleDocumento:
+    cliente = cliente_datos(request)
+    return ObtenerDetalleDocumento(
+        documentos=DocumentoRepositorySupabase(cliente),
+        trabajos=TrabajoDocumentoRepositorySupabase(cliente),
+    )
+
+
+def caso_obtener_analisis(request: Request) -> ObtenerAnalisisDocumento:
+    cliente = cliente_datos(request)
+    return ObtenerAnalisisDocumento(
+        documentos=DocumentoRepositorySupabase(cliente),
+        analisis=AnalisisRepositorySupabase(cliente),
+    )
+
+
+def caso_obtener_bloques(request: Request) -> ObtenerBloquesDocumento:
+    cliente = cliente_datos(request)
+    return ObtenerBloquesDocumento(
+        documentos=DocumentoRepositorySupabase(cliente),
+        bloques=BloqueRepositorySupabase(cliente),
     )
 
 
