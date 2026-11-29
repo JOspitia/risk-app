@@ -18,7 +18,10 @@
  * trae y esta pantalla tampoco la busca.
  *
  * Lo que si es de HU-07 es la **entrada al analisis**: el boton lleva a la
- * pantalla que dispara el pipeline en el navegador.
+ * pantalla que dispara el pipeline en el navegador. Y lo que es de HU-10 es la
+ * **entrada al reanálisis**: la accion **solo** se ofrece cuando la plantilla
+ * cambio desde el analisis anterior y la persona tiene el permiso de analizar
+ * (CA-04). Sin las dos condiciones, la accion no aparece.
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -32,6 +35,7 @@ import EstadoVacio from '@/components/EstadoVacio.vue'
 import InsigniaEstado from '@/components/InsigniaEstado.vue'
 import Panel from '@/components/Panel.vue'
 import { encolarDocumento } from '@/services/colaAnalisis'
+import { evaluarReanalisis, type EstadoReanalisis } from '@/services/reanalisis'
 import { usePermisosStore } from '@/stores/permisos'
 
 /**
@@ -148,6 +152,32 @@ const documentoId = computed(() => {
   return valor ?? ''
 })
 
+/**
+ * El estado del reanálisis.
+ *
+ * Es una consulta de solo lectura: la API dice si el documento se puede
+ * reanalizar y por que no. La accion se ofrece con esa respuesta (CA-04),
+ * sin depender de la consulta de resultados.
+ */
+const estadoReanalisis = ref<EstadoReanalisis | null>(null)
+
+/** Consulta si el documento se puede reanalizar con la plantilla vigente. */
+async function consultarElEstadoDeReanalisis(): Promise<void> {
+  try {
+    const respuesta = await cliente.GET('/api/v1/documentos/{documento_id}/reanalisis', {
+      params: { path: { documento_id: documentoId.value } },
+    })
+    if (!respuesta.response.ok) {
+      throw errorDeLaRespuesta(respuesta.error, respuesta.response.status)
+    }
+    estadoReanalisis.value = evaluarReanalisis(respuesta.data?.data)
+  } catch {
+    // Si el estado no se puede consultar, la accion no se ofrece: un permiso
+    // ausente se deniega (regla 2.2 de AGENTS.md).
+    estadoReanalisis.value = { sePuede: false, mensaje: null }
+  }
+}
+
 onMounted(() => {
   void permisos.cargar()
   void cargar()
@@ -168,6 +198,7 @@ function mensajeDe(fallo: unknown, porDefecto: string): string {
 async function cargar(): Promise<void> {
   await cargarElDocumento()
   await cargarElAnalisis()
+  await consultarElEstadoDeReanalisis()
 }
 
 /** Pide el documento. */
@@ -418,6 +449,11 @@ function analizar(): void {
   void router.push({ name: 'documento-analisis', params: { id: documentoId.value } })
 }
 
+/** Lanza el reanálisis con la plantilla vigente (HU-10). */
+function reanalizar(): void {
+  void router.push({ name: 'documento-reanalisis', params: { id: documentoId.value } })
+}
+
 /** Encola el documento para el analisis local (HU-08). */
 function encolarAnalisis(): void {
   const cola = encolarDocumento(documentoId.value)
@@ -497,6 +533,17 @@ const puedeAnalizar = computed(
 const puedeDescargar = computed(() => permisos.tiene('archivos.descargar'))
 
 /**
+ * Se puede reanalizar: la API lo dice y la persona tiene el permiso (CA-04).
+ *
+ * Son las dos condiciones: sin permiso la accion no se ofrece, y si la
+ * plantilla no cambio desde el analisis anterior tampoco hay nada que
+ * reanalizar.
+ */
+const puedeReanalizar = computed(
+  () => estadoReanalisis.value?.sePuede === true && permisos.tiene('documentos.analizar'),
+)
+
+/**
  * El mensaje de la pantalla sin analisis.
  *
  * Depende del estado del documento: un documento en proceso va a tener
@@ -565,6 +612,14 @@ const tituloDelResultado = computed(() =>
           @click="encolarAnalisis"
         >
           Encolar analisis
+        </Boton>
+        <Boton
+          v-if="puedeReanalizar"
+          id="reanalizar-desde-detalle"
+          variante="secundario"
+          @click="reanalizar"
+        >
+          Reanalizar con la plantilla vigente
         </Boton>
       </div>
     </header>

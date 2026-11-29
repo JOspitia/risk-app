@@ -39,6 +39,7 @@ from app.domain.errors import (
 )
 from app.domain.ports.documentos import AnalisisAPersistir
 from app.domain.ports.plantillas import PlantillaExtraccion
+from app.domain.ports.reanalisis import AnalisisVigente
 from app.domain.services.permisos import Permisos
 
 pytestmark = pytest.mark.unit
@@ -108,6 +109,25 @@ class AnalisisEnMemoria:
     async def guardar(self, analisis: AnalisisAPersistir) -> UUID:
         self.guardados.append(analisis)
         return ANALISIS_ID
+
+
+class AnalisisConsultaEnMemoria:
+    """El puerto de consulta de analisis, en memoria.
+
+    El caso de uso lee el analisis vigente **antes** de guardar el nuevo:
+    el vigente es el "anterior" de la comparacion (HU-10, CA-07).
+    """
+
+    def __init__(self, vigente: AnalisisVigente | None = None) -> None:
+        self.vigente = vigente
+        self.lecturas = 0
+
+    async def analisis_vigente(self, documento_id: UUID) -> AnalisisVigente | None:
+        self.lecturas += 1
+        return self.vigente
+
+    async def analisis_anterior(self, documento_id: UUID) -> AnalisisVigente | None:
+        return None
 
 
 class ConfiguracionEnMemoria:
@@ -232,6 +252,7 @@ def _caso(
         plantillas=plantillas_memoria,
         configuracion=ConfiguracionEnMemoria(),
         analisis=analisis,
+        consulta=AnalisisConsultaEnMemoria(),
         auditoria=AuditoriaEnMemoria(),
     )
     return caso, analisis, plantillas_memoria

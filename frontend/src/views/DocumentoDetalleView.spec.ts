@@ -146,14 +146,28 @@ describe('DocumentoDetalleView', () => {
   let router: Router
   /** Los permisos efectivos de la sesion: los decide el backend. */
   let permisosEfectivos: string[]
+  /** Si el documento se puede reanalizar con la plantilla vigente (HU-10). */
+  let sePuedeReanalizar: boolean
 
   beforeEach(() => {
     permisosEfectivos = ['documentos.ver', 'archivos.descargar']
+    sePuedeReanalizar = false
     cliente.GET.mockReset()
     cliente.GET.mockImplementation((ruta: string) => {
       if (ruta === '/api/v1/permisos') return envelopePermisos(permisosEfectivos)
       if (ruta === '/api/v1/documentos/{documento_id}') return envelopeOk(DOCUMENTO)
       if (ruta === '/api/v1/documentos/{documento_id}/analisis') return envelopeOk(ANALISIS)
+      if (ruta === '/api/v1/documentos/{documento_id}/reanalisis') {
+        return envelopeOk({
+          documento_id: ID,
+          se_puede_reanalizar: sePuedeReanalizar,
+          motivo: sePuedeReanalizar ? null : 'plantilla_sin_cambio',
+          plantilla_id_activa: 'c2a00000-0000-0000-0000-000000000000',
+          plantilla_version_activa: 2,
+          plantilla_id_analisis: 'c1a00000-0000-0000-0000-000000000000',
+          plantilla_version_analisis: 1,
+        })
+      }
       if (ruta === '/api/v1/documentos/{documento_id}/bloques') {
         return envelopeBloques([
           { indice: 0, paginas: '1-3', resumen: 'Resumen del bloque.', datos: [{ clave: 'r-3f9a2c' }] },
@@ -176,6 +190,11 @@ describe('DocumentoDetalleView', () => {
         {
           path: '/documentos/:id/analisis',
           name: 'documento-analisis',
+          component: { template: '<div />' },
+        },
+        {
+          path: '/documentos/:id/reanalisis',
+          name: 'documento-reanalisis',
           component: { template: '<div />' },
         },
       ],
@@ -345,6 +364,45 @@ describe('DocumentoDetalleView', () => {
     const wrapper = await montar()
 
     expect(wrapper.find('#analizar-desde-detalle').exists()).toBe(false)
+  })
+
+  it('ofrece el reanálisis cuando la plantilla cambio y hay permiso', async () => {
+    permisosEfectivos = ['documentos.ver', 'documentos.analizar']
+    sePuedeReanalizar = true
+
+    const wrapper = await montar()
+
+    expect(wrapper.find('#reanalizar-desde-detalle').exists()).toBe(true)
+  })
+
+  it('no ofrece el reanálisis cuando la plantilla no cambio', async () => {
+    permisosEfectivos = ['documentos.ver', 'documentos.analizar']
+    sePuedeReanalizar = false
+
+    const wrapper = await montar()
+
+    expect(wrapper.find('#reanalizar-desde-detalle').exists()).toBe(false)
+  })
+
+  it('no ofrece el reanálisis sin el permiso de analizar', async () => {
+    permisosEfectivos = ['documentos.ver']
+    sePuedeReanalizar = true
+
+    const wrapper = await montar()
+
+    expect(wrapper.find('#reanalizar-desde-detalle').exists()).toBe(false)
+  })
+
+  it('el boton de reanálisis lleva a la pantalla de reanálisis', async () => {
+    permisosEfectivos = ['documentos.ver', 'documentos.analizar']
+    sePuedeReanalizar = true
+
+    const wrapper = await montar()
+    await wrapper.find('#reanalizar-desde-detalle').trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.name).toBe('documento-reanalisis')
+    expect(router.currentRoute.value.params['id']).toBe(ID)
   })
 
   it('la descarga pide el enlace firmado y lo abre', async () => {

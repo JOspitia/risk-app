@@ -8,6 +8,7 @@ from uuid import UUID
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
+from app.adapters.http.schemas.reanalisis import ComparacionResource
 from app.application.use_cases.documentos import (
     AnalisisDocumentoDTO,
     AnalisisRegistradoDTO,
@@ -219,11 +220,16 @@ class RegistrarAnalisisRequest(BaseModel):
 
 
 class AnalisisRegistradoResource(BaseModel):
-    """Lo que se responde tras persistir el analisis."""
+    """Lo que se responde tras persistir el analisis.
+
+    `comparacion` es la comparacion con el analisis anterior (CA-07): es
+    `null` cuando el documento no tenia analisis previo.
+    """
 
     documento_id: UUID
     resumen_ejecutivo: str
     total_bloques: int
+    comparacion: ComparacionResource | None = None
 
     @classmethod
     def desde_dto(cls, dto: AnalisisRegistradoDTO) -> AnalisisRegistradoResource:
@@ -231,6 +237,9 @@ class AnalisisRegistradoResource(BaseModel):
             documento_id=dto.documento_id,
             resumen_ejecutivo=dto.resumen_ejecutivo,
             total_bloques=dto.total_bloques,
+            comparacion=(
+                ComparacionResource.desde_dto(dto.comparacion) if dto.comparacion else None
+            ),
         )
 
 

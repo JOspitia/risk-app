@@ -16,12 +16,15 @@ las llamadas, porque una prueba que solo mira el resultado no distingue
 | `test_si_el_documento_desaparece_no_se_reporta_archivado` | D2 |
 | `test_el_nombre_hostil_se_guarda_saneado` | CE-01, D11 |
 | `test_el_nombre_del_cliente_no_es_el_nombre_del_objeto` | CE-01, CA-11 |
+| `test_la_respuesta_trae_la_comparacion_con_el_analisis_anterior` | CA-07, CA-12 |
+| `test_sin_analisis_anterior_no_hay_comparacion` | CA-07 |
 """
 
 from __future__ import annotations
 
 from dataclasses import replace
 from datetime import UTC, datetime
+from typing import Any
 from uuid import UUID
 
 import httpx
@@ -33,6 +36,8 @@ from app.application.audit.contexto import AuditContext
 from app.application.use_cases.documentos import (
     ConfirmarArchivoDocumento,
     DescargarArchivoDocumento,
+    RegistrarAnalisis,
+    RegistrarAnalisisCommand,
     RegistrarDocumento,
     RegistroDocumentoCommand,
 )
@@ -44,6 +49,9 @@ from app.domain.errors import (
     NoEncontradoError,
     ProhibidoError,
 )
+from app.domain.ports.documentos import AnalisisAPersistir
+from app.domain.ports.plantillas import PlantillaExtraccion
+from app.domain.ports.reanalisis import AnalisisVigente
 from app.domain.services.permisos import Permisos
 
 pytestmark = pytest.mark.unit
@@ -372,3 +380,197 @@ class TestNombreDelCliente:
 
         assert resultado.ruta == f"{ORGANIZACION_ID}/{USUARIO_ID}/{resultado.documento_id}.pdf"
         assert "passwd" not in resultado.ruta
+
+
+# -----------------------------------------------------------------------------
+# La comparacion con el analisis anterior (HU-10, CA-07)
+#
+# El registro del analisis responde con la comparacion: que riesgos
+# persisten, cuales son nuevos y cuales desaparecieron, y cuantos campos de
+# la plantilla se detectaron en cada analisis. Es **informativa**: avisa, no
+# bloquea ni revierte.
+# -----------------------------------------------------------------------------
+
+PLANTILLA_ID = UUID("e91a0000-0000-4000-8000-000000000003")
+ANALISIS_ID = UUID("b21a0000-0000-4000-8000-000000000004")
+
+# La plantilla activa: el esquema define los campos de riesgo que la
+# comparacion cuenta (PP-13 sigue abierto: los campos los define el cliente).
+ESQUEMA = {
+    "type": "object",
+    "properties": {
+        "severidad": {"type": ["string", "null"]},
+        "categoria": {"type": ["string", "null"]},
+    },
+    "required": [],
+    "additionalProperties": False,
+}
+
+
+class PlantillasEnMemoria:
+    """El puerto de plantillas, en memoria."""
+
+    def __init__(self, plantillas: list[PlantillaExtraccion] | None = None) -> None:
+        self.plantillas = plantillas if plantillas is not None else [_plantilla()]
+
+    async def listar_activas(self) -> list[PlantillaExtraccion]:
+        return self.plantillas
+
+
+class ConfiguracionEnMemoria:
+    """El puerto de la configuracion del motor, en memoria (sin filas)."""
+
+    async def obtener_por_usuario(self, usuario_id: UUID) -> None:
+        return None
+
+    async def obtener_por_organizacion(self, organizacion_id: UUID) -> None:
+        return None
+
+
+class AnalisisEnMemoria:
+    """El puerto de analisis, en memoria. Cuenta lo que se persiste."""
+
+    def __init__(self) -> None:
+        self.guardados: list[AnalisisAPersistir] = []
+
+    async def guardar(self, analisis: AnalisisAPersistir) -> UUID:
+        self.guardados.append(analisis)
+        return ANALISIS_ID
+
+
+class AnalisisConsultaEnMemoria:
+    """El puerto de consulta de analisis, en memoria (HU-10, CA-07).
+
+    El caso de uso lee el analisis vigente **antes** de guardar el nuevo: el
+    vigente es el "anterior" de la comparacion.
+    """
+
+    def __init__(self, vigente: AnalisisVigente | None = None) -> None:
+        self.vigente = vigente
+        self.lecturas = 0
+
+    async def analisis_vigente(self, documento_id: UUID) -> AnalisisVigente | None:
+        self.lecturas += 1
+        return self.vigente
+
+    async def analisis_anterior(self, documento_id: UUID) -> AnalisisVigente | None:
+        return None
+
+
+def _plantilla(version: int = 2) -> PlantillaExtraccion:
+    """La plantilla activa de la organizacion."""
+    return PlantillaExtraccion(
+        id=PLANTILLA_ID,
+        organizacion_id=ORGANIZACION_ID,
+        nombre="Analisis generico",
+        version=version,
+        instruccion="Extrae los riesgos verificables del documento.",
+        esquema=ESQUEMA,
+    )
+
+
+def _riesgo(clave: str = "r-1", **datos: Any) -> dict[str, Any]:
+    """Un riesgo que cumple el contrato del resultado."""
+    riesgo: dict[str, Any] = {
+        "clave": clave,
+        "titulo": "Manejo de credenciales sin cifrar",
+        "descripcion": "Las credenciales aparecen en texto plano.",
+        "datos": dict(datos),
+        "evidencia": {"paginas": [2], "cita": "Las claves en texto plano."},
+        "confianza": "alta",
+    }
+    return riesgo
+
+
+def _bloques(riesgos: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Los dos bloques del troceado por defecto (3 paginas, solapamiento 1)."""
+    return [
+        {
+            "indice": 0,
+            "pagina_inicio": 1,
+            "pagina_fin": 3,
+            "resumen": "El primer bloque habla de accesos.",
+            "datos_estructurados": riesgos,
+        },
+        {
+            "indice": 1,
+            "pagina_inicio": 3,
+            "pagina_fin": 5,
+            "resumen": "El segundo bloque cierra el documento.",
+            "datos_estructurados": [],
+        },
+    ]
+
+
+def _comando_analisis(riesgos: list[dict[str, Any]]) -> RegistrarAnalisisCommand:
+    """El resultado del navegador, con la forma que se persiste."""
+    return RegistrarAnalisisCommand(
+        documento_id=DOCUMENTO_ID,
+        plantilla_id=PLANTILLA_ID,
+        plantilla_version=2,
+        resumen_ejecutivo="El documento expone credenciales en texto plano.",
+        riesgos=riesgos,
+        bloques=_bloques(riesgos),
+    )
+
+
+def _caso_registro(
+    consulta: AnalisisConsultaEnMemoria,
+    analisis: AnalisisEnMemoria,
+) -> RegistrarAnalisis:
+    """El caso de uso del registro, con los puertos en memoria."""
+    return RegistrarAnalisis(
+        documentos=DocumentoEnMemoria(_documento(total_paginas=5)),
+        plantillas=PlantillasEnMemoria(),
+        configuracion=ConfiguracionEnMemoria(),
+        analisis=analisis,
+        consulta=consulta,
+        auditoria=AuditoriaEnMemoria(),
+    )
+
+
+class TestComparacionEnLaRespuesta:
+    """CA-07: la respuesta del registro dice como quedo la comparacion."""
+
+    async def test_la_respuesta_trae_la_comparacion_con_el_analisis_anterior(self) -> None:
+        """El analisis anterior detectaba mas campos: la respuesta avisa."""
+        anterior = AnalisisVigente(
+            id=ANALISIS_ID,
+            documento_id=DOCUMENTO_ID,
+            plantilla_id=PLANTILLA_ID,
+            plantilla_version=1,
+            riesgos=[_riesgo("r-a", severidad="Alta", categoria="Seguridad")],
+        )
+        consulta = AnalisisConsultaEnMemoria(anterior)
+        analisis = AnalisisEnMemoria()
+        caso = _caso_registro(consulta, analisis)
+
+        resultado = await caso.ejecutar(
+            _comando_analisis([_riesgo("r-a", severidad="Baja")]),
+            _contexto("documentos.analizar"),
+        )
+
+        assert resultado.comparacion is not None
+        comparacion = resultado.comparacion
+        assert comparacion.campos_detectados_anterior == 2
+        assert comparacion.campos_detectados_actual == 1
+        assert comparacion.campos_perdidos == 1
+        assert comparacion.aviso is not None
+        assert "1 campos obligatorios menos" in comparacion.aviso
+        assert [riesgo.clave for riesgo in comparacion.persisten] == ["r-a"]
+        assert comparacion.persisten[0].datos_cambiaron is True
+        assert comparacion.plantillas_distintas is True
+        assert comparacion.advertencia_plantilla is not None
+
+    async def test_sin_analisis_anterior_no_hay_comparacion(self) -> None:
+        """Un documento que se analiza por primera vez no tiene con que compararse."""
+        consulta = AnalisisConsultaEnMemoria(None)
+        caso = _caso_registro(consulta, AnalisisEnMemoria())
+
+        resultado = await caso.ejecutar(
+            _comando_analisis([_riesgo("r-a", severidad="Alta")]),
+            _contexto("documentos.analizar"),
+        )
+
+        assert resultado.comparacion is None
+        assert consulta.lecturas == 1

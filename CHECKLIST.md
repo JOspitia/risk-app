@@ -74,7 +74,7 @@ criterio de cierre del gate es: **no queda ningun item sin marcar**.
 | HU-07 Analisis del documento | 2, 3, 6, 7, 8, 10 | Depende de HU-06 |
 | HU-08 Seguimiento del trabajo | 3.2, 9 | Depende de HU-07 |
 | HU-09 Consulta de resultados | 2, 3.4, 4, 5, 8, 9, 10, 11 | Depende de HU-07 |
-| HU-10 Reanalisis | 4, 5, 8 | Depende de HU-09 |
+| HU-10 Reanalisis | 4, 5, 8 | El backend no depende de HU-09; la integracion de la accion en el detalle si |
 | HU-11 Plantillas de extraccion | 1, 7 | Va antes que HU-07 en la practica |
 | HU-12 Eliminacion del documento | 1, 3.4, 9 | La ultima: necesita el archivo de HU-06 |
 
@@ -321,12 +321,24 @@ criterio de cierre del gate es: **no queda ningun item sin marcar**.
 
 ## Gate 4 — Casos de uso
 
-- [ ] Cada caso de uso devuelve un DTO, no una entidad de dominio cruda
-- [ ] La tabla de columnas SQL es una constante compartida, no una copia por consulta
-- [ ] Las escrituras que dependen entre si estan en la misma transaccion
-- [ ] No se mezcla una escritura auto-commit dentro de un bloque transaccional
-- [ ] La insercion por lotes se usa en lugar de N inserts
-- [ ] El pipeline de analisis no corre dentro del request HTTP
+- [ ] Cada caso de uso devuelve un DTO, no una entidad de dominio cruda — los casos de uso
+      nuevos de HU-10 (`AbrirReanalisis`, `ConsultarEstadoReanalisis`,
+      `CompararAnalisisDocumento`) devuelven DTO; sigue abierto por
+      `application/use_cases/trabajos.py`, que devuelve la fila cruda del trabajo
+- [x] La tabla de columnas SQL es una constante compartida, no una copia por consulta --
+      `adapters/supabase/columnas.py`: las columnas de `documentos`, `analisis_documentos`,
+      `analisis_historial`, `perfiles`, `roles` y `configuracion_motor` viven ahi
+- [x] Las escrituras que dependen entre si estan en la misma transaccion -- la RPC
+      `guardar_analisis` (migracion 021) escribe bloques, analisis, historial, documento y
+      trabajo juntos; `abrir_reanalisis` (migracion 027) abre el trabajo y cambia el estado
+      del documento en la misma llamada
+- [x] No se mezcla una escritura auto-commit dentro de un bloque transaccional -- el backend
+      no abre transacciones explicitas (`SKILL.md` 6.1): cada escritura es una sola llamada, y
+      las que dependen entre si van en una RPC
+- [x] La insercion por lotes se usa en lugar de N inserts -- `guardar_analisis` inserta los
+      bloques con un solo `insert ... select from jsonb_array_elements(p_bloques)`
+- [x] El pipeline de analisis no corre dentro del request HTTP -- el ETL y el LLM corren en el
+      navegador, tambien en el reanálisis: el backend solo persiste el resultado ya procesado
 
 ---
 

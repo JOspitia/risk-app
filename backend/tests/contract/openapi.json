@@ -208,8 +208,18 @@
         "type": "object"
       },
       "AnalisisRegistradoResource": {
-        "description": "Lo que se responde tras persistir el analisis.",
+        "description": "Lo que se responde tras persistir el analisis.\n\n`comparacion` es la comparacion con el analisis anterior (CA-07): es\n`null` cuando el documento no tenia analisis previo.",
         "properties": {
+          "comparacion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComparacionResource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "documento_id": {
             "format": "uuid",
             "title": "Documento Id",
@@ -491,6 +501,84 @@
           "revocado"
         ],
         "title": "CierreSesionResource",
+        "type": "object"
+      },
+      "ComparacionResource": {
+        "additionalProperties": false,
+        "description": "La comparacion entre el analisis vigente y el anterior (CA-12).",
+        "properties": {
+          "advertencia_plantilla": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Advertencia Plantilla"
+          },
+          "aviso": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aviso"
+          },
+          "campos_detectados_actual": {
+            "title": "Campos Detectados Actual",
+            "type": "integer"
+          },
+          "campos_detectados_anterior": {
+            "title": "Campos Detectados Anterior",
+            "type": "integer"
+          },
+          "campos_perdidos": {
+            "title": "Campos Perdidos",
+            "type": "integer"
+          },
+          "desaparecidos": {
+            "items": {
+              "$ref": "#/components/schemas/RiesgoComparadoResource"
+            },
+            "title": "Desaparecidos",
+            "type": "array"
+          },
+          "nuevos": {
+            "items": {
+              "$ref": "#/components/schemas/RiesgoComparadoResource"
+            },
+            "title": "Nuevos",
+            "type": "array"
+          },
+          "persisten": {
+            "items": {
+              "$ref": "#/components/schemas/RiesgoComparadoResource"
+            },
+            "title": "Persisten",
+            "type": "array"
+          },
+          "plantillas_distintas": {
+            "title": "Plantillas Distintas",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "campos_detectados_anterior",
+          "campos_detectados_actual",
+          "campos_perdidos",
+          "persisten",
+          "nuevos",
+          "desaparecidos",
+          "plantillas_distintas",
+          "aviso",
+          "advertencia_plantilla"
+        ],
+        "title": "ComparacionResource",
         "type": "object"
       },
       "ConfiguracionMotorResource": {
@@ -889,6 +977,89 @@
         "title": "DocumentoRegistradoResource",
         "type": "object"
       },
+      "EstadoReanalisisResource": {
+        "additionalProperties": false,
+        "description": "Si el documento se puede reanalizar, y por que no (CA-04).",
+        "properties": {
+          "documento_id": {
+            "format": "uuid",
+            "title": "Documento Id",
+            "type": "string"
+          },
+          "motivo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo"
+          },
+          "plantilla_id_activa": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plantilla Id Activa"
+          },
+          "plantilla_id_analisis": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plantilla Id Analisis"
+          },
+          "plantilla_version_activa": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plantilla Version Activa"
+          },
+          "plantilla_version_analisis": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plantilla Version Analisis"
+          },
+          "se_puede_reanalizar": {
+            "title": "Se Puede Reanalizar",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "documento_id",
+          "se_puede_reanalizar",
+          "motivo",
+          "plantilla_id_activa",
+          "plantilla_version_activa",
+          "plantilla_id_analisis",
+          "plantilla_version_analisis"
+        ],
+        "title": "EstadoReanalisisResource",
+        "type": "object"
+      },
       "EvidenciaRequest": {
         "description": "Donde esta el riesgo en el documento.\n\nSin paginas, el riesgo no es verificable: el usuario no puede\ncomprobarlo sin releer el documento entero.",
         "properties": {
@@ -1251,6 +1422,39 @@
           "esquema"
         ],
         "title": "PlantillaActivaResource",
+        "type": "object"
+      },
+      "ReanalisisResource": {
+        "additionalProperties": false,
+        "description": "El reanálisis abierto: el trabajo nuevo y la plantilla que se uso.",
+        "properties": {
+          "documento_id": {
+            "format": "uuid",
+            "title": "Documento Id",
+            "type": "string"
+          },
+          "plantilla_id": {
+            "format": "uuid",
+            "title": "Plantilla Id",
+            "type": "string"
+          },
+          "plantilla_version": {
+            "title": "Plantilla Version",
+            "type": "integer"
+          },
+          "trabajo_id": {
+            "format": "uuid",
+            "title": "Trabajo Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trabajo_id",
+          "documento_id",
+          "plantilla_id",
+          "plantilla_version"
+        ],
+        "title": "ReanalisisResource",
         "type": "object"
       },
       "RegistrarAnalisisRequest": {
@@ -1843,6 +2047,53 @@
         "title": "Respuesta[CierreSesionResource]",
         "type": "object"
       },
+      "Respuesta_ComparacionResource_": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComparacionResource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DetalleError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "timestamp"
+        ],
+        "title": "Respuesta[ComparacionResource]",
+        "type": "object"
+      },
       "Respuesta_ConfiguracionMotorResource_": {
         "properties": {
           "data": {
@@ -2078,6 +2329,53 @@
         "title": "Respuesta[DocumentoRegistradoResource]",
         "type": "object"
       },
+      "Respuesta_EstadoReanalisisResource_": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EstadoReanalisisResource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DetalleError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "timestamp"
+        ],
+        "title": "Respuesta[EstadoReanalisisResource]",
+        "type": "object"
+      },
       "Respuesta_PerfilResource_": {
         "properties": {
           "data": {
@@ -2217,6 +2515,53 @@
           "timestamp"
         ],
         "title": "Respuesta[PlantillaActivaResource]",
+        "type": "object"
+      },
+      "Respuesta_ReanalisisResource_": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReanalisisResource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DetalleError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "timestamp"
+        ],
+        "title": "Respuesta[ReanalisisResource]",
         "type": "object"
       },
       "Respuesta_RolResource_": {
@@ -2644,6 +2989,31 @@
           "resumen"
         ],
         "title": "ResumenBloqueResource",
+        "type": "object"
+      },
+      "RiesgoComparadoResource": {
+        "additionalProperties": false,
+        "description": "Un riesgo de la comparacion.",
+        "properties": {
+          "clave": {
+            "title": "Clave",
+            "type": "string"
+          },
+          "datos_cambiaron": {
+            "title": "Datos Cambiaron",
+            "type": "boolean"
+          },
+          "titulo": {
+            "title": "Titulo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "clave",
+          "titulo",
+          "datos_cambiaron"
+        ],
+        "title": "RiesgoComparadoResource",
         "type": "object"
       },
       "RiesgoRequest": {
@@ -3647,6 +4017,50 @@
         ]
       }
     },
+    "/api/v1/documentos/{documento_id}/comparacion": {
+      "get": {
+        "description": "La comparacion entre el analisis vigente y el anterior.\n\nSi el documento no tiene analisis anterior con el cual comparar, no\nhay nada que devolver: la respuesta viene con `data` nulo.",
+        "operationId": "comparar_analisis_api_v1_documentos__documento_id__comparacion_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "documento_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Documento Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Respuesta_ComparacionResource_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Comparar Analisis",
+        "tags": [
+          "reanalisis"
+        ]
+      }
+    },
     "/api/v1/documentos/{documento_id}/descarga": {
       "get": {
         "operationId": "descargar_archivo_api_v1_documentos__documento_id__descarga_get",
@@ -3687,6 +4101,92 @@
         "summary": "Descargar Archivo",
         "tags": [
           "documentos"
+        ]
+      }
+    },
+    "/api/v1/documentos/{documento_id}/reanalisis": {
+      "get": {
+        "description": "Dice si el documento se puede reanalizar, y por que no.\n\nEs la lectura que la UI consulta para **ofrecer** la accion: si la\nplantilla no cambio, la accion no se ofrece (CA-04).",
+        "operationId": "consultar_estado_reanalisis_api_v1_documentos__documento_id__reanalisis_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "documento_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Documento Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Respuesta_EstadoReanalisisResource_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Consultar Estado Reanalisis",
+        "tags": [
+          "reanalisis"
+        ]
+      },
+      "post": {
+        "description": "Pide el reanálisis del documento con la plantilla vigente.\n\nNo pide el archivo: el PDF se descarga del bucket privado en el\nnavegador (CA-01). Aqui solo se abre el trabajo (CA-03).",
+        "operationId": "abrir_reanalisis_api_v1_documentos__documento_id__reanalisis_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "documento_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Documento Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Respuesta_ReanalisisResource_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Abrir Reanalisis",
+        "tags": [
+          "reanalisis"
         ]
       }
     },

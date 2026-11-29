@@ -127,6 +127,14 @@ export function crearRouter(
         meta: { permiso: 'documentos.analizar' },
       },
       {
+        // El reanálisis (HU-10) va junto al análisis: es el mismo flujo con
+        // la plantilla vigente, y tambien tiene mas segmentos que el detalle.
+        path: '/documentos/:id/reanalisis',
+        name: 'documento-reanalisis',
+        component: () => import('@/views/DocumentoAnalisisView.vue'),
+        meta: { permiso: 'documentos.analizar' },
+      },
+      {
         path: '/documentos/:id',
         name: 'documento-detalle',
         component: () => import('@/views/DocumentoDetalleView.vue'),
