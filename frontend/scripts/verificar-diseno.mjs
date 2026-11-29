@@ -298,6 +298,19 @@ function valorDe(css, variable) {
 }
 
 /**
+ * El tinte de un color: la diferencia entre el canal azul y el rojo.
+ *
+ * Un gris neutro tiene tinte 0. Un azul tiene tinte positivo. Es lo que
+ * distingue al cuarto nivel de la escala de texto del tercero.
+ */
+function tinteDe(color) {
+  const valor = color.replace('#', '')
+  const rojo = parseInt(valor.slice(0, 2), 16)
+  const azul = parseInt(valor.slice(4, 6), 16)
+  return azul - rojo
+}
+
+/**
  * Las comprobaciones de contraste, por token.
  *
  * Cada entrada dice que color va sobre que, y el minimo que tiene que dar.
@@ -307,13 +320,22 @@ const COMPARACIONES = [
   { sobre: '--modo-texto-2', con: '--modo-fondo', minimo: 4.5, que: 'texto normal' },
   { sobre: '--modo-texto-3', con: '--modo-fondo', minimo: 4.5, que: 'texto secundario' },
   { sobre: '--modo-texto-2', con: '--modo-superficie', minimo: 4.5, que: 'texto normal sobre panel' },
+  { sobre: '--modo-texto-3', con: '--modo-superficie', minimo: 4.5, que: 'texto secundario sobre panel' },
+  { sobre: '--modo-texto-3', con: '--modo-superficie-2', minimo: 4.5, que: 'texto secundario sobre encabezado' },
+  { sobre: '--modo-texto-3', con: '--modo-superficie-3', minimo: 4.5, que: 'texto secundario sobre elemento elegido' },
+  { sobre: '--modo-texto-4', con: '--modo-fondo', minimo: 4.5, que: 'texto apagado' },
+  { sobre: '--modo-texto-4', con: '--modo-superficie', minimo: 4.5, que: 'texto apagado sobre panel' },
+  { sobre: '--modo-texto-4', con: '--modo-superficie-2', minimo: 4.5, que: 'texto apagado sobre encabezado' },
+  { sobre: '--modo-texto-4', con: '--modo-superficie-3', minimo: 4.5, que: 'texto apagado sobre elemento elegido' },
   { sobre: '--modo-primario-texto', con: '--modo-fondo', minimo: 4.5, que: 'texto azul' },
   { sobre: '--modo-primario-texto', con: '--modo-superficie', minimo: 4.5, que: 'texto azul sobre panel' },
+  { sobre: '--modo-primario-texto', con: '--modo-superficie-2', minimo: 4.5, que: 'texto azul sobre encabezado' },
   { sobre: '--modo-borde-control', con: '--modo-fondo', minimo: 3, que: 'borde de control' },
   { sobre: '--modo-borde-control', con: '--modo-superficie', minimo: 3, que: 'borde de control sobre panel' },
   { sobre: '--modo-exito-texto', con: '--modo-exito-tenue', minimo: 4.5, que: 'texto de exito' },
   { sobre: '--modo-alerta-texto', con: '--modo-alerta-tenue', minimo: 4.5, que: 'texto de alerta' },
   { sobre: '--modo-error-texto', con: '--modo-error-tenue', minimo: 4.5, que: 'texto de error' },
+  { sobre: '--modo-primario-texto', con: '--modo-primario-tenue', minimo: 4.5, que: 'texto azul sobre azul tenue' },
 ]
 
 /** Los dos modos, con el bloque de CSS que los define. */
@@ -372,6 +394,31 @@ for (const modo of MODOS) {
         'Los dos modos (4.5)',
         'src/styles.css',
         `Modo \`${modo.nombre}\`: blanco sobre el boton principal da ${valor.toFixed(2)}:1, minimo 4.5:1`,
+      )
+    }
+  }
+
+  // La escala de texto tiene que seguir siendo una escala.
+  //
+  // El contraste garantiza que `texto-4` se lea. No garantiza que se lea
+  // **distinto** de `texto-3`: si los dos colores coinciden, hay contraste
+  // pero no jerarquia, y el cuarto nivel de la escala deja de existir.
+  //
+  // La progresion NO se mide con la razon de contraste. `texto-3` es un azul
+  // y `texto-4` es un gris neutro: tienen casi la misma luminancia (por eso
+  // la razon da ~1.00:1), y lo que los distingue es el **tinte**. Por eso
+  // la comprobacion mide la diferencia entre canales: el tinte de
+  // `texto-4` tiene que ser menor que el de `texto-3`.
+  const texto3 = valorDe(bloque, '--modo-texto-3')
+  const texto4 = valorDe(bloque, '--modo-texto-4')
+  if (texto3 !== null && texto4 !== null) {
+    const tinte3 = tinteDe(texto3)
+    const tinte4 = tinteDe(texto4)
+    if (tinte4 >= tinte3) {
+      problema(
+        'La escala de texto (4.1)',
+        'src/styles.css',
+        `Modo \`${modo.nombre}\`: \`--modo-texto-4\` (${texto4}) tiene un tinte de ${tinte4} y \`--modo-texto-3\` (${texto3}) uno de ${tinte3}. El cuarto nivel tiene que ser mas neutro que el tercero, o los dos se leen igual.`,
       )
     }
   }

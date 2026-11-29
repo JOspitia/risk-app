@@ -57,6 +57,9 @@ COPY src ./src
 # `npm run build`. Sin esta copia, el build de la imagen falla con
 # "Cannot find module '/app/scripts/verificar-diseno.mjs'".
 COPY scripts ./scripts
+# `public/` es opcional para la app, pero la carpeta tiene que existir: Docker no
+# tiene "copiar si existe", y sin la carpeta el build de la imagen se cae con
+# "/public: not found". La lleva un `.gitkeep`.
 COPY public ./public
 EXPOSE 5173
 CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
@@ -77,6 +80,9 @@ COPY src ./src
 # `npm run build`. Sin esta copia, el build de la imagen falla con
 # "Cannot find module '/app/scripts/verificar-diseno.mjs'".
 COPY scripts ./scripts
+# `public/` es opcional para la app, pero la carpeta tiene que existir: Docker no
+# tiene "copiar si existe", y sin la carpeta el build de la imagen se cae con
+# "/public: not found". La lleva un `.gitkeep`.
 COPY public ./public
 ARG VITE_SUPABASE_URL
 ARG VITE_SUPABASE_PUBLISHABLE_KEY

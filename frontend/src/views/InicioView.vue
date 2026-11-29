@@ -88,7 +88,7 @@ async function salir(): Promise<void> {
             </p>
           </div>
           <span class="mt-4 text-xs font-medium text-enlace">
-            Abrir documentos &rarr;
+            Abrir documentos -&gt;
           </span>
         </RouterLink>
 
@@ -107,7 +107,7 @@ async function salir(): Promise<void> {
             </p>
           </div>
           <span class="mt-4 text-xs font-medium text-enlace">
-            Configurar motor &rarr;
+            Configurar motor -&gt;
           </span>
         </RouterLink>
 
@@ -126,7 +126,7 @@ async function salir(): Promise<void> {
             </p>
           </div>
           <span class="mt-4 text-xs font-medium text-enlace">
-            Ver organización &rarr;
+            Ver organizacion -&gt;
           </span>
         </RouterLink>
 
@@ -145,7 +145,7 @@ async function salir(): Promise<void> {
             </p>
           </div>
           <span class="mt-4 text-xs font-medium text-enlace">
-            Administrar usuarios &rarr;
+            Administrar usuarios -&gt;
           </span>
         </RouterLink>
       </div>

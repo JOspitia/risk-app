@@ -392,9 +392,36 @@ criterio de cierre del gate es: **no queda ningun item sin marcar**.
       Con un solo token, el enlace de una pantalla clara sobre fondo oscuro daria
       2.97:1
 - [x] **El contraste de los dos modos pasa el minimo** -- verificado el 2026-11-28:
-      `npm run verificar:diseno` calcula el contraste de 11 pares de tokens en los dos
+      `npm run verificar:diseno` calcula el contraste de **20 pares de tokens** en los dos
       modos (texto normal 4.5:1, texto azul 4.5:1, borde de control 3:1, texto semantico
-      sobre su fondo tenue 4.5:1) y no reporta ninguno
+      sobre su fondo tenue 4.5:1) y no reporta ninguno. La comprobacion se hace sobre
+      **las cuatro superficies** de cada modo, no solo sobre el fondo: `--color-superficie-3`
+      es el caso peor, porque es donde se pinta el elemento seleccionado
+- [x] **Los cuatro niveles de texto se leen distintos entre si** -- verificado el
+      2026-11-28: el cuarto nivel (`--color-texto-4`) es un **gris neutro por modo**
+      (`#A3A3A3` en oscuro, `#4D4D4D` en claro) y no un azul mas apagado. La razon esta
+      calculada: un azul de la familia que aun cumpla 4.5:1 sobre `--color-superficie-3`
+      cae dentro del rango perceptual de `--color-texto-3` y los dos niveles se leen
+      igual. Daba 3.03:1 a 4.43:1 antes del cambio. `npm run verificar:diseno` comprueba
+      la progresion por **tinte** (canal azul menos canal rojo), porque el gris y el azul
+      casi tienen la misma luminancia y la razon de contraste entre ellos siempre da
+      ~1.00:1
+- [x] **El shell es el unico que declara el `main` y su padding** -- verificado el
+      2026-11-28: `UsuariosView`, `OrganizacionView` y `MotorConfigView` declaraban su
+      propio `<main class="p-5">` dentro del `AppShell`, que ya aporta el `<main>` con
+      padding de 20 px. El error no se ve en una pantalla suelta (el contenido se ve bien,
+      pero con 40 px de padding): la diferencia entre dos pantallas contiguas es la que
+      lo delata. Las pantallas publicas (acceso, cambio de credencial) si declaran su
+      `<main>`, porque no viven dentro del shell
+- [x] **La pantalla de acceso ocupa la pantalla y dice que pasa con el documento** --
+      verificado el 2026-11-28: era un formulario de 384 px en el centro de una pantalla
+      de 1440 px, con el 73 % vacio. Ahora son dos columnas: panel informativo a la
+      izquierda (46 %, fondo `--color-superficie` y borde derecho de 1 px) y la columna de
+      acceso a la derecha. El contenido del panel son **hechos verificados** de
+      `docs/CONTEXTO.md` seccion 3: el analisis ocurre en el navegador, no hay envio a
+      APIs de terceros, y el archivo se archiva en almacenamiento privado. Sin cifras ni
+      promesas. En 375 px el panel desaparece y el aviso de privacidad del pie del
+      formulario se mantiene
 - [x] **El modo se aplica antes de pintar** -- verificado el 2026-11-28: `stores/tema.ts`
       lee la preferencia de `localStorage` y pone `data-tema` en `<html>` desde `main.ts`,
       antes de montar la aplicacion, para que no haya un destello. 7 pruebas en

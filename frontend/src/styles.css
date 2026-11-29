@@ -61,7 +61,20 @@
   --color-texto: var(--modo-texto);
   --color-texto-2: var(--modo-texto-2);
   --color-texto-3: var(--modo-texto-3);
-  --color-texto-4: #6b7f9b;
+  /*
+   * `--color-texto-4` es el gris mas apagado de la escala: el cuarto nivel.
+   *
+   * A diferencia de los otros tres, **no** es de la familia azul: es un gris
+   * neutro. La razon esta calculada, no elegida por gusto: un azul que aun
+   * cumpla 4.5:1 sobre `--color-superficie-3` cae dentro del rango
+   * perceptual de `--color-texto-3`, y los dos niveles se leen igual. Un
+   * gris neutro se distingue de un azul apagado, y por eso si se lee como
+   * el ultimo escalon de la escala.
+   *
+   * Verificado el 2026-11-28 con el calculo de WCAG: 4.92:1 en oscuro y
+   * 5.22:1 en claro sobre la superficie mas clara, que es el caso peor.
+   */
+  --color-texto-4: var(--modo-texto-4);
 
   /* Azul de accion: el unico azul saturado de la pantalla.
    *
@@ -162,6 +175,7 @@
   --modo-texto: #f4f8fd;
   --modo-texto-2: #c2d0e2;
   --modo-texto-3: #92a5be;
+  --modo-texto-4: #a3a3a3;
   --modo-primario: #2a6fd4;
   --modo-primario-hover: #2159b0;
   --modo-primario-activo: #1b4a93;
@@ -190,6 +204,7 @@
   --modo-texto: #0d1626;
   --modo-texto-2: #2a3a52;
   --modo-texto-3: #4d5f78;
+  --modo-texto-4: #4d4d4d;
   --modo-primario: #1d5fbf;
   --modo-primario-hover: #174c99;
   --modo-primario-activo: #123d7d;

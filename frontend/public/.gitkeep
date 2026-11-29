@@ -1,0 +1,7 @@
+# La carpeta `public/` no tiene recursos todavia.
+#
+# Docker no tiene "copiar si existe": sin esta carpeta, el `COPY public ./public`
+# del Dockerfile hace fallar el build de la imagen con "/public: not found".
+#
+# Cuando se agreguen recursos estaticos (favicon, manifest, imagenes), van aqui
+# y se sirven en la raiz del sitio.
