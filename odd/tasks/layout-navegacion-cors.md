@@ -20,8 +20,8 @@ User request: “subir esos cambios creo que ya exisite un pr sino hacerlo y mr 
 ## Tasks
 
 - T1 | S1-S2 | inline | done; PRs #27–#29 publicados, cortes bajo 400 líneas.
-- T2 | S1-S2 | inline | in progress; PR #27 fusionado; PRs #28 y #29 pendientes; `main` local en `9027360`.
-- T3 | S1 | inline | pending; después de fusionar, actualizar HU-05 y dejarla lista para validación manual, sin descargar pesos reales.
+- T2 | S1-S2 | inline | done; PRs #27–#29 fusionados; `main` local en `cd6b7bf`; HU-05 integrada localmente en `b5fd0b8`.
+- T3 | S1 | inline | done; frontend local reconstruido y listo para validación manual del usuario; no se descargaron pesos reales.
 
 ## Log
 
@@ -40,3 +40,11 @@ User correction: “que esta pendiente para hacer lo que te pedí? podrías solo
 - PR #28 (`AppShell` + pruebas), 391 líneas, está abierto sobre `main`; PR #29 (integración + informe), 286 líneas, está abierto sobre PR #28. Ambos reportan `MERGEABLE`, `CLEAN` y sin checks remotos configurados en la consulta.
 - El usuario pidió dejar la revisión adicional; la revisión nativa del candidato actualizado de CORS fue declinada solo para ese candidato. Las pruebas funcionales locales ya observadas se conservan como evidencia.
 - PR #28 y PR #29: pruebas frontend (107), lint, typecheck, verificador de diseño y build pasaron. En PR #29, las pruebas enfocadas de integración pasaron (10).
+
+### L4 — Integración en HU-05 y cierre (2026-11-29)
+User preference: “estas ejecutando todos los test cada tanto y ahce que sea lenta la implementación ahcerlo solo cuando se hagan cambios grande ejemplo la implementacion de un nuevo hu”
+- PR #28 se fusionó con `fad48d114c9192d478207b74b06d90ea090e1d7d`; PR #29 con `cd6b7bfc364b9417f923c3569bd0c365bd69cf35`. `main` local quedó en `cd6b7bf`.
+- Se integró `main` en `feat/hu-05-compatibilidad-y-descarga-modelo` con el merge commit `b5fd0b8`. Se resolvieron conflictos en `App.vue` e `InicioView.vue`, conservando el chequeo de capacidad de HU-05 junto con `AppShell` y los accesos a módulos.
+- Tras resolver los conflictos: pruebas enfocadas 13 passed; suite frontend 133 passed; lint y build pasaron; verificador de diseño: 76 archivos sin violaciones. El build informa un warning de chunks mayores a 500 kB, pero termina correctamente.
+- Se reconstruyó el contenedor local `frontend-prod`; el bundle sirve `AppShell` y la vista de inicio, y el preflight a la API desde `127.0.0.1:5173` responde HTTP 200. La validación manual del usuario queda lista en `http://127.0.0.1:5173/login`; no se descargaron pesos de modelos ni se hizo push de HU-05.
+- Preferencia de pruebas para el proyecto: correr la suite completa en cambios grandes (por ejemplo, una HU nueva); para cambios pequeños, ejecutar solo pruebas enfocadas y no repetir suites sin cambios nuevos.
