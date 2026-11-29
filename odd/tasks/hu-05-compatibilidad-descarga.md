@@ -1,5 +1,5 @@
 Feature: HU-05 compatibility checks and local model download.
-Branch: `feat/hu-05-compatibilidad-y-descarga-modelo` | Delivery: ask-on-risk | Runner: `frontend/` npm scripts.
+Branch: `feat/hu-05-compatibilidad-y-descarga-modelo` | Delivery: feature-branch-chain (user-selected 2026-11-29) | Runner: `frontend/` npm scripts.
 
 ## Specs
 
@@ -34,6 +34,7 @@ Decision from user: “Tope estricto (Recomendado)” for the 3072 MB maximum, d
 - T2 | S1 | inline | done; implementation, tests, independent recheck, and native review passed; commit `f584ce0`.
 - T3 | S1 | inline | done; descarga real de Qwen3 0.6B en Brave y reutilización al volver por el mismo origen (`127.0.0.1`) confirmadas manualmente.
 - T4 | S1 | inline | pending dependency: CA-11's analysis pipeline and IndexedDB result queue belong to HU-07, which is not implemented yet.
+- T5 | S1 | inline | in progress; preparar cadena de PRs dependientes con tracker draft, mantener cada slice cohesivo y bajo 400 líneas, fusionar en orden.
 
 ## Log
 
@@ -60,3 +61,9 @@ User correction: “vale entonces hacerlo entonces y cambiar el mensaje para dej
 User report: “si fue error mio si aparece descargada”
 - La consola mostró origen `http://localhost:5173`, mientras la descarga original se hizo en `http://127.0.0.1:5173`; son orígenes distintos y no comparten Cache API.
 - Al volver al origen de descarga (`127.0.0.1`), la UI mostró el modelo ya descargado. CA-07 y la validación manual de descarga/cache quedan confirmadas. `persistente: false` no causó esta diferencia.
+
+### L5 — Estrategia de publicación autorizada (2026-11-29)
+User decision: “cadena de prs no volver a preguntar recordar que no estaré necesito que contionues siempre utilizar lo que recomiendes”.
+- Se eligió Feature Branch Chain: tracker draft/no-merge desde `main`, seguido de PRs hijos dependientes; el tracker se fusiona solo cuando toda la cadena está integrada.
+- `main` sí es ancestro de la rama HU-05. Diff verificado: 23 archivos, 2.649 adiciones y 41 eliminaciones (2.690 líneas); estrategia y cortes se aplican según `skills/chained-pr` y `work-unit-commits`.
+- La revisión RDD del rango `f584ce0..1a1eb4e` fue medium / `under_budget`; no corresponde iniciar revisión nativa para este cambio.
