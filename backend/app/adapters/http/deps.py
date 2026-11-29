@@ -35,6 +35,7 @@ from app.adapters.supabase.documentos import (
 from app.adapters.supabase.membresias import MembresiaRepositorySupabase
 from app.adapters.supabase.perfiles import PerfilRepositorySupabase
 from app.adapters.supabase.plantillas import PlantillaRepositorySupabase
+from app.adapters.supabase.reanalisis import ReanalisisRepositorySupabase
 from app.adapters.supabase.sesiones import SesionRevocadaRepositorySupabase
 from app.adapters.supabase.trabajos import TrabajoRepositorySupabase
 from app.application.audit.contexto import AuditContext
@@ -75,6 +76,11 @@ from app.application.use_cases.modificar_usuario import ModificarUsuario
 from app.application.use_cases.obtener_miembro import ObtenerMiembro
 from app.application.use_cases.obtener_permisos import ConsultarPermisos
 from app.application.use_cases.plantillas import ConsultarPlantillaActiva
+from app.application.use_cases.reanalisis import (
+    AbrirReanalisis,
+    CompararAnalisisDocumento,
+    ConsultarEstadoReanalisis,
+)
 from app.application.use_cases.reenviar_credencial import (
     ACCION_CREDENCIAL_REENVIADA,
     ReenviarCredencial,
@@ -439,6 +445,33 @@ def caso_registrar_analisis(request: Request) -> RegistrarAnalisis:
         plantillas=PlantillaRepositorySupabase(cliente),
         configuracion=ConfiguracionMotorRepositorySupabase(cliente),
         analisis=AnalisisRepositorySupabase(cliente),
+        consulta=ReanalisisRepositorySupabase(cliente),
         auditoria=AuditoriaRepositorySupabase(cliente),
         modelos_disponibles=_modelos_permitidos(request),
     )
+
+
+def caso_abrir_reanalisis(request: Request) -> AbrirReanalisis:
+    """El caso de uso que abre el trabajo de reanálisis."""
+    cliente = cliente_datos(request)
+    return AbrirReanalisis(
+        documentos=DocumentoRepositorySupabase(cliente),
+        plantillas=PlantillaRepositorySupabase(cliente),
+        reanalisis=ReanalisisRepositorySupabase(cliente),
+        auditoria=AuditoriaRepositorySupabase(cliente),
+    )
+
+
+def caso_consultar_estado_reanalisis(request: Request) -> ConsultarEstadoReanalisis:
+    """El caso de uso que consulta si el documento se puede reanalizar."""
+    cliente = cliente_datos(request)
+    return ConsultarEstadoReanalisis(
+        plantillas=PlantillaRepositorySupabase(cliente),
+        reanalisis=ReanalisisRepositorySupabase(cliente),
+    )
+
+
+def caso_comparar_analisis(request: Request) -> CompararAnalisisDocumento:
+    """El caso de uso que compara el analisis vigente con el anterior."""
+    cliente = cliente_datos(request)
+    return CompararAnalisisDocumento(reanalisis=ReanalisisRepositorySupabase(cliente))

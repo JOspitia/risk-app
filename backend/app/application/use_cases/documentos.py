@@ -9,6 +9,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from app.application.audit.contexto import AuditContext
+from app.application.dto.reanalisis import ComparacionAnalisisDTO, comparacion_a_dto
 from app.application.use_cases.configuracion_motor import OVERLAP_POR_DEFECTO
 from app.application.use_cases.plantillas import elegir_plantilla_activa
 from app.domain.entities.auditoria import EventoAuditoria
@@ -41,7 +42,9 @@ from app.domain.ports.documentos import (
     DocumentoRepository,
     TrabajoDocumentoRepository,
 )
-from app.domain.ports.plantillas import PlantillaRepository
+from app.domain.ports.plantillas import PlantillaExtraccion, PlantillaRepository
+from app.domain.ports.reanalisis import AnalisisConsulta, AnalisisVigente
+from app.domain.services.comparacion_analisis import AnalisisComparable, comparar_analisis
 from app.domain.services.configuracion_motor import (
     TOKENS_POR_PAGINA,
     TOKENS_RESERVADOS,
@@ -274,11 +277,17 @@ class RegistrarAnalisisCommand:
 
 @dataclass(frozen=True)
 class AnalisisRegistradoDTO:
-    """Lo que se responde tras persistir el analisis."""
+    """Lo que se responde tras persistir el analisis.
+
+    `comparacion` es la comparacion con el analisis anterior (CA-07): es
+    `None` cuando el documento no tenia analisis previo, porque entonces no
+    hay contra que comparar. Es **informativa**: no bloquea ni revierte.
+    """
 
     documento_id: UUID
     resumen_ejecutivo: str
     total_bloques: int
+    comparacion: ComparacionAnalisisDTO | None = None
 
 
 @dataclass(frozen=True)
@@ -305,6 +314,7 @@ class RegistrarAnalisis:
     plantillas: PlantillaRepository
     configuracion: ConfiguracionMotorRepository
     analisis: AnalisisRepository
+    consulta: AnalisisConsulta
     auditoria: AuditoriaRepository
     modelos_disponibles: tuple[str, ...] | None = None
 
@@ -358,6 +368,11 @@ class RegistrarAnalisis:
         # Una sola transaccion: documento, bloques, analisis e historial
         # (CA-08). El documento pasa a `completado` dentro de ella, asi que
         # solo queda completado si el analisis se persistio bien.
+        #
+        # El analisis vigente de antes se lee **antes** de guardar: despues
+        # ya no existira, y es el "anterior" de la comparacion (CA-07).
+        anterior = await self.consulta.analisis_vigente(documento.id)
+
         await self.analisis.guardar(
             AnalisisAPersistir(
                 documento_id=documento.id,
@@ -371,6 +386,8 @@ class RegistrarAnalisis:
                 bloques=cmd.bloques,
             )
         )
+
+        comparacion = _comparacion(anterior, documento.id, plantilla, cmd.riesgos)
 
         await self.auditoria.registrar(
             EventoAuditoria(
@@ -388,6 +405,7 @@ class RegistrarAnalisis:
             documento_id=documento.id,
             resumen_ejecutivo=cmd.resumen_ejecutivo,
             total_bloques=len(cmd.bloques),
+            comparacion=comparacion,
         )
 
     async def _configuracion(
@@ -431,6 +449,39 @@ class RegistrarAnalisis:
         raise ConfiguracionInvalidaError(
             "El catalogo de modelos esta vacio: no hay ningun modelo que aplicar"
         )
+
+
+def _comparacion(
+    anterior: AnalisisVigente | None,
+    documento_id: UUID,
+    plantilla: PlantillaExtraccion,
+    riesgos: list[dict[str, Any]],
+) -> ComparacionAnalisisDTO | None:
+    """La comparacion del analisis anterior con el nuevo (CA-07).
+
+    Sin analisis anterior no hay comparacion: el documento se analiza por
+    primera vez y no hay contra que comparar. La comparacion es
+    **informativa**: avisa que se detectaron menos campos, pero no bloquea
+    ni revierte el resultado nuevo.
+    """
+    if anterior is None:
+        return None
+    return comparacion_a_dto(
+        comparar_analisis(
+            AnalisisComparable(
+                documento_id=anterior.documento_id,
+                plantilla_id=anterior.plantilla_id,
+                plantilla_version=anterior.plantilla_version,
+                riesgos=anterior.riesgos,
+            ),
+            AnalisisComparable(
+                documento_id=documento_id,
+                plantilla_id=plantilla.id,
+                plantilla_version=plantilla.version,
+                riesgos=riesgos,
+            ),
+        ),
+    )
 
 
 def _resumenes(bloques: list[dict[str, Any]]) -> list[dict[str, Any]]:
