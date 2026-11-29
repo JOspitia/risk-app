@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /**
- * El analisis del documento (HU-07).
+ * El analisis del documento (HU-07) y el reanálisis con la plantilla vigente
+ * (HU-10).
  *
  * Esta pantalla es la que **dispara** el pipeline del navegador y muestra su
  * avance. El pipeline en si (ETL, Map-Reduce) vive en `services/`; aqui lo
@@ -22,6 +23,13 @@
  *
  * El seguimiento es persistido por la API; el PDF y el texto permanecen en
  * el navegador.
+ *
+ * **La pantalla tiene dos modos**, segun la ruta: el analisis (HU-07) y el
+ * reanálisis (HU-10). El flujo es el mismo —plantilla, PDF, pipeline,
+ * progreso y envio del resultado—; lo que cambia es como se abre el trabajo
+ * y que se comprueba antes de arrancar. El reanálisis, ademas, **no pide el
+ * archivo a la persona**: el PDF se descarga del almacenamiento privado por
+ * URL firmada, como en el analisis (CA-01).
  */
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -48,6 +56,12 @@ import {
 } from '@/services/pipelineAnalisis'
 import { extraerPaginasPdf } from '@/services/pipelinePdf'
 import { limpiarTextoPagina } from '@/services/pipelineTexto'
+import {
+  evaluarReanalisis,
+  leerComparacion,
+  type ComparacionAnalisis,
+  type EstadoReanalisis,
+} from '@/services/reanalisis'
 import { paginasPorBloque } from '@/services/tamanoBloque'
 import { completarDocumentoEnCola, siguienteDocumentoEnCola } from '@/services/colaAnalisis'
 import { useCapacidadStore } from '@/stores/capacidad'
@@ -64,6 +78,8 @@ const capacidad = useCapacidadStore()
 type Fase = 'preparando' | 'listo' | 'analizando' | 'enviando' | 'terminado'
 
 const fase = ref<Fase>('preparando')
+/** El modo de la pantalla: el analisis (HU-07) o el reanálisis (HU-10). */
+const esReanalisis = computed(() => route.name === 'documento-reanalisis')
 /** La plantilla activa: la instruccion y el esquema del analisis. */
 const plantilla = ref<PlantillaAnalisis | null>(null)
 /** El mensaje de la ultima falla. Vive en la pantalla: un error no es un toast. */
@@ -90,6 +106,13 @@ let temporizadorTrabajo: ReturnType<typeof setInterval> | null = null
 let colaDeReportes: Promise<void> = Promise.resolve()
 /** El resultado del analisis, cuando termino. */
 const resultado = ref<ResultadoAnalisis | null>(null)
+/**
+ * La comparacion con el analisis anterior, cuando la API la devuelve.
+ *
+ * Es **informativa**: avisa, no bloquea y no revierte (S8). Sin comparacion
+ * (el primer analisis del documento) no se muestra nada.
+ */
+const comparacion = ref<ComparacionAnalisis | null>(null)
 /** El analisis termino, pero el resultado no se pudo enviar (SP-09). */
 const envioPendiente = ref(false)
 /** El modelo esta en el equipo: `null` mientras no se comprueba. */
@@ -189,6 +212,10 @@ onUnmounted(() => {
  *
  * El PDF **no** se pide aqui: se pide cuando el analisis empieza, para que
  * el documento no se descargue del almacenamiento si al final no se analiza.
+ *
+ * En el modo reanálisis se comprueba antes que el documento se pueda
+ * reanalizar (S5): si no se puede, el motivo se muestra en pantalla y el
+ * flujo termina, sin abrir trabajo y sin descargar el PDF.
  */
 async function preparar(): Promise<void> {
   fase.value = 'preparando'
@@ -203,12 +230,38 @@ async function preparar(): Promise<void> {
     await capacidad.detectar()
     plantilla.value = await pedirLaPlantilla()
     modeloListo.value = await modeloEnCache(motor.configuracion.modelo)
+    if (esReanalisis.value) {
+      const estado = await pedirElEstadoDeReanalisis()
+      if (!estado.sePuede) {
+        // Sin reanálisis no hay trabajo ni PDF: el motivo se queda en la
+        // pantalla y el flujo termina aqui.
+        tonoError.value = 'alerta'
+        error.value = estado.mensaje ?? 'No se puede reanalizar este documento.'
+        return
+      }
+    }
     fase.value = 'listo'
-    if (siguienteDocumentoEnCola() === documentoId.value) void analizar()
+    if (!esReanalisis.value && siguienteDocumentoEnCola() === documentoId.value) void analizar()
   } catch (fallo) {
     tonoError.value = 'error'
     error.value = mensajeDe(fallo, 'No se pudo preparar el analisis del documento.')
   }
+}
+
+/**
+ * El estado del reanálisis: si se puede y por que no.
+ *
+ * Es una consulta de solo lectura: la UI decide si ofrece la accion (CA-04)
+ * sin depender de la consulta de resultados.
+ */
+async function pedirElEstadoDeReanalisis(): Promise<EstadoReanalisis> {
+  const respuesta = await cliente.GET('/api/v1/documentos/{documento_id}/reanalisis', {
+    params: { path: { documento_id: documentoId.value } },
+  })
+  if (!respuesta.response.ok) {
+    throw errorDeLaRespuesta(respuesta.error, respuesta.response.status)
+  }
+  return evaluarReanalisis(respuesta.data?.data)
 }
 
 /** La plantilla activa: la instruccion y el esquema los decide el servidor. */
@@ -256,6 +309,42 @@ async function pedirElPdf(): Promise<File> {
 }
 
 /**
+ * Abre el trabajo del analisis o del reanálisis.
+ *
+ * El reanálisis **no** usa `POST /api/v1/trabajos`: tiene su propio endpoint,
+ * que comprueba las precondiciones del documento (archivado, sin trabajo
+ * vivo, con analisis anterior y con la plantilla vigente distinta) y abre un
+ * trabajo de tipo `reanalisis` (ADR-48). El trabajo del analisis anterior no
+ * se toca.
+ */
+async function abrirElTrabajo(): Promise<{ id: string; estado: string }> {
+  if (esReanalisis.value) {
+    const apertura = await cliente.POST('/api/v1/documentos/{documento_id}/reanalisis', {
+      params: { path: { documento_id: documentoId.value } },
+    })
+    if (!apertura.response.ok) {
+      throw errorDeLaRespuesta(apertura.error, apertura.response.status)
+    }
+    const datos = apertura.data?.data
+    if (datos === null || datos === undefined) {
+      throw new Error('La API no devolvió el trabajo de reanalisis.')
+    }
+    return { id: datos.trabajo_id, estado: 'en_cola' }
+  }
+  const apertura = await cliente.POST('/api/v1/trabajos', {
+    body: { documento_id: documentoId.value },
+  })
+  if (!apertura.response.ok) {
+    throw errorDeLaRespuesta(apertura.error, apertura.response.status)
+  }
+  const trabajo = apertura.data?.data
+  if (trabajo === null || trabajo === undefined) {
+    throw new Error('La API no devolvió el trabajo.')
+  }
+  return { id: trabajo.id, estado: trabajo.estado }
+}
+
+/**
  * Corre el pipeline y envia el resultado.
  *
  * El orden es el de la HU: el PDF, el texto, los bloques, el mapa y el
@@ -269,12 +358,15 @@ async function analizar(): Promise<void> {
 
   error.value = null
   resultado.value = null
+  comparacion.value = null
   envioPendiente.value = false
   progreso.value = null
   porcentaje.value = 0
   totalDeBloques.value = 0
   eventosConsola.value = []
-  registrarEventoConsola('Analisis iniciado en este equipo.')
+  registrarEventoConsola(
+    esReanalisis.value ? 'Reanálisis iniciado en este equipo.' : 'Analisis iniciado en este equipo.',
+  )
   fase.value = 'analizando'
 
   // El modelo tiene que estar en el equipo antes de empezar (HU-05).
@@ -289,12 +381,7 @@ async function analizar(): Promise<void> {
   }
 
   try {
-    const apertura = await cliente.POST('/api/v1/trabajos', {
-      body: { documento_id: documentoId.value },
-    })
-    if (!apertura.response.ok) throw errorDeLaRespuesta(apertura.error, apertura.response.status)
-    const trabajo = apertura.data?.data
-    if (trabajo === null || trabajo === undefined) throw new Error('La API no devolvió el trabajo.')
+    const trabajo = await abrirElTrabajo()
     trabajoId.value = trabajo.id
     estadoTrabajo.value = trabajo.estado
     await reportarTrabajo(0, 'Trabajo iniciado', 'extraccion', 'Análisis en cola.')
@@ -352,8 +439,13 @@ async function analizar(): Promise<void> {
     await esperarReportes()
     envioPendiente.value = false
     fase.value = 'terminado'
-    registrarEventoConsola('Analisis completado y resultado guardado.')
-    const esCabezaDeCola = siguienteDocumentoEnCola() === documentoId.value
+    registrarEventoConsola(
+      esReanalisis.value
+        ? 'Reanálisis completado y resultado guardado.'
+        : 'Analisis completado y resultado guardado.',
+    )
+    const esCabezaDeCola =
+      !esReanalisis.value && siguienteDocumentoEnCola() === documentoId.value
     const siguiente = esCabezaDeCola
       ? completarDocumentoEnCola(documentoId.value)
       : null
@@ -544,6 +636,9 @@ async function enviarElResultado(salida: ResultadoAnalisis): Promise<void> {
   if (!respuesta.response.ok) {
     throw errorDeLaRespuesta(respuesta.error, respuesta.response.status)
   }
+  // La comparacion con el analisis anterior la devuelve la API en el mismo
+  // registro (ADR-49). Es **informativa**: no bloquea ni revierte.
+  comparacion.value = leerComparacion(respuesta.data?.data)
 }
 
 /** Reintenta el envio del resultado, sin volver a analizar (SP-09). */
@@ -587,24 +682,67 @@ function tonoDeConfianza(confianza: string): 'exito' | 'alerta' | 'neutro' {
   if (confianza === 'media') return 'alerta'
   return 'neutro'
 }
+
+/** El texto del boton principal: segun el modo y la fase de la pantalla. */
+const textoDelBoton = computed(() => {
+  const enCurso = fase.value === 'analizando' || fase.value === 'enviando'
+  if (esReanalisis.value) return enCurso ? 'Reanalizando...' : 'Reanalizar documento'
+  return enCurso ? 'Analizando...' : 'Analizar documento'
+})
+
+/**
+ * Los tres grupos de la comparacion, para mostrarlos en la misma forma.
+ *
+ * Persisten, nuevos y desaparecidos: la comparacion la calcula el servidor
+ * y aqui solo se ordena para la pantalla.
+ */
+const gruposDeComparacion = computed(() => {
+  const comparacionActual = comparacion.value
+  if (comparacionActual === null) return []
+  return [
+    { titulo: 'Persisten', riesgos: comparacionActual.persisten },
+    { titulo: 'Nuevos', riesgos: comparacionActual.nuevos },
+    { titulo: 'Desaparecidos', riesgos: comparacionActual.desaparecidos },
+  ]
+})
+
+/** El aviso de la caida de hallazgos, vacio cuando no hay aviso. */
+const avisoDeComparacion = computed(() => comparacion.value?.aviso ?? '')
+
+/** La advertencia de plantillas distintas, vacia cuando no hay. */
+const advertenciaDeComparacion = computed(
+  () => comparacion.value?.advertencia_plantilla ?? '',
+)
 </script>
 
 <template>
   <div class="space-y-6">
     <header class="border-b border-borde pb-4">
       <h1 class="text-xl font-semibold text-texto">
-        Analizar documento
+        {{ esReanalisis ? 'Reanalizar documento' : 'Analizar documento' }}
       </h1>
       <p class="mt-1 text-sm text-texto-3">
-        El analisis ocurre en este equipo: el documento no sale de aqui.
+        <template v-if="esReanalisis">
+          Se vuelve a analizar con la plantilla vigente: el documento no sale
+          de aqui.
+        </template>
+        <template v-else>
+          El analisis ocurre en este equipo: el documento no sale de aqui.
+        </template>
       </p>
     </header>
 
-    <Panel titulo="Preparacion">
+    <Panel :titulo="esReanalisis ? 'Reanalizacion' : 'Preparacion'">
       <div class="space-y-4">
         <p class="text-sm text-texto-2">
-          Un documento de 100 paginas tarda minutos, no segundos. El modelo
-          trabaja en este equipo y el avance se muestra aqui.
+          <template v-if="esReanalisis">
+            El reanálisis vuelve a pasar el documento por el modelo, con la
+            plantilla vigente. Tarda lo mismo que un analisis.
+          </template>
+          <template v-else>
+            Un documento de 100 paginas tarda minutos, no segundos. El modelo
+            trabaja en este equipo y el avance se muestra aqui.
+          </template>
         </p>
 
         <AvisoEnLinea
@@ -653,12 +791,12 @@ function tonoDeConfianza(confianza: string): 'exito' | 'alerta' | 'neutro' {
           />
 
           <Boton
-            id="analizar-documento"
+            :id="esReanalisis ? 'reanalizar-documento' : 'analizar-documento'"
             variante="primario"
             :deshabilitado="!puedeAnalizar"
             @click="analizar"
           >
-            {{ fase === 'analizando' || fase === 'enviando' ? 'Analizando...' : 'Analizar documento' }}
+            {{ textoDelBoton }}
           </Boton>
 
           <Boton
@@ -833,6 +971,87 @@ function tonoDeConfianza(confianza: string): 'exito' | 'alerta' | 'neutro' {
         >
           Reintentar el envio
         </Boton>
+      </div>
+    </Panel>
+
+    <Panel
+      v-if="comparacion !== null"
+      titulo="Comparación con el análisis anterior"
+    >
+      <dl class="grid gap-2 border border-borde bg-superficie-2 p-3 text-sm sm:grid-cols-3">
+        <div>
+          <dt class="text-texto-3">
+            Campos detectados antes
+          </dt>
+          <dd class="text-texto">
+            {{ comparacion?.campos_detectados_anterior ?? 0 }}
+          </dd>
+        </div>
+        <div>
+          <dt class="text-texto-3">
+            Campos detectados ahora
+          </dt>
+          <dd class="text-texto">
+            {{ comparacion?.campos_detectados_actual ?? 0 }}
+          </dd>
+        </div>
+        <div>
+          <dt class="text-texto-3">
+            Campos perdidos
+          </dt>
+          <dd class="text-texto">
+            {{ comparacion?.campos_perdidos ?? 0 }}
+          </dd>
+        </div>
+      </dl>
+
+      <AvisoEnLinea
+        v-if="avisoDeComparacion !== ''"
+        class="mt-3"
+        :mensaje="avisoDeComparacion"
+        tono="alerta"
+      />
+
+      <AvisoEnLinea
+        v-if="advertenciaDeComparacion !== ''"
+        class="mt-3"
+        :mensaje="advertenciaDeComparacion"
+        tono="alerta"
+      />
+
+      <div class="mt-4 grid gap-4 sm:grid-cols-3">
+        <div
+          v-for="grupo in gruposDeComparacion"
+          :key="grupo.titulo"
+        >
+          <h3 class="text-sm font-semibold text-texto-2">
+            {{ grupo.titulo }}
+          </h3>
+          <ul
+            v-if="grupo.riesgos.length > 0"
+            class="mt-2 space-y-1 text-sm text-texto-2"
+          >
+            <li
+              v-for="riesgo in grupo.riesgos"
+              :key="riesgo.clave"
+            >
+              <span class="font-mono text-xs text-texto-3">
+                {{ riesgo.clave }}
+              </span>
+              <span class="text-texto">{{ riesgo.titulo }}</span>
+              <span
+                v-if="riesgo.datos_cambiaron"
+                class="text-texto-3"
+              > · sus datos cambiaron</span>
+            </li>
+          </ul>
+          <p
+            v-else
+            class="mt-2 text-sm text-texto-3"
+          >
+            Ninguno.
+          </p>
+        </div>
       </div>
     </Panel>
 
