@@ -380,6 +380,79 @@ class PlantillaActivaInexistenteError(NoEncontradoError):
     mensaje = "La organizacion no tiene una plantilla activa"
 
 
+class PlantillaSinVersionActivaError(OperacionInvalidaError):
+    """La plantilla existe, pero ninguna de sus versiones esta activa (SP-11).
+
+    Es 422 y no 404: el recurso **si** existe, lo que no se puede es usarlo.
+    El mensaje dice que falta la version activa, para que el que pregunta
+    sepa que hay que activar una version y no que la plantilla se borro
+    (CA-08, EC-06).
+
+    La plantilla de la organizacion **tapona** la del sistema: si la
+    organizacion tiene plantilla y ninguna de sus versiones esta activa, el
+    analisis falla con este error y **no** cae en silencio a la del sistema.
+    """
+
+    codigo = "plantilla_sin_version_activa"
+    mensaje = "La plantilla no tiene ninguna version activa"
+
+
+class PlantillaDuplicadaError(ConflictoError):
+    """Ya existe una plantilla con ese nombre en la organizacion (SP-09).
+
+    La identidad de una plantilla es el par **(organizacion, nombre)**: dos
+    plantillas de la misma organizacion no pueden llamarse igual. La del
+    sistema no cuenta: es de otra organizacion (EC-02).
+    """
+
+    codigo = "plantilla_duplicada"
+    mensaje = "Ya existe una plantilla con ese nombre en la organizacion"
+
+    def __init__(self, nombre: str | None = None) -> None:
+        if nombre is not None:
+            self.mensaje = (
+                f"Ya existe una plantilla con el nombre '{nombre}' en la organizacion"
+            )
+        super().__init__(self.mensaje)
+
+
+class EsquemaPlantillaInvalidoError(OperacionInvalidaError):
+    """El esquema de la plantilla cae fuera del subconjunto del motor (SP-03).
+
+    Es 422: la peticion esta bien formada, pero el esquema **no describe algo
+    que el motor pueda usar**. Un esquema con `oneOf` no es un fallo de
+    ejecucion posterior: es una plantilla que no se puede guardar.
+
+    El mensaje **nombra la construccion** que no se admite y donde esta
+    ("la construccion `oneOf` no es soportada, en `properties.monto`"): un 422
+    que solo dice "invalido" no dice que corregir. El detalle vive en
+    `detalle`, que es donde el manejador global lo lee.
+    """
+
+    codigo = "esquema_plantilla_invalido"
+    mensaje = "El esquema de la plantilla no es valido"
+
+    def __init__(self, detalle: str) -> None:
+        super().__init__(detalle)
+        self.detalle = detalle
+
+
+class InstruccionPlantillaInvalidaError(OperacionInvalidaError):
+    """La instruccion de la plantilla es demasiado larga (SP-05).
+
+    Es 422: la peticion esta bien formada, pero el valor no describe una
+    instruccion posible. La instruccion viaja en cada prompt, asi que su
+    largo es un tope, no una preferencia.
+    """
+
+    codigo = "instruccion_plantilla_invalida"
+    mensaje = "La instruccion de la plantilla es demasiado larga"
+
+    def __init__(self, detalle: str | None = None) -> None:
+        super().__init__(detalle)
+        self.detalle = detalle or self.mensaje
+
+
 class VentanaDeContextoInsuficienteError(ConfiguracionInvalidaError):
     """La ventana de contexto no permite ni una pagina por bloque (EC-05).
 
