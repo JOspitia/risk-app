@@ -31,7 +31,7 @@ Decision from user: “Tope estricto (Recomendado)” for the 3072 MB maximum, d
 ## Tasks
 
 - T1 | S1 | inline | done; commit `1959d47` (initial HU-05 download flow and tests).
-- T2 | S1 | inline | done; implementation and independent recheck passed; work-unit commit follows.
+- T2 | S1 | inline | done; implementation, tests, independent recheck, and native review passed; commit `f584ce0`.
 - T3 | S1 | inline | pending; real-browser/WebGPU/download validation; do not fetch model weights automatically.
 - T4 | S1 | inline | pending dependency: CA-11's analysis pipeline and IndexedDB result queue belong to HU-07, which is not implemented yet.
 
@@ -48,3 +48,4 @@ Decision from user: “Tope estricto (Recomendado)” for the 3072 MB maximum, d
 - The user chose a strict 3072 MB cap. Native review assessment for commit `1959d47` was medium / `under_budget`; no native review was due.
 - T2 fixes: WebLLM now runs in a dedicated terminable worker under an origin-wide exclusive Web Lock; timeout cleanup completes before releasing the lock, then retries are bounded. Quota errors include browser-reported free space when available. Zero VRAM is treated as unknown and recommends the smallest eligible model; models above 3072 MB cannot be newly selected, saved, or downloaded, while an existing oversized setting remains visible and can be replaced.
 - T2 verification: focused tests passed (5 files / 25 tests); `npm run typecheck`, full `npm run test` (29 files / 128 tests), `npm run lint`, and `npm run build` passed. Design checker reviewed 74 files without violations. Independent verifier recheck passed all five original blockers; its isolated probe passed (1 file / 2 tests). Real browser/WebGPU validation remains pending; no model weights were downloaded.
+- Native review for the combined `main..f584ce0` candidate was granted, approved, and acknowledged; lineage `review-a297025c6919d5a7` is burned. One non-blocking readability suggestion noted the duplicated WebGPU documentation URL; it is informational and was not changed in this candidate.
