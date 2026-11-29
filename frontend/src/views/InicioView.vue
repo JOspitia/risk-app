@@ -14,20 +14,25 @@ import Boton from '@/components/Boton.vue'
 import Cargando from '@/components/Cargando.vue'
 import EstadoVacio from '@/components/EstadoVacio.vue'
 import Panel from '@/components/Panel.vue'
+import { useCapacidadStore } from '@/stores/capacidad'
 import { usePermisosStore } from '@/stores/permisos'
 import { useSesionStore } from '@/stores/sesion'
 
 const sesion = useSesionStore()
 const permisos = usePermisosStore()
+const capacidad = useCapacidadStore()
 const router = useRouter()
 
 onMounted(() => {
   void permisos.cargar()
+  // La capacidad se comprueba al entrar para informar antes de elegir un archivo.
+  void capacidad.detectar()
 })
 
 const puedeVerMotor = computed(() => permisos.tiene('configuracion.ver'))
 const puedeVerMatriz = computed(() => permisos.tiene('organizacion.gestionar'))
 const puedeVerUsuarios = computed(() => permisos.tiene('usuarios.gestionar'))
+const DOCUMENTACION_WEBGPU = 'https://developer.chrome.com/docs/web-platform/webgpu'
 
 async function salir(): Promise<void> {
   await sesion.cerrarSesion()
@@ -175,6 +180,56 @@ async function salir(): Promise<void> {
           {{ permiso }}
         </li>
       </ul>
+    </Panel>
+
+    <Panel titulo="Este equipo">
+      <Cargando v-if="capacidad.detectando" />
+
+      <template v-else-if="!capacidad.compatible">
+        <AvisoEnLinea
+          tono="error"
+          :mensaje="
+            capacidad.motivo ??
+              'Este navegador no puede ejecutar el analisis en el equipo. Use Chrome o Edge en un computador de escritorio.'
+          "
+        />
+        <p class="mt-2 text-sm text-texto-2">
+          El analisis en el equipo queda bloqueado mientras el navegador no
+          tenga WebGPU. El resto de la aplicacion sigue funcionando.
+          <a
+            class="text-enlace hover:underline"
+            :href="DOCUMENTACION_WEBGPU"
+            target="_blank"
+            rel="noreferrer"
+          >Documentacion de WebGPU</a>
+        </p>
+      </template>
+
+      <dl
+        v-else
+        class="grid gap-x-6 gap-y-1 sm:grid-cols-2"
+      >
+        <dt class="text-sm text-texto-3">
+          WebGPU
+        </dt>
+        <dd class="text-sm text-texto-2">
+          Disponible
+        </dd>
+
+        <dt class="text-sm text-texto-3">
+          Memoria de grafica estimada
+        </dt>
+        <dd class="text-sm text-texto-2">
+          {{ capacidad.vramEstimadaMb === null ? 'No la informa el navegador' : `${capacidad.vramEstimadaMb} MB` }}
+        </dd>
+
+        <dt class="text-sm text-texto-3">
+          Espacio libre
+        </dt>
+        <dd class="text-sm text-texto-2">
+          {{ capacidad.espacio === null ? 'No lo informa el navegador' : `${capacidad.espacio.libreMb} MB` }}
+        </dd>
+      </dl>
     </Panel>
 
     <!-- Salir de la sesión -->
