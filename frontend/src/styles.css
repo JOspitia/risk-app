@@ -71,8 +71,8 @@
    * gris neutro se distingue de un azul apagado, y por eso si se lee como
    * el ultimo escalon de la escala.
    *
-   * Verificado el 2026-11-28 con el calculo de WCAG: 4.57:1 en oscuro y
-   * 5.73:1 en claro sobre la superficie mas clara, que es el caso peor.
+   * Verificado el 2026-11-28 con el calculo de WCAG: 4.92:1 en oscuro y
+   * 5.22:1 en claro sobre la superficie mas clara, que es el caso peor.
    */
   --color-texto-4: var(--modo-texto-4);
 

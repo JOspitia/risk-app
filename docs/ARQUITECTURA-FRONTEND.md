@@ -254,12 +254,16 @@ La consecuencia no es un problema: es la forma correcta de modelar el color.
 
 **Texto:**
 
-| Token | Modo oscuro | Modo claro | Uso | Contraste sobre la superficie mas clara |
+La columna de contraste da el valor **sobre la superficie mas clara de cada modo**, que
+es el caso peor: `--color-superficie-3` (`#23354F`) en el oscuro, `--color-superficie`
+(`#FFFFFF`) en el claro. Todos los niveles pasan 4.5:1 en esa superficie.
+
+| Token | Modo oscuro | Modo claro | Uso | Contraste (oscuro / claro) |
 |---|---|---|---|---|
-| `--color-texto` | `#F4F8FD` | `#0D1626` | Titulos, texto de enfasis | 18.1:1 / 16.7:1 |
-| `--color-texto-2` | `#C2D0E2` | `#2A3A52` | Texto normal | 11.6:1 / 10.6:1 |
-| `--color-texto-3` | `#92A5BE` | `#4D5F78` | Texto secundario, ayuda, metadatos | 6.3:1 / 6.5:1 |
-| `--color-texto-4` | `#A3A3A3` | `#4D4D4D` | El gris mas apagado: titulo de seccion, pie, texto que no es de leer | 4.9:1 / 6.8:1 |
+| `--color-texto` | `#F4F8FD` | `#0D1626` | Titulos, texto de enfasis | 11.6:1 / 18.1:1 |
+| `--color-texto-2` | `#C2D0E2` | `#2A3A52` | Texto normal | 7.9:1 / 11.5:1 |
+| `--color-texto-3` | `#92A5BE` | `#4D5F78` | Texto secundario, ayuda, metadatos | 4.9:1 / 6.5:1 |
+| `--color-texto-4` | `#A3A3A3` | `#4D4D4D` | El gris mas apagado: titulo de seccion, pie, texto que no es de leer | 4.9:1 / 8.5:1 |
 
 > **El cuarto nivel de la escala es un gris neutro, no un azul mas apagado.** La razon
 > esta calculada, no elegida por gusto. Un azul de la familia que aun cumpla 4.5:1
@@ -267,9 +271,10 @@ La consecuencia no es un problema: es la forma correcta de modelar el color.
 > `--color-texto-3`: los dos niveles se leen igual. Un gris neutro (tinte cero) se
 > distingue de un azul apagado, y por eso si se lee como el ultimo escalon.
 >
-> El contraste se midio sobre las cuatro superficies de cada modo, no solo sobre el
-> fondo: `--color-superficie-3` es el caso peor, porque es la superficie donde se
-> pinta el elemento seleccionado. Valores verificados el 2026-11-28.
+> Nota: `--color-texto-3` y `--color-texto-4` dan casi el mismo contraste en el modo
+> oscuro (4.93:1 y 4.92:1). Es lo esperado: tienen la misma luminancia y lo que los
+> distingue es el tinte, no el brillo. Por eso la progresion de la escala se
+> comprueba por tinte (seccion 16.2) y no por razon de contraste.
 
 **Azul de accion:** ver 4.2. Los cuatro tokens son los de ahi.
 
