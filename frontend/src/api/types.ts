@@ -146,6 +146,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documentos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Registrar Documento */
+        post: operations["registrar_documento_api_v1_documentos_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documentos/{documento_id}/archivo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirmar Archivo */
+        post: operations["confirmar_archivo_api_v1_documentos__documento_id__archivo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documentos/{documento_id}/descarga": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Descargar Archivo */
+        get: operations["descargar_archivo_api_v1_documentos__documento_id__descarga_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/permisos": {
         parameters: {
             query?: never;
@@ -421,6 +472,20 @@ export interface components {
             /** Permisos */
             permisos?: string[] | null;
         };
+        /** ArchivoConfirmadoResource */
+        ArchivoConfirmadoResource: {
+            /**
+             * Documento Id
+             * Format: uuid
+             */
+            documento_id: string;
+            /** Ruta */
+            ruta: string;
+            /** Tamano Bytes */
+            tamano_bytes: number;
+            /** Tipo Mime */
+            tipo_mime: string;
+        };
         /**
          * CambioContrasenaResource
          * @description Confirmacion del cambio de credencial.
@@ -571,6 +636,13 @@ export interface components {
             /** Rol */
             rol: string;
         };
+        /** DescargaDocumentoResource */
+        DescargaDocumentoResource: {
+            /** Caduca En */
+            caduca_en: number;
+            /** Url Firmada */
+            url_firmada: string;
+        };
         /**
          * DetalleError
          * @description Un error de la respuesta.
@@ -604,6 +676,16 @@ export interface components {
              * @description Roles cargados en el esquema
              */
             roles_cargados: number;
+        };
+        /** DocumentoRegistradoResource */
+        DocumentoRegistradoResource: {
+            /**
+             * Documento Id
+             * Format: uuid
+             */
+            documento_id: string;
+            /** Ruta */
+            ruta: string;
         };
         /**
          * GuardarConfiguracionMotorRequest
@@ -759,6 +841,37 @@ export interface components {
             /** Permisos */
             permisos: string[];
         };
+        /**
+         * RegistrarDocumentoRequest
+         * @description Metadatos calculados por el navegador; no recibe el PDF.
+         */
+        RegistrarDocumentoRequest: {
+            /** Hash Sha256 */
+            hash_sha256: string;
+            /** Nombre Archivo */
+            nombre_archivo: string;
+            /** Tamano Bytes */
+            tamano_bytes: number;
+            /**
+             * Tipo Mime
+             * @default application/pdf
+             */
+            tipo_mime: string;
+            /** Total Paginas */
+            total_paginas: number;
+        };
+        /** Respuesta[ArchivoConfirmadoResource] */
+        Respuesta_ArchivoConfirmadoResource_: {
+            data?: components["schemas"]["ArchivoConfirmadoResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["DetalleError"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
         /** Respuesta[CambioContrasenaResource] */
         Respuesta_CambioContrasenaResource_: {
             data?: components["schemas"]["CambioContrasenaResource"] | null;
@@ -807,9 +920,33 @@ export interface components {
             /** Timestamp */
             timestamp: string;
         };
+        /** Respuesta[DescargaDocumentoResource] */
+        Respuesta_DescargaDocumentoResource_: {
+            data?: components["schemas"]["DescargaDocumentoResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["DetalleError"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
         /** Respuesta[DisponibilidadResource] */
         Respuesta_DisponibilidadResource_: {
             data?: components["schemas"]["DisponibilidadResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["DetalleError"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** Respuesta[DocumentoRegistradoResource] */
+        Respuesta_DocumentoRegistradoResource_: {
+            data?: components["schemas"]["DocumentoRegistradoResource"] | null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
             /** Message */
@@ -1170,6 +1307,101 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Respuesta_list_ModeloMotorResource__"];
+                };
+            };
+        };
+    };
+    registrar_documento_api_v1_documentos_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegistrarDocumentoRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_DocumentoRegistradoResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirmar_archivo_api_v1_documentos__documento_id__archivo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documento_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_ArchivoConfirmadoResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    descargar_archivo_api_v1_documentos__documento_id__descarga_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documento_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_DescargaDocumentoResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
