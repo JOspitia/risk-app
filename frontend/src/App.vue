@@ -1,7 +1,32 @@
 <script setup lang="ts">
-// Componente raiz. Solo estructura: el contenido vive en las vistas.
+/**
+ * Componente raiz.
+ *
+ * Muestra el marco de la aplicacion (`AppShell`) para las rutas autenticadas.
+ * Las rutas publicas (como login) y de cambio de credencial se muestran sin shell
+ * (seccion 9 de `docs/ARQUITECTURA-FRONTEND.md`).
+ */
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
+
+import AppShell from '@/components/AppShell.vue'
+import { useSesionStore } from '@/stores/sesion'
+
+const route = useRoute()
+const sesion = useSesionStore()
+
+const mostrarShell = computed(() => {
+  return (
+    sesion.autenticado &&
+    route.meta.publico !== true &&
+    route.name !== 'cambiar-contrasena'
+  )
+})
 </script>
 
 <template>
-  <RouterView />
+  <AppShell v-if="mostrarShell">
+    <RouterView />
+  </AppShell>
+  <RouterView v-else />
 </template>
