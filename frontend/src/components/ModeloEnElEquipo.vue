@@ -263,7 +263,7 @@ async function borrar(): Promise<void> {
       <AvisoEnLinea
         v-if="estado.persistenciaDenegada && estado.estado !== 'descargando'"
         tono="alerta"
-        mensaje="El navegador no permite guardar el modelo de forma permanente. Se descargo igual, pero habra que descargarlo otra vez en la proxima sesion."
+        mensaje="El navegador no confirmó el almacenamiento persistente. El modelo se descargó correctamente; si sigue en la caché, podrás usarlo sin descargarlo de nuevo. El navegador podría eliminarlo si necesita espacio o si borras los datos de este sitio."
       />
 
       <div class="flex items-center gap-2">

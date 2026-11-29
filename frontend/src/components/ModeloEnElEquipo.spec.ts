@@ -136,7 +136,10 @@ describe('ModeloEnElEquipo', () => {
     await flushPromises()
 
     expect(motor.crear).toHaveBeenCalled()
-    expect(wrapper.text()).toContain('no permite guardar el modelo')
+    expect(wrapper.text()).toContain('El navegador no confirmó el almacenamiento persistente')
+    expect(wrapper.text()).toContain('si sigue en la caché, podrás usarlo sin descargarlo de nuevo')
+    expect(wrapper.text()).toContain('podría eliminarlo si necesita espacio')
+    expect(wrapper.text()).not.toContain('habrá que descargarlo otra vez en la próxima sesión')
     almacenamiento.restaurar()
   })
 

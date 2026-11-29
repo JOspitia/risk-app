@@ -32,7 +32,7 @@ Decision from user: “Tope estricto (Recomendado)” for the 3072 MB maximum, d
 
 - T1 | S1 | inline | done; commit `1959d47` (initial HU-05 download flow and tests).
 - T2 | S1 | inline | done; implementation, tests, independent recheck, and native review passed; commit `f584ce0`.
-- T3 | S1 | inline | pending; real-browser/WebGPU/download validation; do not fetch model weights automatically.
+- T3 | S1 | inline | done; descarga real de Qwen3 0.6B en Brave y reutilización al volver por el mismo origen (`127.0.0.1`) confirmadas manualmente.
 - T4 | S1 | inline | pending dependency: CA-11's analysis pipeline and IndexedDB result queue belong to HU-07, which is not implemented yet.
 
 ## Log
@@ -49,3 +49,14 @@ Decision from user: “Tope estricto (Recomendado)” for the 3072 MB maximum, d
 - T2 fixes: WebLLM now runs in a dedicated terminable worker under an origin-wide exclusive Web Lock; timeout cleanup completes before releasing the lock, then retries are bounded. Quota errors include browser-reported free space when available. Zero VRAM is treated as unknown and recommends the smallest eligible model; models above 3072 MB cannot be newly selected, saved, or downloaded, while an existing oversized setting remains visible and can be replaced.
 - T2 verification: focused tests passed (5 files / 25 tests); `npm run typecheck`, full `npm run test` (29 files / 128 tests), `npm run lint`, and `npm run build` passed. Design checker reviewed 74 files without violations. Independent verifier recheck passed all five original blockers; its isolated probe passed (1 file / 2 tests). Real browser/WebGPU validation remains pending; no model weights were downloaded.
 - Native review for the combined `main..f584ce0` candidate was granted, approved, and acknowledged; lineage `review-a297025c6919d5a7` is burned. One non-blocking readability suggestion noted the duplicated WebGPU documentation URL; it is informational and was not changed in this candidate.
+
+### L3 — Descarga manual y precisión del aviso (2026-11-29)
+User correction: “vale entonces hacerlo entonces y cambiar el mensaje para dejar en claro al usuario esta parte ya que este mensaje El navegador no permite guardar el modelo de forma permanente. Se descargo igual, pero habra que descargarlo otra vez en la proxima sesion. es muy ambiguo no explica correctamente, era probar solo la descarga tocaba probaralgo más manual?”
+- La UI alcanzó “Listo” tras la descarga, pero Brave no confirmó `navigator.storage.persist()`. Eso no prueba que la caché vaya a borrarse en la próxima sesión; hace falta validar una reapertura en el mismo navegador, perfil y origen.
+- Se corrigió el aviso para explicar que el modelo sí se descargó, que puede reutilizarse mientras siga en caché y que el navegador podría eliminarlo bajo presión de espacio o al borrar los datos del sitio.
+- Prueba enfocada `npm run test -- src/components/ModeloEnElEquipo.spec.ts`: 6 passed. Build Docker frontend completó y el contenedor local se recreó; la descarga manual y el ciclo de reapertura siguen pendientes de confirmación.
+
+### L4 — Confirmación de caché por origen (2026-11-29)
+User report: “si fue error mio si aparece descargada”
+- La consola mostró origen `http://localhost:5173`, mientras la descarga original se hizo en `http://127.0.0.1:5173`; son orígenes distintos y no comparten Cache API.
+- Al volver al origen de descarga (`127.0.0.1`), la UI mostró el modelo ya descargado. CA-07 y la validación manual de descarga/cache quedan confirmadas. `persistente: false` no causó esta diferencia.
