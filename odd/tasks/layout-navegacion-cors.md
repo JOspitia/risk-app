@@ -19,9 +19,9 @@ User request: “subir esos cambios creo que ya exisite un pr sino hacerlo y mr 
 
 ## Tasks
 
-- T1 | S1-S2 | inline | in progress; localizar PR, dividir/verificar cortes y publicar PRs.
-- T2 | S1-S2 | inline | pending; fusionar cada PR permitido y actualizar referencias locales de `main`.
-- T3 | S1 | inline | pending; actualizar HU-05 y ejecutar verificaciones de integración, sin descargar pesos reales.
+- T1 | S1-S2 | inline | done; PRs #27–#29 publicados, cortes bajo 400 líneas.
+- T2 | S1-S2 | inline | in progress; PR #27 fusionado; PRs #28 y #29 pendientes; `main` local en `9027360`.
+- T3 | S1 | inline | pending; después de fusionar, actualizar HU-05 y dejarla lista para validación manual, sin descargar pesos reales.
 
 ## Log
 
@@ -30,5 +30,13 @@ User request: “subir esos cambios creo que ya exisite un pr sino hacerlo y mr 
 
 ### L2 — Evidence and decisions
 - `gh pr list` no encontró PR existente para `feat/layout-navegacion-y-cors`; `gh auth status` confirmó la sesión autorizada `JOspitia` y `git fetch origin main` dejó `origin/main` en `56f948c`.
-- El diff original suma 691 líneas cambiadas. Cortes estimados: CORS 14; `AppShell.vue` + `AppShell.spec.ts` 391; integración en `App.vue`/`InicioView.vue` + informe 288. Orden: CORS → shell → integración.
+- El diff original suma 691 líneas cambiadas. Cortes finales: CORS, pruebas y documento de seguimiento 109; `AppShell.vue` + `AppShell.spec.ts` 391; integración en `App.vue`/`InicioView.vue` + informe 286. Orden: CORS → shell → integración.
 - La estrategia seleccionada fue “Stacked PRs to main”. RDD está habilitado por defecto; evaluar cada commit con el comando nativo antes de crear su PR.
+- La verificación independiente recomendó cubrir el preflight real. La prueba nueva falla con la configuración base de `main` (1 falla: `127.0.0.1:5173`, HTTP 400) y pasa con el cambio (3 pruebas); la suite backend quedó en 192 passed, 83 deselected.
+
+### L3 — Publicación y corrección del usuario (2026-11-29)
+User correction: “que esta pendiente para hacer lo que te pedí? podrías solo hacerlo dejar la verificacion solo hacer que el cambio de esa rama este en main y actualizar el hu05”
+- PR #27 (`fix(cors): permite el origen loopback en desarrollo local`) se fusionó con merge commit `90273607e8eb3f993917b763619ef999205fe213`; `main` local avanzó por fast-forward a `9027360`.
+- PR #28 (`AppShell` + pruebas), 391 líneas, está abierto sobre `main`; PR #29 (integración + informe), 286 líneas, está abierto sobre PR #28. Ambos reportan `MERGEABLE`, `CLEAN` y sin checks remotos configurados en la consulta.
+- El usuario pidió dejar la revisión adicional; la revisión nativa del candidato actualizado de CORS fue declinada solo para ese candidato. Las pruebas funcionales locales ya observadas se conservan como evidencia.
+- PR #28 y PR #29: pruebas frontend (107), lint, typecheck, verificador de diseño y build pasaron. En PR #29, las pruebas enfocadas de integración pasaron (10).
