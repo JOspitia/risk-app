@@ -79,6 +79,16 @@ export class ErrorTiempoTotalAgotado extends Error {
 const MAX_INTENTOS_JSON = 2
 const MAX_CARACTERES_REDUCE = 8000
 const MAX_TOKENS_SALIDA_MAP = 1536
+/**
+ * Riesgos maximos por bloque.
+ *
+ * Es un **tope duro** en el schema que se le pasa al modelo: sin el, el
+ * modelo escribe riesgos hasta que se le acaba la salida, el JSON queda
+ * truncado (`finish_reason=length`) y el bloque entero se pierde.
+ */
+const MAX_RIESGOS_POR_BLOQUE = 5
+/** Suelo del presupuesto de salida: por debajo, un bloque con riesgos no cabe. */
+const CAP_MINIMO_SALIDA = 600
 const MAX_TOKENS_SALIDA_REDUCE = 1200
 const CARACTERES_POR_TOKEN_ESTIMADOS = 3.5
 const RESERVA_SEGURIDAD_PROMPT_TOKENS = 128
@@ -359,6 +369,10 @@ function esquemaMap(esquemaDatos: Record<string, unknown>): Record<string, unkno
       resumen: { type: 'string' },
       riesgos: {
         type: 'array',
+        // Tope duro: la generacion restringida por gramatica lo respeta, y el
+        // schema tambien va en el prompt, asi que el modelo lo ve por los dos
+        // lados.
+        maxItems: MAX_RIESGOS_POR_BLOQUE,
         items: {
           type: 'object',
           properties: {
@@ -458,11 +472,8 @@ function subdividirBloquesPorTokens(
   })
 }
 
-/** Presupuesta el texto del PDF después de reservar el prompt y la salida Map. */
-export function calcularTokensDisponiblesEntradaMap(
-  ventanaContexto: number,
-  plantilla: PlantillaAnalisis,
-): number {
+/** Los tokens que ocupa el prompt, con el texto del documento vacio. */
+function tokensDelPrompt(plantilla: PlantillaAnalisis): number {
   const promptFijo = [
     INSTRUCCION_SISTEMA_MAP,
     `Instruccion: ${plantilla.instruccion}`,
@@ -471,7 +482,15 @@ export function calcularTokensDisponiblesEntradaMap(
     'Extrae riesgos y cita paginas entre 9999 y 9999.',
     '<documento>\n\n</documento>',
   ].join('\n')
-  const tokensPromptEstimados = Math.ceil(promptFijo.length / CARACTERES_POR_TOKEN_ESTIMADOS)
+  return Math.ceil(promptFijo.length / CARACTERES_POR_TOKEN_ESTIMADOS)
+}
+
+/** Presupuesta el texto del PDF después de reservar el prompt y la salida Map. */
+export function calcularTokensDisponiblesEntradaMap(
+  ventanaContexto: number,
+  plantilla: PlantillaAnalisis,
+): number {
+  const tokensPromptEstimados = tokensDelPrompt(plantilla)
   const disponibles = ventanaContexto
     - MAX_TOKENS_SALIDA_MAP
     - tokensPromptEstimados
@@ -480,6 +499,30 @@ export function calcularTokensDisponiblesEntradaMap(
     throw new Error('La instruccion y el esquema de la plantilla no caben en la ventana del modelo.')
   }
   return disponibles
+}
+
+/**
+ * Cuantos tokens de salida puede usar el modelo en un bloque.
+ *
+ * La entrada y la salida compiten por la misma ventana: el texto que se le
+ * manda y lo que responde tienen que caber juntos. Con un tope fijo, un
+ * bloque de una pagina desperdicia la ventana y uno de tres paginas densas se
+ * queda corto.
+ */
+export function calcularTokensDisponiblesSalidaMap(
+  ventanaContexto: number,
+  plantilla: PlantillaAnalisis,
+  textoBloque: string,
+): number {
+  const tokensBloque = Math.ceil(textoBloque.length / CARACTERES_POR_TOKEN_ESTIMADOS)
+  const disponibles = ventanaContexto
+    - tokensBloque
+    - tokensDelPrompt(plantilla)
+    - RESERVA_SEGURIDAD_PROMPT_TOKENS
+  if (disponibles <= 0) {
+    throw new Error('El bloque no cabe en la ventana del modelo.')
+  }
+  return Math.max(CAP_MINIMO_SALIDA, disponibles)
 }
 
 /** Número de inferencias Map reales tras aplicar el presupuesto de tokens a las páginas. */
@@ -663,6 +706,8 @@ export async function analizarPaginas(
     solapamiento: number
     /** Presupuesto estimado para el texto del documento tras reservar prompt, esquema y salida. */
     tokensDisponiblesEntrada: number
+    /** Ventana de contexto del modelo: entrada y salida se reparten dentro de ella. */
+    ventanaContexto: number
     temperatura: number
     motor: MotorAnalisis
     alProgresar?: (evento: ProgresoAnalisis) => void
@@ -690,7 +735,7 @@ export async function analizarPaginas(
       try {
         datos = await generarConReintento(
           opciones.motor,
-          `Instruccion: ${opciones.plantilla.instruccion}\nEsquema de datos: ${JSON.stringify(opciones.plantilla.esquema)}\nExtrae riesgos y cita paginas entre ${bloque.paginaInicio} y ${bloque.paginaFin}.\n<documento>\n${escaparDelimitador(bloque.texto)}\n</documento>`,
+          `Instruccion: ${opciones.plantilla.instruccion}\nEsquema de datos: ${JSON.stringify(opciones.plantilla.esquema)}\nExtrae riesgos y cita paginas entre ${bloque.paginaInicio} y ${bloque.paginaFin}. Devuelve como maximo ${MAX_RIESGOS_POR_BLOQUE} riesgos: los mas importantes.\n<documento>\n${escaparDelimitador(bloque.texto)}\n</documento>`,
           salida,
           opciones.temperatura,
           (valor) => validarSalidaMap(valor, {
@@ -698,7 +743,11 @@ export async function analizarPaginas(
             paginaInicio: bloque.paginaInicio,
             paginaFin: bloque.paginaFin,
           }),
-          MAX_TOKENS_SALIDA_MAP,
+          calcularTokensDisponiblesSalidaMap(
+            opciones.ventanaContexto,
+            opciones.plantilla,
+            bloque.texto,
+          ),
         )
       } catch (error) {
         if (!esSalidaTruncada(error) || bloque.texto.length < 2) throw error

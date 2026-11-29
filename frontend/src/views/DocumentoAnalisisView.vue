@@ -297,6 +297,7 @@ async function analizar(): Promise<void> {
       paginasPorBloque: bloquesPorBloque,
       solapamiento: config.overlap_paginas,
       tokensDisponiblesEntrada,
+      ventanaContexto: config.ventana_contexto,
       temperatura: config.temperatura,
       motor: motorDelNavegador.motor,
       alProgresar: registrarProgreso,

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   analizarPaginas,
   calcularTokensDisponiblesEntradaMap,
+  calcularTokensDisponiblesSalidaMap,
   contarBloquesDeInferencia,
   ErrorTiempoAgotado,
   TIMEOUT_TOTAL_MS,
@@ -36,9 +37,52 @@ function opciones(motor: MotorAnalisis) {
     solapamiento: 1,
     temperatura: 0.1,
     tokensDisponiblesEntrada: 1000,
+    ventanaContexto: 4096,
     motor,
   }
 }
+
+describe('presupuesto de salida y tope de riesgos', () => {
+  it('el schema limita los riesgos por bloque', async () => {
+    const motor: MotorAnalisis = {
+      generarJson: vi.fn().mockResolvedValue(respuestaMap()),
+    }
+    await analizarPaginas(['pagina uno'], { ...opciones(motor) })
+    const esquema = vi.mocked(motor.generarJson).mock.calls[0]?.[1] as {
+      properties: { riesgos: { maxItems?: number } }
+    }
+    expect(esquema.properties.riesgos.maxItems).toBe(5)
+  })
+
+  it('el prompt pide como maximo cinco riesgos por bloque', async () => {
+    const motor: MotorAnalisis = {
+      generarJson: vi.fn().mockResolvedValue(respuestaMap()),
+    }
+    await analizarPaginas(['pagina uno'], { ...opciones(motor) })
+    const mensajes = vi.mocked(motor.generarJson).mock.calls[0]?.[0] ?? []
+    const contenido = mensajes.map((mensaje) => mensaje.content).join('\n')
+    expect(contenido).toContain('como maximo 5 riesgos')
+  })
+
+  it('un bloque pequeno deja mas tokens de salida que uno largo', () => {
+    const pequeno = calcularTokensDisponiblesSalidaMap(4096, plantilla, 'texto corto')
+    const largo = calcularTokensDisponiblesSalidaMap(
+      4096,
+      plantilla,
+      'palabra '.repeat(400),
+    )
+    expect(pequeno).toBeGreaterThan(largo)
+    expect(largo).toBeGreaterThanOrEqual(600)
+  })
+
+  it('el presupuesto de salida no hace caber mas de lo que entra en la ventana', () => {
+    const ventana = 4096
+    const texto = 'palabra '.repeat(300)
+    const salida = calcularTokensDisponiblesSalidaMap(ventana, plantilla, texto)
+    const tokensBloque = Math.ceil(texto.length / 3.5)
+    expect(tokensBloque + salida).toBeLessThan(ventana)
+  })
+})
 
 describe('analizarPaginas', () => {
   it('reserva espacio para prompt y salida estructurada del Map', () => {
@@ -83,7 +127,7 @@ describe('analizarPaginas', () => {
     expect(resultado.bloques.map(({ paginaInicio, paginaFin }) => [paginaInicio, paginaFin]))
       .toEqual([[1, 2], [2, 3]])
     expect(alProgresar).toHaveBeenCalledWith(expect.objectContaining({ etapa: 'bloque', completados: 2, total: 2 }))
-    expect(vi.mocked(motor.generarJson).mock.calls[0]?.[3]).toBe(1536)
+    expect(vi.mocked(motor.generarJson).mock.calls[0]?.[3]).toBeGreaterThan(1536)
   })
 
   it('subdivide bloques demasiado largos por pagina antes de inferir', async () => {
