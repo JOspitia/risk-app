@@ -75,7 +75,7 @@ services:
       # token lo emite el navegador contra `127.0.0.1`. Sin esto, todo token
       # valido se rechaza por emisor.
       SUPABASE_JWT_ISSUER: ${SUPABASE_JWT_ISSUER:-http://127.0.0.1:54321/auth/v1}
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     extra_hosts:
       # En Docker Desktop de Windows y macOS, `host.docker.internal` no siempre
