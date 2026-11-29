@@ -20,6 +20,7 @@ import pytest
 from app.adapters.supabase.cliente import ClienteDatos
 from app.adapters.supabase.sesiones import SesionRevocadaRepositorySupabase
 from app.domain.errors import (
+    ConflictoError,
     ErrorInesperado,
     NoAutenticadoError,
     NoEncontradoError,
@@ -135,6 +136,46 @@ class TestErroresDePostgRest:
         with pytest.raises(ErrorInesperado) as excepcion:
             await cliente.seleccionar("perfiles", "id", {"id": "eq.1"})
         assert "timestamp invalido" in (excepcion.value.detalle or "")
+
+    async def test_un_409_de_unicidad_es_un_conflicto(self) -> None:
+        """El indice unico rechaza la escritura: 409, no un 500 (CE-08)."""
+        cliente, _ = _cliente(
+            lambda _: httpx.Response(
+                409,
+                json={
+                    "code": "23505",
+                    "message": (
+                        'duplicate key value violates unique constraint "documentos_hash_unico"'
+                    ),
+                },
+            ),
+        )
+        with pytest.raises(ConflictoError) as excepcion:
+            await cliente.insertar("documentos", {"id": "1"})
+        assert excepcion.value.status_http == 409
+
+    async def test_un_409_sin_codigo_de_unicidad_tambien_es_conflicto(self) -> None:
+        """El 409 de PostgREST es un conflicto, llegue como llegue el codigo."""
+        cliente, _ = _cliente(lambda _: httpx.Response(409, json={"message": "conflicto"}))
+        with pytest.raises(ConflictoError):
+            await cliente.insertar("documentos", {"id": "1"})
+
+
+class TestFilasAfectadas:
+    """El `PATCH` dice cuantas filas toco: sin eso no se sabe si escribio."""
+
+    async def test_una_fila_tocada_se_cuenta(self) -> None:
+        cliente, _ = _cliente(
+            lambda _: httpx.Response(204, headers={"Content-Range": "0-0/1"}),
+        )
+        assert await cliente.actualizar("documentos", {"id": "eq.1"}, {"ruta": "x"}) == 1
+
+    async def test_ninguna_fila_tocada_se_cuenta(self) -> None:
+        """Un `PATCH` que no toca filas responde 204 igual que uno que las toca."""
+        cliente, _ = _cliente(
+            lambda _: httpx.Response(204, headers={"Content-Range": "*/0"}),
+        )
+        assert await cliente.actualizar("documentos", {"id": "eq.1"}, {"ruta": "x"}) == 0
 
 
 class TestRevocacion:
