@@ -51,6 +51,9 @@ const PORCION_DE_MEMORIA = 0.5
  */
 export const MARGEN_DEL_EQUIPO = 0.75
 
+/** Limite estricto de descarga de la HU-05, en megabytes. */
+export const TAMANO_MAXIMO_MODELO_MB = 3072
+
 type NavegadorConGpu = {
   gpu?: {
     requestAdapter(): Promise<unknown>
@@ -120,14 +123,23 @@ export function sugerirModelo(
   modelos: ModeloMotor[],
   vramEstimadaMb: number | null,
 ): ModeloMotor | null {
-  if (vramEstimadaMb === null) {
+  const memoriaDesconocida = vramEstimadaMb === null || vramEstimadaMb === 0
+  const limite = memoriaDesconocida
+    ? Number.POSITIVE_INFINITY
+    : vramEstimadaMb * MARGEN_DEL_EQUIPO
+  const queCaben = modelos.filter(
+    (modelo) =>
+      modelo.vram_estimada_mb <= TAMANO_MAXIMO_MODELO_MB &&
+      modelo.vram_estimada_mb <= limite,
+  )
+  if (queCaben.length === 0) {
     return null
   }
 
-  const limite = vramEstimadaMb * MARGEN_DEL_EQUIPO
-  const queCaben = modelos.filter((modelo) => modelo.vram_estimada_mb <= limite)
-  if (queCaben.length === 0) {
-    return null
+  if (memoriaDesconocida) {
+    return queCaben.reduce((menor, modelo) =>
+      modelo.vram_estimada_mb < menor.vram_estimada_mb ? modelo : menor,
+    )
   }
 
   const recomendados = queCaben.filter((modelo) => modelo.recomendado_extraccion)
