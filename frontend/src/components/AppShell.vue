@@ -26,13 +26,20 @@ type ItemNavegacion = {
   nombre: string
   ruta: string
   permiso?: string
-  icono: 'inicio' | 'documentos' | 'motor' | 'organizacion' | 'usuarios'
+  icono: 'inicio' | 'documentos' | 'trabajos' | 'motor' | 'organizacion' | 'usuarios'
 }
 
 const seccionPrincipal: ItemNavegacion[] = [
   { nombre: 'Inicio', ruta: '/', icono: 'inicio' },
   { nombre: 'Documentos', ruta: '/documentos', icono: 'documentos' },
+  { nombre: 'Seguimiento', ruta: '/trabajos', permiso: 'documentos.ver', icono: 'trabajos' },
 ]
+
+const itemsPrincipalesVisibles = computed(() =>
+  seccionPrincipal.filter(
+    (item) => item.permiso === undefined || permisos.tiene(item.permiso),
+  ),
+)
 
 const seccionAdministracion: ItemNavegacion[] = [
   {
@@ -137,7 +144,7 @@ const rolUsuario = computed(() => sesion.perfil?.rol ?? 'analista')
             </p>
             <nav class="flex flex-col">
               <RouterLink
-                v-for="item in seccionPrincipal"
+                v-for="item in itemsPrincipalesVisibles"
                 :key="item.ruta"
                 :to="item.ruta"
                 class="flex h-8 items-center gap-2 px-3 text-sm transition-colors"
@@ -174,6 +181,23 @@ const rolUsuario = computed(() => sesion.perfil?.rol ?? 'analista')
                   <path d="M14 2v6h6" />
                   <path d="M9 13h6" />
                   <path d="M9 17h4" />
+                </svg>
+
+                <svg
+                  v-else-if="item.icono === 'trabajos'"
+                  class="h-4 w-4 shrink-0"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  aria-hidden="true"
+                >
+                  <circle
+                    cx="12"
+                    cy="12"
+                    r="9"
+                  />
+                  <path d="M12 7v5l3 2" />
                 </svg>
 
                 <span>{{ item.nombre }}</span>

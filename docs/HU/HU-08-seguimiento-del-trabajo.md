@@ -4,7 +4,7 @@
 
 - **HU ID:** `HU-08`
 - **Fecha:** 2026-11-27
-- **Estado:** Pendiente de implementacion
+- **Estado:** Implementada; CA-01–CA-14 en PASS. Falta el cierre formal de la HU.
 - **Cubre:** RF-17 (reportar el avance: porcentaje, paso actual y tiempo transcurrido), RF-18 (registrar la lista de actividades realizadas durante el analisis), RF-21 (recuperar un analisis interrumpido sin intervencion manual), RF-12 (reportar el estado del procesamiento: en proceso, completado o error)
 - **ADR relacionados:** ADR-14 (seguimiento en la tabla `trabajos`, con latido), ADR-10 (la cola vive en el cliente, el estado vive en el servidor)
 - **Bloquea:** HU-09 (consulta de resultados), HU-10 (reanalisis)
@@ -300,27 +300,27 @@ El indice parcial `trabajos (estado, ultimo_latido_en)` soporta la consulta de e
 **Cuando** el cliente reporta `progreso = 20`
 **Entonces** el valor almacenado sigue siendo 40
 **Y** la respuesta devuelve el estado actual, no un error
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — `backend/tests/integration/test_trabajos.py::test_reporte_persistido_es_monotono_y_idempotente`.
 
 ### CA-02: Un trabajo de otro usuario no se puede tocar
 **Dado** un trabajo de otro usuario
 **Cuando** el cliente reporta progreso
 **Entonces** la respuesta es 403
 **Y** no se modifica ni el trabajo ni su bitacora
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — `backend/tests/integration/test_trabajos.py::test_otro_usuario_no_puede_reportar_el_trabajo` verifica 403 y confirma que el progreso no cambia.
 
 ### CA-03: Un trabajo cerrado no admite progreso
 **Dado** un trabajo en `completado`
 **Cuando** el cliente reporta progreso
 **Entonces** la respuesta es 409
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — `backend/tests/integration/test_trabajos.py::test_trabajo_cerrado_rechaza_reporte`.
 
 ### CA-04: La duracion la calcula el servidor
 **Dado** un trabajo con `iniciado_en` y `finalizado_en`
 **Cuando** se consulta el trabajo
 **Entonces** `duracion_ms` es la diferencia calculada por el servidor
 **Y** el cliente no puede escribirla
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — `backend/tests/integration/test_trabajos.py::test_duracion_se_calcula_en_servidor_y_no_se_acepta_desde_cliente` compara el valor contra las marcas del servidor y verifica 422 si el cliente envía `duracion_ms`.
 
 ### CA-05: El abandono se detecta sin intervencion
 **Dado** un trabajo en `en_proceso` sin latido por mas de 2 minutos
@@ -328,65 +328,65 @@ El indice parcial `trabajos (estado, ultimo_latido_en)` soporta la consulta de e
 **Entonces** el trabajo queda en `interrumpido`
 **Y** el documento queda disponible para reintentar
 **Y** la operacion no depende de ninguna tarea de fondo ni de un `cron`
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — `backend/tests/integration/test_trabajos.py::test_consulta_expira_trabajo_y_permita_reabrirlo`.
 
 ### CA-06: Reintentar crea un trabajo nuevo
 **Dado** un trabajo `interrumpido`
 **Cuando** el usuario reintenta
 **Entonces** se crea un trabajo nuevo que apunta al mismo documento
 **Y** el trabajo anterior se conserva con su bitacora
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — `backend/tests/integration/test_trabajos.py::test_consulta_expira_trabajo_y_permita_reabrirlo` verifica el nuevo ID y conserva la actividad anterior; `::test_limita_a_tres_reintentos_de_trabajo_interrumpido` verifica el tope. `frontend/src/views/TrabajosView.spec.ts` comprueba la acción visible hasta el límite.
 
 ### CA-07: La bitacora es aditiva
 **Dado** un trabajo con 12 actividades
 **Cuando** el cliente reporta 3 actividades mas
 **Entonces** el trabajo queda con 15
 **Y** ninguna de las 12 anteriores se modifica
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — `backend/tests/integration/test_trabajos.py::test_reporte_persistido_es_monotono_y_idempotente` envía dos actividades distintas y verifica ambas, sin reemplazar la primera.
 
 ### CA-08: Un reintento de red no duplica la bitacora
 **Dado** un reporte ya recibido
 **Cuando** el cliente lo reenvia por el mismo id de reporte
 **Entonces** las actividades no se duplican
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — `backend/tests/integration/test_trabajos.py::test_reporte_persistido_es_monotono_y_idempotente` reenvía el mismo `id_reporte` y comprueba que no se duplica.
 
 ### CA-09: El progreso se calcula por fraccion de trabajo
 **Dado** un documento de 50 bloques
 **Cuando** se completan 17 bloques
 **Entonces** el progreso informado incluye la fraccion de bloques completados
 **Y** no se proyecta por tiempo transcurrido
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — `frontend/src/views/DocumentoAnalisisView.spec.ts::el avance muestra el bloque actual y el total` comprueba 17/50 y el porcentaje 33, sin proyectar por tiempo.
 
 ### CA-10: El panel se actualiza solo
 **Dado** un trabajo en curso
 **Cuando** el usuario mira la pantalla
 **Entonces** el progreso, el paso actual y la bitacora se actualizan sin recargar la pagina
 **Y** la aplicacion responde durante el analisis
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — `frontend/src/views/TrabajosView.spec.ts::actualiza automáticamente el trabajo seleccionado cada dos segundos` comprueba progreso y actividad nuevos sin recargar.
 
 ### CA-11: El texto del documento no llega a la bitacora
 **Dado** un analisis con actividad de tipo `bloque`
 **Cuando** se lee la bitacora
 **Entonces** contiene estado, paginas y duracion
 **Y** ningun fragmento del texto del documento
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — `backend/tests/integration/test_trabajos.py::test_la_bitacora_rechaza_mensajes_libres` rechaza texto libre; el esquema solo permite mensajes de estado y páginas.
 
 ### CA-12: El permiso se comprueba en el caso de uso
 **Dado** un usuario sin `documentos.analizar`
 **Cuando** abre un trabajo por el endpoint de la API
 **Entonces** la operacion se deniega aunque el router lo permitiera
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — `backend/tests/unit/test_trabajos.py::test_abrir_trabajo_exige_permiso_antes_de_persistir`.
 
 ### CA-13: Varios documentos se procesan en orden
 **Dado** cinco documentos encolados
 **Cuando** el cliente procesa la cola
 **Entonces** se procesa uno a uno, en el orden en que se anadieron
 **Y** cada uno tiene su propio trabajo con su propio progreso
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — `frontend/src/services/colaAnalisis.spec.ts` verifica orden y deduplicación; `frontend/src/views/DocumentoAnalisisView.spec.ts::procesa los documentos de la cola secuencialmente y crea un trabajo por documento` verifica la ejecución con un trabajo independiente por documento.
 
 ### CA-14: El analisis no bloquea la interfaz
 **Dado** un documento de 50 bloques
 **Cuando** se analiza
 **Entonces** la interfaz sigue respondiendo durante todo el analisis
 **Y** el trabajo pesado corre en el Web Worker
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — `frontend/src/views/DocumentoAnalisisView.spec.ts` verifica que el análisis usa el motor encapsulado por `crearMotorAnalisisWebllm` y que la pantalla conserva la interacción durante la inferencia.

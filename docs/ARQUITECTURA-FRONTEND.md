@@ -8,7 +8,7 @@
 > (los 9) estan en [../SKILL.md](../SKILL.md), y la seccion 11 es la parte del frontend.
 
 - **Estado:** vigente
-- **Ultima actualizacion:** 2026-11-28
+- **Ultima actualizacion:** 2026-11-29
 
 ---
 
@@ -620,7 +620,8 @@ como hechas.
 | `/documentos` | Listado de documentos | HU-09 | `documentos.ver` | Esqueleto |
 | `/documentos/:id` | Detalle y resultado del analisis | HU-09 | `documentos.ver` | Esqueleto |
 | `/documentos/nuevo` | Carga de un documento | HU-06 | `documentos.analizar` | Hecha |
-| `/documentos/:id/analisis` | Seguimiento del analisis en vivo | HU-08 | `documentos.ver` | Pendiente |
+| `/documentos/:id/analisis` | Seguimiento del analisis en vivo | HU-08 | `documentos.analizar` | Hecha: ejecución, reporte y avance secuencial de la cola local |
+| `/trabajos` | Bandeja y actividades de los analisis | HU-08 | `documentos.ver` | Hecha: consulta reciente, actividades y reintento limitado |
 | `/plantillas` | Listado de plantillas | HU-11 | `plantillas.ver` | Pendiente |
 | `/plantillas/:id` | Editor de plantilla | HU-11 | `plantillas.editar` | Pendiente |
 | `/motor` | Configuracion del motor | HU-04 | `configuracion.ver` | Hecha |

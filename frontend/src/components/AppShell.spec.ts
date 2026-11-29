@@ -45,6 +45,7 @@ async function montarShell(rutaActual = '/') {
       { path: '/', name: 'inicio', component: { template: '<p>inicio</p>' } },
       { path: '/login', name: 'login', component: { template: '<p>login</p>' } },
       { path: '/documentos', name: 'documentos', component: { template: '<p>documentos</p>' } },
+      { path: '/trabajos', name: 'trabajos', component: { template: '<p>trabajos</p>' } },
       { path: '/motor', name: 'motor-config', component: { template: '<p>motor</p>' } },
       { path: '/organizacion', name: 'organizacion', component: { template: '<p>organizacion</p>' } },
       { path: '/usuarios', name: 'usuarios', component: { template: '<p>usuarios</p>' } },
@@ -82,6 +83,13 @@ describe('AppShell', () => {
     const { wrapper } = await montarShell()
     expect(wrapper.find('a[href="/"]').exists()).toBe(true)
     expect(wrapper.find('a[href="/documentos"]').exists()).toBe(true)
+    expect(wrapper.find('a[href="/trabajos"]').exists()).toBe(false)
+  })
+
+  it('muestra seguimiento cuando el permiso de lectura está concedido', async () => {
+    permisos.tiene.mockImplementation((permiso: string) => permiso === 'documentos.ver')
+    const { wrapper } = await montarShell()
+    expect(wrapper.find('a[href="/trabajos"]').text()).toContain('Seguimiento')
   })
 
   it('oculta los enlaces de administracion si no se tiene el permiso correspondiente', async () => {

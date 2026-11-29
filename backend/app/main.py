@@ -26,6 +26,7 @@ from app.adapters.http.routers.documentos import router as router_documentos
 from app.adapters.http.routers.permisos import router as router_permisos
 from app.adapters.http.routers.plantillas import router as router_plantillas
 from app.adapters.http.routers.roles import router as router_roles
+from app.adapters.http.routers.trabajos import router as router_trabajos
 from app.adapters.http.routers.usuarios import router as router_usuarios
 from app.adapters.http.salud import router as router_salud
 from app.adapters.supabase.cliente import crear_cliente_http
@@ -115,6 +116,7 @@ def crear_app(
     app.include_router(router_configuracion)
     app.include_router(router_documentos)
     app.include_router(router_plantillas)
+    app.include_router(router_trabajos)
 
     return app
 

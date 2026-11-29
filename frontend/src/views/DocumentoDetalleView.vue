@@ -13,6 +13,7 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import Boton from '@/components/Boton.vue'
+import { encolarDocumento } from '@/services/colaAnalisis'
 
 const route = useRoute()
 const router = useRouter()
@@ -27,6 +28,11 @@ const documentoId = computed(() => {
 /** Lanza el analisis del documento (HU-07). */
 function analizar(): void {
   void router.push({ name: 'documento-analisis', params: { id: documentoId.value } })
+}
+
+function encolarAnalisis(): void {
+  const cola = encolarDocumento(documentoId.value)
+  if (cola[0] === documentoId.value) analizar()
 }
 </script>
 
@@ -48,6 +54,13 @@ function analizar(): void {
         @click="analizar"
       >
         Analizar documento
+      </Boton>
+      <Boton
+        id="encolar-analisis"
+        variante="secundario"
+        @click="encolarAnalisis"
+      >
+        Encolar análisis
       </Boton>
     </header>
   </div>
