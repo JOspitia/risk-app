@@ -619,7 +619,7 @@ como hechas.
 | `/` | Inicio | -- | Autenticado | Hecha |
 | `/documentos` | Listado de documentos | HU-09 | `documentos.ver` | Esqueleto |
 | `/documentos/:id` | Detalle y resultado del analisis | HU-09 | `documentos.ver` | Esqueleto |
-| `/documentos/nuevo` | Carga de un documento | HU-06 | `documentos.analizar` | Pendiente |
+| `/documentos/nuevo` | Carga de un documento | HU-06 | `documentos.analizar` | Hecha |
 | `/documentos/:id/analisis` | Seguimiento del analisis en vivo | HU-08 | `documentos.ver` | Pendiente |
 | `/plantillas` | Listado de plantillas | HU-11 | `plantillas.ver` | Pendiente |
 | `/plantillas/:id` | Editor de plantilla | HU-11 | `plantillas.editar` | Pendiente |
