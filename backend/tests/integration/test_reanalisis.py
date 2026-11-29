@@ -511,3 +511,55 @@ def test_el_estado_del_reanalisis_dice_que_se_puede(
     assert datos["motivo"] is None
     assert datos["plantilla_version_activa"] == 2
     assert datos["plantilla_version_analisis"] == 1
+
+
+def test_un_reanalisis_que_falla_deja_el_analisis_anterior_vigente(
+    cliente: TestClient,
+    usuario_de_prueba,
+    admin: AdministracionSupabase,
+    config_local: Config,
+    plantilla_vigente,
+) -> None:
+    """SP-08 y CA-06: el reanálisis que falla a mitad deja el análisis anterior vigente."""
+    usuario = usuario_de_prueba()
+    plantilla_v1 = _plantilla_activa(cliente, usuario)
+    # La version 2 pasa a ser la vigente: es lo que habilita el reanálisis.
+    plantilla_vigente(usuario, plantilla_v1)
+    documento_id = _crear_documento(admin, usuario, config_local)
+    _crear_analisis(
+        admin,
+        usuario,
+        documento_id,
+        plantilla_v1["plantilla_id"],
+        plantilla_v1["version"],
+        riesgos=[_riesgo("r-a")],
+    )
+
+    respuesta = _pedir_reanalisis(cliente, usuario, documento_id)
+    assert respuesta.status_code == 201, respuesta.text
+    trabajo_id = respuesta.json()["data"]["trabajo_id"]
+
+    # El motor se detiene a mitad: el cliente reporta el fallo.
+    fallo = cliente.post(
+        f"/api/v1/trabajos/{trabajo_id}/progreso",
+        json={"estado": "error", "progreso": 40, "error_mensaje": "El análisis falló en el navegador."},
+        headers={"Authorization": f"Bearer {usuario.token}"},
+    )
+    assert fallo.status_code == 200, fallo.text
+
+    # El documento queda en `error`...
+    documentos = admin.filas("documentos", {"id": f"eq.{documento_id}", "select": "estado"})
+    assert documentos[0]["estado"] == "error"
+
+    # ...y el análisis anterior sigue siendo el vigente: no se sobrescribió nada.
+    vigente = admin.filas(
+        "analisis_documentos",
+        {"documento_id": f"eq.{documento_id}", "select": "*"},
+    )
+    assert len(vigente) == 1
+    assert vigente[0]["plantilla_version"] == plantilla_v1["version"]
+    assert vigente[0]["riesgos"][0]["clave"] == "r-a"
+
+    # Y el reanálisis se puede reintentar: el documento en `error` no se、分析iza solo.
+    reintento = _pedir_reanalisis(cliente, usuario, documento_id)
+    assert reintento.status_code == 201, reintento.text
