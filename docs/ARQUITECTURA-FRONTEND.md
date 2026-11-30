@@ -627,6 +627,10 @@ como hechas.
 | `/motor` | Configuracion del motor | HU-04 | `configuracion.ver` | Hecha |
 | `/usuarios` | Administracion de usuarios | HU-03 | `usuarios.gestionar` | Hecha |
 | `/organizacion` | Roles, permisos y miembros | HU-02 | `organizacion.gestionar` | Hecha |
+| `/resumen` | Resumen del portafolio de riesgos | HU-13 | `documentos.ver` | Pendiente |
+| `/riesgos` | Lista de riesgos con busqueda y filtro | HU-13 | `documentos.ver` | Pendiente |
+| `/seguimientos` | Bandeja de seguimiento pendiente | HU-13 | `documentos.ver` | Pendiente |
+| `/aceptaciones` | Aceptaciones de riesgo y su vencimiento | HU-13 | `documentos.ver` | Pendiente |
 
 **Todas las pantallas autenticadas van dentro del shell.** Las dos publicas, no.
 

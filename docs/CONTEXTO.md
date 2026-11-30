@@ -39,6 +39,10 @@ autorizados puedan consultarlos y compartirlos desde cualquier navegador.
 El dominio de aplicacion es el **analisis de riesgos documental**: el sistema no solo extrae
 datos, los interpreta como riesgos y produce un resumen ejecutivo por documento.
 
+Desde HU-13, el resultado **tambien se gestiona**: un riesgo tiene estado, responsable, fecha
+objetivo y decision, y se le sigue. La extraccion y la gestion son dos fases del mismo
+producto, no dos productos: la segunda trabaja sobre lo que la primera produjo.
+
 ### 1.1 Que NO es
 
 - No es un CRM ni un gestor documental con almacen de largo plazo. El PDF es insumo de
@@ -359,6 +363,9 @@ El modelo de datos completo esta en [ARQUITECTURA.md](ARQUITECTURA.md#5-modelo-d
 | RF-23 | **Descargar** el documento mediante un enlace temporal, solo para quien tenga permiso | `[DECIDIDO]` |
 | RF-24 | Volver a analizar un documento archivado cuando cambie la plantilla, sin volver a pedir el archivo | `[DECIDIDO]` |
 | RF-25 | Eliminar el archivo del almacenamiento al eliminar el documento | `[DECIDIDO]` |
+| RF-26 | **Gestionar el ciclo de vida de un riesgo extraido**: estado, responsable, fecha objetivo y decision de aceptacion | `[DECIDIDO]` HU-13, PP-15 |
+| RF-27 | **Consultar el portafolio de riesgos**: el resumen, la lista con busqueda y filtro, la bandeja de seguimiento y las aceptaciones | `[DECIDIDO]` HU-13 |
+| RF-28 | **Registrar el seguimiento** de un riesgo en un historial que solo crece | `[DECIDIDO]` HU-13 |
 
 ### 7.2 No funcionales
 
