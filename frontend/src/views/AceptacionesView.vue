@@ -9,7 +9,7 @@ import PortafolioListaRiesgos from '@/components/PortafolioListaRiesgos.vue'
         Acceptances
       </h1>
       <p class="mt-1 text-sm text-texto-3">
-        An expired acceptance requires follow-up again.
+        Review accepted risks, their expiry dates, and supporting PDFs. Expired acceptances require follow-up again.
       </p>
     </header>
     <nav
@@ -33,6 +33,10 @@ import PortafolioListaRiesgos from '@/components/PortafolioListaRiesgos.vue'
         class="border-b-2 border-primario pb-2 text-texto"
         aria-current="page"
       >Acceptances</RouterLink>
+      <RouterLink
+        to="/reportes"
+        class="pb-2 text-enlace"
+      >Reports</RouterLink>
     </nav>
     <PortafolioListaRiesgos modo="aceptaciones" />
   </div>
