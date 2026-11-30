@@ -1,11 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "npm run build",
+  "buildCommand": "npm --prefix ../frontend run build && node scripts/copy_frontend_dist.mjs",
   "outputDirectory": "dist",
-  "framework": "vite",
-  "installCommand": "npm ci --legacy-peer-deps",
+  "installCommand": "npm --prefix ../frontend ci --legacy-peer-deps",
   "functions": {
-    "backend/api/index.py": {
+    "api/index.py": {
       "maxDuration": 60,
       "excludeFiles": "{tests/**,**/*.test.py,fixtures/**}"
     }
@@ -13,7 +12,7 @@
   "rewrites": [
     {
       "source": "/api/v1/(.*)",
-      "destination": "/backend/api/index.py"
+      "destination": "/api/index.py"
     }
   ]
 }
