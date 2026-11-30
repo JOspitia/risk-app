@@ -168,6 +168,21 @@ de un hallazgo con la descripcion del siguiente.
 
 ## 4. El plan, por bloques
 
+### Estado al 2026-11-30
+
+| Bloque | Que era | Estado |
+|---|---|---|
+| 0 | Cerrar HU-11 (plantillas) | **Hecho** (PR #45) |
+| 1 | La plantilla de este cliente (PP-13) | **Hecho a medias**: el seeder `backend/scripts/seed_plantillas_ejemplo.py` crea las cinco plantillas de ejemplo derivadas de la tabla de la pagina 3. Falta el **fixture dorado** de los seis hallazgos y la **verificacion manual** |
+| 2 | La tabla en el ETL (reconstruir las filas con el `x`/`y` de `pdf.js`) | **Pendiente**, y solo si la prueba de fuego falla (camino A primero) |
+| 3 | HU-13: la gestion de riesgos | **Hecho** (PR #47), con la interfaz y los mensajes de la API en ingles (ADR-60) |
+| 4 | HU-12: la eliminacion | **Hecho** (PR #46) |
+| 5 | Exportacion y correo (el Gate 13.4 y el 13.5) | **Pendiente**: dos HUs propias |
+
+Queda **una sola cosa sin hacer**: la **verificacion manual de punta a punta** con el PDF del
+cliente y el motor en el equipo (la "prueba de fuego" de la seccion 5). Todo lo demas tiene
+prueba automatica.
+
 ### Bloque 0 — Cerrar HU-11 (completado; PR #45)
 
 | # | Tarea | Donde |
@@ -181,7 +196,7 @@ de un hallazgo con la descripcion del siguiente.
 comparar, y HU-10 ya la compara. Sin HU-11 mergeada, la plantilla que se usa en el analisis
 es la generica y no hay version que comparar.
 
-### Bloque 1 — La plantilla de este cliente (PP-13 avanza) (2 dias)
+### Bloque 1 — La plantilla de este cliente (PP-13 avanza) (hecho a medias; el seeder, falta el fixture)
 
 La plantilla es lo que el motor recibe para armar el prompt y el JSON Schema. La de hoy
 ("Generica v1", con `campo_1` y `campo_2`) no sirve para un informe de vulnerabilidades.
@@ -233,7 +248,7 @@ Hoy la tabla llega aplanada (3.5). Dos caminos:
 **La recomendacion es A primero, y B solo si la prueba de fuego falla.** B es una mejora real
 del pipeline, pero es el camino mas delicado del ETL y conviene no mezclarla con el resto.
 
-### Bloque 3 — HU-13: la gestion de riesgos (2 a 3 semanas)
+### Bloque 3 — HU-13: la gestion de riesgos (completado; PR #47)
 
 La HU ya esta escrita y mergeada ([PR #43](https://github.com/JOspitia/risk-app/pull/43)).
 La implementacion va en bloques, cada uno en su rama:
@@ -254,7 +269,7 @@ La implementacion va en bloques, cada uno en su rama:
 > El CLI de Supabase lleva el control por el prefijo numerico: dos migraciones con el mismo
 > numero hacen que la segunda se salte **en silencio**.
 
-### Bloque 4 — HU-12, la eliminacion (1 dia)
+### Bloque 4 — HU-12, la eliminacion (completado; PR #46)
 
 El endpoint elimina primero el objeto de Storage con el JWT del actor y, solo si Storage confirma
 que ya no existe, invoca la RPC que limpia dependencias, conserva el tombstone y registra la
