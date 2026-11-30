@@ -23,9 +23,13 @@ from app.domain.errors import (
     ConfiguracionInvalidaError,
     ConflictoError,
     DocumentoDuplicadoError,
+    ErrorDominio,
+    ErrorInesperado,
     NoAutenticadoError,
     NoEncontradoError,
     PlantillaNoActivaError,
+    ProhibidoError,
+    ServicioNoDisponibleError,
     TamanoArchivoExcedidoError,
     TipoArchivoNoAdmitidoError,
     ValidacionError,
@@ -55,7 +59,10 @@ PERMISO_ANALIZAR = "documentos.analizar"
 PERMISO_DESCARGAR = "archivos.descargar"
 PERMISO_VER = "documentos.ver"
 PERMISO_VER_TODOS = "analisis.ver_todos"
+PERMISO_BORRAR = "documentos.borrar"
+PERMISO_ADMINISTRAR_USUARIOS = "usuarios.gestionar"
 URL_DESCARGA_TTL = 3600
+REINTENTOS_BORRADO = 3
 TAMANO_PAGINA_POR_DEFECTO = 20
 TAMANO_PAGINA_MAXIMO = 100
 MAXIMO_BLOQUES_POR_CONSULTA = 100
@@ -254,6 +261,106 @@ class DescargarArchivoDocumento:
             ),
         )
         return DescargaDocumentoDTO(url, URL_DESCARGA_TTL)
+
+
+@dataclass(frozen=True)
+class EliminarDocumento:
+    """Elimina el archivo y, despues, los datos dependientes del documento."""
+
+    documentos: DocumentoRepository
+    archivos: ArchivoPrivado
+    auditoria: AuditoriaRepository
+
+    async def ejecutar(self, documento_id: UUID, ctx: AuditContext) -> None:
+        ctx.exige(PERMISO_BORRAR)
+        usuario_id = _requerir_uuid(ctx.usuario_id)
+        documento = await self.documentos.obtener_visible(documento_id)
+        if documento is None:
+            raise NoEncontradoError("El documento no existe")
+
+        # El permiso `documentos.borrar` tambien se concede al analista, pero
+        # solo el dueno puede borrar con ese rol. `usuarios.gestionar` identifica
+        # al administrador y no se infiere del permiso de borrado.
+        if documento.usuario_id != usuario_id and not ctx.permisos.permite(
+            PERMISO_ADMINISTRAR_USUARIOS
+        ):
+            raise ProhibidoError("Solo el dueno o un administrador puede eliminar el documento")
+
+        if documento.ruta_archivo is not None:
+            try:
+                await _eliminar_archivo_verificado(self.archivos, documento.ruta_archivo)
+            except ErrorDominio as error:
+                await self._registrar_fallo(ctx, documento_id, error.mensaje)
+                raise ErrorInesperado(
+                    "No se pudo eliminar el documento y su archivo",
+                    detalle=error.mensaje,
+                ) from error
+
+        try:
+            await self.documentos.eliminar(documento_id, ctx.ip, ctx.user_agent)
+        except ErrorDominio as error:
+            await self._registrar_fallo(
+                ctx,
+                documento_id,
+                getattr(error, "detalle", None) or error.mensaje,
+            )
+            raise
+
+    async def _registrar_fallo(
+        self,
+        ctx: AuditContext,
+        documento_id: UUID,
+        motivo: str,
+    ) -> None:
+        """Registra el intento fallido sin guardar la ruta privada del archivo."""
+        try:
+            await self.auditoria.registrar(
+                EventoAuditoria(
+                    actor=ctx.nombre or str(ctx.usuario_id),
+                    accion="documento.eliminacion_fallida",
+                    entidad="documento",
+                    usuario_id=ctx.usuario_id,
+                    organizacion_id=ctx.organizacion_id,
+                    entidad_id=documento_id,
+                    detalles={"motivo": motivo},
+                    ip=ctx.ip,
+                    user_agent=ctx.user_agent,
+                ),
+            )
+        except Exception:
+            # El fallo primario no se debe ocultar si tambien falla la bitacora.
+            return
+
+
+async def _eliminar_archivo_verificado(archivos: ArchivoPrivado, ruta: str) -> None:
+    """Reintenta fallos transitorios y confirma que Storage ya no tiene el objeto."""
+    for intento in range(REINTENTOS_BORRADO):
+        try:
+            await archivos.eliminar(ruta)
+            break
+        except NoEncontradoError:
+            return
+        except ServicioNoDisponibleError as error:
+            if intento == REINTENTOS_BORRADO - 1:
+                raise ErrorInesperado(
+                    "No se pudo eliminar el archivo del almacenamiento",
+                    detalle=error.mensaje,
+                ) from error
+        except ErrorDominio as error:
+            raise ErrorInesperado(
+                "No se pudo eliminar el archivo del almacenamiento",
+                detalle=error.mensaje,
+            ) from error
+    try:
+        await archivos.metadatos(ruta)
+    except NoEncontradoError:
+        return
+    except ErrorDominio as error:
+        raise ErrorInesperado(
+            "No se pudo verificar la eliminacion del archivo",
+            detalle=error.mensaje,
+        ) from error
+    raise ErrorInesperado("Storage informa que el archivo sigue existiendo")
 
 
 @dataclass(frozen=True)

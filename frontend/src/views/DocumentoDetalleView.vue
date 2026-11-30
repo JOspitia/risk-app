@@ -31,6 +31,7 @@ import AvisoEnLinea from '@/components/AvisoEnLinea.vue'
 import BarraProgreso from '@/components/BarraProgreso.vue'
 import Boton from '@/components/Boton.vue'
 import Cargando from '@/components/Cargando.vue'
+import Dialogo from '@/components/Dialogo.vue'
 import EstadoVacio from '@/components/EstadoVacio.vue'
 import InsigniaEstado from '@/components/InsigniaEstado.vue'
 import Panel from '@/components/Panel.vue'
@@ -144,6 +145,9 @@ const descargando = ref(false)
 const errorDescarga = ref<string | null>(null)
 /** El aviso de la ultima descarga. */
 const avisoDescarga = ref<string | null>(null)
+const dialogoEliminarAbierto = ref(false)
+const eliminando = ref(false)
+const errorEliminar = ref<string | null>(null)
 
 /** El documento que se muestra: lo dice la ruta. */
 const documentoId = computed(() => {
@@ -460,6 +464,35 @@ function encolarAnalisis(): void {
   if (cola[0] === documentoId.value) analizar()
 }
 
+/** Abre la confirmacion explicita del borrado irreversible (HU-12, CA-09). */
+function pedirConfirmacionDeBorrado(): void {
+  errorEliminar.value = null
+  dialogoEliminarAbierto.value = true
+}
+
+/** Elimina el documento y su archivo; al terminar vuelve al listado. */
+async function eliminarDocumento(): Promise<void> {
+  eliminando.value = true
+  errorEliminar.value = null
+  try {
+    const respuesta = await cliente.DELETE('/api/v1/documentos/{documento_id}', {
+      params: { path: { documento_id: documentoId.value } },
+    })
+    if (!respuesta.response.ok) {
+      throw errorDeLaRespuesta(respuesta.error, respuesta.response.status)
+    }
+    dialogoEliminarAbierto.value = false
+    await router.push({ name: 'documentos' })
+  } catch (fallo) {
+    errorEliminar.value = mensajeDe(
+      fallo,
+      'No se pudo eliminar el documento. El archivo y el registro siguen sin cambios.',
+    )
+  } finally {
+    eliminando.value = false
+  }
+}
+
 /** El texto que dice el estado de un documento. */
 function textoDelEstado(estado: string): string {
   switch (estado) {
@@ -531,6 +564,11 @@ const puedeAnalizar = computed(
 
 /** Se puede descargar: el permiso lo exige (CA-08). */
 const puedeDescargar = computed(() => permisos.tiene('archivos.descargar'))
+
+/** El permiso se vuelve a validar en el caso de uso; aqui solo oculta la accion. */
+const puedeEliminar = computed(
+  () => documento.value !== null && permisos.tiene('documentos.borrar'),
+)
 
 /**
  * Se puede reanalizar: la API lo dice y la persona tiene el permiso (CA-04).
@@ -621,8 +659,50 @@ const tituloDelResultado = computed(() =>
         >
           Reanalizar con la plantilla vigente
         </Boton>
+        <Boton
+          v-if="puedeEliminar"
+          id="eliminar-documento"
+          variante="peligro"
+          @click="pedirConfirmacionDeBorrado"
+        >
+          Eliminar documento
+        </Boton>
       </div>
     </header>
+
+    <AvisoEnLinea
+      v-if="errorEliminar !== null"
+      class="mt-6"
+      :mensaje="errorEliminar"
+    />
+
+    <Dialogo
+      :abierto="dialogoEliminarAbierto"
+      titulo="Eliminar documento"
+      @cerrar="dialogoEliminarAbierto = false"
+    >
+      <p class="text-sm text-texto-2">
+        Se eliminaran permanentemente este documento y su archivo original del almacenamiento.
+        Esta accion no se puede deshacer ni recuperar.
+      </p>
+      <template #acciones>
+        <Boton
+          variante="secundario"
+          :deshabilitado="eliminando"
+          @click="dialogoEliminarAbierto = false"
+        >
+          Cancelar
+        </Boton>
+        <Boton
+          id="confirmar-eliminar-documento"
+          variante="peligro"
+          :deshabilitado="eliminando"
+          @click="eliminarDocumento"
+        >
+          {{ eliminando ? 'Eliminando...' : 'Eliminar permanentemente' }}
+        </Boton>
+      </template>
+    </Dialogo>
 
     <AvisoEnLinea
       v-if="error !== null"

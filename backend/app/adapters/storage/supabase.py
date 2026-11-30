@@ -76,6 +76,14 @@ class ArchivoPrivadoSupabase:
         url = httpx.URL(f"{self._storage_url_publica.rstrip('/')}{signed_url}")
         return str(url.copy_add_param("download", ""))
 
+    async def eliminar(self, ruta: str) -> None:
+        """Elimina un objeto con el JWT del actor y RLS de Storage."""
+        await self._pedir(
+            "DELETE",
+            f"object/{BUCKET_DOCUMENTOS}",
+            cuerpo={"prefixes": [ruta]},
+        )
+
     async def _pedir(
         self,
         metodo: str,

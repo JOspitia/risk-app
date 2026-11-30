@@ -5,7 +5,7 @@
 > cumplido.
 
 - **Estado:** vigente
-- **Ultima actualizacion:** 2026-11-28
+- **Ultima actualizacion:** 2026-11-29
 
 ---
 
@@ -311,7 +311,7 @@ criterio de cierre del gate es: **no queda ningun item sin marcar**.
 - [x] La generacion de la URL firmada queda en la bitacora de auditoria — `backend/tests/integration/test_reintento_subida.py::test_la_descarga_queda_en_la_bitacora_de_auditoria`: el alta, el archivado y la descarga quedan registrados
 - [x] **El archivo no pasa por el backend**: el SDK nativo sube directo del navegador a
       Supabase Storage con JWT y RLS (ADR-45) — `frontend/src/services/cargaDocumento.spec.ts`: `storage.from('documentos').upload(...)`; `backend/app/adapters/http/schemas/documentos.py`: el API solo recibe metadatos, no hay campo binario
-- [ ] Eliminar el documento **elimina tambien el archivo** del almacenamiento
+- [x] Eliminar el documento **elimina tambien el archivo** del almacenamiento — `backend/tests/integration/test_eliminar_documento.py::test_elimina_archivo_dependientes_y_conserva_tombstone_y_auditoria`: objeto ausente, URL firmada anterior responde 404; `::test_el_compartido_no_puede_borrar_y_el_administrador_si`: RLS distingue propietario y administrador; `backend/tests/unit/test_eliminar_documento.py::test_si_storage_falla_no_marca_el_documento_y_audita_el_fallo`: ante fallo de Storage no se marca el documento
 - [x] **No hay base64 en la base de datos.** En la tabla solo queda la ruta, el hash, el
       tamano y el tipo — migracion 001 (columnas `ruta_archivo`, `hash_sha256`, `tamano_bytes`, `tipo_mime`); `backend/app/adapters/http/schemas/documentos.py`: el alta solo acepta metadatos
 - [ ] Un PDF de 100 paginas sube sin problemas (verificar el limite con un archivo real de

@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, Query, status
 from app.adapters.http.deps import (
     caso_confirmar_archivo,
     caso_descargar_archivo,
+    caso_eliminar_documento,
     caso_listar_documentos,
     caso_obtener_analisis,
     caso_obtener_bloques,
@@ -36,6 +37,7 @@ from app.application.dto.perfil import PerfilDTO
 from app.application.use_cases.documentos import (
     ConfirmarArchivoDocumento,
     DescargarArchivoDocumento,
+    EliminarDocumento,
     FiltrosListado,
     ListarDocumentos,
     ObtenerAnalisisDocumento,
@@ -46,6 +48,17 @@ from app.application.use_cases.documentos import (
 )
 
 router = APIRouter(prefix="/api/v1/documentos", tags=["documentos"])
+
+
+@router.delete("/{documento_id}", response_model=Respuesta[None])
+async def eliminar_documento(
+    documento_id: UUID,
+    perfil: PerfilDTO = Depends(requiere_perfil),
+    ctx: AuditContext = Depends(contexto_auditoria),
+    caso: EliminarDocumento = Depends(caso_eliminar_documento),
+) -> Respuesta[None]:
+    await caso.ejecutar(documento_id, ctx)
+    return Respuesta.ok(None, mensaje="Se elimino el documento y su archivo")
 
 
 @router.post(

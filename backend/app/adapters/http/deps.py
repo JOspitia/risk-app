@@ -56,6 +56,7 @@ from app.application.use_cases.crear_usuario import ACCION_USUARIO_CREADO, Crear
 from app.application.use_cases.documentos import (
     ConfirmarArchivoDocumento,
     DescargarArchivoDocumento,
+    EliminarDocumento,
     ListarDocumentos,
     ObtenerAnalisisDocumento,
     ObtenerBloquesDocumento,
@@ -434,6 +435,15 @@ def caso_confirmar_archivo(request: Request) -> ConfirmarArchivoDocumento:
 def caso_descargar_archivo(request: Request) -> DescargarArchivoDocumento:
     cliente = cliente_datos(request)
     return DescargarArchivoDocumento(
+        documentos=DocumentoRepositorySupabase(cliente),
+        archivos=_archivo_privado(request),
+        auditoria=AuditoriaRepositorySupabase(cliente),
+    )
+
+
+def caso_eliminar_documento(request: Request) -> EliminarDocumento:
+    cliente = cliente_datos(request)
+    return EliminarDocumento(
         documentos=DocumentoRepositorySupabase(cliente),
         archivos=_archivo_privado(request),
         auditoria=AuditoriaRepositorySupabase(cliente),

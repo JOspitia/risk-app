@@ -152,6 +152,38 @@ class TestUrlDeDescarga:
             await adaptador.url_descarga(RUTA, 3600)
 
 
+class TestEliminar:
+    """El borrado va por el endpoint de objetos con el JWT del actor."""
+
+    async def test_envia_la_ruta_en_prefixes_y_conserva_el_jwt(self) -> None:
+        peticiones: list[httpx.Request] = []
+
+        def _capturar(peticion: httpx.Request) -> httpx.Response:
+            peticiones.append(peticion)
+            return httpx.Response(200, json={"message": "Successfully deleted"})
+
+        adaptador = ArchivoPrivadoSupabase(
+            supabase_url=URL,
+            anon_key="pub",
+            token="el-jwt",
+            transporte=httpx.MockTransport(_capturar),
+        )
+
+        await adaptador.eliminar(RUTA)
+
+        assert peticiones[0].method == "DELETE"
+        assert str(peticiones[0].url).endswith("/storage/v1/object/documentos")
+        assert peticiones[0].headers["authorization"] == "Bearer el-jwt"
+        assert peticiones[0].headers["apikey"] == "pub"
+        assert peticiones[0].read() == f'{{"prefixes":["{RUTA}"]}}'.encode()
+
+    async def test_objeto_ausente_se_mapea_a_404(self) -> None:
+        adaptador = _adaptador(_de_storage(404, "Object not found"))
+
+        with pytest.raises(NoEncontradoError):
+            await adaptador.eliminar(RUTA)
+
+
 class TestPeticion:
     """La peticion a Storage lleva el JWT del usuario."""
 
