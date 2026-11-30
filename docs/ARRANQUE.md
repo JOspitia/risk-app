@@ -648,12 +648,69 @@ Verificado el 2026-11-28 contra el proyecto `risk-app`:
 |---|---|
 | Project ref | `tygzjraxknlwyllkabid` |
 | URL | `https://tygzjraxknlwyllkabid.supabase.co` |
-| Migraciones aplicadas | 11 (`001` a `011`) |
+| Migraciones aplicadas | 11 (`001` a `011`), al 2026-11-28 |
 | Tablas con RLS | 17, todas con `FORCE ROW LEVEL SECURITY` |
 | Politicas | 49 |
 | Permisos | 14, en 3 roles |
 | Plantillas | 1 (la generica v1) |
 | Administrador | `admin@ejemplo.com`, rol `admin`, organizacion "Equipo inicial" |
+
+### 7.8 El despliegue de hoy (2026-11-30)
+
+El proyecto en la nube quedo en la migracion `011` y el codigo llega hasta la `037`: **faltan 25
+migraciones** (`012` a `037`; hay un hueco en el `028` que el CLI tolera). Desplegar, entonces, no
+es solo subir el codigo: es **llevar el esquema de la nube al mismo estado que el local**, con el
+mismo SQL que ya se valido con `db reset` local.
+
+**El orden importa: el esquema primero, el codigo despues.** Al reves, el frontend nuevo
+hablaria con una base sin las tablas de la gestion de riesgos.
+
+| # | Paso | Comando | Como se comprueba |
+|---|---|---|---|
+| 1 | Autenticar la CLI | `supabase login` | Pide el access token de la cuenta (7.1.1) |
+| 2 | Enlazar el proyecto | `supabase link --project-ref tygzjraxknlwyllkabid` | Guarda la referencia en `supabase/.temp/`, que esta en `.gitignore` |
+| 3 | Aplicar el esquema | `supabase db push --remote --password "<contrasena de postgres>" --yes` | Aplica `012` a `037` |
+| 4 | Revisar el esquema | `supabase db advisors --remote --type all --level warn` | Solo los seis WARN conocidos de 7.6 |
+| 5 | El primer administrador | `cd backend && uv run python -m scripts.bootstrap_admin --correo <correo> --organizacion "<nombre>"` | Imprime la contrasena temporal |
+| 6 | Definir las variables en Vercel | Panel del proyecto, en Production, Preview y Development | La lista de 7.8.1 |
+| 7 | Desplegar | `vercel deploy --prod` (o el panel) | `/health` responde 200 |
+| 8 | Comprobar | `curl -s <url>/health` y `GET /api/v1/auth/me` sin token | 200 y 401 |
+
+#### 7.8.1 Las variables de Vercel
+
+El backend arranca con **tres variables obligatorias** (el resto tiene valor por defecto):
+`SUPABASE_URL`, `SUPABASE_ANON_KEY` y `SUPABASE_SERVICE_ROLE_KEY`. En produccion hay que
+definir ademas estas dos, porque su valor por defecto no sirve:
+
+- `CORS_ORIGINS`: por defecto es una lista vacia. Sin ella, el navegador **no puede** llamar a
+  la API desde el dominio de Vercel: el error sale en la consola del navegador, no en el build.
+- `EMAIL_FROM`: por defecto es `risk-app@localhost`, y el correo de credencial saldria con un
+  remitente que no existe.
+
+Y las del frontend, que **no** van en el backend: el prefijo es `VITE_` (7.4).
+
+| Donde | Variables |
+|---|---|
+| Backend | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `CORS_ORIGINS`, `EMAIL_FROM` |
+| Frontend | `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_API_BASE_URL` |
+
+#### 7.8.2 Lo que ya se pudo verificar sin credenciales (2026-11-30)
+
+- La **build de Vercel** del frontend levanta con sus comandos exactos (`npm ci
+  --legacy-peer-deps` + `npm run build`): compila en 1,35 s.
+- El backend es **stateless** y su camino principal **no abre una conexion TCP a Postgres**: usa
+  PostgREST y RPC (Gate 11).
+- **Ningun endpoint acepta el PDF**: el navegador lo sube directo a Storage y la API solo recibe
+  metadatos y resultados. Ningun cuerpo pasa de 4,5 MB (Gate 11).
+- Las variables del despliegue **no** estan en un archivo versionado: se definen en el panel
+  (Gate 11).
+
+#### 7.8.3 Lo que falta, y son credenciales
+
+El `db push` (hace falta el access token de la cuenta y la contrasena de Postgres) y el
+despliegue (hace falta la cuenta de Vercel y las variables definidas). Con eso, el orden de la
+seccion 7.8 es el camino.
+
 
 Comprobaciones hechas contra ese proyecto:
 
