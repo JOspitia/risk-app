@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 import Boton from '@/components/Boton.vue'
 import CampoAreaTexto from '@/components/CampoAreaTexto.vue'
@@ -30,6 +30,58 @@ const fechaDecision = ref('')
 const notas = ref('')
 const notaHistorial = ref('')
 const error = ref('')
+type TipoFiltroHistorial = 'all' | 'estado' | 'seguimiento' | 'decision' | 'asignacion'
+type EventoHistorial = RiesgoDetalle['historial'][number]
+type GrupoHistorial = {
+  id: string
+  eventos: [EventoHistorial, ...EventoHistorial[]]
+}
+
+const filtroHistorial = ref<TipoFiltroHistorial>('all')
+const mostrarHistorialCompleto = ref(false)
+const opcionesFiltroHistorial: { valor: TipoFiltroHistorial; texto: string }[] = [
+  { valor: 'all', texto: 'All' },
+  { valor: 'estado', texto: 'Status' },
+  { valor: 'seguimiento', texto: 'Follow-ups' },
+  { valor: 'decision', texto: 'Decisions' },
+  { valor: 'asignacion', texto: 'Assignments' },
+]
+
+const historialAgrupado = computed<GrupoHistorial[]>(() => {
+  const grupos: GrupoHistorial[] = []
+  for (const evento of props.detalle?.historial ?? []) {
+    const esCambioGestion = ['estado', 'decision', 'asignacion', 'nota'].includes(evento.tipo)
+    const grupoExistente = esCambioGestion
+      ? grupos.find((grupo) => {
+          const primero = grupo.eventos[0]
+          return ['estado', 'decision', 'asignacion', 'nota'].includes(primero.tipo)
+            && primero.creado_en === evento.creado_en
+            && primero.usuario_id === evento.usuario_id
+            && primero.nota === evento.nota
+        })
+      : undefined
+
+    if (grupoExistente) {
+      grupoExistente.eventos.push(evento)
+    } else {
+      grupos.push({ id: evento.id, eventos: [evento] })
+    }
+  }
+  return grupos
+})
+
+const historialFiltrado = computed(() => historialAgrupado.value.filter((grupo) =>
+  filtroHistorial.value === 'all'
+  || grupo.eventos.some((evento) => evento.tipo === filtroHistorial.value),
+))
+
+const historialVisible = computed(() => mostrarHistorialCompleto.value
+  ? historialFiltrado.value
+  : historialFiltrado.value.slice(0, 5))
+
+watch(filtroHistorial, () => {
+  mostrarHistorialCompleto.value = false
+})
 
 const estados = [
   { valor: 'abierta', texto: 'Open' },
@@ -113,6 +165,28 @@ function tipoEventoVisible(valor: string): string {
 
 function estadoVisible(valor: string): string {
   return estados.find((opcion) => opcion.valor === valor)?.texto ?? valor
+}
+
+function nombreEventoVisible(evento: RiesgoDetalle['historial'][number]): string {
+  if (evento.usuario_nombre) return evento.usuario_nombre
+  return evento.usuario_id ? 'Former user' : 'Unknown user'
+}
+
+function tituloGrupoHistorial(grupo: GrupoHistorial): string {
+  const tipos = new Set(grupo.eventos.map((evento) => evento.tipo))
+  if (tipos.size > 1) return 'Management changes'
+  return tipoEventoVisible(grupo.eventos[0].tipo)
+}
+
+function cambioHistorialVisible(evento: EventoHistorial): string {
+  if (evento.tipo === 'decision') return 'Decision updated'
+  if (evento.tipo === 'asignacion') return 'Owner or target date updated'
+  if (evento.tipo === 'nota') return 'Management note added'
+  return tipoEventoVisible(evento.tipo)
+}
+
+function fechaExactaVisible(valor: string): string {
+  return new Date(valor).toLocaleString('en-US')
 }
 
 function decisionVisible(valor: string): string {
@@ -319,29 +393,129 @@ function citaEvidencia(evidencia: Record<string, unknown>): string | null {
             History
           </h3>
           <p
-            v-if="detalle.historial.length === 0"
+            v-if="historialAgrupado.length === 0"
             class="text-sm text-texto-3"
           >
             No activity recorded.
           </p>
-          <ol
-            v-else
-            class="space-y-2"
-          >
-            <li
-              v-for="evento in detalle.historial"
-              :key="evento.id"
-              class="border-l-2 border-borde pl-3"
+          <template v-else>
+            <div
+              class="flex flex-wrap gap-2"
+              role="group"
+              aria-label="Filter history"
             >
-              <p class="text-sm text-texto">
-                {{ tipoEventoVisible(evento.tipo) }} · {{ evento.nota ?? '' }}
-              </p>
-              <p class="text-xs text-texto-3">
-                User: {{ evento.usuario_id ?? 'Deleted user' }}
-              </p>
-              <time class="text-xs text-texto-3">{{ new Date(evento.creado_en).toLocaleString('en-US') }}</time>
-            </li>
-          </ol>
+              <button
+                v-for="opcion in opcionesFiltroHistorial"
+                :key="opcion.valor"
+                type="button"
+                class="h-8 border px-3 text-sm"
+                :class="filtroHistorial === opcion.valor
+                  ? 'border-primario bg-primario-tenue text-texto'
+                  : 'border-borde-control bg-superficie-2 text-texto-3 hover:text-texto'"
+                :aria-pressed="filtroHistorial === opcion.valor"
+                @click="filtroHistorial = opcion.valor"
+              >
+                {{ opcion.texto }}
+              </button>
+            </div>
+            <p
+              v-if="historialFiltrado.length === 0"
+              class="text-sm text-texto-3"
+            >
+              No history entries match this filter.
+            </p>
+            <ol
+              v-if="historialFiltrado.length > 0"
+              class="relative space-y-0 pl-5 before:absolute before:bottom-3 before:left-[7px] before:top-3 before:w-px before:bg-borde"
+            >
+              <li
+                v-for="grupo in historialVisible"
+                :key="grupo.id"
+                class="relative border-b border-borde py-3 first:pt-1 last:border-b-0 last:pb-1"
+              >
+                <span
+                  class="absolute -left-[19px] top-4 h-2 w-2 rounded-full border border-primario bg-superficie"
+                  aria-hidden="true"
+                />
+                <div class="border border-borde bg-superficie-2 p-3">
+                  <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+                    <p class="text-sm font-semibold text-texto">
+                      {{ tituloGrupoHistorial(grupo) }}
+                    </p>
+                    <p class="text-xs text-texto-3">
+                      {{ nombreEventoVisible(grupo.eventos[0]) }}
+                      <span aria-hidden="true"> · </span>
+                      <time
+                        :datetime="grupo.eventos[0].creado_en"
+                        :title="grupo.eventos[0].creado_en"
+                      >
+                        {{ fechaExactaVisible(grupo.eventos[0].creado_en) }}
+                      </time>
+                    </p>
+                  </div>
+                  <ul
+                    v-if="grupo.eventos.length > 1"
+                    class="mt-2 space-y-1 text-sm text-texto-2"
+                  >
+                    <li
+                      v-for="evento in grupo.eventos"
+                      :key="evento.id"
+                      class="flex flex-wrap items-center gap-2"
+                    >
+                      <template v-if="evento.tipo === 'estado' && evento.estado_anterior && evento.estado_nuevo">
+                        <span>{{ cambioHistorialVisible(evento) }}:</span>
+                        <span class="border border-borde-control bg-superficie px-2 py-1">
+                          {{ estadoVisible(evento.estado_anterior) }}
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          class="text-texto-3"
+                        >→</span>
+                        <span class="border border-primario bg-primario-tenue px-2 py-1">
+                          {{ estadoVisible(evento.estado_nuevo) }}
+                        </span>
+                      </template>
+                      <span v-else>{{ cambioHistorialVisible(evento) }}</span>
+                    </li>
+                  </ul>
+                  <div
+                    v-else-if="grupo.eventos[0].tipo === 'estado' && grupo.eventos[0].estado_anterior && grupo.eventos[0].estado_nuevo"
+                    class="mt-2 flex flex-wrap items-center gap-2 text-sm font-semibold text-texto"
+                  >
+                    <span class="border border-borde-control bg-superficie px-2 py-1">
+                      {{ estadoVisible(grupo.eventos[0].estado_anterior) }}
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      class="text-texto-3"
+                    >→</span>
+                    <span class="border border-primario bg-primario-tenue px-2 py-1">
+                      {{ estadoVisible(grupo.eventos[0].estado_nuevo) }}
+                    </span>
+                  </div>
+                  <p
+                    v-else-if="grupo.eventos[0].tipo !== 'seguimiento' && grupo.eventos[0].tipo !== 'nota'"
+                    class="mt-1 text-sm text-texto-2"
+                  >
+                    {{ cambioHistorialVisible(grupo.eventos[0]) }}
+                  </p>
+                  <blockquote
+                    v-if="grupo.eventos[0].nota"
+                    class="mt-2 border-l-2 border-borde bg-fondo px-3 py-2 text-sm whitespace-pre-wrap text-texto-2"
+                  >
+                    {{ grupo.eventos[0].nota }}
+                  </blockquote>
+                </div>
+              </li>
+            </ol>
+            <Boton
+              v-if="historialFiltrado.length > 5"
+              variante="fantasma"
+              @click="mostrarHistorialCompleto = !mostrarHistorialCompleto"
+            >
+              {{ mostrarHistorialCompleto ? 'Show fewer entries' : `View full history (${historialFiltrado.length - 5} older)` }}
+            </Boton>
+          </template>
         </section>
       </div>
     </template>
