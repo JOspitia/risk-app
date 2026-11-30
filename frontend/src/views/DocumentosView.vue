@@ -29,8 +29,10 @@ import { useRoute, useRouter } from 'vue-router'
 import { cliente, errorDeLaRespuesta } from '@/api/cliente'
 import AvisoEnLinea from '@/components/AvisoEnLinea.vue'
 import Boton from '@/components/Boton.vue'
+import EnlaceBoton from '@/components/EnlaceBoton.vue'
 import CampoSeleccion from '@/components/CampoSeleccion.vue'
 import Cargando from '@/components/Cargando.vue'
+import Dialogo from '@/components/Dialogo.vue'
 import EstadoVacio from '@/components/EstadoVacio.vue'
 import InsigniaEstado from '@/components/InsigniaEstado.vue'
 import Panel from '@/components/Panel.vue'
@@ -119,6 +121,9 @@ const totalPaginas = ref(0)
 const haySiguiente = ref(false)
 /** Hay una pagina anterior. */
 const hayAnterior = ref(false)
+const pdfPreviewUrl = ref('')
+const pdfPreviewTitle = ref('')
+const pdfPreviewAbierto = ref(false)
 const documentosAgrupados = computed<GrupoServicio[]>(() => {
   const servicios = new Map<string, Map<string, Documento[]>>()
   for (const documento of documentos.value) {
@@ -409,11 +414,23 @@ async function visualizarPdf(documentoId: string): Promise<void> {
       params: { path: { documento_id: documentoId } },
     })
     if (!respuesta.response.ok) throw errorDeLaRespuesta(respuesta.error, respuesta.response.status)
-    const url = respuesta.data?.data?.url_firmada
-    if (url) window.open(url, '_blank', 'noopener,noreferrer')
+    const urlFirmada = respuesta.data?.data?.url_firmada
+    if (urlFirmada) {
+      const urlPreview = new URL(urlFirmada)
+      urlPreview.searchParams.delete('download')
+      pdfPreviewUrl.value = urlPreview.toString()
+      pdfPreviewTitle.value = documentos.value.find((documento) => documento.documento_id === documentoId)?.nombre_archivo
+        ?? 'Report preview'
+      pdfPreviewAbierto.value = true
+    }
   } catch (fallo) {
     error.value = fallo instanceof Error ? fallo.message : 'Could not open the report PDF.'
   }
+}
+
+function cerrarVistaPreviaPdf(): void {
+  pdfPreviewAbierto.value = false
+  pdfPreviewUrl.value = ''
 }
 </script>
 
@@ -605,26 +622,28 @@ async function visualizarPdf(documentoId: string): Promise<void> {
                   {{ fechaDe(documento.creado_en ?? null) }}
                 </td>
                 <td class="px-2 py-1.5">
-                  <div class="flex flex-wrap gap-2">
-                    <button
-                      class="text-enlace underline"
-                      type="button"
+                  <div class="flex flex-wrap justify-end gap-2">
+                    <Boton
+                      variante="fantasma"
                       @click="visualizarPdf(documento.documento_id)"
                     >
                       View PDF
-                    </button>
-                    <RouterLink
-                      class="text-enlace underline"
+                    </Boton>
+                    <EnlaceBoton
                       :to="{ path: '/riesgos', query: { documento_id: documento.documento_id } }"
-                    >View findings</RouterLink>
-                    <RouterLink
-                      class="text-enlace underline"
+                    >
+                      View findings
+                    </EnlaceBoton>
+                    <EnlaceBoton
                       :to="`/documentos/${documento.documento_id}`"
-                    >Extract / reanalyze</RouterLink>
-                    <RouterLink
-                      class="text-enlace underline"
+                    >
+                      Extract / reanalyze
+                    </EnlaceBoton>
+                    <EnlaceBoton
                       :to="{ name: 'documento-nuevo', query: { clonar: documento.documento_id } }"
-                    >Clone as next version</RouterLink>
+                    >
+                      Clone as next version
+                    </EnlaceBoton>
                   </div>
                 </td>
               </tr>
@@ -664,5 +683,19 @@ async function visualizarPdf(documentoId: string): Promise<void> {
         </div>
       </div>
     </Panel>
+    <Dialogo
+      :abierto="pdfPreviewAbierto"
+      :titulo="pdfPreviewTitle"
+      ancho="amplio"
+      @cerrar="cerrarVistaPreviaPdf"
+    >
+      <iframe
+        v-if="pdfPreviewUrl"
+        :src="pdfPreviewUrl"
+        class="h-[75dvh] min-h-80 w-full border border-borde"
+        :title="`PDF preview: ${pdfPreviewTitle}`"
+        referrerpolicy="no-referrer"
+      />
+    </Dialogo>
   </div>
 </template>
