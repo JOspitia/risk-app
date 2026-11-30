@@ -136,6 +136,7 @@ class HistorialRiesgoResource(BaseModel):
 
     id: UUID
     usuario_id: UUID | None
+    usuario_nombre: str | None
     tipo: str
     nota: str | None
     estado_anterior: str | None
