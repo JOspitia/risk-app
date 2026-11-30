@@ -82,6 +82,25 @@ const DETALLE = {
   versiones: [VERSION_ACTIVA, VERSION_ANTERIOR],
 }
 
+const DETALLE_INACTIVA = {
+  plantilla_id: ID_PLANTILLA,
+  nombre: 'Riesgo creditico v1',
+  version: 3,
+  activa: false,
+  organizacion_id: 'c41a0000-0000-0000-0000-000000000000',
+  es_del_sistema: false,
+  versiones: [
+    {
+      ...VERSION_ACTIVA,
+      version: 3,
+      activa: false,
+      instruccion: 'Instruccion de la version inactiva mas reciente.',
+      esquema: { type: 'object', properties: { codigo: { type: 'string' } } },
+    },
+    VERSION_ANTERIOR,
+  ],
+}
+
 /** La respuesta de la API, con su envelope. */
 function envelope(recurso: unknown): unknown {
   return {
@@ -182,6 +201,25 @@ describe('PlantillaEditorView', () => {
     })
     // El nombre identifica la plantilla y no se puede cambiar (S2).
     expect(vi.mocked(cliente.PUT).mock.calls[0]?.[1]).not.toHaveProperty('body.nombre')
+  })
+
+  it('muestra instruccion y esquema de la ultima version aunque este inactiva', async () => {
+    cliente.GET.mockImplementation((ruta: string) => {
+      if (ruta === '/api/v1/plantillas/{plantilla_id}') return envelope(DETALLE_INACTIVA)
+      return envelopeError('Ruta sin stub', 'desconocido', 500)
+    })
+
+    const wrapper = await montar(`/plantillas/${ID_PLANTILLA}`)
+
+    expect(wrapper.find('#instruccion').element).toHaveProperty(
+      'value',
+      'Instruccion de la version inactiva mas reciente.',
+    )
+    expect(wrapper.find('#esquema').element).toHaveProperty(
+      'value',
+      JSON.stringify({ type: 'object', properties: { codigo: { type: 'string' } } }, null, 2),
+    )
+    expect(wrapper.text()).toContain('Sin versión activa')
   })
 
   it('al editar el nombre se muestra como texto y no se puede cambiar', async () => {

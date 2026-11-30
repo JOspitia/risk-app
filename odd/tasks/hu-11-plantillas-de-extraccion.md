@@ -1,9 +1,8 @@
 # HU-11 — Plantillas de extracción
 
 Documento de feature de la implementación de `docs/HU/HU-11-plantillas-de-extraccion.md`.
-Se implementa en el worktree temporal `C:/Users/Johan/AppData/Local/Temp/opencode/risk-app-hu11`,
-rama `feat/hu-11-plantillas-de-extraccion`, base `main` (ad584c1, con HU-09 mergeado). La raiz del
-repositorio esta ocupada por el trabajo de HU-10: no se toca.
+Se continua desde el checkout raiz, rama `feat/hu-11-plantillas-de-extraccion`, basada en
+`main@f76f53b` (HU-13 incluido). El worktree temporal ya no es el entorno de trabajo.
 
 ---
 
@@ -18,7 +17,7 @@ Peticion literal del usuario: "vale entonces hagamos lo mismo crea una nueva ram
 que ya tiene el hu9 tambien si quieres actualiza el hu10 pero como estare trabajaando en ese puede
 que sea modificado a futuro y comienza a trabajar en el hu11".
 
-- HU-11 se construye **desde `main`**, en un worktree separado, con rama propia.
+- HU-11 se construye **desde `main`**, en una rama propia.
 - Lo que HU-11 necesite de HU-10 y no exista en `main` **no se reimplementa**.
 
 ### S2 — La identidad de una plantilla es (organizacion, nombre)
@@ -192,10 +191,10 @@ una plantilla.
 | T3 | S8, S9, S10, S11 | Casos de uso: listar, detalle, crear, editar, activar y desactivar | writer backend | `981feb5` |
 | T4 | S4, S5 | RPCs de Postgres: editar (desactivar + insertar) y cambiar la version activa | inline (parent) | `f5e2deb` |
 | T5 | S12 | HTTP: router, schemas y recursos de las seis rutas | writer backend | `63ad507` |
-| T6 | S1..S12 | Pruebas de backend de los criterios de aceptacion y de los caminos tristes | writer backend | **pendiente** |
+| T6 | S1..S12 | Pruebas de backend de los criterios de aceptacion y de los caminos tristes | raiz, `backend/tests/integration/test_plantillas.py` | en curso |
 | T7 | S13 | Frontend: servicio de plantillas, componente `CampoAreaTexto` y las dos pantallas | writer frontend | `b3de88d`, `bea5800`, `eb74746` |
 | T8 | S13 | Pruebas de frontend de las dos pantallas | writer frontend | `9544444` |
-| T9 | S10, S12 | Documentacion: ADR-50 a ADR-53, contrato de endpoints y este documento | inline (parent) | este commit |
+| T9 | S10, S12 | Documentacion: ADR-50 a ADR-53 y ADR-55, contrato de endpoints y este documento | inline (parent) | este commit |
 | T10 | S1..S14 | Verificacion completa: pytest, ruff, mypy, lint-imports, test/typecheck/build del frontend | inline (parent) | este commit |
 
 ---
@@ -205,9 +204,8 @@ una plantilla.
 - **L1** (peticion del usuario, literal): "vale entonces hagamos lo mismo crea una nueva rama a partir
   de main que ya tiene el hu9 tambien si quieres actualiza el hu10 pero como estare trabajaando en
   ese puede que sea modificado a futuro y comienza a trabajar en el hu11"
-- **L2** (ubicacion): worktree `C:/Users/Johan/AppData/Local/Temp/opencode/risk-app-hu11`, rama
-  `feat/hu-11-plantillas-de-extraccion`, base `main@ad584c1`. La raiz esta en
-  `feat/hu-10-reanalisis` (13 commits, verificada) y el usuario sigue ahi.
+- **L2** (ubicacion, actualizado 2026-11-29): checkout raiz `C:/Users/Johan/Documents/Proyectos/Risk-app`,
+  rama `feat/hu-11-plantillas-de-extraccion`, rebasada sobre `main@9300753` (HU-10 incluido).
 - **L3** (evidencia, mapeo del codigo): la tabla `plantillas_extraccion` ya existe con `version` como
   columna; **no** existe el indice de version activa unica; **no** existe ninguna RPC de plantillas;
   el unico endpoint es `GET /api/v1/plantillas/activa`.
@@ -234,8 +232,8 @@ una plantilla.
   y queda explicito. Los ADR de HU-11 son ADR-50 (identidad y version activa unica), ADR-51
   (editar es atomico, en una RPC), ADR-52 (la plantilla de la organizacion tapona la del
   sistema) y ADR-53 (el esquema se valida en el backend).
-- **L12** (nota de la raiz): la raiz esta en `feat/hu-10-reanalisis` con 13 commits verificados;
-  HU-11 trabaja en el worktree temporal y no la toca.
+- **L12** (ubicacion al inicio): HU-11 se desarrollo inicialmente en un worktree temporal separado;
+  despues el usuario pidio continuar en el checkout raiz. Se preservaron los cambios locales ajenos.
 - **L13** (numeracion de la migracion, 2026-11-29): la migracion de HU-11 es la **029**, no la 028.
   La rama de HU-10 (en la raiz) ya usa el 027, y el CLI de Supabase lleva el control por el
   **prefijo numerico**: dos migraciones con el mismo numero hacen que la segunda se salte en
@@ -272,3 +270,32 @@ una plantilla.
   completo.
 - **L18** (numeracion de ADR): HU-11 usa **ADR-50 a ADR-53**, porque `main` termina en ADR-47 y la
   rama de HU-10 agrega ADR-48 y ADR-49. Si las dos ramas se fusionan, los numeros no colisionan.
+- **L19** (T6, 2026-11-29): se agregaron pruebas de integracion para creacion y valores autoritativos,
+  versionado inmutable, validacion `oneOf` sin escritura, permisos, nombre duplicado, aislamiento
+  entre organizaciones, rechazo de edicion de la semilla, desactivacion sin version activa y
+  disponibilidad de la semilla. Las 9 pruebas pasan contra Supabase local. El request schema habia
+  configurado `extra="forbid"`, contradiciendo CE-01, CE-02 y CE-04: ahora ignora esos campos como
+  requiere la HU. OpenAPI y los tipos TypeScript se regeneraron. T6 sigue en curso: faltan caminos
+  tristes y evidencia de atomicidad.
+- **L20** (filtro y seeder, 2026-11-29): el filtro de documentos usa un selector legible con las
+  versiones que tienen analisis visibles; busca tanto en `analisis_documentos` como en
+  `analisis_historial`. El seeder `backend/scripts/seed_plantillas_ejemplo.py` crea cinco ejemplos
+  idempotentes para una organizacion indicada y solo cambia la plantilla activa si se ejecuta con
+  `--activar`. No reasigna ni falsifica analisis existentes. Se ejecuto para la organizacion
+  `Equipo de Validacion`; creo cinco ejemplos sin activar ni desactivar plantillas.
+- **L21** (plan y base de rama, 2026-11-29): `origin/main` sigue en `f76f53b`; el commit
+  `c74ce17` con `docs/PLAN-IMPLEMENTACION.md` vive en `origin/docs/plan-implementacion`, no en main.
+  El archivo local sin seguimiento coincide con ese commit y se preserva. El plan reserva ADR-54
+  para HU-13, por lo que la decision del filtro se registra como ADR-55. No habia commits nuevos de
+  main para rebasar HU-11.
+- **L22** (seleccion al analizar, 2026-11-29): la pantalla de analisis ofrece las versiones
+  activas por nombre/version del grupo aplicable y mantiene la eleccion en ese analisis. El backend
+  valida el ID bajo RLS, el tenant, la precedencia organizacion/sistema y el estado activo antes de
+  validar el esquema, sin cambiar el estado de otras plantillas; el reanalisis sigue usando la
+  activa por HU-10. ADR-56 registra esta semantica. El seeder acepta
+  tambien `--organizacion-id`, porque la base local tiene multiples organizaciones con el mismo
+  nombre.
+- **L23** (editor de plantilla, 2026-11-29): al consultar un detalle sin version activa, el
+  contrato trae la version representativa y el historial, pero no `instruccion`/`esquema` sueltos.
+  El parser del frontend debe tomar esos campos de la version representativa (`version`), no solo
+  de una activa; asi se puede revisar y editar una plantilla inactiva sin mostrar campos vacios.

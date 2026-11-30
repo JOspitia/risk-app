@@ -38,6 +38,7 @@ from app.application.dto.plantillas import (
     CambiarVersionPlantillaCommand,
     CrearPlantillaCommand,
     EditarPlantillaCommand,
+    OpcionFiltroPlantillaDTO,
     PlantillaDetalleDTO,
     PlantillaResourceDTO,
     PlantillaVersionDTO,
@@ -138,6 +139,32 @@ class ListarPlantillas:
         ctx.exige(PERMISO_VER_PLANTILLAS)
         visibles = await self.plantillas.listar_visibles()
         return [_a_resource(plantilla) for plantilla in _por_identidad(visibles)]
+
+
+@dataclass(frozen=True)
+class ListarOpcionesFiltroPlantillas:
+    """Versiones visibles para filtrar documentos por sus analisis."""
+
+    plantillas: PlantillaRepository
+
+    async def ejecutar(self, ctx: AuditContext) -> list[OpcionFiltroPlantillaDTO]:
+        ctx.exige(PERMISO_VER_PLANTILLAS)
+        visibles = await self.plantillas.listar_visibles()
+        conteos = await self.plantillas.contar_analisis([fila.id for fila in visibles])
+        ordenadas = sorted(visibles, key=lambda fila: (fila.nombre, fila.version))
+        opciones = [
+            OpcionFiltroPlantillaDTO(
+                plantilla_id=fila.id,
+                nombre=fila.nombre,
+                version=fila.version,
+                activa=fila.activa,
+                es_del_sistema=fila.organizacion_id is None,
+                analisis=conteos[fila.id],
+            )
+            for fila in ordenadas
+            if conteos.get(fila.id, 0) > 0
+        ]
+        return opciones
 
 
 @dataclass(frozen=True)
@@ -271,9 +298,7 @@ class EditarPlantilla:
             raise NoEncontradoError("La plantilla no existe")
         if plantilla.organizacion_id is None:
             # La plantilla del sistema no se edita desde la interfaz (SP-07).
-            raise ProhibidoError(
-                "Las plantillas del sistema no se editan desde la interfaz"
-            )
+            raise ProhibidoError("Las plantillas del sistema no se editan desde la interfaz")
 
         # Las validaciones van **antes** de escribir: un 422 no deja nada
         # guardado (SP-03, SP-04, SP-05).
@@ -406,8 +431,7 @@ async def _plantilla_editable(
         raise ProhibidoError("Las plantillas del sistema no se editan desde la interfaz")
     visibles = await plantillas.listar_visibles()
     existe = any(
-        candidate.version == version
-        and candidate.organizacion_id == plantilla.organizacion_id
+        candidate.version == version and candidate.organizacion_id == plantilla.organizacion_id
         for candidate in _versiones_de(visibles, plantilla)
     )
     if not existe:
@@ -429,9 +453,7 @@ def elegir_plantilla_activa(
     activa, la mas nueva es la que el navegador esta usando.
     """
     propias = [
-        candidata
-        for candidata in candidatas
-        if candidata.organizacion_id == organizacion_id
+        candidata for candidata in candidatas if candidata.organizacion_id == organizacion_id
     ]
     del_sistema = [candidata for candidata in candidatas if candidata.organizacion_id is None]
     for grupo in (propias, del_sistema):

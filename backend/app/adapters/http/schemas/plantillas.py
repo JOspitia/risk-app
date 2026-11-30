@@ -22,11 +22,12 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.application.dto.plantillas import (
     CrearPlantillaCommand,
     EditarPlantillaCommand,
+    OpcionFiltroPlantillaDTO,
     PlantillaDetalleDTO,
     PlantillaResourceDTO,
     PlantillaVersionDTO,
@@ -94,6 +95,30 @@ class PlantillaResource(BaseModel):
         )
 
 
+class OpcionFiltroPlantillaResource(BaseModel):
+    """Version de plantilla asociada a cero o mas analisis visibles."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    plantilla_id: UUID
+    nombre: str
+    version: int
+    activa: bool
+    es_del_sistema: bool
+    analisis: int = Field(description="Analisis visibles que usaron esta version")
+
+    @classmethod
+    def desde_dto(cls, dto: OpcionFiltroPlantillaDTO) -> OpcionFiltroPlantillaResource:
+        return cls(
+            plantilla_id=dto.plantilla_id,
+            nombre=dto.nombre,
+            version=dto.version,
+            activa=dto.activa,
+            es_del_sistema=dto.es_del_sistema,
+            analisis=dto.analisis,
+        )
+
+
 class PlantillaVersionResource(BaseModel):
     """Una version del historial de una plantilla.
 
@@ -130,7 +155,9 @@ class PlantillaDetalleResource(BaseModel):
 
     plantilla_id: UUID
     nombre: str
-    version: int = Field(description="Version activa de la plantilla")
+    version: int = Field(
+        description="Version activa o, si no hay activa, la version mas reciente"
+    )
     activa: bool
     organizacion_id: UUID | None
     es_del_sistema: bool
@@ -145,24 +172,39 @@ class PlantillaDetalleResource(BaseModel):
             activa=dto.activa,
             organizacion_id=dto.organizacion_id,
             es_del_sistema=dto.es_del_sistema,
-            versiones=[
-                PlantillaVersionResource.desde_dto(version) for version in dto.versiones
-            ],
+            versiones=[PlantillaVersionResource.desde_dto(version) for version in dto.versiones],
         )
 
 
-class CrearPlantillaRequest(BaseModel):
+class _PlantillaWriteRequest(BaseModel):
+    """Base que descarta solo los campos de control asignados por servidor."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    @model_validator(mode="before")
+    @classmethod
+    def ignorar_campos_controlados(cls, valores: Any) -> Any:
+        """Ignora metadatos autoritativos sin aceptar errores tipograficos."""
+        if not isinstance(valores, dict):
+            return valores
+        return {
+            clave: valor
+            for clave, valor in valores.items()
+            if clave not in {"version", "activa", "organizacion_id"}
+        }
+
+
+class CrearPlantillaRequest(_PlantillaWriteRequest):
     """El cuerpo del alta de una plantilla.
 
-    `version` y `activa` **no** se reciben: los asigna el servidor (CE-01,
-    CE-02).
+    `version`, `activa` y `organizacion_id` se ignoran si el cliente los
+    manda: los asigna el servidor o salen del contexto del actor (CE-01,
+    CE-04).
 
     La `instruccion` tiene un tope grueso aqui y el fino en el dominio: el
     limite que aplica es `MAX_LONGITUD_INSTRUCCION` (4000), y el backend
     responde 422 con el codigo `instruccion_plantilla_invalida` (SP-05).
     """
-
-    model_config = ConfigDict(extra="forbid")
 
     nombre: str = Field(min_length=1, max_length=120)
     instruccion: str = Field(
@@ -186,14 +228,12 @@ class CrearPlantillaRequest(BaseModel):
         )
 
 
-class EditarPlantillaRequest(BaseModel):
+class EditarPlantillaRequest(_PlantillaWriteRequest):
     """El cuerpo de la edicion de una plantilla.
 
     `nombre` se acepta y **se ignora**: editar crea una version nueva del
     mismo nombre, no una plantilla con otro nombre (HU-11, S2).
     """
-
-    model_config = ConfigDict(extra="forbid")
 
     nombre: str | None = Field(
         default=None,

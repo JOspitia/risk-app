@@ -416,6 +416,12 @@ class PlantillasEnMemoria:
     async def listar_activas(self) -> list[PlantillaExtraccion]:
         return self.plantillas
 
+    async def listar_visibles(self) -> list[PlantillaExtraccion]:
+        return self.plantillas
+
+    async def obtener_por_id(self, plantilla_id: UUID) -> PlantillaExtraccion | None:
+        return next((fila for fila in self.plantillas if fila.id == plantilla_id), None)
+
 
 class ConfiguracionEnMemoria:
     """El puerto de la configuracion del motor, en memoria (sin filas)."""

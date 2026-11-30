@@ -77,6 +77,18 @@ class PlantillaResourceDTO:
 
 
 @dataclass(frozen=True)
+class OpcionFiltroPlantillaDTO:
+    """Una version de plantilla para filtrar documentos analizados."""
+
+    plantilla_id: UUID
+    nombre: str
+    version: int
+    activa: bool
+    es_del_sistema: bool
+    analisis: int
+
+
+@dataclass(frozen=True)
 class PlantillaVersionDTO:
     """Una version del historial de una plantilla.
 

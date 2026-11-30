@@ -81,6 +81,7 @@ from app.application.use_cases.plantillas import (
     CrearPlantilla,
     DesactivarVersionPlantilla,
     EditarPlantilla,
+    ListarOpcionesFiltroPlantillas,
     ListarPlantillas,
     ObtenerPlantilla,
 )
@@ -449,6 +450,12 @@ def caso_listar_plantillas(request: Request) -> ListarPlantillas:
     """El caso de uso del listado de plantillas visibles."""
     cliente = cliente_datos(request)
     return ListarPlantillas(plantillas=PlantillaRepositorySupabase(cliente))
+
+
+def caso_listar_opciones_filtro_plantillas(request: Request) -> ListarOpcionesFiltroPlantillas:
+    """El caso de uso de versiones disponibles para filtrar documentos."""
+    cliente = cliente_datos(request)
+    return ListarOpcionesFiltroPlantillas(plantillas=PlantillaRepositorySupabase(cliente))
 
 
 def caso_obtener_plantilla(request: Request) -> ObtenerPlantilla:

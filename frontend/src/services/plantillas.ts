@@ -37,6 +37,18 @@ export type Plantilla = {
   activa: boolean
   organizacion_id: string | null
   es_del_sistema: boolean
+  instruccion: string
+  esquema: Record<string, unknown>
+}
+
+/** Una version que existe en analisis vigentes o en su historial. */
+export type OpcionFiltroPlantilla = {
+  plantilla_id: string
+  nombre: string
+  version: number
+  activa: boolean
+  es_del_sistema: boolean
+  analisis: number
 }
 
 /** Una version del historial de una plantilla. */
@@ -131,12 +143,16 @@ function aPlantilla(valor: unknown): Plantilla | null {
   const version = valor['version']
   const activa = valor['activa']
   const delSistema = valor['es_del_sistema']
+  const instruccion = valor['instruccion']
+  const esquema = valor['esquema']
   if (
     !esTexto(id) ||
     !esTexto(nombre) ||
     !esNumero(version) ||
     !esBooleano(activa) ||
-    !esBooleano(delSistema)
+    !esBooleano(delSistema) ||
+    !esTexto(instruccion) ||
+    !esRegistro(esquema)
   ) {
     return null
   }
@@ -147,6 +163,8 @@ function aPlantilla(valor: unknown): Plantilla | null {
     activa: activa,
     organizacion_id: organizacionDe(valor['organizacion_id']),
     es_del_sistema: delSistema,
+    instruccion,
+    esquema,
   }
 }
 
@@ -220,14 +238,20 @@ function aDetalle(valor: unknown): PlantillaDetalle | null {
     return null
   }
 
-  // La instruccion y el esquema de la plantilla: si no vienen sueltos, se
-  // toman de la version activa, que es la que los define.
+  // La instruccion y el esquema siempre se muestran, incluso cuando no hay
+  // version activa. El backend identifica la version representativa (activa
+  // o, en su defecto, la mas reciente) en `version`.
   const instruccionCruda = valor['instruccion']
   const esquemaCrudo = valor['esquema']
+  const versionRepresentativa = versiones.find((version) => version.version === valor['version'])
+    ?? activa
+    ?? versiones[0]
   const instruccion = esTexto(instruccionCruda)
     ? instruccionCruda
-    : (activa?.instruccion ?? '')
-  const esquema = esRegistro(esquemaCrudo) ? esquemaCrudo : (activa?.esquema ?? {})
+    : (versionRepresentativa?.instruccion ?? '')
+  const esquema = esRegistro(esquemaCrudo)
+    ? esquemaCrudo
+    : (versionRepresentativa?.esquema ?? {})
 
   return {
     plantilla_id: id,
@@ -269,6 +293,44 @@ export async function listarPlantillas(): Promise<Plantilla[]> {
     }
   }
   return plantillas
+}
+
+/** Versiones visibles de plantilla para filtrar documentos analizados. */
+export async function listarOpcionesFiltroPlantillas(): Promise<OpcionFiltroPlantilla[]> {
+  const resultado = await cliente.GET('/api/v1/plantillas/opciones-filtro')
+  if (!resultado.response.ok) {
+    throw errorDeLaRespuesta(resultado.error, resultado.response.status)
+  }
+  const recurso = recursoDe(resultado)
+  if (!Array.isArray(recurso)) return []
+
+  return recurso.flatMap((item): OpcionFiltroPlantilla[] => {
+    if (!esRegistro(item)) return []
+    const id = item['plantilla_id']
+    const nombre = item['nombre']
+    const version = item['version']
+    const activa = item['activa']
+    const esDelSistema = item['es_del_sistema']
+    const analisis = item['analisis']
+    if (
+      !esTexto(id) ||
+      !esTexto(nombre) ||
+      !esNumero(version) ||
+      !esBooleano(activa) ||
+      !esBooleano(esDelSistema) ||
+      !esNumero(analisis)
+    ) {
+      return []
+    }
+    return [{
+      plantilla_id: id,
+      nombre,
+      version,
+      activa,
+      es_del_sistema: esDelSistema,
+      analisis,
+    }]
+  })
 }
 
 /** El detalle de una plantilla, con su historial de versiones. */

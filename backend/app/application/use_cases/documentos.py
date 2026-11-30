@@ -11,7 +11,6 @@ from uuid import UUID, uuid4
 from app.application.audit.contexto import AuditContext
 from app.application.dto.reanalisis import ComparacionAnalisisDTO, comparacion_a_dto
 from app.application.use_cases.configuracion_motor import OVERLAP_POR_DEFECTO
-from app.application.use_cases.plantillas import elegir_plantilla_activa
 from app.domain.entities.auditoria import EventoAuditoria
 from app.domain.entities.documento import Documento
 from app.domain.entities.modelo_motor import (
@@ -302,8 +301,8 @@ class RegistrarAnalisis:
 
     1. el permiso (`documentos.analizar`), antes de leer nada (ADR-30),
     2. el documento, que tiene que ser del actor,
-    3. la plantilla activa: la del resultado tiene que **ser** la activa
-       (SP-08 y CE-05),
+    3. la plantilla elegida: tiene que ser visible para la organizacion
+       (o del sistema) y el resultado debe cumplir su esquema,
     4. la configuracion efectiva, que dice cuantos bloques se esperan y con
        que solapamiento (ADR-08),
     5. la validacion completa,
@@ -335,18 +334,23 @@ class RegistrarAnalisis:
                 "$documento: el documento no tiene paginas que analizar"
             )
 
-        # La plantilla del resultado tiene que ser la activa (SP-08, CE-05).
-        plantilla = elegir_plantilla_activa(
-            await self.plantillas.listar_activas(),
-            organizacion_id,
+        # Solo se admite una version activa y visible. Las plantillas propias
+        # tienen prioridad; la del sistema se ofrece unicamente si la
+        # organizacion no tiene plantillas propias.
+        visibles = await self.plantillas.listar_visibles()
+        propias = [fila for fila in visibles if fila.organizacion_id == organizacion_id]
+        candidatas = propias or [fila for fila in visibles if fila.organizacion_id is None]
+        plantilla = next(
+            (
+                fila
+                for fila in candidatas
+                if fila.id == cmd.plantilla_id and fila.version == cmd.plantilla_version
+            ),
+            None,
         )
-        if plantilla is None:
+        if plantilla is None or not plantilla.activa:
             raise PlantillaNoActivaError(
-                "La organizacion no tiene una plantilla activa: no hay contra que medir"
-            )
-        if plantilla.id != cmd.plantilla_id or plantilla.version != cmd.plantilla_version:
-            raise PlantillaNoActivaError(
-                "La plantilla del resultado no es la activa de la organizacion"
+                "La plantilla seleccionada no existe, no esta activa o no es visible"
             )
 
         # El troceado y el modelo salen de la configuracion efectiva.

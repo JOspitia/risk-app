@@ -622,8 +622,8 @@ como hechas.
 | `/documentos/nuevo` | Carga de un documento | HU-06 | `documentos.analizar` | Hecha |
 | `/documentos/:id/analisis` | Seguimiento del analisis en vivo | HU-08 | `documentos.analizar` | Hecha: ejecución, reporte y avance secuencial de la cola local |
 | `/trabajos` | Bandeja y actividades de los analisis | HU-08 | `documentos.ver` | Hecha: consulta reciente, actividades y reintento limitado |
-| `/plantillas` | Listado de plantillas | HU-11 | `plantillas.ver` | Pendiente |
-| `/plantillas/:id` | Editor de plantilla | HU-11 | `plantillas.editar` | Pendiente |
+| `/plantillas` | Listado de plantillas | HU-11 | `plantillas.ver` | Hecha |
+| `/plantillas/:id` | Editor de plantilla | HU-11 | `plantillas.editar` | Hecha |
 | `/motor` | Configuracion del motor | HU-04 | `configuracion.ver` | Hecha |
 | `/usuarios` | Administracion de usuarios | HU-03 | `usuarios.gestionar` | Hecha |
 | `/organizacion` | Roles, permisos y miembros | HU-02 | `organizacion.gestionar` | Hecha |

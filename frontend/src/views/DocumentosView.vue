@@ -30,11 +30,11 @@ import { cliente, errorDeLaRespuesta } from '@/api/cliente'
 import AvisoEnLinea from '@/components/AvisoEnLinea.vue'
 import Boton from '@/components/Boton.vue'
 import CampoSeleccion from '@/components/CampoSeleccion.vue'
-import CampoTexto from '@/components/CampoTexto.vue'
 import Cargando from '@/components/Cargando.vue'
 import EstadoVacio from '@/components/EstadoVacio.vue'
 import InsigniaEstado from '@/components/InsigniaEstado.vue'
 import Panel from '@/components/Panel.vue'
+import { listarOpcionesFiltroPlantillas, type OpcionFiltroPlantilla } from '@/services/plantillas'
 import { usePermisosStore } from '@/stores/permisos'
 
 /** El estado por el que se puede filtrar. */
@@ -76,6 +76,7 @@ const AMBITOS: { valor: AmbitoFiltro; texto: string }[] = [
 const TAMANO_POR_DEFECTO = 20
 /** El tamano maximo que acepta la API. */
 const TAMANO_MAXIMO = 100
+const UUID_VALIDO = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 const route = useRoute()
 const router = useRouter()
@@ -94,6 +95,10 @@ const filtroEstado = ref('todos')
 const filtroAmbito = ref('mis_documentos')
 /** El filtro por plantilla: su identificador. */
 const filtroPlantilla = ref('')
+/** Versiones disponibles: se resuelven desde analisis vigentes e historicos. */
+const opcionesFiltroPlantillas = ref<OpcionFiltroPlantilla[]>([])
+const cargandoOpcionesPlantilla = ref(true)
+const errorOpcionesPlantilla = ref<string | null>(null)
 /** La pagina que se esta viendo. */
 const pagina = ref(1)
 /** El tamano de pagina. */
@@ -114,6 +119,7 @@ onMounted(() => {
   void permisos.cargar()
   leerElFiltroDeLaUrl()
   void cargarDocumentos()
+  void cargarOpcionesPlantilla()
 })
 
 // El filtro vive en la URL: si la URL cambia, el listado se vuelve a pedir.
@@ -138,6 +144,35 @@ function valorDeLaQuery(clave: string): string {
   return ''
 }
 
+async function cargarOpcionesPlantilla(): Promise<void> {
+  cargandoOpcionesPlantilla.value = true
+  errorOpcionesPlantilla.value = null
+  try {
+    opcionesFiltroPlantillas.value = await listarOpcionesFiltroPlantillas()
+  } catch (fallo) {
+    errorOpcionesPlantilla.value =
+      fallo instanceof Error ? fallo.message : 'No se pudieron consultar las plantillas.'
+  } finally {
+    cargandoOpcionesPlantilla.value = false
+  }
+}
+
+const opcionesDePlantilla = computed(() =>
+  opcionesFiltroPlantillas.value.map((opcion) => ({
+    valor: opcion.plantilla_id,
+    texto: `${opcion.nombre} · v${opcion.version} · ${opcion.analisis} analisis${opcion.es_del_sistema ? ' · sistema' : ''}`,
+  })),
+)
+
+const ayudaFiltroPlantilla = computed(() => {
+  if (errorOpcionesPlantilla.value !== null) return errorOpcionesPlantilla.value
+  if (cargandoOpcionesPlantilla.value) return 'Cargando versiones de plantilla...'
+  if (opcionesDePlantilla.value.length === 0) {
+    return 'Todavia no hay analisis asociados a una version de plantilla.'
+  }
+  return 'Filtra por la version que uso el analisis, incluido el historial.'
+})
+
 /** El texto de un estado es uno de los que acepta el filtro. */
 function esEstado(valor: string): valor is EstadoFiltro {
   return ESTADOS.some((estado) => estado.valor === valor)
@@ -161,7 +196,8 @@ function leerElFiltroDeLaUrl(): void {
   const ambito = valorDeLaQuery('filtro_ambito')
   filtroAmbito.value = esAmbito(ambito) ? ambito : 'mis_documentos'
 
-  filtroPlantilla.value = valorDeLaQuery('filtro_plantilla')
+  const plantilla = valorDeLaQuery('filtro_plantilla')
+  filtroPlantilla.value = UUID_VALIDO.test(plantilla) ? plantilla : ''
 
   const paginaDeLaUrl = Number.parseInt(valorDeLaQuery('page'), 10)
   pagina.value = Number.isFinite(paginaDeLaUrl) && paginaDeLaUrl > 0 ? paginaDeLaUrl : 1
@@ -386,14 +422,16 @@ const tituloEstadoVacio = computed(() =>
         :opciones="opcionesDeAmbito"
         @update:model-value="aplicarElFiltro"
       />
-      <CampoTexto
+      <CampoSeleccion
         id="filtro-plantilla"
         v-model="filtroPlantilla"
         class="w-72"
         etiqueta="Plantilla"
-        ayuda="El identificador de la plantilla con la que se analizo."
-        placeholder="id de la plantilla"
-        @change="aplicarElFiltro"
+        :ayuda="ayudaFiltroPlantilla"
+        :opciones="opcionesDePlantilla"
+        placeholder="Todas las plantillas"
+        :deshabilitado="cargandoOpcionesPlantilla || opcionesDePlantilla.length === 0"
+        @update:model-value="aplicarElFiltro"
       />
     </div>
 

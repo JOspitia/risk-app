@@ -50,6 +50,8 @@ const PLANTILLA = {
   activa: true,
   organizacion_id: 'c41a0000-0000-0000-0000-000000000000',
   es_del_sistema: false,
+  instruccion: 'Extrae los campos del riesgo.',
+  esquema: { type: 'object', properties: {} },
 }
 
 const PLANTILLA_DEL_SISTEMA = {
@@ -59,6 +61,8 @@ const PLANTILLA_DEL_SISTEMA = {
   activa: true,
   organizacion_id: null,
   es_del_sistema: true,
+  instruccion: 'Extrae los campos del riesgo.',
+  esquema: { type: 'object', properties: {} },
 }
 
 /** La respuesta de la API, con su envelope. */

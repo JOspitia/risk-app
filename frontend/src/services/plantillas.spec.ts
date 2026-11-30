@@ -53,6 +53,7 @@ import {
   desactivarVersion,
   editarPlantilla,
   listarPlantillas,
+  listarOpcionesFiltroPlantillas,
   obtenerPlantilla,
 } from '@/services/plantillas'
 
@@ -63,6 +64,8 @@ const PLANTILLA = {
   activa: true,
   organizacion_id: 'c41a0000-0000-0000-0000-000000000000',
   es_del_sistema: false,
+  instruccion: 'Extrae los campos de riesgo del documento.',
+  esquema: { type: 'object', properties: {} },
 }
 
 const PLANTILLA_DEL_SISTEMA = {
@@ -72,6 +75,8 @@ const PLANTILLA_DEL_SISTEMA = {
   activa: true,
   organizacion_id: null,
   es_del_sistema: true,
+  instruccion: 'Extrae los campos de riesgo del documento.',
+  esquema: { type: 'object', properties: {} },
 }
 
 const VERSION = {
@@ -92,6 +97,26 @@ const DETALLE = {
   instruccion: VERSION.instruccion,
   esquema: VERSION.esquema,
   versiones: [VERSION],
+}
+
+const DETALLE_SIN_VERSION_ACTIVA = {
+  plantilla_id: PLANTILLA.plantilla_id,
+  nombre: 'Plantilla desactivada',
+  version: 3,
+  activa: false,
+  organizacion_id: PLANTILLA.organizacion_id,
+  es_del_sistema: false,
+  version_activa: null,
+  versiones: [
+    {
+      ...VERSION,
+      version: 3,
+      activa: false,
+      instruccion: 'Instruccion de la version mas reciente, aunque inactiva.',
+      esquema: { type: 'object', properties: { codigo: { type: 'string' } } },
+    },
+    { ...VERSION, version: 2, activa: false },
+  ],
 }
 
 /** La respuesta de la API, con su envelope. */
@@ -141,6 +166,21 @@ describe('servicio de plantillas', () => {
     expect(plantillas[1]?.organizacion_id).toBeNull()
   })
 
+  it('lee las opciones de filtro con nombre y version, sin exponer solo UUIDs', async () => {
+    const opcion = {
+      plantilla_id: PLANTILLA.plantilla_id,
+      nombre: PLANTILLA.nombre,
+      version: PLANTILLA.version,
+      activa: true,
+      es_del_sistema: false,
+      analisis: 3,
+    }
+    cliente.GET.mockResolvedValue(envelope([opcion]))
+
+    await expect(listarOpcionesFiltroPlantillas()).resolves.toEqual([opcion])
+    expect(cliente.GET).toHaveBeenCalledWith('/api/v1/plantillas/opciones-filtro')
+  })
+
   it('pide el detalle de una plantilla por su identificador', async () => {
     vi.mocked(cliente.GET).mockResolvedValue(envelope(DETALLE) as never)
 
@@ -152,6 +192,21 @@ describe('servicio de plantillas', () => {
     expect(detalle?.nombre).toBe('Riesgo creditico v1')
     expect(detalle?.versiones).toHaveLength(1)
     expect(detalle?.versiones[0]?.analisis).toBe(3)
+  })
+
+  it('conserva instruccion y esquema de la version mas reciente si todas estan inactivas', async () => {
+    vi.mocked(cliente.GET).mockResolvedValue(envelope(DETALLE_SIN_VERSION_ACTIVA) as never)
+
+    const detalle = await obtenerPlantilla(PLANTILLA.plantilla_id)
+
+    expect(detalle?.version_activa).toBeNull()
+    expect(detalle?.instruccion).toBe(
+      'Instruccion de la version mas reciente, aunque inactiva.',
+    )
+    expect(detalle?.esquema).toEqual({
+      type: 'object',
+      properties: { codigo: { type: 'string' } },
+    })
   })
 
   it('crea una plantilla con su nombre, su instruccion y su esquema', async () => {

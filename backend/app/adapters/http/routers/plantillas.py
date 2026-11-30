@@ -12,6 +12,7 @@ from app.adapters.http.deps import (
     caso_crear_plantilla,
     caso_desactivar_version_plantilla,
     caso_editar_plantilla,
+    caso_listar_opciones_filtro_plantillas,
     caso_listar_plantillas,
     caso_obtener_plantilla,
     contexto_auditoria,
@@ -21,6 +22,7 @@ from app.adapters.http.responses import Respuesta
 from app.adapters.http.schemas.plantillas import (
     CrearPlantillaRequest,
     EditarPlantillaRequest,
+    OpcionFiltroPlantillaResource,
     PlantillaActivaResource,
     PlantillaDetalleResource,
     PlantillaResource,
@@ -34,6 +36,7 @@ from app.application.use_cases.plantillas import (
     CrearPlantilla,
     DesactivarVersionPlantilla,
     EditarPlantilla,
+    ListarOpcionesFiltroPlantillas,
     ListarPlantillas,
     ObtenerPlantilla,
 )
@@ -107,6 +110,23 @@ async def crear_plantilla(
     return Respuesta.ok(
         PlantillaResource.desde_dto(resultado),
         mensaje="Plantilla creada",
+    )
+
+
+@router.get(
+    "/opciones-filtro",
+    response_model=Respuesta[list[OpcionFiltroPlantillaResource]],
+)
+async def listar_opciones_filtro_plantillas(
+    perfil: PerfilDTO = Depends(requiere_perfil),
+    ctx: AuditContext = Depends(contexto_auditoria),
+    caso: ListarOpcionesFiltroPlantillas = Depends(caso_listar_opciones_filtro_plantillas),
+) -> Respuesta[list[OpcionFiltroPlantillaResource]]:
+    """Versiones de plantilla visibles, para filtros de documentos e historicos."""
+    resultado = await caso.ejecutar(ctx)
+    return Respuesta.ok(
+        [OpcionFiltroPlantillaResource.desde_dto(opcion) for opcion in resultado],
+        mensaje="Opciones de filtro de plantillas",
     )
 
 
