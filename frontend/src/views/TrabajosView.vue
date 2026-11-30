@@ -101,6 +101,16 @@ function tonoEstado(estado: string): 'exito' | 'alerta' | 'error' | 'info' | 'ne
   return 'neutro'
 }
 
+function pasoVisible(paso: string | null): string {
+  if (paso === null) return 'Waiting to start'
+  const etiquetas: Record<string, string> = {
+    persistido: 'Saved',
+    extraccion: 'Extracting text',
+    en_cola: 'Queued',
+  }
+  return etiquetas[paso] ?? paso
+}
+
 function duracion(trabajo: Trabajo): string {
   const segundos = Math.floor((trabajo.duracion_ms ?? 0) / 1000)
   return `${String(Math.floor(segundos / 60)).padStart(2, '0')}:${String(segundos % 60).padStart(2, '0')}`
@@ -236,28 +246,28 @@ function reintentar(trabajo: Trabajo): void {
                   :etiqueta="`Progress ${trabajo.progreso}%`"
                 />
                 <p class="mt-1 text-xs text-texto-3">
-                  {{ trabajo.paso_actual ?? 'Waiting to start' }}
+                  {{ pasoVisible(trabajo.paso_actual) }}
                 </p>
               </td>
               <td class="px-2 py-3 font-mono text-xs text-texto-2">
                 {{ duracion(trabajo) }}
               </td>
               <td class="px-2 py-3">
-                <button
-                  class="text-sm text-enlace underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-primario"
-                  type="button"
-                  @click="verActividades(trabajo.id)"
-                >
-                  View activity
-                </button>
-                <button
-                  v-if="trabajo.estado === 'interrumpido' && trabajo.reintentos_reanudacion < 3"
-                  class="ml-3 text-sm text-enlace underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-primario"
-                  type="button"
-                  @click="reintentar(trabajo)"
-                >
-                  Retry analysis
-                </button>
+                <div class="flex flex-wrap justify-end gap-2">
+                  <Boton
+                    variante="fantasma"
+                    @click="verActividades(trabajo.id)"
+                  >
+                    View activity
+                  </Boton>
+                  <Boton
+                    v-if="trabajo.estado === 'interrumpido' && trabajo.reintentos_reanudacion < 3"
+                    variante="secundario"
+                    @click="reintentar(trabajo)"
+                  >
+                    Retry analysis
+                  </Boton>
+                </div>
               </td>
             </tr>
           </tbody>

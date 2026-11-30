@@ -139,11 +139,11 @@ const estadoInferencia = computed(() => {
   if (!inferenciaEnCurso.value) return null
   const minutos = String(Math.floor(segundosInferencia.value / 60)).padStart(2, '0')
   const segundos = String(segundosInferencia.value % 60).padStart(2, '0')
-  return `Inferencia en curso: ${minutos}:${segundos}; sin respuesta del modelo. El contador mide espera, no tokens generados. Cada solicitud tiene un limite de 2 minutos.`
+  return `Inference in progress: ${minutos}:${segundos}; no response from the model yet. This timer measures waiting time, not generated tokens. Each request is limited to 2 minutes.`
 })
 
 function registrarEventoConsola(mensaje: string): void {
-  const hora = new Date().toLocaleTimeString('es-CO', { hour12: false })
+  const hora = new Date().toLocaleTimeString('en-US', { hour12: false })
   eventosConsola.value = [...eventosConsola.value, `[${hora}] ${mensaje}`].slice(-30)
 }
 
