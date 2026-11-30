@@ -102,9 +102,11 @@ def _dto(fila: dict[str, Any], hoy: date) -> RiesgoDTO:
 
 
 def _historial_dto(fila: dict[str, Any]) -> HistorialRiesgoDTO:
+    usuario_id = UUID(str(fila["usuario_id"])) if fila.get("usuario_id") else None
     return HistorialRiesgoDTO(
         id=UUID(str(fila["id"])),
-        usuario_id=UUID(str(fila["usuario_id"])) if fila.get("usuario_id") else None,
+        usuario_id=usuario_id,
+        usuario_nombre=fila.get("usuario_nombre"),
         tipo=str(fila["tipo"]),
         nota=fila.get("nota"),
         estado_anterior=fila.get("estado_anterior"),
@@ -167,7 +169,10 @@ class ObtenerRiesgo:
         if fila is None:
             raise NoEncontradoError("The vulnerability does not exist")
         historial = await self.riesgos.historial(riesgo_id)
-        return RiesgoDetalleDTO(_dto(fila, _hoy_utc()), [_historial_dto(x) for x in historial])
+        return RiesgoDetalleDTO(
+            _dto(fila, _hoy_utc()),
+            [_historial_dto(item) for item in historial],
+        )
 
 
 @dataclass(frozen=True)

@@ -1645,11 +1645,23 @@
               }
             ],
             "title": "Usuario Id"
+          },
+          "usuario_nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usuario Nombre"
           }
         },
         "required": [
           "id",
           "usuario_id",
+          "usuario_nombre",
           "tipo",
           "nota",
           "estado_anterior",
