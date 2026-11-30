@@ -63,6 +63,7 @@ Todas las HU usan las mismas 10 secciones, en este orden:
 | [HU-10](HU-10-reanalisis-con-plantilla-vigente.md) | Reanalisis con la plantilla vigente | RF-24, DP-13, ADR-20 | Escrita |
 | [HU-11](HU-11-plantillas-de-extraccion.md) | Plantillas de extraccion | RF-11, ADR-34 | Escrita |
 | [HU-12](HU-12-eliminacion-de-documento.md) | Eliminacion de un documento y su archivo | RF-25, ADR-20, ADR-22 | Escrita |
+| [HU-13](HU-13-gestion-de-riesgos.md) | Gestion de los riesgos extraidos (ciclo de vida) | RF-26 a RF-28, PP-15 | Escrita |
 
 ### 3.1 Orden de implementacion
 
@@ -82,6 +83,8 @@ HU-01 (sesion)
    +-> HU-11 (plantillas) ---> HU-12 (eliminacion)                        |
    |                                                                      |
    +----------------------------------------------------------------------+--> HU-10 (reanalisis)
+   |                                                                      |
+   +-> HU-09 (consulta) ------> HU-13 (gestion de riesgos)
 ```
 
 **HU-01 es la unica bloqueante de todas.** Las demas se pueden construir en cualquier
@@ -94,6 +97,10 @@ terminada.
 
 **HU-12 (eliminacion) es la ultima**: necesita que exista el archivo archivado, que es
 HU-06.
+
+**HU-13 (gestion de riesgos) es la fase siguiente**: necesita que existan los riesgos, que
+es HU-07, y la consulta de resultados, que es HU-09. Cierra **PP-15**, que estaba abierta
+con "mientras no se cierre, el supuesto vigente es consulta".
 
 ---
 

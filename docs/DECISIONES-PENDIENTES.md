@@ -437,7 +437,7 @@ que son documentos de trabajo y no la fuente de verdad.
 | PP-22 | **La fila de `trabajos` y el `trabajo_id` del alta** | HU-06 §7.2, HU-08 §7.1, ARQUITECTURA.md §7.0 | **Cerrada — ADR-47:** el alta crea solo el documento; el trabajo nace al iniciar un análisis |
 | PP-21 | **Quien puede cambiar la configuracion del motor de la organizacion**: con la regla de SP-01, el permiso `configuracion.editar` concede el ambito de organizacion, y la migracion 003 lo da tambien al rol `analista` | HU-04 (implementacion, seccion 11.2) | Medio. La matriz de `ARQUITECTURA.md` 5.5 dice para el analista "si (propia)", y con la regla de SP-01 el analista puede cambiar **la politica del equipo**. Si lo que se quiere es que solo el administrador lo haga, es la **matriz** (que vive en datos) la que hay que cambiar: `delete from rol_permisos where rol = 'analista' and permiso = 'configuracion.editar'` |
 | PP-14 | **Como se comparte el algoritmo de troceado** entre Python y TypeScript | ARQUITECTURA.md 1.2, `shared/chunking-casos.json` | Medio. La estructura de carpetas ya esta decidida; falta el mecanismo |
-| PP-15 | Si el **resultado del analisis tiene ciclo de vida** (estado, responsable, fecha, decision) o es solo una consulta | Analisis de referencia §6.2, `docs/CONTRATO-RESULTADO-ANALISIS.md` | **Alto.** Depende del cliente. Si es si, cambia el modelo de datos y exige ADR |
+| PP-15 | Si el **resultado del analisis tiene ciclo de vida** (estado, responsable, fecha, decision) o es solo una consulta | Analisis de referencia §6.2, `docs/CONTRATO-RESULTADO-ANALISIS.md` | **Cerrada (2026-11-29).** El resultado **tiene ciclo de vida**: lo decide el cliente y lo implementa **HU-13**. Cambia el modelo de datos (el riesgo deja de ser un `jsonb` y pasa a tener tablas propias) y exige ADR |
 
 ### PP-14 — Como se comparte el troceado entre los dos lados
 
@@ -521,6 +521,17 @@ numeros inventados con apariencia de clasificacion. Y la rubrica tiene que venir
 cliente, porque la severidad de un riesgo es una politica, no un hecho del documento.
 
 ### PP-15 — Si el resultado del analisis se gestiona despues
+
+> **Cerrada (2026-11-29):** el resultado **tiene ciclo de vida**. Lo decide el cliente y lo
+> implementa `docs/HU/HU-13-gestion-de-riesgos.md`. El riesgo deja de ser una fila del `jsonb`
+> de `analisis_documentos` y pasa a tener tablas propias (`riesgos` y `riesgo_historial`), con
+> estado, responsable, fecha objetivo, decision y un historial que solo crece. La extraccion y
+> la gestion son dos fases del mismo producto: la segunda trabaja sobre lo que la primera
+> produjo. El analisis sigue siendo la evidencia y no se toca.
+>
+> Lo que **queda fuera** de esa decision, y sigue en fase 2: la exportacion a CSV y el
+> respaldo JSON, y el borrador de correo al responsable. La exportacion cruza la frontera de
+> privacidad y necesita su propia HU.
 
 **Que se decide.** Hoy `analisis_documentos` guarda un resultado que se consulta. El
 prototipo de referencia tiene algo mas: el hallazgo **se gestiona**. Tiene estado
