@@ -131,6 +131,12 @@ export function crearRouter(
         meta: { permiso: 'documentos.ver' },
       },
       {
+        path: '/reportes',
+        name: 'reportes-riesgo',
+        component: () => import('@/views/ReportesView.vue'),
+        meta: { permiso: 'documentos.ver' },
+      },
+      {
         path: '/trabajos',
         name: 'trabajos',
         component: () => import('@/views/TrabajosView.vue'),
