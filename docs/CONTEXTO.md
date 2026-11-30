@@ -42,7 +42,7 @@ datos, los interpreta como riesgos y produce un resumen ejecutivo por documento.
 Desde HU-13, el resultado **tambien se gestiona**: cada reporte/pentest agrupa vulnerabilidades
 de un servicio y version; el owner principal se asigna por defecto y puede cambiarse por
 vulnerabilidad. Se registran seguimientos por pentest, correos opcionales y PDFs de respuesta
-asociados a vulnerabilidades. La fecha de vencimiento del pentest se ingresa manualmente, sin
+ asociados al pentest o a vulnerabilidades. La fecha de vencimiento del pentest se ingresa manualmente, sin
 calculo ni periodicidad automatica. El modelo y las reglas de clonacion/versionado siguen
 pendientes de ADR.
 
@@ -71,8 +71,9 @@ pendientes de ADR.
 ## 3. Requisito critico: privacidad
 
 `[DECIDIDO]` **El archivo original y su texto confidencial no deben enviarse a APIs publicas
-de terceros** (OpenAI, Anthropic, Gemini u otra equivalente). El LLM que procesa los
-documentos debe ejecutarse en un entorno bajo control del proyecto.
+de terceros** (OpenAI, Anthropic, Gemini u otra equivalente), salvo la excepcion de prueba
+local y opt-in documentada en ADR-63. El LLM para documentos reales debe ejecutarse en un
+entorno bajo control del proyecto.
 
 `[DECIDIDO]` En la version 1, **el ETL y el LLM corren en el navegador** y al servidor solo
 llegan los resultados ya extraidos. El documento no se procesa en ningun servidor: no hay
@@ -371,8 +372,9 @@ El modelo de datos completo esta en [ARQUITECTURA.md](ARQUITECTURA.md#5-modelo-d
 | RF-28 | **Registrar el seguimiento** de un riesgo en un historial que solo crece | `[DECIDIDO]` HU-13 |
 | RF-29 | **Agrupar vulnerabilidades por reporte/pentest**, organizado por servicio y version, con owner principal y vencimiento manual opcional | `[DECIDIDO]` HU-13, PP-24/25/26; ADR-54. Cada PDF es un reporte y sus hallazgos quedan asociados a su documento |
 | RF-30 | **Registrar seguimientos por pentest**, seleccionando una o varias vulnerabilidades, y permitir su envio opcional por correo | `[DECIDIDO]` HU-13; SMTP y plantilla base implementados. Las plantillas propias siguen abiertas en PP-27 |
-| RF-31 | **Adjuntar multiples PDFs privados de respuesta a una vulnerabilidad** y consultarlos desde seguimientos | `[DECIDIDO]` HU-13, ADR-61; bucket privado, limite de 50 MB y acceso por permisos/RLS |
+| RF-31 | **Adjuntar multiples PDFs privados de respuesta a un pentest o a una vulnerabilidad** y consultarlos desde seguimientos | `[DECIDIDO]` HU-13, ADR-61/65; bucket privado, limite de 50 MB y acceso por permisos/RLS |
 | RF-32 | **Generar reportes generales o detallados** de vulnerabilidades en Excel, JSON o CSV | `[DECIDIDO]` HU-13, ADR-62; solo datos visibles para la cuenta, mediante API autenticada y RLS |
+| RF-33 | **Editar los metadatos del pentest** (servicio, versión, nombre, owner, fecha de reporte y vencimiento) sin alterar los responsables individuales de vulnerabilidades | `[DECIDIDO]` HU-13, ADR-64; requiere `riesgos.editar` y RLS |
 
 ### 7.2 No funcionales
 

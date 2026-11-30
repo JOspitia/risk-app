@@ -7,6 +7,8 @@ export type ResumenRiesgos = components['schemas']['ResumenRiesgosResource']
 export type HistorialRiesgo = components['schemas']['HistorialRiesgoResource']
 export type GestionRiesgo = components['schemas']['GestionRiesgoRequest']
 export type SeguimientoPentest = components['schemas']['SeguimientoPentestListadoResource']
+export type DatosPentest = components['schemas']['ActualizarPentestRequest']
+export type PentestActualizado = components['schemas']['PentestResource']
 
 export type FiltrosRiesgos = {
   page?: number
@@ -68,6 +70,20 @@ export async function obtenerRiesgo(riesgoId: string): Promise<RiesgoDetalle | n
 export async function actualizarRiesgo(riesgoId: string, cambios: GestionRiesgo): Promise<Riesgo | null> {
   const resultado = await cliente.PUT('/api/v1/riesgos/{riesgo_id}', {
     params: { path: { riesgo_id: riesgoId } },
+    body: cambios,
+  })
+  if (!resultado.response.ok) {
+    throw errorDeLaRespuesta(resultado.error, resultado.response.status)
+  }
+  return resultado.data?.data ?? null
+}
+
+export async function actualizarPentest(
+  documentoId: string,
+  cambios: DatosPentest,
+): Promise<PentestActualizado | null> {
+  const resultado = await cliente.PUT('/api/v1/riesgos/pentest/{documento_id}', {
+    params: { path: { documento_id: documentoId } },
     body: cambios,
   })
   if (!resultado.response.ok) {

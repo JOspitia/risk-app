@@ -16,6 +16,10 @@ COLUMNAS_RIESGO = (
     "nombre_evaluacion,owner_defecto_nombre,owner_defecto_email,fecha_vencimiento)"
 )
 COLUMNAS_HISTORIAL = "id,riesgo_id,usuario_id,tipo,nota,estado_anterior,estado_nuevo,creado_en"
+COLUMNAS_PENTEST = (
+    "id,servicio,version_servicio,nombre_evaluacion,owner_defecto_nombre,"
+    "owner_defecto_email,fecha_reporte,fecha_vencimiento"
+)
 
 
 class RiesgoRepositorySupabase(RiesgoRepository):
@@ -111,6 +115,26 @@ class RiesgoRepositorySupabase(RiesgoRepository):
             limite=500,
         )
 
+    async def registrar_archivo_respuesta_pentest(
+        self, documento_id: UUID, ruta: str, nombre: str, tamano: int
+    ) -> UUID:
+        resultado = await self._cliente.llamar_rpc(
+            "registrar_archivo_respuesta_pentest",
+            {
+                "p_documento_id": str(documento_id),
+                "p_ruta_archivo": ruta,
+                "p_nombre_archivo": nombre,
+                "p_tamano_bytes": tamano,
+            },
+        )
+        return UUID(str(resultado))
+
+    async def listar_archivos_respuesta_pentest(self, documento_id: UUID) -> list[dict[str, Any]]:
+        resultado = await self._cliente.llamar_rpc(
+            "listar_archivos_respuesta_pentest", {"p_documento_id": str(documento_id)}
+        )
+        return list(resultado or [])
+
     async def listar(
         self, filtros: dict[str, str], pagina: int, tamano: int
     ) -> tuple[list[dict[str, Any]], int]:
@@ -143,6 +167,24 @@ class RiesgoRepositorySupabase(RiesgoRepository):
     async def obtener(self, riesgo_id: UUID) -> dict[str, Any] | None:
         filas = await self._cliente.seleccionar(
             "riesgos", COLUMNAS_RIESGO, {"id": f"eq.{riesgo_id}"}, limite=1
+        )
+        return filas[0] if filas else None
+
+    async def actualizar_pentest(
+        self, documento_id: UUID, cambios: dict[str, Any]
+    ) -> dict[str, Any] | None:
+        afectadas = await self._cliente.actualizar(
+            "documentos",
+            {"id": f"eq.{documento_id}", "eliminado_en": "is.null"},
+            cambios,
+        )
+        if not afectadas:
+            return None
+        filas = await self._cliente.seleccionar(
+            "documentos",
+            COLUMNAS_PENTEST,
+            {"id": f"eq.{documento_id}", "eliminado_en": "is.null"},
+            limite=1,
         )
         return filas[0] if filas else None
 

@@ -44,7 +44,9 @@ import DialogoDescargaModelo from '@/components/DialogoDescargaModelo.vue'
 import EstadoVacio from '@/components/EstadoVacio.vue'
 import InsigniaEstado from '@/components/InsigniaEstado.vue'
 import Panel from '@/components/Panel.vue'
+import { etiquetaConfianza } from '@/shared/confianza'
 import { crearMotorAnalisisWebllm } from '@/services/motorAnalisisWebllm'
+import { crearMotorAnalisisDeepseek } from '@/services/motorAnalisisDeepseek'
 import { bytesDeModelo, modeloEnCache } from '@/services/motorNavegador'
 import {
   analizarPaginas,
@@ -88,6 +90,7 @@ const plantillasDisponibles = ref<Plantilla[]>([])
 const plantillaSeleccionadaId = ref('')
 /** El mensaje de la ultima falla. Vive en la pantalla: un error no es un toast. */
 const error = ref<string | null>(null)
+const mensajeExito = ref<string | null>(null)
 /** El tono del aviso: un fallo de envio es una alerta, no un error. */
 const tonoError = ref<'error' | 'alerta'>('error')
 /** El ultimo avance que reporto el pipeline. */
@@ -107,6 +110,7 @@ const actividadesTrabajo = ref<Array<{
   creado_en: string
 }>>([])
 let temporizadorTrabajo: ReturnType<typeof setInterval> | null = null
+let temporizadorRedireccion: ReturnType<typeof setTimeout> | null = null
 let colaDeReportes: Promise<void> = Promise.resolve()
 /** El resultado del analisis, cuando termino. */
 const resultado = ref<ResultadoAnalisis | null>(null)
@@ -157,6 +161,7 @@ const configuracion = computed(() => motor.configuracion)
 const modeloEnCatalogo = computed(
   () => motor.modelos.find((unModelo) => unModelo.clave === configuracion.value?.modelo) ?? null,
 )
+const usaProveedorExterno = computed(() => modeloEnCatalogo.value?.proveedor === 'deepseek')
 
 /** Los bytes que ocupa el modelo en el equipo. */
 const bytesDelModelo = computed(() => bytesDeModelo(modeloEnCatalogo.value?.vram_estimada_mb ?? 0))
@@ -171,9 +176,10 @@ const paginasPorBloqueDelModelo = computed(() =>
   configuracion.value === null ? 0 : paginasPorBloque(configuracion.value.ventana_contexto),
 )
 
-/** Se puede analizar: hay plantilla, hay modelo en el equipo y no hay nada corriendo. */
+/** Se puede analizar: hay plantilla y el modelo elegido está disponible. */
 const puedeAnalizar = computed(
-  () => fase.value === 'listo' && plantilla.value !== null && modeloListo.value === true,
+  () => fase.value === 'listo' && plantilla.value !== null
+    && (usaProveedorExterno.value || modeloListo.value === true),
 )
 
 /** Lo que esta haciendo el pipeline ahora mismo. */
@@ -209,6 +215,7 @@ watch(documentoId, (nuevo, anterior) => {
 onUnmounted(() => {
   detenerTemporizadorInferencia()
   detenerPollingTrabajo()
+  if (temporizadorRedireccion !== null) clearTimeout(temporizadorRedireccion)
 })
 
 /**
@@ -251,7 +258,9 @@ async function preparar(): Promise<void> {
       }
       seleccionarPlantilla(predeterminada.plantilla_id)
     }
-    modeloListo.value = await modeloEnCache(motor.configuracion.modelo)
+    modeloListo.value = modeloEnCatalogo.value?.proveedor === 'deepseek'
+      ? true
+      : await modeloEnCache(motor.configuracion.modelo)
     if (esReanalisis.value) {
       const estado = await pedirElEstadoDeReanalisis()
       if (!estado.sePuede) {
@@ -423,8 +432,10 @@ async function analizar(): Promise<void> {
   )
   fase.value = 'analizando'
 
-  // El modelo tiene que estar en el equipo antes de empezar (HU-05).
-  if (!(await modeloEnCache(config.modelo))) {
+  // Los motores locales deben estar descargados. Un proveedor remoto no ocupa
+  // espacio en el dispositivo y no se valida contra Cache API.
+  const modeloConfigurado = motor.modelos.find((item) => item.clave === config.modelo)
+  if (modeloConfigurado?.proveedor !== 'deepseek' && !(await modeloEnCache(config.modelo))) {
     modeloListo.value = false
     fase.value = 'listo'
     tonoError.value = 'alerta'
@@ -472,8 +483,12 @@ async function analizar(): Promise<void> {
     )
     registrarEventoConsola(`Planned inference requests: ${totalDeBloques.value}.`)
     // 4. El mapa y el reduce, con el motor del navegador.
-    motorDelNavegador = await crearMotorAnalisisWebllm(config.modelo)
-    registrarEventoConsola('Local model ready. Inference started; generating and validating JSON.')
+    motorDelNavegador = modeloConfigurado?.proveedor === 'deepseek'
+      ? crearMotorAnalisisDeepseek()
+      : await crearMotorAnalisisWebllm(config.modelo)
+    registrarEventoConsola(modeloConfigurado?.proveedor === 'deepseek'
+      ? 'Warning: document text is being sent to DeepSeek for cloud inference.'
+      : 'Local model ready. Inference started; generating and validating JSON.')
     iniciarTemporizadorInferencia()
     const salida = await analizarPaginas(texto, {
       plantilla: plantillaActiva,
@@ -505,6 +520,13 @@ async function analizar(): Promise<void> {
       : null
     if (siguiente !== null) {
       await router.push({ name: 'documento-analisis', params: { id: siguiente } })
+    } else {
+      mensajeExito.value = esReanalisis.value
+        ? 'Reanalysis completed and saved successfully. Returning to reports...'
+        : 'Analysis completed and saved successfully. Returning to reports...'
+      temporizadorRedireccion = setTimeout(() => {
+        void router.push({ name: 'documentos' })
+      }, 1200)
     }
   } catch (fallo) {
     // Un fallo de envio no es un fallo de analisis: el resultado local esta
@@ -604,7 +626,6 @@ async function reportarTrabajo(
     ...(paginaInicio === undefined ? {} : { pagina_inicio: paginaInicio }),
     ...(paginaFin === undefined ? {} : { pagina_fin: paginaFin }),
   }
-  let ultimoError: Error | null = null
   for (let intento = 0; intento < 3; intento += 1) {
     try {
       const respuesta = await cliente.POST('/api/v1/trabajos/{trabajo_id}/progreso', {
@@ -618,13 +639,15 @@ async function reportarTrabajo(
         },
       })
       if (respuesta.response.ok) return
-      ultimoError = errorDeLaRespuesta(respuesta.error, respuesta.response.status)
-    } catch (fallo) {
-      ultimoError = fallo instanceof Error ? fallo : new Error('Could not report progress.')
+    } catch {
+      // Se reintenta; el resultado del análisis no depende del canal de progreso.
     }
     if (intento < 2) await new Promise((resolver) => setTimeout(resolver, 250 * (intento + 1)))
   }
-  throw ultimoError ?? new Error('Could not report progress.')
+  // El guardado del resultado es la autoridad sobre el éxito del análisis.
+  // Un reporte auxiliar fallido no debe convertir un análisis persistido en
+  // un falso error de envío.
+  registrarEventoConsola('Progress update could not be reported; analysis continues.')
 }
 
 async function esperarReportes(): Promise<void> {
@@ -716,7 +739,7 @@ async function reenviarElResultado(): Promise<void> {
 /** Descarga el modelo en este equipo (HU-05). */
 async function descargarElModelo(): Promise<void> {
   const config = motor.configuracion
-  if (config === null) return
+  if (config === null || usaProveedorExterno.value) return
   await descargas.descargar(
     config.modelo,
     bytesDelModelo.value,
@@ -732,8 +755,8 @@ async function descargarElModelo(): Promise<void> {
 
 /** El tono de la insignia de la confianza de un riesgo. */
 function tonoDeConfianza(confianza: string): 'exito' | 'alerta' | 'neutro' {
-  if (confianza === 'alta') return 'exito'
-  if (confianza === 'media') return 'alerta'
+  if (confianza === 'alta' || confianza === 'high') return 'exito'
+  if (confianza === 'media' || confianza === 'medium') return 'alerta'
   return 'neutro'
 }
 
@@ -789,10 +812,15 @@ const advertenciaDeComparacion = computed(
       </h1>
       <p class="mt-1 text-sm text-texto-3">
         <template v-if="esReanalisis">
-          Analyze the document again with the current template. The document stays on this device.
+          Analyze the document again with the current template.
         </template>
         <template v-else>
-          Analysis runs on this device. The document never leaves this device.
+          <template v-if="usaProveedorExterno">
+            Text is sent to DeepSeek for cloud analysis. Use synthetic or non-confidential documents only.
+          </template>
+          <template v-else>
+            Analysis runs on this device. The document never leaves this device.
+          </template>
         </template>
       </p>
     </header>
@@ -804,14 +832,31 @@ const advertenciaDeComparacion = computed(
             Reanalysis processes the document again with the current template. It takes as long as an analysis.
           </template>
           <template v-else>
-            A 100-page document takes minutes, not seconds. The model runs on this device, and progress is shown here.
+            <template v-if="usaProveedorExterno">
+              The analysis runs on DeepSeek; no model download is needed. Progress is shown here.
+            </template>
+            <template v-else>
+              A 100-page document takes minutes, not seconds. The model runs on this device, and progress is shown here.
+            </template>
           </template>
         </p>
+
+        <AvisoEnLinea
+          v-if="usaProveedorExterno"
+          mensaje="Privacy warning: text extracted from this document will be sent to DeepSeek, an external service. Use synthetic or non-confidential documents only."
+          tono="alerta"
+        />
 
         <AvisoEnLinea
           v-if="error !== null"
           :mensaje="error"
           :tono="tonoError"
+        />
+
+        <AvisoEnLinea
+          v-if="mensajeExito !== null"
+          :mensaje="mensajeExito"
+          tono="exito"
         />
 
         <dl class="grid gap-2 border border-borde bg-superficie-2 p-3 text-sm sm:grid-cols-3">
@@ -854,7 +899,12 @@ const advertenciaDeComparacion = computed(
 
         <div class="flex flex-wrap items-center gap-2">
           <InsigniaEstado
-            v-if="modeloListo === true"
+            v-if="usaProveedorExterno"
+            texto="Cloud model · no download required"
+            tono="neutro"
+          />
+          <InsigniaEstado
+            v-else-if="modeloListo === true"
             texto="Model available on this device"
             tono="exito"
           />
@@ -1023,7 +1073,7 @@ const advertenciaDeComparacion = computed(
             </td>
             <td class="px-2 py-1.5 align-top">
               <InsigniaEstado
-                :texto="riesgo.confianza"
+                :texto="etiquetaConfianza(riesgo.confianza)"
                 :tono="tonoDeConfianza(riesgo.confianza)"
               />
             </td>

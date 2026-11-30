@@ -140,6 +140,10 @@ class Config(BaseSettings):
             "todos los del catalogo (HU-04, seccion 4)."
         ),
     )
+    deepseek_api_key: str | None = Field(
+        default=None,
+        description="API key for the temporary local-only DeepSeek analysis adapter.",
+    )
 
     @field_validator("modelos_disponibles", mode="before")
     @classmethod

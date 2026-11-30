@@ -85,6 +85,8 @@ class ModeloMotorResource(BaseModel):
     )
     recomendado_extraccion: bool
     nota: str | None = None
+    proveedor: str = "webllm"
+    estado: str = "activo"
 
     @classmethod
     def from_model(cls, dto: ModeloMotorDTO) -> ModeloMotorResource:
@@ -97,6 +99,8 @@ class ModeloMotorResource(BaseModel):
             modo_thinking=dto.modo_thinking,
             recomendado_extraccion=dto.recomendado_extraccion,
             nota=dto.nota,
+            proveedor=dto.proveedor,
+            estado=dto.estado,
         )
 
 

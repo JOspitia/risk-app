@@ -38,6 +38,8 @@ class ModeloMotor:
     modo_thinking: bool
     recomendado_extraccion: bool
     nota: str | None = None
+    proveedor: str = "webllm"
+    estado: str = "activo"
 
 
 # La ventana de contexto de los modelos precompilados de WebLLM: 4096 tokens.
@@ -145,6 +147,17 @@ CATALOGO_MODELOS: tuple[ModeloMotor, ...] = (
         recomendado_extraccion=False,
         nota="Modo thinking: penaliza latencia",
     ),
+    ModeloMotor(
+        clave="deepseek-chat",
+        nombre="DeepSeek Chat (cloud test)",
+        ventana_contexto=65536,
+        vram_estimada_mb=0,
+        requiere_shader_f16=False,
+        modo_thinking=False,
+        recomendado_extraccion=False,
+        nota="Cloud provider: document text is sent to DeepSeek. For local testing only.",
+        proveedor="deepseek",
+    ),
 )
 
 # El modelo por defecto del sistema: el mas fuerte para extraccion
@@ -186,7 +199,8 @@ def modelos_del_catalogo(
     entorno que acota el catalogo en equipos restringidos. `None` significa
     "sin recorte": todos los modelos del catalogo.
     """
+    activos = tuple(modelo for modelo in CATALOGO_MODELOS if modelo.estado == "activo")
     if claves_permitidas is None:
-        return CATALOGO_MODELOS
+        return activos
     permitidas = frozenset(claves_permitidas)
-    return tuple(modelo for modelo in CATALOGO_MODELOS if modelo.clave in permitidas)
+    return tuple(modelo for modelo in activos if modelo.clave in permitidas)

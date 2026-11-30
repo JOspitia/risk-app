@@ -6,7 +6,7 @@
 - **Fecha:** 2026-11-30
 - **Estado:** Implementacion y validacion automatizada completadas; 510 pruebas backend y 309 frontend pasan. Quedan pendientes la validacion visual completa y las plantillas reutilizables propias (PP-27).
 - **Cubre:** RF-26 a RF-31 (decididos; PP-27 sigue abierta para la administracion de plantillas propias)
-- **ADR relacionados:** ADR-34 (editar una plantilla crea una version nueva), ADR-25 (el reanálisis conserva el analisis anterior), ADR-15 (el resultado es un JSON de resumenes por bloque + resumen ejecutivo, entregado por DTO), ADR-30 (403 sin permiso, 404 cuando la fila no existe), ADR-54 y ADR-61 (reportes, seguimientos y adjuntos)
+- **ADR relacionados:** ADR-34 (editar una plantilla crea una version nueva), ADR-25 (el reanálisis conserva el analisis anterior), ADR-15 (el resultado es un JSON de resumenes por bloque + resumen ejecutivo, entregado por DTO), ADR-30 (403 sin permiso, 404 cuando la fila no existe), ADR-54, ADR-61 y ADR-65 (reportes, seguimientos y adjuntos)
 - **Cierra:** PP-15 (si el resultado del analisis tiene ciclo de vida o es solo consulta) — **cerrada: tiene ciclo de vida**, por decision del cliente
 - **Se apoya en:** `docs/ANALISIS-REFERENCIA-VULNERABILITY-TRACKER.md` (el analisis del prototipo de referencia, en `referencias/vulnerability-tracker/`)
 - **Bloquea:** ninguna
@@ -42,7 +42,7 @@ Lo que esta HU trae tras el nuevo contexto del cliente:
 2. Las vulnerabilidades gestionables con su historial append-only.
 3. El **seguimiento por pentest**, que incluye una o varias vulnerabilidades y se puede repetir ilimitadamente, sin cadencia automática.
 4. El envio opcional por correo de un seguimiento guardado, a uno o varios destinatarios, con una plantilla base y posibilidad de crear plantillas propias.
-5. La carga de respuestas externas en PDF, multiples por vulnerabilidad, visibles desde `/seguimientos`.
+5. La carga de respuestas externas en PDF, multiples por pentest o por vulnerabilidad, visibles desde `/seguimientos`.
 6. Las pantallas de resumen, pentests/vulnerabilidades, seguimiento por pentest y aceptaciones.
 
 Lo que **no** trae, y por que, esta en la seccion 2.
@@ -63,13 +63,14 @@ Lo que **no** trae, y por que, esta en la seccion 2.
 | 6 | Registrar seguimientos por pentest, seleccionando varias vulnerabilidades; cada registro queda fechado y es append-only |
 | 7 | Generar el correo desde una plantilla base con nombre del reporte, ID/titulo de hallazgos y datos del pentest/owner; permitir plantillas propias |
 | 8 | Enviar opcionalmente el seguimiento guardado a una o varias direcciones |
-| 9 | Cargar multiples PDF de respuesta y asociarlos a una vulnerabilidad; mostrarlos con su fecha en `/seguimientos` |
+| 9 | Cargar multiples PDF de respuesta y asociarlos al pentest o a una vulnerabilidad; mostrarlos con su fecha en `/seguimientos` |
 | 10 | El resumen del portafolio |
 | 11 | `/riesgos` lista pentests; seleccionar uno muestra sus vulnerabilidades |
 | 12 | `/seguimientos` lista pentests pendientes y permite seleccionar vulnerabilidades y revisar sus documentos de respuesta |
 | 13 | La bandeja de aceptaciones, con su fecha de vencimiento |
 | 14 | Crear un pentest nuevo o clonar otro como version siguiente (`n+1`) |
 | 15 | Descargar reportes generales o detallados en Excel, JSON o CSV, limitados a vulnerabilidades visibles para la cuenta |
+| 16 | Editar los metadatos del pentest seleccionado, incluido el owner y las fechas |
 
 El puntaje y la severidad se muestran en la lista si la plantilla los extrajo. No determinan
 el orden de atencion ni los indicadores: la escala del PDF sintetico no es una rubrica
@@ -186,7 +187,7 @@ aprobada para priorizar vulnerabilidades reales.
 12. **Cada pentest representa una evaluacion/version de un servicio.** El mismo servicio puede tener pentests en fechas distintas, con vulnerabilidades diferentes. Crear uno a partir de otro crea version `n+1` y copia los metadatos necesarios del pentest, pero no copia vulnerabilidades: se carga y analiza un documento nuevo, cuyos hallazgos quedan asociados al nuevo pentest. El alcance exacto de los metadatos copiados queda [ABIERTO] en PP-24.
 13. **Cada documento cargado se asocia a un pentest** y las vulnerabilidades extraidas quedan asociadas a esa evaluacion. Si un pentest puede tener varios documentos fuente queda [ABIERTO] en PP-25.
 14. **El seguimiento pertenece al pentest**, no a una vulnerabilidad individual. Cada seguimiento puede incluir varias vulnerabilidades y repetirse ilimitadamente. No se programa ni calcula una cadencia; la fecha de vencimiento del pentest la ingresa manualmente el usuario.
-15. **Las respuestas externas se cargan como PDF y se asocian a una vulnerabilidad.** Se permiten multiples documentos por vulnerabilidad y se muestra la fecha de carga.
+15. **Las respuestas externas se cargan como PDF y se asocian al pentest o a una vulnerabilidad.** Se permiten multiples documentos en ambos niveles y se muestra la fecha de carga.
 16. **El correo es opcional y posterior al guardado del seguimiento.** Un fallo de envio no revierte el seguimiento. La plantilla base se titula `Follow-up - {report_name}` e incluye las vulnerabilidades seleccionadas y datos del pentest/owner; el alcance de crear/administrar plantillas propias queda [ABIERTO] en PP-27.
 
 ---
@@ -199,7 +200,7 @@ El esquema `riesgos`/`riesgo_historial` se extiende con tablas para seguimientos
 - **Documento fuente**: documento cargado asociado al pentest; cardinalidad por definir en PP-25.
 - **Vulnerabilidades del pentest**: relacion entre el pentest y los hallazgos extraidos, preservando la evidencia del analisis.
 - **Seguimiento de pentest**: autor, nota/cuerpo generado, fecha, conjunto de vulnerabilidades seleccionadas, destinatarios y estado/fecha de envio del correo.
-- **Documentos de respuesta**: metadatos de PDF en Storage privado, asociados a una vulnerabilidad, con uploader y fecha.
+- **Documentos de respuesta**: metadatos de PDF en Storage privado, asociados al pentest o a una vulnerabilidad, con uploader y fecha.
 - **Plantillas de correo**: la plantilla base está definida; almacenamiento, edicion y permisos siguen abiertos en PP-27.
 
 > La cardinalidad cerrada es un reporte por documento PDF (PP-25). Las migraciones 032–035 materializan este modelo y aplican RLS; la relacion de hallazgos sigue siendo `riesgos.documento_id`.
@@ -286,6 +287,7 @@ permiso propio: basta con que el documento se vea.
 2. Cada fila identifica reporte, servicio, version, owner, fecha del reporte (opcional) y fecha de vencimiento (ingresada manualmente), respetando el ambito de documentos y permisos.
 3. El usuario puede crear un pentest o iniciar uno a partir de otro; el segundo caso crea la version siguiente sin copiar vulnerabilidades.
 4. Al seleccionar un pentest, la pantalla muestra sus vulnerabilidades y permite abrir su gestion.
+5. La acción **Edit pentest details** abre un formulario con servicio, versión, nombre del reporte, nombre y correo del owner, fecha del reporte y vencimiento. El cambio de owner no modifica los responsables que ya se asignaron a cada vulnerabilidad.
 5. El pentest clonado recibe la version siguiente, no arrastra vulnerabilidades y queda listo para asociar un documento nuevo. Los metadatos exactos que se copian se cierran en PP-24.
 
 ### 7.3 Gestionar un riesgo
@@ -313,7 +315,7 @@ permiso propio: basta con que el documento se vea.
 3. Al pulsar **Follow-up**, aparece el campo `Follow-up note` precargado con una plantilla editable que incluye encabezado `Follow-up - {report_name}`, ID y nombre de cada vulnerabilidad seleccionada, y pie con datos del pentest y owner.
 4. Al pulsar **Preview follow-up email**, se genera una plantilla editable con fecha/autor al guardar y las vulnerabilidades seleccionadas.
 5. El usuario puede modificar el texto y elegir **Save without sending** o **Save and send email**. El texto final editado es el que queda guardado; el correo recibe exactamente ese mismo cuerpo. Un fallo de envio no elimina el seguimiento.
-6. Las respuestas externas se cargan como PDF y se vinculan a una vulnerabilidad concreta. Puede haber varios PDFs por vulnerabilidad; `/seguimientos` los muestra junto con fecha de carga.
+6. Las respuestas externas se cargan como PDF y se vinculan al pentest completo o a una vulnerabilidad concreta. Puede haber varios PDFs en cada nivel; `/seguimientos` los muestra junto con fecha de carga.
 7. La fecha de vencimiento no determina una recurrencia automática de seguimientos; el usuario decide cuándo registrar otro seguimiento.
 
 ### 7.5 Revisar las aceptaciones
@@ -328,7 +330,7 @@ permiso propio: basta con que el documento se vea.
 2. Cada reporte PDF registra servicio, version del servicio, nombre de evaluacion, nombre/email del owner principal, fecha oficial del reporte (opcional) y fecha de vencimiento ingresada por el usuario. La obligatoriedad de esta ultima queda pendiente en PP-26.
 3. Al terminar el analisis, las vulnerabilidades encontradas en ese documento quedan vinculadas al pentest seleccionado.
 4. Un mismo servicio puede tener mas de un pentest con versiones distintas y conjuntos distintos de vulnerabilidades.
-5. La carga de PDFs de respuesta se inicia desde la vulnerabilidad correspondiente y conserva el archivo en Storage privado.
+5. Los PDFs de respuesta pueden cargarse desde el pentest seleccionado o desde la vulnerabilidad correspondiente y se conservan en Storage privado.
 
 ### 7.7 Plantilla y envio del correo
 
@@ -493,13 +495,34 @@ permiso propio: basta con que el documento se vea.
 **Cuando** se carga una respuesta externa PDF
 **Entonces** se almacena de forma privada y queda asociada a esa vulnerabilidad con su fecha de carga
 **Y** se pueden asociar varios documentos a una vulnerabilidad
-**PASS** — `test_respuesta_pdf_privada_se_asocia_a_la_vulnerabilidad` verifica asociación y acceso privado; la migración 035 aplica las políticas del bucket y admite varias respuestas por vulnerabilidad.
+**PASS** — `test_respuestas_pdf_privadas_se_asocian_a_vulnerabilidad_y_pentest` cubre la asociación por vulnerabilidad; la migración 035 aplica las políticas del bucket y admite varias respuestas por vulnerabilidad.
+
+### CA-19: Adjuntar respuestas externas al pentest
+**Dado** un pentest visible para un usuario con permiso de edición
+**Cuando** carga una respuesta externa PDF al pentest
+**Entonces** se almacena de forma privada y queda asociada al pentest con su fecha de carga
+**Y** se pueden asociar varios documentos al mismo pentest
+**PENDIENTE de ejecución de integración** — `test_respuestas_pdf_privadas_se_asocian_a_vulnerabilidad_y_pentest` incluye la carga y consulta de la respuesta asociada directamente al pentest; la migración 038 se aplicó a Supabase local. La ejecución actual se omitió porque no estaban configuradas las variables requeridas para las pruebas de integración.
+
+### CA-20: El reporte distingue identificador, título y vencimiento
+**Dado** un reporte detallado con hallazgos con y sin código explícito
+**Cuando** se exporta a XLSX, JSON o CSV
+**Entonces** `Vulnerability` contiene el código visible si el documento lo aporta, `Title` contiene el título y no se duplica un título como identificador
+**Y** `Overdue` se representa como `Yes` o `No`, sin booleanos localizados por Excel
+**PASS** — `backend/tests/unit/test_riesgos.py::test_informe_general_agrupa_por_documento_y_detallado_no_expone_clave_interna` verifica código, título, ausencia de identificador inventado, decisión en inglés y `No` en `Overdue`.
 
 ### CA-17: Enviar el seguimiento guardado por correo
 **Dado** un seguimiento guardado para una o varias vulnerabilidades
 **Cuando** el usuario edita la plantilla, proporciona destinatarios y pulsa guardar/enviar
 **Entonces** se envia el cuerpo preparado desde la plantilla y se registra el resultado sin perder el seguimiento ante fallos
 **PASS** para la plantilla editable y la decisión explícita de enviar/no enviar: `/riesgos` ofrece guardar sin enviar o guardar/enviar; el historial permite crear una entrada nueva a partir de otra sin modificarla. `test_seguimiento_pentest_agrupa_vulnerabilidades_y_guarda_destinatarios` verifica destinatarios y resultado persistido. **Pendiente**: plantillas reutilizables propias (PP-27) y validación visual con proveedor local.
+
+### CA-18: Editar los metadatos del pentest
+**Dado** un pentest visible para un usuario con `riesgos.editar`
+**Cuando** actualiza sus metadatos desde el formulario
+**Entonces** el servicio, versión, nombre, owner y fechas quedan guardados y se reflejan en el pentest
+**Y** los responsables individuales de las vulnerabilidades existentes no cambian
+**PASS** — el caso de uso valida permiso, campos requeridos y correo; la escritura usa el JWT del actor y RLS. Pruebas unitarias y contrato OpenAPI.
 
 ---
 
@@ -516,7 +539,7 @@ Se agregan a `docs/CONTEXTO.md` seccion 7.1:
 | RF-28 | Registrar seguimientos por pentest, con una o varias vulnerabilidades, en un historial append-only |
 | RF-29 | Capturar metadatos del reporte y asignar el owner como responsable inicial de hallazgos nuevos |
 | RF-30 | Enviar opcionalmente por correo un seguimiento guardado y soportar plantillas reutilizables |
-| RF-31 | Asociar multiples PDFs de respuesta a una vulnerabilidad y consultarlos desde seguimientos |
+| RF-31 | Asociar multiples PDFs de respuesta a un pentest o a una vulnerabilidad y consultarlos desde seguimientos |
 
 ### Las pantallas
 

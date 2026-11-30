@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
@@ -89,6 +89,13 @@ class ActividadResource(BaseModel):
 class TrabajoResource(BaseModel):
     id: UUID
     documento_id: UUID
+    nombre_archivo: str | None = None
+    servicio: str | None = None
+    version_servicio: str | None = None
+    nombre_evaluacion: str | None = None
+    owner_defecto_nombre: str | None = None
+    fecha_reporte: date | None = None
+    fecha_vencimiento: date | None = None
     estado: str
     progreso: int
     paso_actual: str | None

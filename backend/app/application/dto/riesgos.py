@@ -20,6 +20,29 @@ class GestionRiesgoCommand:
 
 
 @dataclass(frozen=True)
+class PentestDTO:
+    documento_id: UUID
+    servicio: str
+    version_servicio: str
+    nombre_evaluacion: str
+    owner_defecto_nombre: str
+    owner_defecto_email: str
+    fecha_reporte: date | None
+    fecha_vencimiento: date | None
+
+
+@dataclass(frozen=True)
+class PentestCommand:
+    servicio: str
+    version_servicio: str
+    nombre_evaluacion: str
+    owner_defecto_nombre: str
+    owner_defecto_email: str
+    fecha_reporte: date | None
+    fecha_vencimiento: date | None
+
+
+@dataclass(frozen=True)
 class RiesgoDTO:
     id: UUID
     documento_id: UUID

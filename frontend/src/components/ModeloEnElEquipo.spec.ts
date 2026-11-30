@@ -35,6 +35,8 @@ const MODELO: ModeloMotor = {
   modo_thinking: false,
   recomendado_extraccion: true,
   nota: 'Buen equilibrio capacidad / VRAM',
+  proveedor: 'webllm',
+  estado: 'activo',
 }
 
 const MOTIVO =

@@ -97,9 +97,11 @@ from app.application.use_cases.reenviar_credencial import (
     ReenviarCredencial,
 )
 from app.application.use_cases.riesgos import (
+    ActualizarPentest,
     ActualizarRiesgo,
     GenerarInformeRiesgos,
     ListarAceptaciones,
+    ListarArchivosRespuestaPentest,
     ListarRespuestasPentest,
     ListarRespuestasRiesgo,
     ListarRiesgos,
@@ -107,6 +109,7 @@ from app.application.use_cases.riesgos import (
     ListarSeguimientosPentest,
     ObtenerResumenRiesgos,
     ObtenerRiesgo,
+    RegistrarArchivoRespuestaPentest,
     RegistrarRespuestaRiesgo,
     RegistrarSeguimiento,
     RegistrarSeguimientoPentest,
@@ -572,6 +575,10 @@ def caso_actualizar_riesgo(request: Request) -> ActualizarRiesgo:
     return ActualizarRiesgo(RiesgoRepositorySupabase(cliente_datos(request)))
 
 
+def caso_actualizar_pentest(request: Request) -> ActualizarPentest:
+    return ActualizarPentest(RiesgoRepositorySupabase(cliente_datos(request)))
+
+
 def caso_registrar_seguimiento_riesgo(request: Request) -> RegistrarSeguimiento:
     return RegistrarSeguimiento(RiesgoRepositorySupabase(cliente_datos(request)))
 
@@ -597,6 +604,14 @@ def caso_listar_respuestas_riesgo(request: Request) -> ListarRespuestasRiesgo:
 
 def caso_listar_respuestas_pentest(request: Request) -> ListarRespuestasPentest:
     return ListarRespuestasPentest(RiesgoRepositorySupabase(cliente_datos(request)))
+
+
+def caso_registrar_archivo_respuesta_pentest(request: Request) -> RegistrarArchivoRespuestaPentest:
+    return RegistrarArchivoRespuestaPentest(RiesgoRepositorySupabase(cliente_datos(request)))
+
+
+def caso_listar_archivos_respuesta_pentest(request: Request) -> ListarArchivosRespuestaPentest:
+    return ListarArchivosRespuestaPentest(RiesgoRepositorySupabase(cliente_datos(request)))
 
 
 def caso_listar_seguimientos_riesgo(request: Request) -> ListarSeguimientos:

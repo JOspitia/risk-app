@@ -33,6 +33,8 @@ const error = ref('')
 const seguimientos = ref<SeguimientoPentest[]>([])
 const respuestasPorPentest = ref<Record<string, RespuestaPentest[]>>({})
 const pentestExpandido = ref<string | null>(null)
+const busquedaHistorial = ref('')
+const estadoCorreoHistorial = ref('')
 const borradorSeguimiento = ref<{
   documentoId: string
   riesgoIds: string[]
@@ -67,7 +69,22 @@ const seguimientosAgrupados = computed(() => {
     grupo.elementos.push(seguimiento)
     grupos.set(seguimiento.documento_id, grupo)
   }
-  return [...grupos.values()]
+  const consulta = busquedaHistorial.value.trim().toLocaleLowerCase()
+  return [...grupos.values()].map((grupo) => ({
+    ...grupo,
+    elementos: grupo.elementos.filter((seguimiento) =>
+      (!estadoCorreoHistorial.value || seguimiento.correo_estado === estadoCorreoHistorial.value)
+      && (!consulta || [
+        seguimiento.servicio,
+        seguimiento.version_servicio,
+        seguimiento.nombre_evaluacion,
+        seguimiento.documento_nombre,
+        seguimiento.nota,
+        ...seguimiento.vulnerabilidades.map((vulnerabilidad) =>
+          `${vulnerabilidad.clave} ${vulnerabilidad.titulo}`),
+      ].some((valor) => valor?.toLocaleLowerCase().includes(consulta))),
+    ),
+  })).filter((grupo) => grupo.elementos.length > 0)
 })
 
 onMounted(async () => {
@@ -119,7 +136,7 @@ function prepararSeguimiento(seguimiento: SeguimientoPentest): void {
     documentoId: seguimiento.documento_id,
     riesgoIds: seguimiento.vulnerabilidades.map((vulnerabilidad) => vulnerabilidad.riesgo_id),
     asunto: `Follow-up - ${nombre}`,
-    nota: seguimiento.nota,
+    nota: notaVisible(seguimiento.nota),
     destinatarios: seguimiento.destinatarios.join(', '),
   }
 }
@@ -128,6 +145,19 @@ function estadoCorreo(estado: string): string {
   if (estado === 'enviado') return 'Email sent'
   if (estado === 'error') return 'Email delivery failed'
   return 'Email not sent'
+}
+
+function accionCorreo(seguimiento: SeguimientoPentest): string {
+  if (seguimiento.correo_estado === 'enviado') return 'Edit and send a new email'
+  if (seguimiento.correo_estado === 'error') return 'Edit and retry email'
+  return 'Edit and send email'
+}
+
+function notaVisible(nota: string): string {
+  return nota.replace(
+    /\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b/gi,
+    'Finding',
+  )
 }
 
 async function guardarSeguimiento(enviarCorreo: boolean): Promise<void> {
@@ -288,11 +318,28 @@ async function guardarSeguimiento(enviarCorreo: boolean): Promise<void> {
       <h2 class="text-lg font-semibold text-texto">
         Follow-up history
       </h2>
+      <div class="grid gap-3 md:grid-cols-[minmax(0,1fr)_14rem]">
+        <CampoTexto
+          v-model="busquedaHistorial"
+          etiqueta="Search follow-up history"
+          placeholder="Report, vulnerability, or note"
+        />
+        <CampoSeleccion
+          v-model="estadoCorreoHistorial"
+          etiqueta="Email status"
+          :opciones="[
+            { valor: 'enviado', texto: 'Email sent' },
+            { valor: 'error', texto: 'Delivery failed' },
+            { valor: 'no_solicitado', texto: 'Not sent' },
+          ]"
+          placeholder="All email statuses"
+        />
+      </div>
       <p
-        v-if="seguimientos.length === 0"
+        v-if="seguimientosAgrupados.length === 0"
         class="text-sm text-texto-3"
       >
-        No follow-ups have been recorded yet.
+        {{ seguimientos.length === 0 ? 'No follow-ups have been recorded yet.' : 'No follow-ups match these filters.' }}
       </p>
       <article
         v-for="grupo in seguimientosAgrupados"
@@ -308,29 +355,36 @@ async function guardarSeguimiento(enviarCorreo: boolean): Promise<void> {
         <article
           v-for="seguimiento in grupo.elementos"
           :key="seguimiento.id"
-          class="space-y-2 border-t border-borde pt-3"
+          class="grid gap-3 border-t border-borde pt-3 md:grid-cols-[minmax(0,1fr)_16rem]"
         >
-          <p class="text-xs text-texto-3">
-            {{ seguimiento.creado_en }} · {{ estadoCorreo(seguimiento.correo_estado) }}
-          </p>
-          <ul class="list-inside list-disc text-sm text-texto-2">
-            <li
-              v-for="vulnerabilidad in seguimiento.vulnerabilidades"
-              :key="vulnerabilidad.riesgo_id"
+          <div class="min-w-0 space-y-2">
+            <ul class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-texto-2">
+              <li
+                v-for="vulnerabilidad in seguimiento.vulnerabilidades"
+                :key="vulnerabilidad.riesgo_id"
+              >
+                {{ vulnerabilidad.clave }} · {{ vulnerabilidad.titulo }}
+              </li>
+            </ul>
+            <p class="whitespace-pre-wrap break-words text-sm text-texto">
+              {{ notaVisible(seguimiento.nota) }}
+            </p>
+          </div>
+          <div class="flex flex-col items-start gap-2 md:border-l md:border-borde md:pl-3">
+            <p class="text-xs text-texto-3">
+              {{ new Date(seguimiento.creado_en).toLocaleString('en-US') }}
+            </p>
+            <p class="text-sm text-texto-2">
+              {{ estadoCorreo(seguimiento.correo_estado) }}
+            </p>
+            <Boton
+              variante="secundario"
+              :deshabilitado="guardandoSeguimiento"
+              @click="prepararSeguimiento(seguimiento)"
             >
-              {{ vulnerabilidad.clave }} · {{ vulnerabilidad.titulo }}
-            </li>
-          </ul>
-          <p class="whitespace-pre-wrap text-sm text-texto">
-            {{ seguimiento.nota }}
-          </p>
-          <Boton
-            variante="secundario"
-            :deshabilitado="guardandoSeguimiento"
-            @click="prepararSeguimiento(seguimiento)"
-          >
-            Edit and prepare another follow-up
-          </Boton>
+              {{ accionCorreo(seguimiento) }}
+            </Boton>
+          </div>
         </article>
       </article>
     </section>
@@ -346,7 +400,7 @@ async function guardarSeguimiento(enviarCorreo: boolean): Promise<void> {
         Review and edit the follow-up
       </h2>
       <p class="text-sm text-texto-3">
-        The existing history entry stays unchanged. This edited message will be saved as a new follow-up.
+        The original entry stays unchanged. Saving your edits creates a new follow-up; if the original email was sent, you can send this new version too.
       </p>
       <p class="text-sm font-medium text-texto-2">
         {{ borradorSeguimiento.asunto }}

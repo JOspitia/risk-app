@@ -18,6 +18,13 @@ function respuestaOk(data: unknown) {
 const trabajo = {
   id: 'a0b00000-0000-0000-0000-000000000000',
   documento_id: 'd0c00000-0000-0000-0000-000000000000',
+  nombre_archivo: 'pentest-report.pdf',
+  servicio: 'Cloud platform',
+  version_servicio: '2.4',
+  nombre_evaluacion: 'Quarterly pentest',
+  owner_defecto_nombre: 'Security team',
+  fecha_reporte: '2026-11-28',
+  fecha_vencimiento: null,
   estado: 'en_proceso',
   progreso: 45,
   paso_actual: 'Block 2 of 4 analyzed.',
@@ -61,6 +68,11 @@ describe('TrabajosView', () => {
     expect(wrapper.text()).toContain('In progress')
     expect(wrapper.text()).toContain('Block 2 of 4 analyzed.')
     expect(wrapper.text()).toContain('00:12')
+    expect(wrapper.text()).toContain('Quarterly pentest')
+    expect(wrapper.text()).toContain('Cloud platform')
+    expect(wrapper.text()).toContain('Security team')
+    expect(wrapper.text()).not.toContain(trabajo.id)
+    expect(wrapper.text()).not.toContain(trabajo.documento_id)
 
     const verActividades = wrapper.findAll('button').find((boton) => boton.text() === 'View activity')
     expect(verActividades).toBeDefined()
@@ -69,6 +81,8 @@ describe('TrabajosView', () => {
 
     expect(wrapper.text()).toContain('Block 2 completed.')
     expect(wrapper.text()).toContain('pages 4–6')
+    expect(wrapper.text()).not.toContain(trabajo.id)
+    expect(wrapper.text()).not.toContain(trabajo.documento_id)
   })
 
   it('muestra el estado vacío si todavía no hay trabajos', async () => {

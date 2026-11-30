@@ -2,10 +2,11 @@ from uuid import UUID
 
 import pytest
 
-from app.adapters.http.routers.riesgos import _valor_csv
+from app.adapters.http.routers.riesgos import _nombre_archivo_informe, _valor_csv
 from app.application.audit.contexto import AuditContext
-from app.application.dto.riesgos import GestionRiesgoCommand
+from app.application.dto.riesgos import GestionRiesgoCommand, PentestCommand
 from app.application.use_cases.riesgos import (
+    ActualizarPentest,
     ActualizarRiesgo,
     GenerarInformeRiesgos,
     ListarRiesgos,
@@ -71,6 +72,16 @@ class RiesgosFalsos:
         self.consultas = 0
         self.filtros: dict = {}
         self.cambios: dict | None = None
+        self.pentest_cambios: dict | None = None
+        self.pentest = {
+            "servicio": "Billing API",
+            "version_servicio": "2.1",
+            "nombre_evaluacion": "External pentest",
+            "owner_defecto_nombre": "Security team",
+            "owner_defecto_email": "security@example.test",
+            "fecha_reporte": None,
+            "fecha_vencimiento": "2026-12-12",
+        }
 
     async def listar(self, filtros: dict, pagina: int, tamano: int):
         self.consultas += 1
@@ -83,6 +94,11 @@ class RiesgosFalsos:
 
     async def obtener(self, riesgo_id: UUID):
         return self.filas[0] if self.filas else None
+
+    async def actualizar_pentest(self, documento_id: UUID, cambios: dict):
+        self.pentest_cambios = cambios
+        self.pentest = {**self.pentest, **cambios}
+        return self.pentest
 
     async def historial(self, riesgo_id: UUID):
         return []
@@ -153,6 +169,44 @@ async def test_actualizar_riesgo_valida_antes_de_persistir() -> None:
 
 
 @pytest.mark.asyncio
+async def test_actualizar_pentest_actualiza_owner_y_normaliza_correo() -> None:
+    repo = RiesgosFalsos()
+    cmd = PentestCommand(
+        servicio=" Billing API ",
+        version_servicio=" 2.2 ",
+        nombre_evaluacion=" External retest ",
+        owner_defecto_nombre=" New owner ",
+        owner_defecto_email=" NEW.OWNER@EXAMPLE.TEST ",
+        fecha_reporte=None,
+        fecha_vencimiento=None,
+    )
+
+    resultado = await ActualizarPentest(repo).ejecutar(RIESGO_ID, cmd, contexto("riesgos.editar"))
+
+    assert resultado.owner_defecto_nombre == "New owner"
+    assert resultado.owner_defecto_email == "new.owner@example.test"
+    assert repo.pentest_cambios is not None
+    assert repo.pentest_cambios["fecha_vencimiento"] is None
+
+
+@pytest.mark.asyncio
+async def test_actualizar_pentest_requiere_permiso_antes_de_persistir() -> None:
+    repo = RiesgosFalsos()
+    cmd = PentestCommand(
+        servicio="Billing API",
+        version_servicio="2.1",
+        nombre_evaluacion="External pentest",
+        owner_defecto_nombre="Security team",
+        owner_defecto_email="security@example.test",
+        fecha_reporte=None,
+        fecha_vencimiento=None,
+    )
+    with pytest.raises(ProhibidoError):
+        await ActualizarPentest(repo).ejecutar(RIESGO_ID, cmd, contexto("documentos.ver"))
+    assert repo.pentest_cambios is None
+
+
+@pytest.mark.asyncio
 async def test_resumen_cuenta_vencidos_y_orden_atencion() -> None:
     vencido = riesgo(estado="en_remediacion", fecha_objetivo="2026-11-01")
     vigente = riesgo(estado="aceptada", decision="aceptacion", decision_fecha="2099-01-01")
@@ -172,6 +226,7 @@ async def test_resumen_cuenta_vencidos_y_orden_atencion() -> None:
 @pytest.mark.asyncio
 async def test_informe_general_agrupa_por_documento_y_detallado_no_expone_clave_interna() -> None:
     primera = riesgo(datos={"codigo": "C.1", "severidad": "High"})
+    primera["decision"] = "aceptacion"
     segunda = {**riesgo(), "id": "00000000-0000-0000-0000-000000000005"}
     tercero = {
         **riesgo(),
@@ -196,6 +251,12 @@ async def test_informe_general_agrupa_por_documento_y_detallado_no_expone_clave_
     assert billing["vulnerabilities"] == 2
     assert len(detallado) == 3
     assert detallado[0]["vulnerability"] == "C.1"
+    assert detallado[0]["title"] == "Hallazgo de prueba"
+    assert detallado[0]["overdue"] == "No"
+    assert detallado[0]["decision"] == "Risk acceptance"
+    # Do not duplicate a title as a fake vulnerability ID or expose the UUID key.
+    assert detallado[1]["vulnerability"] == ""
+    assert detallado[1]["title"] == "Hallazgo de prueba"
     assert all("id" not in fila and "documento_id" not in fila for fila in detallado)
 
 
@@ -205,6 +266,21 @@ async def test_generar_informe_exige_permiso_antes_de_leer() -> None:
     with pytest.raises(ProhibidoError):
         await GenerarInformeRiesgos(repo).ejecutar("general", contexto("riesgos.editar"))
     assert repo.consultas == 0
+
+
+@pytest.mark.parametrize(
+    ("tipo", "formato", "esperado"),
+    [
+        ("general", "xlsx", "vulnerability-report-general.xlsx"),
+        ("detallado", "xlsx", "vulnerability-report-detailed.xlsx"),
+        ("detallado", "csv", "vulnerability-report-detailed.csv"),
+        ("detallado", "json", "vulnerability-report-detailed.json"),
+    ],
+)
+def test_nombre_de_descarga_del_informe_esta_en_ingles(
+    tipo: str, formato: str, esperado: str
+) -> None:
+    assert _nombre_archivo_informe(tipo, formato) == esperado
 
 
 @pytest.mark.parametrize(

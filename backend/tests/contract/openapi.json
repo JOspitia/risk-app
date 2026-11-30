@@ -158,6 +158,74 @@
         "title": "ActividadResource",
         "type": "object"
       },
+      "ActualizarPentestRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "fecha_reporte": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Reporte"
+          },
+          "fecha_vencimiento": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Vencimiento"
+          },
+          "nombre_evaluacion": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Nombre Evaluacion",
+            "type": "string"
+          },
+          "owner_defecto_email": {
+            "maxLength": 320,
+            "minLength": 3,
+            "title": "Owner Defecto Email",
+            "type": "string"
+          },
+          "owner_defecto_nombre": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Owner Defecto Nombre",
+            "type": "string"
+          },
+          "servicio": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Servicio",
+            "type": "string"
+          },
+          "version_servicio": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Version Servicio",
+            "type": "string"
+          }
+        },
+        "required": [
+          "servicio",
+          "version_servicio",
+          "nombre_evaluacion",
+          "owner_defecto_nombre",
+          "owner_defecto_email"
+        ],
+        "title": "ActualizarPentestRequest",
+        "type": "object"
+      },
       "ActualizarRolRequest": {
         "additionalProperties": false,
         "description": "Modificacion de un rol del catalogo.\n\nLo que no viene, se queda. `permisos` es el conjunto **completo**: la\nmodificacion reemplaza la matriz, no la fusiona.",
@@ -1591,12 +1659,38 @@
         "title": "HistorialRiesgoResource",
         "type": "object"
       },
+      "MensajeInferencia": {
+        "properties": {
+          "content": {
+            "maxLength": 120000,
+            "minLength": 1,
+            "title": "Content",
+            "type": "string"
+          },
+          "role": {
+            "pattern": "^(system|user)$",
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "content"
+        ],
+        "title": "MensajeInferencia",
+        "type": "object"
+      },
       "ModeloMotorResource": {
         "description": "Un modelo del catalogo, con lo que el navegador necesita para decidir.",
         "properties": {
           "clave": {
             "description": "Identificador del modelo en WebLLM",
             "title": "Clave",
+            "type": "string"
+          },
+          "estado": {
+            "default": "activo",
+            "title": "Estado",
             "type": "string"
           },
           "modo_thinking": {
@@ -1618,6 +1712,11 @@
               }
             ],
             "title": "Nota"
+          },
+          "proveedor": {
+            "default": "webllm",
+            "title": "Proveedor",
+            "type": "string"
           },
           "recomendado_extraccion": {
             "title": "Recomendado Extraccion",
@@ -1751,6 +1850,71 @@
           "documentos"
         ],
         "title": "PaginaDocumentosResource",
+        "type": "object"
+      },
+      "PentestResource": {
+        "properties": {
+          "documento_id": {
+            "format": "uuid",
+            "title": "Documento Id",
+            "type": "string"
+          },
+          "fecha_reporte": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Reporte"
+          },
+          "fecha_vencimiento": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Vencimiento"
+          },
+          "nombre_evaluacion": {
+            "title": "Nombre Evaluacion",
+            "type": "string"
+          },
+          "owner_defecto_email": {
+            "title": "Owner Defecto Email",
+            "type": "string"
+          },
+          "owner_defecto_nombre": {
+            "title": "Owner Defecto Nombre",
+            "type": "string"
+          },
+          "servicio": {
+            "title": "Servicio",
+            "type": "string"
+          },
+          "version_servicio": {
+            "title": "Version Servicio",
+            "type": "string"
+          }
+        },
+        "required": [
+          "documento_id",
+          "servicio",
+          "version_servicio",
+          "nombre_evaluacion",
+          "owner_defecto_nombre",
+          "owner_defecto_email",
+          "fecha_reporte",
+          "fecha_vencimiento"
+        ],
+        "title": "PentestResource",
         "type": "object"
       },
       "PerfilResource": {
@@ -3351,6 +3515,53 @@
           "timestamp"
         ],
         "title": "Respuesta[NoneType]",
+        "type": "object"
+      },
+      "Respuesta_PentestResource_": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PentestResource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DetalleError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "timestamp"
+        ],
+        "title": "Respuesta[PentestResource]",
         "type": "object"
       },
       "Respuesta_PerfilResource_": {
@@ -5053,6 +5264,44 @@
         "title": "SeguimientoRequest",
         "type": "object"
       },
+      "SolicitudInferencia": {
+        "properties": {
+          "max_tokens": {
+            "maximum": 8192.0,
+            "minimum": 1.0,
+            "title": "Max Tokens",
+            "type": "integer"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/MensajeInferencia"
+            },
+            "maxItems": 2,
+            "minItems": 1,
+            "title": "Messages",
+            "type": "array"
+          },
+          "model": {
+            "pattern": "^deepseek-chat$",
+            "title": "Model",
+            "type": "string"
+          },
+          "temperature": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Temperature",
+            "type": "number"
+          }
+        },
+        "required": [
+          "model",
+          "messages",
+          "temperature",
+          "max_tokens"
+        ],
+        "title": "SolicitudInferencia",
+        "type": "object"
+      },
       "UsuarioResource": {
         "description": "Lo que el cliente ve de un usuario de la organizacion.\n\nNo expone `auth.users`, ni el hash de la contrasena, ni la credencial\ntemporal, ni la llave de servicio.",
         "properties": {
@@ -5588,6 +5837,30 @@
             "title": "Estado",
             "type": "string"
           },
+          "fecha_reporte": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Reporte"
+          },
+          "fecha_vencimiento": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Vencimiento"
+          },
           "finalizado_en": {
             "anyOf": [
               {
@@ -5621,6 +5894,39 @@
             "title": "Modo",
             "type": "string"
           },
+          "nombre_archivo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre Archivo"
+          },
+          "nombre_evaluacion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre Evaluacion"
+          },
+          "owner_defecto_nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Defecto Nombre"
+          },
           "paso_actual": {
             "anyOf": [
               {
@@ -5640,6 +5946,28 @@
             "default": 0,
             "title": "Reintentos Reanudacion",
             "type": "integer"
+          },
+          "servicio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Servicio"
+          },
+          "version_servicio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Servicio"
           }
         },
         "required": [
@@ -6467,6 +6795,48 @@
         ]
       }
     },
+    "/api/v1/inferencia/deepseek": {
+      "post": {
+        "description": "Reenvia una sola inferencia. Requiere login y `documentos.analizar`.",
+        "operationId": "inferir_con_deepseek_api_v1_inferencia_deepseek_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudInferencia"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Respuesta_dict_str__str__"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Inferir Con Deepseek",
+        "tags": [
+          "inferencia"
+        ]
+      }
+    },
     "/api/v1/permisos": {
       "get": {
         "description": "Los permisos efectivos del usuario autenticado.\n\nNo exige ningun permiso en particular: son **los suyos**. Un usuario\ndesactivado no tiene perfil y recibe 403, como en el resto de las rutas\n(SP-03).",
@@ -6953,6 +7323,153 @@
           }
         },
         "summary": "Aceptaciones",
+        "tags": [
+          "riesgos"
+        ]
+      }
+    },
+    "/api/v1/riesgos/pentest/{documento_id}": {
+      "put": {
+        "operationId": "actualizar_pentest_api_v1_riesgos_pentest__documento_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "documento_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Documento Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActualizarPentestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Respuesta_PentestResource_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Actualizar Pentest",
+        "tags": [
+          "riesgos"
+        ]
+      }
+    },
+    "/api/v1/riesgos/pentest/{documento_id}/archivos-respuesta": {
+      "get": {
+        "operationId": "listar_archivos_respuesta_pentest_api_v1_riesgos_pentest__documento_id__archivos_respuesta_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "documento_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Documento Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Respuesta_list_RespuestaRiesgoResource__"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Listar Archivos Respuesta Pentest",
+        "tags": [
+          "riesgos"
+        ]
+      },
+      "post": {
+        "operationId": "registrar_archivo_respuesta_pentest_api_v1_riesgos_pentest__documento_id__archivos_respuesta_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "documento_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Documento Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistrarRespuestaRiesgoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Respuesta_dict_str__UUID__"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Registrar Archivo Respuesta Pentest",
         "tags": [
           "riesgos"
         ]

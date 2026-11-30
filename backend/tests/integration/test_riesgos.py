@@ -218,7 +218,7 @@ def test_seguimiento_pentest_agrupa_vulnerabilidades_y_guarda_destinatarios(
     assert listado.json()["data"][0]["vulnerabilidades"][0]["riesgo_id"] == riesgo_id
 
 
-def test_respuesta_pdf_privada_se_asocia_a_la_vulnerabilidad(
+def test_respuestas_pdf_privadas_se_asocian_a_vulnerabilidad_y_pentest(
     cliente: TestClient,
     usuario_de_prueba,
     admin: AdministracionSupabase,
@@ -254,3 +254,32 @@ def test_respuesta_pdf_privada_se_asocia_a_la_vulnerabilidad(
     )
     assert pentest.status_code == 200, pentest.text
     assert pentest.json()["data"][0]["clave"] == "C.1"
+
+    documento_id = riesgo["documento_id"]
+    ruta_pentest = f"{usuario.id}/pentest/{documento_id}/{uuid.uuid4()}.pdf"
+    subida_pentest = httpx.post(
+        f"{config_local.supabase_url}/storage/v1/object/respuestas/{ruta_pentest}",
+        headers={
+            "apikey": config_local.supabase_anon_key,
+            "Authorization": f"Bearer {usuario.token}",
+            "Content-Type": "application/pdf",
+            "x-upsert": "false",
+        },
+        content=b"%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\n%%EOF",
+    )
+    assert subida_pentest.status_code in (200, 201), subida_pentest.text
+    registro_pentest = cliente.post(
+        f"/api/v1/riesgos/pentest/{documento_id}/archivos-respuesta",
+        headers=headers,
+        json={
+            "ruta_archivo": ruta_pentest,
+            "nombre_archivo": "pentest-response.pdf",
+            "tamano_bytes": 48,
+        },
+    )
+    assert registro_pentest.status_code == 200, registro_pentest.text
+    listado_pentest = cliente.get(
+        f"/api/v1/riesgos/pentest/{documento_id}/archivos-respuesta", headers=headers
+    )
+    assert listado_pentest.status_code == 200, listado_pentest.text
+    assert listado_pentest.json()["data"][0]["nombre_archivo"] == "pentest-response.pdf"

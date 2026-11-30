@@ -89,6 +89,7 @@ services:
       EMAIL_SMTP_TLS: ${EMAIL_SMTP_TLS:-false}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
     extra_hosts:
       # En Docker Desktop de Windows y macOS, `host.docker.internal` no siempre
       # viene definido. Esta linea lo garantiza en Linux tambien.

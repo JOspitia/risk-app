@@ -627,7 +627,7 @@ como hechas.
 | `/usuarios` | Administracion de usuarios | HU-03 | `usuarios.gestionar` | Hecha |
 | `/organizacion` | Roles, permisos y miembros | HU-02 | `organizacion.gestionar` | Hecha |
 | `/resumen` | Resumen de vulnerabilidades | HU-13 | `documentos.ver` | Hecha: indicadores, atencion priorizada, conteo por estado, agrupacion por pentest y descarga general/detallada XLSX/JSON/CSV |
-| `/riesgos` | Pentests agrupados por servicio/version; vulnerabilidades al seleccionar reporte | HU-13 | `documentos.ver` | Hecha: seleccion de pentest, seguimiento multi-vulnerabilidad y carga de multiples respuestas PDF |
+| `/riesgos` | Pentests agrupados por servicio/version; vulnerabilidades al seleccionar reporte | HU-13 | `documentos.ver` | Hecha: seleccion de pentest, seguimiento multi-vulnerabilidad y carga de respuestas PDF al pentest o a cada vulnerabilidad |
 | `/seguimientos` | Seguimientos por pentest, selección de vulnerabilidades y PDFs de respuesta | HU-13 | `documentos.ver` | Hecha: historial de seguimientos y PDFs privados; sin regla de cadencia automatica |
 | `/aceptaciones` | Aceptaciones y sus vencimientos | HU-13 | `documentos.ver` | Hecha: decision y vencimiento |
 

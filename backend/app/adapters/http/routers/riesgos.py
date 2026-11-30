@@ -12,15 +12,18 @@ from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
 
 from app.adapters.http.deps import (
+    caso_actualizar_pentest,
     caso_actualizar_riesgo,
     caso_generar_informe_riesgos,
     caso_listar_aceptaciones_riesgo,
+    caso_listar_archivos_respuesta_pentest,
     caso_listar_respuestas_pentest,
     caso_listar_respuestas_riesgo,
     caso_listar_riesgos,
     caso_listar_seguimientos_pentest,
     caso_listar_seguimientos_riesgo,
     caso_obtener_riesgo,
+    caso_registrar_archivo_respuesta_pentest,
     caso_registrar_respuesta_riesgo,
     caso_registrar_seguimiento_pentest,
     caso_registrar_seguimiento_riesgo,
@@ -30,8 +33,10 @@ from app.adapters.http.deps import (
 )
 from app.adapters.http.responses import Respuesta, RespuestaPaginada
 from app.adapters.http.schemas.riesgos import (
+    ActualizarPentestRequest,
     GestionRiesgoRequest,
     HistorialRiesgoResource,
+    PentestResource,
     RegistrarRespuestaRiesgoRequest,
     RespuestaPentestResource,
     RespuestaRiesgoResource,
@@ -47,9 +52,11 @@ from app.adapters.http.schemas.riesgos import (
 from app.application.audit.contexto import AuditContext
 from app.application.dto.perfil import PerfilDTO
 from app.application.use_cases.riesgos import (
+    ActualizarPentest,
     ActualizarRiesgo,
     GenerarInformeRiesgos,
     ListarAceptaciones,
+    ListarArchivosRespuestaPentest,
     ListarRespuestasPentest,
     ListarRespuestasRiesgo,
     ListarRiesgos,
@@ -57,6 +64,7 @@ from app.application.use_cases.riesgos import (
     ListarSeguimientosPentest,
     ObtenerResumenRiesgos,
     ObtenerRiesgo,
+    RegistrarArchivoRespuestaPentest,
     RegistrarRespuestaRiesgo,
     RegistrarSeguimiento,
     RegistrarSeguimientoPentest,
@@ -109,13 +117,18 @@ async def generar_informe_riesgos(
         contenido = salida.getvalue()
         media_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
-    extension = "xlsx" if formato == "xlsx" else formato
-    nombre = f"vulnerability-report-{tipo}.{extension}"
+    nombre = _nombre_archivo_informe(tipo, formato)
     return Response(
         content=contenido,
         media_type=media_type,
         headers={"Content-Disposition": f'attachment; filename="{nombre}"'},
     )
+
+
+def _nombre_archivo_informe(tipo: str, formato: str) -> str:
+    tipo_nombre = "detailed" if tipo == "detallado" else "general"
+    extension = "xlsx" if formato == "xlsx" else formato
+    return f"vulnerability-report-{tipo_nombre}.{extension}"
 
 
 def _valor_csv(valor: object) -> str | int | float | bool:
@@ -201,6 +214,39 @@ async def listar_respuestas_pentest(
             )
         )
     return Respuesta.ok(recursos, "Pentest response files listed")
+
+
+@router.get(
+    "/pentest/{documento_id}/archivos-respuesta",
+    response_model=Respuesta[list[RespuestaRiesgoResource]],
+)
+async def listar_archivos_respuesta_pentest(
+    documento_id: UUID,
+    perfil: PerfilDTO = Depends(requiere_perfil),
+    ctx: AuditContext = Depends(contexto_auditoria),
+    caso: ListarArchivosRespuestaPentest = Depends(caso_listar_archivos_respuesta_pentest),
+) -> Respuesta[list[RespuestaRiesgoResource]]:
+    filas = await caso.ejecutar(documento_id, ctx)
+    return Respuesta.ok(
+        [RespuestaRiesgoResource(**fila) for fila in filas], "Pentest response files listed"
+    )
+
+
+@router.post(
+    "/pentest/{documento_id}/archivos-respuesta",
+    response_model=Respuesta[dict[str, UUID]],
+)
+async def registrar_archivo_respuesta_pentest(
+    documento_id: UUID,
+    cmd: RegistrarRespuestaRiesgoRequest,
+    perfil: PerfilDTO = Depends(requiere_perfil),
+    ctx: AuditContext = Depends(contexto_auditoria),
+    caso: RegistrarArchivoRespuestaPentest = Depends(caso_registrar_archivo_respuesta_pentest),
+) -> Respuesta[dict[str, UUID]]:
+    respuesta_id = await caso.ejecutar(
+        documento_id, cmd.ruta_archivo, cmd.nombre_archivo, cmd.tamano_bytes, ctx
+    )
+    return Respuesta.ok({"id": respuesta_id}, "Pentest response file registered")
 
 
 @router.get("/{riesgo_id}/respuestas", response_model=Respuesta[list[RespuestaRiesgoResource]])
@@ -335,6 +381,18 @@ async def aceptaciones(
 ) -> Respuesta[list[RiesgoResource]]:
     resultado = await caso.ejecutar(ctx)
     return Respuesta.ok([RiesgoResource.desde_dto(x) for x in resultado], "Aceptaciones")
+
+
+@router.put("/pentest/{documento_id}", response_model=Respuesta[PentestResource])
+async def actualizar_pentest(
+    documento_id: UUID,
+    cmd: ActualizarPentestRequest,
+    perfil: PerfilDTO = Depends(requiere_perfil),
+    ctx: AuditContext = Depends(contexto_auditoria),
+    caso: ActualizarPentest = Depends(caso_actualizar_pentest),
+) -> Respuesta[PentestResource]:
+    resultado = await caso.ejecutar(documento_id, cmd.a_command(), ctx)
+    return Respuesta.ok(PentestResource.desde_dto(resultado), "Pentest details updated")
 
 
 @router.get("", response_model=RespuestaPaginada[list[RiesgoResource]])
