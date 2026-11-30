@@ -17,8 +17,8 @@ resultado. Y ya esta especificado como se gestiona ese resultado (HU-13).
 
 Lo que falta es **el circuito completo**, y este plan lo ordena:
 
-1. Cerrar HU-11 y su PR.
-2. Implementar HU-12, la eliminacion de documentos, como siguiente trabajo desde `main`.
+1. HU-11, plantillas de extraccion, ya esta integrada en `main` (PR #45).
+2. Cerrar HU-12, eliminacion de documentos, en `feat/hu-12-eliminacion-documento`.
 3. **Hacer que la plantilla de extraccion sea la de este cliente** (la que sus informes
    necesitan): hoy la plantilla es generica.
 4. Implementar la gestion de riesgos (HU-13).
@@ -50,6 +50,7 @@ Las tres fuentes de este plan:
 | HU-08 | Seguimiento del trabajo | Mergeada |
 | HU-09 | Consulta de resultados y descarga | Mergeada |
 | HU-10 | Reanalisis con la plantilla vigente | Mergeada (PR #42) |
+| HU-11 | Plantillas de extraccion versionadas | Mergeada (PR #45) |
 | HU-13 | **Gestion de los riesgos extraidos** | **Especificada** (PR #43), sin implementar |
 
 La suite del backend tiene **314 pruebas no integrales** y la del frontend **300**, todas en verde, mas
@@ -57,19 +58,13 @@ La suite del backend tiene **314 pruebas no integrales** y la del frontend **300
 
 ### 2.2 En marcha
 
-**HU-11 (plantillas de extraccion)**: implementacion y pruebas listas en
-`feat/hu-11-plantillas-de-extraccion`; incluye versionado, editor, seleccion de versiones activas,
-filtro legible para analisis historicos, seeder de ejemplos y pruebas de backend y frontend. La
-verificacion local incluye 314 pruebas de backend no integrales, 10 pruebas de integracion de
-plantillas, 300 pruebas de frontend, typecheck, lint, mypy, lint-imports y build.
-
-> **Siguiente paso:** crear una sola PR de HU-11 y, tras integrarla en `main`, iniciar HU-12 desde
-> esa rama. La prueba de integracion de seleccion activa tambien paso contra Supabase local.
+**HU-12 (eliminacion de un documento y su archivo)**: implementada en
+`feat/hu-12-eliminacion-documento`. La migracion 030 se aplico a Supabase local; no se ha aplicado
+al proyecto remoto. La verificacion enfocada incluye 2 pruebas de integracion contra Supabase,
+24 pruebas unitarias/contrato de backend, 22 pruebas de la vista, y typecheck.
 
 ### 2.3 Especificado, sin empezar
 
-- **HU-12** (eliminacion de un documento y su archivo): escrita, no implementada; es el siguiente
-  trabajo despues de integrar HU-11.
 - **HU-13** (gestion de los riesgos): escrita y mergeada. Cierra **PP-15** y activa el
   **Gate 13** del checklist, que existia esperando esa respuesta.
 
@@ -173,14 +168,14 @@ de un hallazgo con la descripcion del siguiente.
 
 ## 4. El plan, por bloques
 
-### Bloque 0 — Cerrar HU-11 (1 dia)
+### Bloque 0 — Cerrar HU-11 (completado; PR #45)
 
 | # | Tarea | Donde |
 |---|---|---|
 | 0.1 | Pruebas unitarias de la validacion del esquema | `backend/tests/unit/test_validacion_esquema_plantilla.py` |
 | 0.2 | Pruebas unitarias de los seis casos de uso | `backend/tests/unit/test_plantillas.py` |
 | 0.3 | Pruebas de integracion contra Supabase local | `backend/tests/integration/test_plantillas.py` |
-| 0.4 | PR de HU-11 a `main` | — |
+| 0.4 | PR de HU-11 integrada en `main` | PR #45 |
 
 **Por que primero**: HU-13 usa la version de la plantilla (`plantilla_version`) para
 comparar, y HU-10 ya la compara. Sin HU-11 mergeada, la plantilla que se usa en el analisis
@@ -251,16 +246,17 @@ La implementacion va en bloques, cada uno en su rama:
 | 3.6 | **Verificacion manual** | El circuito de prueba de la seccion 5 | — |
 
 > **La numeracion de las migraciones y de los ADR**, para que las ramas no se pisen:
-> migraciones **027** (HU-10), **029** (HU-11), la **028** libre para HU-12 y la **030** para
+> migraciones **027** (HU-10), **029** (HU-11), **030** (HU-12) y **031** (HU-13).
 > HU-13. ADR: **48-49** (HU-10), **50-53** (HU-11) y del **54** en adelante (HU-13).
 > El CLI de Supabase lleva el control por el prefijo numerico: dos migraciones con el mismo
 > numero hacen que la segunda se salte **en silencio**.
 
 ### Bloque 4 — HU-12, la eliminacion (1 dia)
 
-Es corta y no bloquea nada: un endpoint que marca el documento como eliminado y borra el
-objeto del almacenamiento. Se puede hacer en cualquier momento; lo mas logico es entre el
-bloque 1 y el 3, para que el circuito de prueba pueda limpiar.
+El endpoint elimina primero el objeto de Storage con el JWT del actor y, solo si Storage confirma
+que ya no existe, invoca la RPC que limpia dependencias, conserva el tombstone y registra la
+auditoria en una transaccion. La HU incluye confirmacion explicita en la interfaz y pruebas de
+permisos de dueño/administrador y de fallo de Storage.
 
 ### Bloque 5 — La fase 2 que el gate deja abierta (mas adelante)
 
@@ -336,7 +332,7 @@ funciona:
 
 ## 8. Trazabilidad
 
-- **HU**: HU-11 (en marcha), HU-12 (bloque 4), HU-13 (bloque 3)
+- **HU**: HU-11 (mergeada, PR #45), HU-12 (implementada; pendiente de cierre/PR, bloque 4), HU-13 (bloque 3)
 - **PP**: PP-13 (la plantilla de este cliente), PP-15 (cerrada: el resultado tiene ciclo de vida)
 - **Gate**: Gate 13 (activado por HU-13), Gate 6 (el ETL y el LLM)
 - **ADR**: ADR-25 (el historial del analisis), ADR-30 (403 sin permiso), ADR-34 (editar una

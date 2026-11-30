@@ -184,7 +184,8 @@ export interface paths {
         get: operations["obtener_documento_api_v1_documentos__documento_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Eliminar Documento */
+        delete: operations["eliminar_documento_api_v1_documentos__documento_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1966,6 +1967,19 @@ export interface components {
             /** Timestamp */
             timestamp: string;
         };
+        /** Respuesta[NoneType] */
+        Respuesta_NoneType_: {
+            /** Data */
+            data?: null;
+            /** Errors */
+            errors?: components["schemas"]["DetalleError"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
         /** Respuesta[PerfilResource] */
         Respuesta_PerfilResource_: {
             data?: components["schemas"]["PerfilResource"] | null;
@@ -2644,6 +2658,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Respuesta_DocumentoDetalleResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    eliminar_documento_api_v1_documentos__documento_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documento_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_NoneType_"];
                 };
             };
             /** @description Validation Error */

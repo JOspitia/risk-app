@@ -14,7 +14,7 @@ import type { Router } from 'vue-router'
  * La API va de mentira: el doble de `@/api/cliente` responde por ruta y
  * nadie toca la red.
  */
-const cliente = vi.hoisted(() => ({ GET: vi.fn() }))
+const cliente = vi.hoisted(() => ({ GET: vi.fn(), DELETE: vi.fn() }))
 
 vi.mock('@/api/cliente', () => {
   class ErrorApi extends Error {
@@ -153,6 +153,8 @@ describe('DocumentoDetalleView', () => {
     permisosEfectivos = ['documentos.ver', 'archivos.descargar']
     sePuedeReanalizar = false
     cliente.GET.mockReset()
+    cliente.DELETE.mockReset()
+    cliente.DELETE.mockImplementation(() => envelopeOk(null))
     cliente.GET.mockImplementation((ruta: string) => {
       if (ruta === '/api/v1/permisos') return envelopePermisos(permisosEfectivos)
       if (ruta === '/api/v1/documentos/{documento_id}') return envelopeOk(DOCUMENTO)
@@ -182,6 +184,11 @@ describe('DocumentoDetalleView', () => {
     router = createRouter({
       history: createMemoryHistory(),
       routes: [
+        {
+          path: '/documentos',
+          name: 'documentos',
+          component: { template: '<div />' },
+        },
         {
           path: '/documentos/:id',
           name: 'documento-detalle',
@@ -403,6 +410,62 @@ describe('DocumentoDetalleView', () => {
 
     expect(router.currentRoute.value.name).toBe('documento-reanalisis')
     expect(router.currentRoute.value.params['id']).toBe(ID)
+  })
+
+  it('no muestra la accion de borrado sin permiso', async () => {
+    const wrapper = await montar()
+
+    expect(wrapper.find('#eliminar-documento').exists()).toBe(false)
+  })
+
+  it('confirma que tambien borra el archivo y que no se puede recuperar', async () => {
+    permisosEfectivos = ['documentos.ver', 'documentos.borrar']
+
+    const wrapper = await montar()
+    await wrapper.find('#eliminar-documento').trigger('click')
+
+    expect(wrapper.get('[role="dialog"]').text()).toContain('archivo original')
+    expect(wrapper.get('[role="dialog"]').text()).toContain('no se puede deshacer ni recuperar')
+    expect(cliente.DELETE).not.toHaveBeenCalled()
+  })
+
+  it('cancela el borrado sin llamar a la API', async () => {
+    permisosEfectivos = ['documentos.ver', 'documentos.borrar']
+
+    const wrapper = await montar()
+    await wrapper.find('#eliminar-documento').trigger('click')
+    await wrapper.get('[role="dialog"]').get('button:not([aria-label])').trigger('click')
+
+    expect(cliente.DELETE).not.toHaveBeenCalled()
+  })
+
+  it('elimina el documento y vuelve al listado', async () => {
+    permisosEfectivos = ['documentos.ver', 'documentos.borrar']
+
+    const wrapper = await montar()
+    await wrapper.find('#eliminar-documento').trigger('click')
+    await wrapper.find('#confirmar-eliminar-documento').trigger('click')
+    await flushPromises()
+
+    expect(cliente.DELETE).toHaveBeenCalledWith('/api/v1/documentos/{documento_id}', {
+      params: { path: { documento_id: ID } },
+    })
+    expect(router.currentRoute.value.name).toBe('documentos')
+  })
+
+  it('si la eliminacion falla muestra el error y conserva el detalle', async () => {
+    permisosEfectivos = ['documentos.ver', 'documentos.borrar']
+    cliente.DELETE.mockImplementation(() =>
+      envelopeError('No se pudo eliminar el archivo', 'error_inesperado', 500),
+    )
+
+    const wrapper = await montar()
+    await wrapper.find('#eliminar-documento').trigger('click')
+    await wrapper.find('#confirmar-eliminar-documento').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('No se pudo eliminar el archivo')
+    expect(router.currentRoute.value.name).toBe('documento-detalle')
   })
 
   it('la descarga pide el enlace firmado y lo abre', async () => {

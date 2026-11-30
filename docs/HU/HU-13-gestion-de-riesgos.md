@@ -491,8 +491,8 @@ reglas de las secciones 10 y 10.2 del documento de diseno, no como caso particul
 
 ### Lo que hay que decidir en la implementacion (y donde queda anotado)
 
-1. **La migracion.** La de esta HU es la **030**: la 027 es de HU-10, la 028 queda libre para
-   HU-12 (eliminacion) y la 029 es de HU-11. La numeracion no puede coincidir: el CLI de
+1. **La migracion.** La de esta HU es la **031**: la 027 es de HU-10, la 029 es de HU-11 y la
+   030 de HU-12 (eliminacion). La numeracion no puede coincidir: el CLI de
    Supabase lleva el control por el prefijo numerico y dos migraciones con el mismo numero
    hacen que la segunda se salte en silencio.
 2. **Los ADR.** Los de esta HU son del **54 en adelante**: la 48 y la 49 son de HU-10, y de la

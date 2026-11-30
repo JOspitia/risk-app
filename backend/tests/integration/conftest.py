@@ -122,7 +122,11 @@ class AdministracionSupabase:
         for documento in documentos:
             ruta = documento.get("ruta_archivo")
             if ruta:
-                respuesta = self._http.delete(f"storage/v1/object/documentos/{ruta}")
+                respuesta = self._http.request(
+                    "DELETE",
+                    "storage/v1/object/documentos",
+                    json={"prefixes": [ruta]},
+                )
                 if respuesta.status_code != 404:
                     respuesta.raise_for_status()
         self.borrar("documentos", {"usuario_id": f"eq.{usuario_id}"})

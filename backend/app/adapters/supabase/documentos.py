@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from ipaddress import ip_address
 from typing import Any
 from uuid import UUID
 
@@ -44,6 +45,7 @@ COLUMNAS_TRABAJO = (
 
 # La funcion de Postgres que persiste el resultado en una sola transaccion.
 NOMBRE_FUNCION_GUARDAR_ANALISIS = "guardar_analisis"
+NOMBRE_FUNCION_ELIMINAR_DOCUMENTO = "eliminar_documento"
 
 
 class DocumentoRepositorySupabase:
@@ -195,6 +197,36 @@ class DocumentoRepositorySupabase:
         )
         if filas == 0:
             raise NoEncontradoError("El documento ya no existe")
+
+    async def eliminar(
+        self,
+        documento_id: UUID,
+        ip: str | None,
+        user_agent: str | None,
+    ) -> None:
+        """Marca el documento como eliminado y limpia todos sus dependientes en una RPC."""
+        try:
+            ip_auditoria = str(ip_address(ip)) if ip is not None else None
+        except ValueError:
+            # Test clients, proxies mal configurados y hosts internos no
+            # validos no deben revertir la eliminacion por una columna inet.
+            ip_auditoria = None
+        try:
+            await self._cliente.llamar_rpc(
+                NOMBRE_FUNCION_ELIMINAR_DOCUMENTO,
+                {
+                    "p_documento_id": str(documento_id),
+                    "p_ip": ip_auditoria,
+                    "p_user_agent": user_agent,
+                },
+            )
+        except ErrorInesperado as error:
+            detalle = error.detalle or ""
+            if "documento_no_encontrado" in detalle:
+                raise NoEncontradoError("El documento no existe") from error
+            if "sin_permiso_eliminar_documento" in detalle:
+                raise ProhibidoError("No tiene permiso para eliminar este documento") from error
+            raise
 
 
 class AnalisisRepositorySupabase:

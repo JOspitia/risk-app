@@ -32,6 +32,13 @@ class DocumentoRepository(Protocol):
         tipo_mime: str,
     ) -> None: ...
 
+    async def eliminar(
+        self,
+        documento_id: UUID,
+        ip: str | None,
+        user_agent: str | None,
+    ) -> None: ...
+
 
 class ArchivoPrivado(Protocol):
     """Operaciones del almacenamiento hechas con el JWT del usuario."""
@@ -39,6 +46,8 @@ class ArchivoPrivado(Protocol):
     async def metadatos(self, ruta: str) -> tuple[int, str]: ...
 
     async def url_descarga(self, ruta: str, expira_en: int) -> str: ...
+
+    async def eliminar(self, ruta: str) -> None: ...
 
 
 @dataclass(frozen=True)
