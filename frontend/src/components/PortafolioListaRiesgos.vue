@@ -13,6 +13,8 @@ import RiesgoDetalleDialogo from '@/components/RiesgoDetalleDialogo.vue'
 import TablaColumna from '@/components/TablaColumna.vue'
 import TablaDatos from '@/components/TablaDatos.vue'
 import InsigniaEstado from '@/components/InsigniaEstado.vue'
+import { abrirRespuestaRiesgo, listarRespuestasRiesgo, subirRespuestaRiesgo } from '@/services/respuestasRiesgo'
+import type { RespuestaRiesgo } from '@/services/respuestasRiesgo'
 import { usePermisosStore } from '@/stores/permisos'
 import {
   actualizarRiesgo,
@@ -38,17 +40,12 @@ const mensaje = ref('')
 const confirmacionDialogo = ref('')
 const seleccionado = ref<RiesgoDetalle | null>(null)
 const detalleAbierto = ref(false)
+const respuestasAceptacion = ref<Record<string, RespuestaRiesgo[]>>({})
+const subiendoRespuesta = ref<string | null>(null)
 const busqueda = ref(typeof route.query.busqueda === 'string' ? route.query.busqueda : '')
 const estado = ref(typeof route.query.estado === 'string' ? route.query.estado : '')
 const servicio = ref(typeof route.query.servicio === 'string' ? route.query.servicio : '')
 const version = ref(typeof route.query.version === 'string' ? route.query.version : '')
-const muestraPuntaje = computed(() =>
-  riesgos.value.some((riesgo) => {
-    const puntaje = riesgo.datos['puntaje'] ?? riesgo.datos['score']
-    const severidad = riesgo.datos['severidad'] ?? riesgo.datos['severity']
-    return puntaje !== undefined || severidad !== undefined
-  }),
-)
 const riesgosPorPentest = computed(() => {
   const grupos = new Map<string, { servicio: string; version: string; reporte: string; riesgos: Riesgo[] }>()
   for (const riesgo of riesgos.value) {
@@ -84,6 +81,12 @@ async function cargar(): Promise<void> {
     } else if (props.modo === 'aceptaciones') {
       riesgos.value = await listarAceptaciones()
       total.value = riesgos.value.length
+      respuestasAceptacion.value = Object.fromEntries(
+        await Promise.all(riesgos.value.map(async (riesgo) => [
+          riesgo.id,
+          await listarRespuestasRiesgo(riesgo.id),
+        ] as const)),
+      )
     } else {
       const resultado = await listarRiesgos({
         page: pagina.value,
@@ -98,6 +101,10 @@ async function cargar(): Promise<void> {
       })
       riesgos.value = resultado.datos
       total.value = resultado.total
+      const riesgoId = route.query.riesgo_id
+      if (typeof riesgoId === 'string' && seleccionado.value?.riesgo.id !== riesgoId) {
+        await abrirPorId(riesgoId)
+      }
     }
   } catch (fallo) {
     error.value = fallo instanceof Error ? fallo.message : 'Could not load vulnerabilities.'
@@ -156,11 +163,15 @@ async function cambiarPagina(nueva: number): Promise<void> {
 }
 
 async function abrir(riesgo: Riesgo): Promise<void> {
+  await abrirPorId(riesgo.id)
+}
+
+async function abrirPorId(riesgoId: string): Promise<void> {
   error.value = ''
   confirmacionDialogo.value = ''
   detalleAbierto.value = true
   try {
-    seleccionado.value = await obtenerRiesgo(riesgo.id)
+    seleccionado.value = await obtenerRiesgo(riesgoId)
   } catch (fallo) {
     error.value = fallo instanceof Error ? fallo.message : 'Could not open the vulnerability.'
     detalleAbierto.value = false
@@ -184,6 +195,37 @@ async function guardar(cambios: GestionRiesgo): Promise<void> {
   }
 }
 
+async function cargarRespuestaAceptacion(riesgoId: string, evento: Event): Promise<void> {
+  const entrada = evento.target
+  if (!(entrada instanceof HTMLInputElement)) return
+  const archivo = entrada.files?.[0]
+  entrada.value = ''
+  if (!archivo) return
+  subiendoRespuesta.value = riesgoId
+  error.value = ''
+  try {
+    await subirRespuestaRiesgo(riesgoId, archivo)
+    respuestasAceptacion.value[riesgoId] = await listarRespuestasRiesgo(riesgoId)
+  } catch (fallo) {
+    error.value = fallo instanceof Error ? fallo.message : 'Could not upload the acceptance PDF.'
+  } finally {
+    subiendoRespuesta.value = null
+  }
+}
+
+async function verRespuestaAceptacion(ruta: string): Promise<void> {
+  try {
+    const url = await abrirRespuestaRiesgo(ruta)
+    window.open(url, '_blank', 'noopener,noreferrer')
+  } catch (fallo) {
+    error.value = fallo instanceof Error ? fallo.message : 'Could not open the acceptance PDF.'
+  }
+}
+
+function elegirPdfAceptacion(riesgoId: string): void {
+  document.getElementById(`aceptacion-pdf-${riesgoId}`)?.click()
+}
+
 function servicioVisible(riesgo: Riesgo): string {
   if (!riesgo.servicio) return 'Service not specified'
   return `${riesgo.servicio}${riesgo.version_servicio ? ` · v${riesgo.version_servicio}` : ''}`
@@ -197,15 +239,6 @@ function codigoVisible(riesgo: Riesgo): string {
 
 function estadoVisible(valor: string): string {
   return opcionesEstado.find((opcion) => opcion.valor === valor)?.texto ?? valor
-}
-
-function puntajeVisible(riesgo: Riesgo): string {
-  const puntaje = riesgo.datos['puntaje'] ?? riesgo.datos['score']
-  const severidad = riesgo.datos['severidad'] ?? riesgo.datos['severity']
-  const partes: string[] = []
-  if (typeof puntaje === 'number' || typeof puntaje === 'string') partes.push(String(puntaje))
-  if (typeof severidad === 'string') partes.push(severidad)
-  return partes.join(' · ') || '—'
 }
 
 function tonoEstado(valor: string): 'exito' | 'alerta' | 'error' | 'info' | 'neutro' {
@@ -227,30 +260,37 @@ function tonoEstado(valor: string): 'exito' | 'alerta' | 'error' | 'info' | 'neu
         placeholder="Code, title, or owner"
         @update:model-value="buscarAlEscribir"
       />
-      <CampoSeleccion
-        v-model="estado"
-        etiqueta="Status"
-        :opciones="opcionesEstado"
-        placeholder="All statuses"
-      />
-      <CampoTexto
-        v-model="servicio"
-        etiqueta="Service"
-        placeholder="All"
-        @keyup.enter="aplicarFiltros"
-      />
-      <CampoTexto
-        v-model="version"
-        etiqueta="Version"
-        placeholder="All"
-        @keyup.enter="aplicarFiltros"
-      />
-      <Boton
-        variante="secundario"
-        @click="aplicarFiltros"
-      >
-        Apply filters
-      </Boton>
+      <details class="min-w-40">
+        <summary class="cursor-pointer pb-1 text-sm font-medium text-enlace">
+          More filters
+        </summary>
+        <div class="grid gap-3 border border-borde bg-superficie p-3 sm:grid-cols-3">
+          <CampoSeleccion
+            v-model="estado"
+            etiqueta="Status"
+            :opciones="opcionesEstado"
+            placeholder="All statuses"
+          />
+          <CampoTexto
+            v-model="servicio"
+            etiqueta="Service"
+            placeholder="All"
+            @keyup.enter="aplicarFiltros"
+          />
+          <CampoTexto
+            v-model="version"
+            etiqueta="Version"
+            placeholder="All"
+            @keyup.enter="aplicarFiltros"
+          />
+          <Boton
+            variante="secundario"
+            @click="aplicarFiltros"
+          >
+            Apply filters
+          </Boton>
+        </div>
+      </details>
     </BarraHerramientas>
 
     <p
@@ -283,17 +323,8 @@ function tonoEstado(valor: string): 'exito' | 'alerta' | 'error' | 'info' | 'neu
           <TablaColumna encabezado>
             Vulnerability
           </TablaColumna>
-          <TablaColumna
-            v-if="muestraPuntaje"
-            encabezado
-          >
-            Score · severity
-          </TablaColumna>
           <TablaColumna encabezado>
             Service · version
-          </TablaColumna>
-          <TablaColumna encabezado>
-            Document
           </TablaColumna>
           <TablaColumna encabezado>
             Status
@@ -313,7 +344,7 @@ function tonoEstado(valor: string): 'exito' | 'alerta' | 'error' | 'info' | 'neu
         >
           <tr class="bg-superficie-2">
             <td
-              :colspan="muestraPuntaje ? 7 : 6"
+              :colspan="5"
               class="px-3 py-2 text-left text-xs font-semibold text-texto-2"
             >
               {{ grupo.servicio }} · {{ grupo.version }} — {{ grupo.reporte }}
@@ -325,24 +356,57 @@ function tonoEstado(valor: string): 'exito' | 'alerta' | 'error' | 'info' | 'neu
             class="border-b border-borde hover:bg-superficie-2"
           >
             <TablaColumna>
-              <button
-                type="button"
-                class="text-left text-enlace underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-primario"
-                @click="abrir(riesgo)"
-              >
-                <span class="font-mono text-xs">{{ codigoVisible(riesgo) }}</span>
-                <span class="block text-sm text-texto">{{ riesgo.titulo }}</span>
+              <div class="space-y-1">
+                <button
+                  type="button"
+                  class="text-left text-enlace underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-primario"
+                  @click="abrir(riesgo)"
+                >
+                  <span class="font-mono text-xs">{{ codigoVisible(riesgo) }}</span>
+                  <span class="block text-sm text-texto">{{ riesgo.titulo }}</span>
+                </button>
                 <span
                   v-if="!riesgo.detectado_en_analisis"
-                  class="text-xs text-alerta-texto"
+                  class="block text-xs text-alerta-texto"
                 >Not found in the latest analysis</span>
-              </button>
-            </TablaColumna>
-            <TablaColumna v-if="muestraPuntaje">
-              {{ puntajeVisible(riesgo) }}
+                <span
+                  v-if="modo === 'aceptaciones'"
+                  class="mt-1 block space-y-1"
+                >
+                  <span
+                    v-for="archivo in respuestasAceptacion[riesgo.id] ?? []"
+                    :key="archivo.id"
+                    class="block"
+                  >
+                    <Boton
+                      variante="fantasma"
+                      @click.stop="verRespuestaAceptacion(archivo.ruta_archivo)"
+                    >
+                      {{ archivo.nombre_archivo }} · {{ new Date(archivo.creado_en).toLocaleDateString() }}
+                    </Boton>
+                  </span>
+                  <Boton
+                    v-if="permisos.tiene('riesgos.editar')"
+                    variante="fantasma"
+                    :deshabilitado="subiendoRespuesta === riesgo.id"
+                    :aria-controls="`aceptacion-pdf-${riesgo.id}`"
+                    @click="elegirPdfAceptacion(riesgo.id)"
+                  >
+                    {{ subiendoRespuesta === riesgo.id ? 'Uploading…' : 'Add acceptance PDF' }}
+                  </Boton>
+                  <input
+                    v-if="permisos.tiene('riesgos.editar')"
+                    :id="`aceptacion-pdf-${riesgo.id}`"
+                    class="sr-only"
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    :disabled="subiendoRespuesta === riesgo.id"
+                    @change="cargarRespuestaAceptacion(riesgo.id, $event)"
+                  >
+                </span>
+              </div>
             </TablaColumna>
             <TablaColumna>{{ servicioVisible(riesgo) }}</TablaColumna>
-            <TablaColumna>{{ riesgo.documento_nombre }}</TablaColumna>
             <TablaColumna>
               <InsigniaEstado
                 :texto="estadoVisible(riesgo.estado)"
@@ -352,7 +416,10 @@ function tonoEstado(valor: string): 'exito' | 'alerta' | 'error' | 'info' | 'neu
             <TablaColumna>{{ riesgo.responsable ?? 'Unassigned' }}</TablaColumna>
             <TablaColumna>
               <span :class="riesgo.vencido ? 'font-semibold text-error-texto' : ''">
-                {{ modo === 'aceptaciones' ? riesgo.decision_fecha ?? '—' : riesgo.fecha_objetivo ?? '—' }}
+                <template v-if="modo === 'aceptaciones'">
+                  {{ riesgo.decision === 'excepcion' ? 'Exception' : 'Acceptance' }} · {{ riesgo.decision_fecha ?? '—' }}
+                </template>
+                <template v-else>{{ riesgo.fecha_objetivo ?? '—' }}</template>
               </span>
             </TablaColumna>
           </tr>
