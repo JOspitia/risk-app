@@ -4,6 +4,7 @@
 
 - **HU ID:** `HU-07`
 - **Fecha:** 2026-11-28
+- **Nota de idioma:** Los mensajes y estados visibles del pipeline se muestran en ingles (ADR-68).
 - **Estado:** En implementacion
 - **Cubre:** RF-04 (extraer y limpiar el texto), RF-05 (dividir en bloques con tamano derivado), RF-06 (analizar cada bloque y extraer campos validos), RF-07 (consolidar en un resumen ejecutivo), RF-08 (persistir documento, bloques y analisis, con insercion por lotes)
 - **ADR relacionados:** ADR-08 (tamano derivado), ADR-09 (reduce jerarquico), ADR-11 (solo documentos digitales), ADR-06 (motor en navegador), ADR-15 (artefacto JSON), ADR-29 (ciclo de vida), ADR-47 (inicio del trabajo)
