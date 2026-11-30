@@ -6,7 +6,7 @@
 > [../SKILL.md](../SKILL.md).
 
 - **Estado:** vigente
-- **Ultima actualizacion:** 2026-11-29
+- **Ultima actualizacion:** 2026-11-30
 
 ---
 
@@ -294,7 +294,6 @@ Risk-app/
 ├── SKILL.md                      # metodo y contratos de codigo (instalable como skill)
 ├── CHECKLIST.md                  # gates de verificacion
 ├── CONTRIBUTING.md               # convencion de commits y pull requests
-├── vercel.json                   # config de despliegue de la API y el frontend
 ├── docs/
 │   ├── CONTEXTO.md
 │   ├── ARQUITECTURA.md
@@ -303,6 +302,7 @@ Risk-app/
 │   ├── HU/                       # historias de usuario
 │   └── legacy/                   # documentos originales, sin procesar
 ├── backend/
+│   ├── vercel.json               # rewrites: Vercel tiene backend/ como Root Directory
 │   ├── pyproject.toml            # pins exactos y configuracion de ruff/mypy/pytest
 │   ├── Dockerfile                # entorno local y futuro despliegue self-hosted
 │   ├── .env.example              # el contrato de variables; el `.env` no se versiona
@@ -2175,6 +2175,7 @@ es un archivo nuevo, no un proyecto nuevo**.
 | ADR-70 | El historial conserva el nombre visible del actor y se presenta como una linea de tiempo de solo lectura | 2026-11-30 | Aceptada | El UUID no explica quien hizo el cambio y una etiqueta como "Status change" no comunica la transicion. `usuario_nombre` se captura al insertar y queda como instantanea append-only, evitando ampliar la lectura de perfiles a todos los miembros de la organizacion y conservando la identidad visible aunque luego cambie o se elimine el perfil. La interfaz presenta estado anterior → nuevo, actor, fecha y nota; no habilita edicion del historial. Migracion 041. |
 | ADR-71 | El resumen resalta la urgencia por vencimiento y muestra la severidad solo como dato informado | 2026-11-30 | Aceptada | La bandeja se ordena por vencimiento (vencidas primero, fecha mas cercana despues y sin fecha al final), pero las filas sin fecha no explican urgencia. Se destaca con color y cuenta regresiva la fecha objetivo: rojo para vencido/hoy/7 dias, ambar hasta 30 dias y neutro para plazos mas lejanos. La severidad extraida se puede mostrar como fue reportada, pero no ordena ni colorea prioridad hasta que el cliente apruebe su rubrica (PP-13). Los reportes se agrupan en una seccion plegable independiente del panel de atencion. |
 | ADR-72 | Los reportes tienen una ruta propia y los hallazgos de atencion abren directamente su detalle | 2026-11-30 | Aceptada | La exportacion en el resumen distrae de la bandeja de trabajo y plegarla agrega un clic sin aportar al flujo. Se mueve a `/reportes`, enlazada desde la navegacion del modulo. El enlace de un hallazgo incluye `documento_id` y `riesgo_id`; `/riesgos` abre el pentest correcto y el detalle de esa vulnerabilidad, evitando buscarla manualmente. No cambia el contrato de API ni los permisos: sigue siendo `documentos.ver` y el detalle se consulta bajo RLS. |
+| ADR-73 | La configuracion de rutas de Vercel vive bajo el Root Directory del proyecto (`backend/`) | 2026-11-30 | Aceptada | Vercel tiene `backend/` como Root Directory y por eso ignora `vercel.json` en la raiz del monorepo; los rewrites de API y el fallback SPA deben declararse en `backend/vercel.json`, que es el archivo que Vercel carga al construir. |
 
 ### 10.1 Como se registra una decision nueva
 

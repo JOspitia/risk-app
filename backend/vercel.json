@@ -1,8 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "npm --prefix ../frontend run build && node scripts/copy_frontend_dist.mjs",
-  "outputDirectory": "dist",
-  "installCommand": "npm --prefix ../frontend ci --legacy-peer-deps",
   "functions": {
     "api/index.py": {
       "maxDuration": 60,

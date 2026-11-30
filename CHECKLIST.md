@@ -546,7 +546,7 @@ criterio de cierre del gate es: **no queda ningun item sin marcar**.
       para que la migracion a Cloudflare Workers sea posible sin cambios
 - [ ] Las funciones de Postgres con `security definer` comprueban el permiso **dentro** de la
       funcion, y tienen `set search_path = public`
-- [x] `vercel.json` fija el `maxDuration` por ruta de forma explicita, y excluye los tests del
+- [x] `backend/vercel.json` fija el `maxDuration` por ruta de forma explicita, y excluye los tests del
       bundle (`excludeFiles`). La **version de Python no se declara en el `vercel.json`**: la
       define el `requires-python` del `pyproject.toml` — configurado y verificado
 - [ ] Ningun endpoint del camino principal acepta un cuerpo mayor a 4.5 MB
