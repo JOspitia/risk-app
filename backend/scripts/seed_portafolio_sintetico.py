@@ -9,7 +9,7 @@ it is run again.
 Uso desde ``backend/``::
 
     uv run python -m scripts.seed_portafolio_sintetico
-    uv run python -m scripts.seed_portafolio_sintetico --correo admin@ejemplo.co
+    uv run python -m scripts.seed_portafolio_sintetico --correo administrator@example.test
     uv run python -m scripts.seed_portafolio_sintetico --pdf <ruta-al-pdf>
 """
 
@@ -535,8 +535,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--correo",
-        default="admin@ejemplo.co",
-        help="Local profile email to assign the document to (default: admin@ejemplo.co).",
+        default="administrator@example.test",
+        help="Local profile email to assign the document to (default: administrator@example.test).",
     )
     parser.add_argument(
         "--pdf",

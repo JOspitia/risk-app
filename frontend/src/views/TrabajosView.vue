@@ -106,6 +106,18 @@ function duracion(trabajo: Trabajo): string {
   return `${String(Math.floor(segundos / 60)).padStart(2, '0')}:${String(segundos % 60).padStart(2, '0')}`
 }
 
+function fecha(valor: string | null | undefined): string {
+  if (valor == null) return '—'
+  const fechaIntento = new Date(valor)
+  return Number.isNaN(fechaIntento.getTime())
+    ? '—'
+    : new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(fechaIntento)
+}
+
+function nombrePentest(trabajo: Trabajo): string {
+  return trabajo.nombre_evaluacion || trabajo.nombre_archivo || 'Pentest report'
+}
+
 function reintentar(trabajo: Trabajo): void {
   void router.push({ name: 'documento-analisis', params: { id: trabajo.documento_id } })
 }
@@ -159,7 +171,13 @@ function reintentar(trabajo: Trabajo): void {
                 scope="col"
                 class="px-2 py-2 font-medium"
               >
-                Document
+                Pentest / report
+              </th>
+              <th
+                scope="col"
+                class="px-2 py-2 font-medium"
+              >
+                Attempt date
               </th>
               <th
                 scope="col"
@@ -193,8 +211,18 @@ function reintentar(trabajo: Trabajo): void {
               :key="trabajo.id"
               class="border-b border-borde"
             >
-              <td class="px-2 py-3 font-mono text-xs text-texto-2">
-                {{ trabajo.documento_id }}
+              <td class="px-2 py-3 text-texto-2">
+                <p>{{ nombrePentest(trabajo) }}</p>
+                <p class="text-xs text-texto-3">
+                  {{ trabajo.servicio || '—' }}<span v-if="trabajo.version_servicio"> · {{ trabajo.version_servicio }}</span>
+                  <span v-if="trabajo.owner_defecto_nombre"> · {{ trabajo.owner_defecto_nombre }}</span>
+                </p>
+                <p class="text-xs text-texto-3">
+                  {{ trabajo.nombre_archivo || '—' }}
+                </p>
+              </td>
+              <td class="whitespace-nowrap px-2 py-3 text-xs text-texto-2">
+                {{ fecha(trabajo.iniciado_en ?? trabajo.creado_en) }}
               </td>
               <td class="px-2 py-3">
                 <InsigniaEstado
@@ -243,9 +271,34 @@ function reintentar(trabajo: Trabajo): void {
     >
       <Cargando v-if="consultandoDetalle" />
       <template v-else>
-        <p class="mb-3 text-xs text-texto-3">
-          Job {{ trabajoSeleccionado.id }}
-        </p>
+        <dl class="mb-3 grid gap-2 text-sm text-texto-2 sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            <dt class="text-xs text-texto-3">
+              Pentest / report
+            </dt>
+            <dd>{{ nombrePentest(trabajoSeleccionado) }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-texto-3">
+              Service / version
+            </dt>
+            <dd>
+              {{ trabajoSeleccionado.servicio || '—' }}<span v-if="trabajoSeleccionado.version_servicio"> · {{ trabajoSeleccionado.version_servicio }}</span>
+            </dd>
+          </div>
+          <div>
+            <dt class="text-xs text-texto-3">
+              Owner
+            </dt>
+            <dd>{{ trabajoSeleccionado.owner_defecto_nombre || '—' }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-texto-3">
+              Attempt date
+            </dt>
+            <dd>{{ fecha(trabajoSeleccionado.iniciado_en ?? trabajoSeleccionado.creado_en) }}</dd>
+          </div>
+        </dl>
         <EstadoVacio
           v-if="(trabajoSeleccionado.actividades ?? []).length === 0"
           titulo="This job has no activity yet"

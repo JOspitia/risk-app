@@ -104,6 +104,8 @@ const MODELOS: ModeloMotor[] = [
     modo_thinking: false,
     recomendado_extraccion: false,
     nota: 'La mas ligera con capacidad util',
+    proveedor: 'webllm',
+    estado: 'activo',
   },
   {
     clave: MODELO_EQUILIBRIO,
@@ -114,6 +116,8 @@ const MODELOS: ModeloMotor[] = [
     modo_thinking: false,
     recomendado_extraccion: true,
     nota: 'Buen equilibrio capacidad / VRAM',
+    proveedor: 'webllm',
+    estado: 'activo',
   },
   {
     clave: MODELO_PESADO,
@@ -124,6 +128,8 @@ const MODELOS: ModeloMotor[] = [
     modo_thinking: true,
     recomendado_extraccion: false,
     nota: 'Modo thinking: penaliza latencia',
+    proveedor: 'webllm',
+    estado: 'activo',
   },
 ]
 

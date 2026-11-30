@@ -98,7 +98,12 @@ const opcionesDeRol = computed(() => {
     return catalogo.roles.map((rol) => ({ valor: rol.clave, texto: rol.nombre }))
   }
   const enUso = new Set(usuarios.usuarios.map((usuario) => usuario.rol))
-  return [...enUso].map((clave) => ({ valor: clave, texto: clave }))
+  const nombres: Record<string, string> = {
+    admin: 'Administrator',
+    analista: 'Analyst',
+    auditor: 'Auditor',
+  }
+  return [...enUso].map((clave) => ({ valor: clave, texto: nombres[clave] ?? clave }))
 })
 
 function avisar(texto: string, tono: 'error' | 'alerta' | 'exito'): void {
@@ -174,7 +179,7 @@ async function cambiarRol(usuario: Usuario, rol: string): Promise<void> {
   if (resultado.usuario !== null) {
     usuarios.reemplazar(resultado.usuario)
   }
-  avisar('El rol quedo actualizado.', 'exito')
+  avisar('The role was updated.', 'exito')
 }
 
 function pedirDesactivacion(usuario: Usuario): void {
@@ -213,7 +218,7 @@ async function confirmarDesactivacion(): Promise<void> {
   if (resultado.usuario !== null) {
     usuarios.reemplazar(resultado.usuario)
   }
-  avisar('La cuenta quedo desactivada.', 'exito')
+  avisar('The account was deactivated.', 'exito')
 }
 
 /** Reactiva una cuenta. Desactivar no es borrar (CA-11). */
@@ -230,7 +235,7 @@ async function reactivar(usuario: Usuario): Promise<void> {
   if (resultado.usuario !== null) {
     usuarios.reemplazar(resultado.usuario)
   }
-  avisar('La cuenta quedo reactivada.', 'exito')
+  avisar('The account was reactivated.', 'exito')
 }
 
 /**

@@ -11,6 +11,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.application.dto.riesgos import (
     GestionRiesgoCommand,
     HistorialRiesgoDTO,
+    PentestCommand,
+    PentestDTO,
     ResumenRiesgosDTO,
     RiesgoDetalleDTO,
     RiesgoDTO,
@@ -31,6 +33,36 @@ class GestionRiesgoRequest(BaseModel):
 
     def a_command(self) -> GestionRiesgoCommand:
         return GestionRiesgoCommand(**self.model_dump())
+
+
+class ActualizarPentestRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    servicio: str = Field(min_length=1, max_length=200)
+    version_servicio: str = Field(min_length=1, max_length=100)
+    nombre_evaluacion: str = Field(min_length=1, max_length=255)
+    owner_defecto_nombre: str = Field(min_length=1, max_length=200)
+    owner_defecto_email: str = Field(min_length=3, max_length=320)
+    fecha_reporte: date | None = None
+    fecha_vencimiento: date | None = None
+
+    def a_command(self) -> PentestCommand:
+        return PentestCommand(**self.model_dump())
+
+
+class PentestResource(BaseModel):
+    documento_id: UUID
+    servicio: str
+    version_servicio: str
+    nombre_evaluacion: str
+    owner_defecto_nombre: str
+    owner_defecto_email: str
+    fecha_reporte: date | None
+    fecha_vencimiento: date | None
+
+    @classmethod
+    def desde_dto(cls, dto: PentestDTO) -> PentestResource:
+        return cls(**dto.__dict__)
 
 
 class SeguimientoRequest(BaseModel):

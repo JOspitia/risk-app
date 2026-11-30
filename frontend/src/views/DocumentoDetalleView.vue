@@ -36,6 +36,7 @@ import EstadoVacio from '@/components/EstadoVacio.vue'
 import InsigniaEstado from '@/components/InsigniaEstado.vue'
 import Panel from '@/components/Panel.vue'
 import { encolarDocumento } from '@/services/colaAnalisis'
+import { etiquetaConfianza } from '@/shared/confianza'
 import { evaluarReanalisis, type EstadoReanalisis } from '@/services/reanalisis'
 import { usePermisosStore } from '@/stores/permisos'
 
@@ -882,7 +883,7 @@ const tituloDelResultado = computed(() =>
                 <td class="px-2 py-1.5 align-top">
                   <InsigniaEstado
                     v-if="riesgo.confianza !== ''"
-                    :texto="riesgo.confianza"
+                    :texto="etiquetaConfianza(riesgo.confianza)"
                     :tono="tonoDeConfianza(riesgo.confianza)"
                   />
                 </td>

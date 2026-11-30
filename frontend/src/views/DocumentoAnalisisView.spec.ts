@@ -28,6 +28,7 @@ const dobles = vi.hoisted(() => ({
   extraerPaginasPdf: vi.fn(),
   analizarPaginas: vi.fn(),
   crearMotorAnalisisWebllm: vi.fn(),
+  crearMotorAnalisisDeepseek: vi.fn(),
 }))
 
 /**
@@ -59,6 +60,9 @@ vi.mock('@/services/motorNavegador', async (importOriginal) => {
 })
 vi.mock('@/services/motorAnalisisWebllm', () => ({
   crearMotorAnalisisWebllm: dobles.crearMotorAnalisisWebllm,
+}))
+vi.mock('@/services/motorAnalisisDeepseek', () => ({
+  crearMotorAnalisisDeepseek: dobles.crearMotorAnalisisDeepseek,
 }))
 vi.mock('@/services/pipelineAnalisis', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/services/pipelineAnalisis')>()
@@ -121,6 +125,8 @@ const MODELOS: ModeloMotor[] = [
     modo_thinking: false,
     recomendado_extraccion: true,
     nota: null,
+    proveedor: 'webllm',
+    estado: 'activo',
   },
 ]
 
@@ -226,6 +232,16 @@ async function montar(modo: 'analisis' | 'reanalisis' = 'analisis'): Promise<Vue
         name: 'documento-reanalisis',
         component: DocumentoAnalisisView,
       },
+      {
+        path: '/documentos/:id',
+        name: 'documento-detalle',
+        component: { template: '<div />' },
+      },
+      {
+        path: '/documentos',
+        name: 'documentos',
+        component: { template: '<div />' },
+      },
     ],
   })
   await router.push(
@@ -271,6 +287,7 @@ describe('DocumentoAnalisisView', () => {
     dobles.extraerPaginasPdf.mockReset()
     dobles.analizarPaginas.mockReset()
     dobles.crearMotorAnalisisWebllm.mockReset()
+    dobles.crearMotorAnalisisDeepseek.mockReset()
 
     urlsDescargadas = []
     localStorage.clear()
@@ -340,6 +357,7 @@ describe('DocumentoAnalisisView', () => {
     dobles.modeloEnCache.mockResolvedValue(true)
     dobles.extraerPaginasPdf.mockResolvedValue([...PAGINAS])
     dobles.crearMotorAnalisisWebllm.mockResolvedValue({ motor: MOTOR, cerrar: vi.fn() })
+    dobles.crearMotorAnalisisDeepseek.mockReturnValue({ motor: MOTOR, cerrar: vi.fn() })
     dobles.analizarPaginas.mockResolvedValue(RESULTADO)
   })
 
@@ -367,6 +385,40 @@ describe('DocumentoAnalisisView', () => {
       params: { path: { documento_id: DOCUMENTO_ID } },
     })
     expect(urlsDescargadas).toEqual([URL_FIRMADA])
+  })
+
+  it('no exige descargar el modelo local cuando el proveedor seleccionado es DeepSeek', async () => {
+    const modeloDeepseek: ModeloMotor = {
+      clave: 'deepseek-chat',
+      nombre: 'DeepSeek Chat (cloud test)',
+      ventana_contexto: 65536,
+      vram_estimada_mb: 0,
+      requiere_shader_f16: false,
+      modo_thinking: false,
+      recomendado_extraccion: false,
+      nota: 'Cloud provider',
+      proveedor: 'deepseek',
+      estado: 'activo',
+    }
+    tiendaMotor.configuracion = {
+      ...CONFIGURACION,
+      modelo: modeloDeepseek.clave,
+      ventana_contexto: modeloDeepseek.ventana_contexto,
+    }
+    tiendaMotor.modelos = [modeloDeepseek]
+
+    const wrapper = await montar()
+
+    expect(wrapper.text()).toContain('no model download is needed')
+    expect(wrapper.text()).toContain('text extracted from this document will be sent to DeepSeek')
+    expect(wrapper.text()).not.toContain('Model not downloaded')
+    expect(wrapper.find('#analizar-documento').attributes('disabled')).toBeUndefined()
+
+    await pulsaAnalizar(wrapper)
+
+    expect(dobles.modeloEnCache).not.toHaveBeenCalled()
+    expect(dobles.crearMotorAnalisisDeepseek).toHaveBeenCalledOnce()
+    expect(dobles.crearMotorAnalisisWebllm).not.toHaveBeenCalled()
   })
 
   it('usa la plantilla elegida para el pipeline y el resultado', async () => {
@@ -563,6 +615,27 @@ describe('DocumentoAnalisisView', () => {
       dobles.post.mock.calls.filter(([ruta]) => ruta === '/api/v1/documentos/{documento_id}/analisis'),
     ).toHaveLength(2)
     expect(dobles.analizarPaginas).toHaveBeenCalledTimes(1)
+  })
+
+  it('un fallo al reportar progreso no muestra un falso fallo cuando el resultado se guardó', async () => {
+    dobles.post.mockImplementation(async (ruta: string) => {
+      if (ruta === '/api/v1/trabajos') {
+        return { ...respuestaOk({ id: TRABAJO_ID, estado: 'en_cola', progreso: 0 }), response: { ok: true, status: 201 } }
+      }
+      if (ruta.includes('/progreso')) {
+        return respuestaError('Progress unavailable.', 'no_disponible', 503)
+      }
+      return respuestaOk({ documento_id: DOCUMENTO_ID })
+    })
+
+    const wrapper = await montar()
+    await pulsaAnalizar(wrapper)
+    await vi.waitFor(() => {
+      expect(wrapper.text()).toContain('Analysis completed and saved successfully. Returning to reports...')
+    }, { timeout: 4000 })
+
+    expect(wrapper.text()).not.toContain('the result could not be sent')
+    expect(wrapper.find('#reenviar-resultado').exists()).toBe(false)
   })
 
   it('un fallo del pipeline se muestra con su mensaje y no se envia nada', async () => {

@@ -6,6 +6,7 @@ import CampoAreaTexto from '@/components/CampoAreaTexto.vue'
 import CampoSeleccion from '@/components/CampoSeleccion.vue'
 import CampoTexto from '@/components/CampoTexto.vue'
 import Dialogo from '@/components/Dialogo.vue'
+import { etiquetaConfianza } from '@/shared/confianza'
 import type { GestionRiesgo, RiesgoDetalle } from '@/services/riesgos'
 
 const props = defineProps<{
@@ -19,7 +20,6 @@ const props = defineProps<{
 const emit = defineEmits<{
   cerrar: []
   guardar: [cambios: GestionRiesgo]
-  seguimiento: [nota: string]
 }>()
 
 const estado = ref('abierta')
@@ -29,7 +29,6 @@ const decision = ref('')
 const fechaDecision = ref('')
 const notas = ref('')
 const notaHistorial = ref('')
-const nuevaNota = ref('')
 const error = ref('')
 
 const estados = [
@@ -57,7 +56,6 @@ watch(
     fechaDecision.value = riesgo.decision_fecha ?? ''
     notas.value = riesgo.notas ?? ''
     notaHistorial.value = ''
-    nuevaNota.value = ''
     error.value = ''
   },
   { immediate: true },
@@ -82,15 +80,6 @@ function guardar(): void {
     notas: notas.value || null,
     nota_historial: notaHistorial.value || null,
   })
-}
-
-function agregarSeguimiento(): void {
-  const nota = nuevaNota.value.trim()
-  if (!nota) {
-    error.value = 'Enter a note to record the follow-up.'
-    return
-  }
-  emit('seguimiento', nota)
 }
 
 function etiquetaCampo(valor: string): string {
@@ -180,7 +169,7 @@ function citaEvidencia(evidencia: Record<string, unknown>): string | null {
             v-if="detalle.riesgo.confianza"
             class="text-xs text-texto-3"
           >
-            Confidence: {{ detalle.riesgo.confianza }}
+            Confidence: {{ etiquetaConfianza(detalle.riesgo.confianza) }}
           </p>
           <div
             v-if="detalle.riesgo.evidencia"
@@ -267,12 +256,14 @@ function citaEvidencia(evidencia: Record<string, unknown>): string | null {
               <CampoAreaTexto
                 v-model="notas"
                 class="md:col-span-2"
-                etiqueta="Management notes"
+                etiqueta="Ongoing management notes"
+                ayuda="Persistent notes kept on this vulnerability. They are separate from dated history entries."
               />
               <CampoAreaTexto
                 v-model="notaHistorial"
                 class="md:col-span-2"
-                etiqueta="Change note (optional)"
+                etiqueta="History note for these changes (optional)"
+                ayuda="This note is added to the history when you save a status, owner, date, or decision change."
               />
             </div>
             <p
@@ -289,23 +280,6 @@ function citaEvidencia(evidencia: Record<string, unknown>): string | null {
             >
               Save management changes
             </Boton>
-
-            <div class="space-y-2 border-t border-borde pt-3">
-              <p class="text-sm text-texto-3">
-                A follow-up adds a dated note to the history; it does not change the status, owner, or target date. After a follow-up is recorded this month, the vulnerability leaves the pending follow-ups list until next month. It remains in All vulnerabilities and in this history.
-              </p>
-              <CampoAreaTexto
-                v-model="nuevaNota"
-                etiqueta="Follow-up note"
-              />
-              <Boton
-                variante="secundario"
-                :deshabilitado="guardando"
-                @click="agregarSeguimiento"
-              >
-                Add follow-up
-              </Boton>
-            </div>
           </template>
           <dl
             v-else

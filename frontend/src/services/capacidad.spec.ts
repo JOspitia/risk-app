@@ -13,6 +13,8 @@ const MODELOS: ModeloMotor[] = [
     modo_thinking: false,
     recomendado_extraccion: false,
     nota: null,
+    proveedor: 'webllm',
+    estado: 'activo',
   },
   {
     clave: 'modelo-recomendado',
@@ -23,6 +25,8 @@ const MODELOS: ModeloMotor[] = [
     modo_thinking: false,
     recomendado_extraccion: true,
     nota: null,
+    proveedor: 'webllm',
+    estado: 'activo',
   },
   {
     clave: 'modelo-supera-limite',
@@ -33,6 +37,8 @@ const MODELOS: ModeloMotor[] = [
     modo_thinking: false,
     recomendado_extraccion: true,
     nota: null,
+    proveedor: 'webllm',
+    estado: 'activo',
   },
 ]
 

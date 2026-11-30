@@ -29,6 +29,8 @@ class ModeloMotorDTO:
     modo_thinking: bool
     recomendado_extraccion: bool
     nota: str | None = None
+    proveedor: str = "webllm"
+    estado: str = "activo"
 
 
 @dataclass(frozen=True)

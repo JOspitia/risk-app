@@ -71,7 +71,7 @@ onBeforeUnmount(() => {
     <div
       ref="panel"
       class="mt-12 w-full border border-borde-control bg-superficie"
-      :class="ancho === 'amplio' ? 'max-w-[min(70vw,64rem)] max-md:max-w-full' : 'max-w-lg'"
+      :class="ancho === 'amplio' ? 'max-w-[min(90vw,80rem)] max-md:max-w-full' : 'max-w-lg'"
       role="dialog"
       aria-modal="true"
       :aria-labelledby="idTitulo"

@@ -49,6 +49,28 @@ const permisosDelCatalogo = computed(() => {
   }
   return [...todos].sort()
 })
+
+/** Traduce las claves estables del permiso solo para mostrarlas en inglés. */
+function nombrePermiso(clave: string): string {
+  const nombres: Record<string, string> = {
+    'documentos.ver': 'View documents and results',
+    'documentos.analizar': 'Analyze documents',
+    'documentos.borrar': 'Delete documents',
+    'documentos.compartir': 'Share documents',
+    'archivos.descargar': 'Download original files',
+    'archivos.eliminar': 'Delete stored files',
+    'analisis.ver_todos': 'View other users’ analyses',
+    'plantillas.ver': 'View extraction templates',
+    'plantillas.editar': 'Manage extraction templates',
+    'configuracion.ver': 'View engine settings',
+    'configuracion.editar': 'Edit engine settings',
+    'usuarios.gestionar': 'Manage users',
+    'organizacion.gestionar': 'Manage organization',
+    'auditoria.ver': 'View the audit log',
+    'riesgos.editar': 'Manage vulnerabilities',
+  }
+  return nombres[clave] ?? clave
+}
 </script>
 
 <template>
@@ -90,9 +112,9 @@ const permisosDelCatalogo = computed(() => {
           <li
             v-for="permiso in catalogo.permisosEfectivos"
             :key="permiso"
-            class="font-mono text-sm text-texto-2"
+            class="text-sm text-texto-2"
           >
-            {{ permiso }}
+            {{ nombrePermiso(permiso) }}
           </li>
         </ul>
 
@@ -139,9 +161,6 @@ const permisosDelCatalogo = computed(() => {
                 <span class="block font-semibold text-texto-2">
                   {{ rol.nombre }}
                 </span>
-                <span class="block font-mono text-xs text-texto-3">
-                  {{ rol.clave }}
-                </span>
                 <span
                   v-if="rol.clave === rolActual"
                   class="block text-xs text-texto-3"
@@ -158,9 +177,9 @@ const permisosDelCatalogo = computed(() => {
             >
               <th
                 scope="row"
-                class="border-b border-borde px-2 py-1.5 text-left font-mono text-sm font-normal text-texto-2"
+                class="border-b border-borde px-2 py-1.5 text-left text-sm font-normal text-texto-2"
               >
-                {{ permiso }}
+                {{ nombrePermiso(permiso) }}
               </th>
               <td
                 v-for="rol in catalogo.roles"

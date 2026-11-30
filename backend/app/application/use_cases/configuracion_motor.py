@@ -317,6 +317,8 @@ class ConsultarCatalogoModelos:
                 modo_thinking=modelo.modo_thinking,
                 recomendado_extraccion=modelo.recomendado_extraccion,
                 nota=modelo.nota,
+                proveedor=modelo.proveedor,
+                estado=modelo.estado,
             )
             for modelo in modelos_del_catalogo(self.modelos_permitidos)
         ]

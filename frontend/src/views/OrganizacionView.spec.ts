@@ -74,8 +74,9 @@ describe('OrganizacionView', () => {
 
     expect(wrapper.text()).toContain('Administrator')
     expect(wrapper.text()).toContain('Risk Analyst')
-    expect(wrapper.text()).toContain('documentos.ver')
-    expect(wrapper.text()).toContain('organizacion.gestionar')
+    expect(wrapper.text()).toContain('View documents and results')
+    expect(wrapper.text()).toContain('Manage organization')
+    expect(wrapper.text()).not.toContain('documentos.ver')
   })
 
   it('marca el rol de esta sesion y lista sus permisos', () => {

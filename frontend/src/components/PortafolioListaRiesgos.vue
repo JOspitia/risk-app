@@ -20,7 +20,6 @@ import {
   listarRiesgos,
   listarSeguimientos,
   obtenerRiesgo,
-  registrarSeguimiento,
 } from '@/services/riesgos'
 import type { GestionRiesgo, Riesgo, RiesgoDetalle } from '@/services/riesgos'
 
@@ -180,26 +179,6 @@ async function guardar(cambios: GestionRiesgo): Promise<void> {
     await cargar()
   } catch (fallo) {
     error.value = fallo instanceof Error ? fallo.message : 'Could not update the vulnerability.'
-  } finally {
-    guardando.value = false
-  }
-}
-
-async function agregarSeguimiento(nota: string): Promise<void> {
-  if (!seleccionado.value) return
-  guardando.value = true
-  error.value = ''
-  try {
-    await registrarSeguimiento(seleccionado.value.riesgo.id, nota)
-    seleccionado.value = await obtenerRiesgo(seleccionado.value.riesgo.id)
-    confirmacionDialogo.value = (
-      'Follow-up saved. This vulnerability leaves the pending list until next month, '
-      + 'but remains in All vulnerabilities and in this history.'
-    )
-    mensaje.value = 'Follow-up recorded.'
-    await cargar()
-  } catch (fallo) {
-    error.value = fallo instanceof Error ? fallo.message : 'Could not record the follow-up.'
   } finally {
     guardando.value = false
   }
@@ -397,7 +376,6 @@ function tonoEstado(valor: string): 'exito' | 'alerta' | 'error' | 'info' | 'neu
       :confirmacion="confirmacionDialogo"
       @cerrar="detalleAbierto = false"
       @guardar="guardar"
-      @seguimiento="agregarSeguimiento"
     />
   </section>
 </template>

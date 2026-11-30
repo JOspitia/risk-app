@@ -328,6 +328,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inferencia/deepseek": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Inferir Con Deepseek
+         * @description Reenvia una sola inferencia. Requiere login y `documentos.analizar`.
+         */
+        post: operations["inferir_con_deepseek_api_v1_inferencia_deepseek_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/permisos": {
         parameters: {
             query?: never;
@@ -533,6 +553,41 @@ export interface paths {
         get: operations["aceptaciones_api_v1_riesgos_aceptaciones_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/riesgos/pentest/{documento_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Actualizar Pentest */
+        put: operations["actualizar_pentest_api_v1_riesgos_pentest__documento_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/riesgos/pentest/{documento_id}/archivos-respuesta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listar Archivos Respuesta Pentest */
+        get: operations["listar_archivos_respuesta_pentest_api_v1_riesgos_pentest__documento_id__archivos_respuesta_get"];
+        put?: never;
+        /** Registrar Archivo Respuesta Pentest */
+        post: operations["registrar_archivo_respuesta_pentest_api_v1_riesgos_pentest__documento_id__archivos_respuesta_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1017,6 +1072,23 @@ export interface components {
             pagina_inicio: number | null;
             /** Tipo */
             tipo: string;
+        };
+        /** ActualizarPentestRequest */
+        ActualizarPentestRequest: {
+            /** Fecha Reporte */
+            fecha_reporte?: string | null;
+            /** Fecha Vencimiento */
+            fecha_vencimiento?: string | null;
+            /** Nombre Evaluacion */
+            nombre_evaluacion: string;
+            /** Owner Defecto Email */
+            owner_defecto_email: string;
+            /** Owner Defecto Nombre */
+            owner_defecto_nombre: string;
+            /** Servicio */
+            servicio: string;
+            /** Version Servicio */
+            version_servicio: string;
         };
         /**
          * ActualizarRolRequest
@@ -1660,6 +1732,13 @@ export interface components {
             /** Usuario Id */
             usuario_id: string | null;
         };
+        /** MensajeInferencia */
+        MensajeInferencia: {
+            /** Content */
+            content: string;
+            /** Role */
+            role: string;
+        };
         /**
          * ModeloMotorResource
          * @description Un modelo del catalogo, con lo que el navegador necesita para decidir.
@@ -1671,6 +1750,11 @@ export interface components {
              */
             clave: string;
             /**
+             * Estado
+             * @default activo
+             */
+            estado: string;
+            /**
              * Modo Thinking
              * @description True si el modelo genera tokens de razonamiento (familia Qwen3)
              */
@@ -1679,6 +1763,11 @@ export interface components {
             nombre: string;
             /** Nota */
             nota?: string | null;
+            /**
+             * Proveedor
+             * @default webllm
+             */
+            proveedor: string;
             /** Recomendado Extraccion */
             recomendado_extraccion: boolean;
             /** Requiere Shader F16 */
@@ -1745,6 +1834,28 @@ export interface components {
         PaginaDocumentosResource: {
             /** Documentos */
             documentos: components["schemas"]["DocumentoListadoResource"][];
+        };
+        /** PentestResource */
+        PentestResource: {
+            /**
+             * Documento Id
+             * Format: uuid
+             */
+            documento_id: string;
+            /** Fecha Reporte */
+            fecha_reporte: string | null;
+            /** Fecha Vencimiento */
+            fecha_vencimiento: string | null;
+            /** Nombre Evaluacion */
+            nombre_evaluacion: string;
+            /** Owner Defecto Email */
+            owner_defecto_email: string;
+            /** Owner Defecto Nombre */
+            owner_defecto_nombre: string;
+            /** Servicio */
+            servicio: string;
+            /** Version Servicio */
+            version_servicio: string;
         };
         /**
          * PerfilResource
@@ -2334,6 +2445,18 @@ export interface components {
             /** Timestamp */
             timestamp: string;
         };
+        /** Respuesta[PentestResource] */
+        Respuesta_PentestResource_: {
+            data?: components["schemas"]["PentestResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["DetalleError"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
         /** Respuesta[PerfilResource] */
         Respuesta_PerfilResource_: {
             data?: components["schemas"]["PerfilResource"] | null;
@@ -2845,6 +2968,17 @@ export interface components {
             /** Nota */
             nota: string;
         };
+        /** SolicitudInferencia */
+        SolicitudInferencia: {
+            /** Max Tokens */
+            max_tokens: number;
+            /** Messages */
+            messages: components["schemas"]["MensajeInferencia"][];
+            /** Model */
+            model: string;
+            /** Temperature */
+            temperature: number;
+        };
         /**
          * UsuarioResource
          * @description Lo que el cliente ve de un usuario de la organizacion.
@@ -3042,6 +3176,10 @@ export interface components {
             error_mensaje: string | null;
             /** Estado */
             estado: string;
+            /** Fecha Reporte */
+            fecha_reporte?: string | null;
+            /** Fecha Vencimiento */
+            fecha_vencimiento?: string | null;
             /** Finalizado En */
             finalizado_en: string | null;
             /**
@@ -3053,6 +3191,12 @@ export interface components {
             iniciado_en: string | null;
             /** Modo */
             modo: string;
+            /** Nombre Archivo */
+            nombre_archivo?: string | null;
+            /** Nombre Evaluacion */
+            nombre_evaluacion?: string | null;
+            /** Owner Defecto Nombre */
+            owner_defecto_nombre?: string | null;
             /** Paso Actual */
             paso_actual: string | null;
             /** Progreso */
@@ -3062,6 +3206,10 @@ export interface components {
              * @default 0
              */
             reintentos_reanudacion: number;
+            /** Servicio */
+            servicio?: string | null;
+            /** Version Servicio */
+            version_servicio?: string | null;
         };
     };
     responses: never;
@@ -3627,6 +3775,39 @@ export interface operations {
             };
         };
     };
+    inferir_con_deepseek_api_v1_inferencia_deepseek_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SolicitudInferencia"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_dict_str__str__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     consultar_permisos_api_v1_permisos_get: {
         parameters: {
             query?: never;
@@ -3923,6 +4104,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Respuesta_list_RiesgoResource__"];
+                };
+            };
+        };
+    };
+    actualizar_pentest_api_v1_riesgos_pentest__documento_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documento_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActualizarPentestRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_PentestResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listar_archivos_respuesta_pentest_api_v1_riesgos_pentest__documento_id__archivos_respuesta_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documento_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_list_RespuestaRiesgoResource__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    registrar_archivo_respuesta_pentest_api_v1_riesgos_pentest__documento_id__archivos_respuesta_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documento_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegistrarRespuestaRiesgoRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_dict_str__UUID__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

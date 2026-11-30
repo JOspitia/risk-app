@@ -9,11 +9,13 @@ import AvisoEnLinea from '@/components/AvisoEnLinea.vue'
 import PortafolioListaRiesgos from '@/components/PortafolioListaRiesgos.vue'
 import CampoAreaTexto from '@/components/CampoAreaTexto.vue'
 import CampoTexto from '@/components/CampoTexto.vue'
-import { listarRiesgos, registrarSeguimientoPentest } from '@/services/riesgos'
-import type { Riesgo } from '@/services/riesgos'
+import { actualizarPentest, listarRiesgos, registrarSeguimientoPentest } from '@/services/riesgos'
+import type { DatosPentest, Riesgo } from '@/services/riesgos'
 import {
   abrirRespuestaRiesgo,
+  listarArchivosRespuestaPentest,
   listarRespuestasRiesgo,
+  subirRespuestaPentest,
   subirRespuestaRiesgo,
 } from '@/services/respuestasRiesgo'
 import type { RespuestaRiesgo } from '@/services/respuestasRiesgo'
@@ -40,12 +42,26 @@ const pentests = ref<Pentest[]>([])
 const cargando = ref(false)
 const error = ref('')
 const riesgosPentest = ref<Riesgo[]>([])
+const filtroVulnerabilidades = ref('')
+const estadoFiltroVulnerabilidades = ref('')
 const respuestas = ref<Record<string, RespuestaRiesgo[]>>({})
+const respuestasPentest = ref<RespuestaRiesgo[]>([])
 const riesgosSeleccionados = ref<string[]>([])
+const vulnerabilidadesFiltradas = computed(() => {
+  const consulta = filtroVulnerabilidades.value.trim().toLocaleLowerCase()
+  return riesgosPentest.value.filter((riesgo) =>
+    (!estadoFiltroVulnerabilidades.value || riesgo.estado === estadoFiltroVulnerabilidades.value)
+    && (!consulta || [codigoVisible(riesgo), riesgo.titulo, riesgo.descripcion ?? '']
+      .some((valor) => valor.toLocaleLowerCase().includes(consulta))),
+  )
+})
 const notaSeguimiento = ref('')
 const guardandoSeguimiento = ref(false)
 const mensaje = ref('')
 const tonoMensaje = ref<'error' | 'exito'>('exito')
+const editandoPentest = ref(false)
+const guardandoPentest = ref(false)
+const formularioPentest = ref<DatosPentest | null>(null)
 const borradorSeguimiento = ref<{
   documentoId: string
   riesgoIds: string[]
@@ -104,16 +120,80 @@ function abrirPentest(documentoId: string): void {
   void cargarRiesgosPentest(documentoId)
 }
 
+function iniciarEdicionPentest(): void {
+  const pentest = pentestSeleccionado.value
+  if (!pentest) return
+  formularioPentest.value = {
+    servicio: pentest.servicio ?? '',
+    version_servicio: pentest.version_servicio ?? '',
+    nombre_evaluacion: pentest.nombre_evaluacion ?? '',
+    owner_defecto_nombre: pentest.owner_defecto_nombre ?? '',
+    owner_defecto_email: pentest.owner_defecto_email ?? '',
+    fecha_reporte: pentest.fecha_reporte ?? null,
+    fecha_vencimiento: pentest.fecha_vencimiento ?? null,
+  }
+  editandoPentest.value = true
+  error.value = ''
+}
+
+async function guardarPentest(): Promise<void> {
+  const pentest = pentestSeleccionado.value
+  const formulario = formularioPentest.value
+  if (!pentest || !formulario) return
+  guardandoPentest.value = true
+  error.value = ''
+  mensaje.value = ''
+  try {
+    const actualizado = await actualizarPentest(pentest.documento_id, formulario)
+    if (actualizado) {
+      pentests.value = pentests.value.map((fila) => fila.documento_id === actualizado.documento_id
+        ? { ...fila, ...actualizado }
+        : fila)
+    }
+    editandoPentest.value = false
+    formularioPentest.value = null
+    mensaje.value = 'Pentest details updated. Existing vulnerability owners were not changed.'
+    tonoMensaje.value = 'exito'
+  } catch (fallo) {
+    error.value = fallo instanceof Error ? fallo.message : 'Could not update pentest details.'
+  } finally {
+    guardandoPentest.value = false
+  }
+}
+
 async function cargarRiesgosPentest(documentoId: string): Promise<void> {
   try {
     const resultado = await listarRiesgos({ documento_id: documentoId, size: 100 })
     riesgosPentest.value = resultado.datos
-    respuestas.value = Object.fromEntries(await Promise.all(
-      resultado.datos.map(async (riesgo) => [riesgo.id, await listarRespuestasRiesgo(riesgo.id)] as const),
-    ))
+    const [archivosPentest, archivosVulnerabilidades] = await Promise.all([
+      listarArchivosRespuestaPentest(documentoId),
+      Promise.all(resultado.datos.map(async (riesgo) => [
+        riesgo.id,
+        await listarRespuestasRiesgo(riesgo.id),
+      ] as const)),
+    ])
+    respuestasPentest.value = archivosPentest
+    respuestas.value = Object.fromEntries(archivosVulnerabilidades)
     riesgosSeleccionados.value = []
   } catch (fallo) {
     error.value = fallo instanceof Error ? fallo.message : 'Could not load pentest findings.'
+  }
+}
+
+async function cargarPdfRespuestaPentest(evento: Event): Promise<void> {
+  const entrada = evento.target as HTMLInputElement
+  const archivo = entrada.files?.[0]
+  const documentoId = pentestSeleccionado.value?.documento_id
+  if (!archivo || !documentoId) return
+  try {
+    await subirRespuestaPentest(documentoId, archivo)
+    respuestasPentest.value = await listarArchivosRespuestaPentest(documentoId)
+    mensaje.value = 'Pentest response PDF uploaded privately.'
+    tonoMensaje.value = 'exito'
+  } catch (fallo) {
+    error.value = fallo instanceof Error ? fallo.message : 'Could not upload the pentest response PDF.'
+  } finally {
+    entrada.value = ''
   }
 }
 
@@ -251,13 +331,89 @@ async function guardarSeguimiento(enviarCorreo: boolean): Promise<void> {
             {{ pentestSeleccionado.nombre_evaluacion }} · Owner: {{ pentestSeleccionado.owner_defecto_nombre }}
           </p>
         </div>
-        <Boton
-          variante="secundario"
-          @click="router.replace({ query: {} })"
-        >
-          All pentests
-        </Boton>
+        <div class="flex gap-2">
+          <Boton
+            variante="secundario"
+            @click="iniciarEdicionPentest"
+          >
+            Edit pentest details
+          </Boton>
+          <Boton
+            variante="secundario"
+            @click="router.replace({ query: {} })"
+          >
+            All pentests
+          </Boton>
+        </div>
       </div>
+      <form
+        v-if="editandoPentest && formularioPentest"
+        class="space-y-4 border border-borde bg-superficie p-4"
+        @submit.prevent="guardarPentest"
+      >
+        <div class="grid gap-3 md:grid-cols-2">
+          <CampoTexto
+            v-model="formularioPentest.servicio"
+            etiqueta="Service"
+            requerido
+          />
+          <CampoTexto
+            v-model="formularioPentest.version_servicio"
+            etiqueta="Service version"
+            requerido
+          />
+          <CampoTexto
+            v-model="formularioPentest.nombre_evaluacion"
+            etiqueta="Report name"
+            requerido
+          />
+          <CampoTexto
+            v-model="formularioPentest.owner_defecto_nombre"
+            etiqueta="Owner name"
+            requerido
+          />
+          <CampoTexto
+            v-model="formularioPentest.owner_defecto_email"
+            etiqueta="Owner email"
+            tipo="email"
+            requerido
+          />
+          <label class="flex flex-col gap-1 text-sm font-semibold text-texto-2">
+            Report date
+            <input
+              v-model="formularioPentest.fecha_reporte"
+              type="date"
+              class="h-8 border border-borde-control bg-fondo px-2 font-normal text-texto"
+            >
+          </label>
+          <label class="flex flex-col gap-1 text-sm font-semibold text-texto-2">
+            Expiration date
+            <input
+              v-model="formularioPentest.fecha_vencimiento"
+              type="date"
+              class="h-8 border border-borde-control bg-fondo px-2 font-normal text-texto"
+            >
+          </label>
+        </div>
+        <p class="text-xs text-texto-3">
+          Changing the pentest owner does not reassign owners already set on individual vulnerabilities.
+        </p>
+        <div class="flex gap-2">
+          <Boton
+            type="submit"
+            :deshabilitado="guardandoPentest"
+          >
+            {{ guardandoPentest ? 'Saving…' : 'Save pentest' }}
+          </Boton>
+          <Boton
+            variante="secundario"
+            :deshabilitado="guardandoPentest"
+            @click="editandoPentest = false; formularioPentest = null"
+          >
+            Cancel
+          </Boton>
+        </div>
+      </form>
       <AvisoEnLinea
         v-if="mensaje"
         :mensaje="mensaje"
@@ -265,14 +421,81 @@ async function guardarSeguimiento(enviarCorreo: boolean): Promise<void> {
       />
       <section class="space-y-3 border border-borde bg-superficie p-4">
         <h3 class="font-semibold text-texto">
+          Pentest response PDFs
+        </h3>
+        <p class="text-sm text-texto-3">
+          Attach a response to this pentest, or attach it to an individual vulnerability below.
+        </p>
+        <ul
+          v-if="respuestasPentest.length"
+          class="space-y-1 text-sm"
+        >
+          <li
+            v-for="respuesta in respuestasPentest"
+            :key="respuesta.id"
+          >
+            <button
+              class="text-enlace underline"
+              type="button"
+              @click="abrirPdfRespuesta(respuesta.ruta_archivo)"
+            >
+              {{ respuesta.nombre_archivo }} · {{ new Date(respuesta.creado_en).toLocaleDateString() }}
+            </button>
+          </li>
+        </ul>
+        <p
+          v-else
+          class="text-sm text-texto-3"
+        >
+          No response PDFs are attached to this pentest.
+        </p>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <label
+            for="respuesta-pdf-pentest"
+            class="inline-flex h-8 cursor-pointer items-center border border-borde-control bg-superficie-2 px-3 text-texto hover:bg-superficie-3 focus-within:outline-2 focus-within:outline-primario"
+          >
+            Choose pentest response PDF
+          </label>
+          <input
+            id="respuesta-pdf-pentest"
+            class="sr-only"
+            type="file"
+            accept="application/pdf,.pdf"
+            @change="cargarPdfRespuestaPentest"
+          >
+          <span class="text-texto-3">PDF only</span>
+        </div>
+      </section>
+      <section class="space-y-3 border border-borde bg-superficie p-4">
+        <h3 class="font-semibold text-texto">
           Record a pentest follow-up
         </h3>
         <p class="text-sm text-texto-3">
           Select one or more vulnerabilities. Follow-ups are dated history and can be repeated without a schedule.
         </p>
-        <div class="max-h-56 space-y-2 overflow-auto border border-borde p-3">
+        <div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_14rem]">
+          <CampoTexto
+            v-model="filtroVulnerabilidades"
+            etiqueta="Find a vulnerability"
+            placeholder="Search by title or finding ID"
+          />
+          <CampoSeleccion
+            v-model="estadoFiltroVulnerabilidades"
+            etiqueta="Filter by status"
+            :opciones="[
+              { valor: 'abierta', texto: 'Open' },
+              { valor: 'en_remediacion', texto: 'In remediation' },
+              { valor: 'pendiente_retest', texto: 'Pending retest' },
+              { valor: 'pendiente_validacion', texto: 'Pending validation' },
+              { valor: 'aceptada', texto: 'Accepted' },
+              { valor: 'cerrada', texto: 'Closed' },
+            ]"
+            placeholder="All statuses"
+          />
+        </div>
+        <div class="max-h-72 space-y-2 overflow-auto border border-borde p-3">
           <article
-            v-for="riesgo in riesgosPentest"
+            v-for="riesgo in vulnerabilidadesFiltradas"
             :key="riesgo.id"
             class="space-y-2 border-b border-borde py-2 text-sm"
           >
@@ -301,21 +524,28 @@ async function guardarSeguimiento(enviarCorreo: boolean): Promise<void> {
                 </button>
               </li>
             </ul>
-            <label class="ml-6 block text-xs text-enlace">
-              Upload response PDF
+            <div class="ml-6 flex flex-wrap items-center gap-2 text-xs">
+              <label
+                :for="`respuesta-pdf-${riesgo.id}`"
+                class="inline-flex h-8 cursor-pointer items-center border border-borde-control bg-superficie-2 px-3 text-texto hover:bg-superficie-3 focus-within:outline-2 focus-within:outline-primario"
+              >
+                Choose response PDF
+              </label>
               <input
-                class="mt-1 block"
+                :id="`respuesta-pdf-${riesgo.id}`"
+                class="sr-only"
                 type="file"
                 accept="application/pdf,.pdf"
                 @change="cargarPdfRespuesta(riesgo.id, $event)"
               >
-            </label>
+              <span class="text-texto-3">PDF only</span>
+            </div>
           </article>
           <p
-            v-if="riesgosPentest.length === 0"
+            v-if="vulnerabilidadesFiltradas.length === 0"
             class="text-sm text-texto-3"
           >
-            No findings available for this report.
+            {{ riesgosPentest.length === 0 ? 'No findings available for this report.' : 'No vulnerabilities match this search.' }}
           </p>
         </div>
         <CampoAreaTexto

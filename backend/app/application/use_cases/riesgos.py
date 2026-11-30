@@ -13,6 +13,8 @@ from app.application.dto.riesgos import (
     GestionRiesgoCommand,
     HistorialRiesgoDTO,
     PaginaRiesgosDTO,
+    PentestCommand,
+    PentestDTO,
     ResumenPentestDTO,
     ResumenRiesgosDTO,
     RiesgoDetalleDTO,
@@ -34,6 +36,7 @@ from app.domain.services.reglas_riesgo import (
 
 PERMISO_VER_DOCUMENTOS = "documentos.ver"
 PERMISO_EDITAR_RIESGOS = "riesgos.editar"
+_CORREO_OWNER = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 ESTADOS_INFORME = {
     "abierta": "open",
     "en_remediacion": "in_remediation",
@@ -200,6 +203,53 @@ class ActualizarRiesgo:
 
 
 @dataclass(frozen=True)
+class ActualizarPentest:
+    """Actualiza los metadatos editables de un pentest/documento."""
+
+    riesgos: RiesgoRepository
+
+    async def ejecutar(
+        self, documento_id: UUID, cmd: PentestCommand, ctx: AuditContext
+    ) -> PentestDTO:
+        ctx.exige(PERMISO_EDITAR_RIESGOS)
+        correo_owner = cmd.owner_defecto_email.strip().lower()
+        valores = {
+            "servicio": cmd.servicio.strip(),
+            "version_servicio": cmd.version_servicio.strip(),
+            "nombre_evaluacion": cmd.nombre_evaluacion.strip(),
+            "owner_defecto_nombre": cmd.owner_defecto_nombre.strip(),
+            "owner_defecto_email": correo_owner,
+            "fecha_reporte": cmd.fecha_reporte.isoformat() if cmd.fecha_reporte else None,
+            "fecha_vencimiento": (
+                cmd.fecha_vencimiento.isoformat() if cmd.fecha_vencimiento else None
+            ),
+        }
+        campos_requeridos = (
+            "servicio",
+            "version_servicio",
+            "nombre_evaluacion",
+            "owner_defecto_nombre",
+        )
+        if any(not valores[campo] for campo in campos_requeridos) or not correo_owner:
+            raise OperacionInvalidaError("Service, version, report name and owner are required")
+        if _CORREO_OWNER.fullmatch(correo_owner) is None:
+            raise OperacionInvalidaError("The owner email address is invalid")
+        fila = await self.riesgos.actualizar_pentest(documento_id, valores)
+        if fila is None:
+            raise NoEncontradoError("The pentest does not exist")
+        return PentestDTO(
+            documento_id=documento_id,
+            servicio=str(fila["servicio"]),
+            version_servicio=str(fila["version_servicio"]),
+            nombre_evaluacion=str(fila["nombre_evaluacion"]),
+            owner_defecto_nombre=str(fila["owner_defecto_nombre"]),
+            owner_defecto_email=str(fila["owner_defecto_email"]),
+            fecha_reporte=_a_fecha(fila.get("fecha_reporte")),
+            fecha_vencimiento=_a_fecha(fila.get("fecha_vencimiento")),
+        )
+
+
+@dataclass(frozen=True)
 class RegistrarSeguimiento:
     riesgos: RiesgoRepository
 
@@ -321,6 +371,41 @@ class ListarRespuestasPentest:
     async def ejecutar(self, documento_id: UUID, ctx: AuditContext) -> list[dict[str, Any]]:
         ctx.exige(PERMISO_VER_DOCUMENTOS)
         return await self.riesgos.listar_respuestas_pentest(documento_id)
+
+
+@dataclass(frozen=True)
+class RegistrarArchivoRespuestaPentest:
+    riesgos: RiesgoRepository
+
+    async def ejecutar(
+        self,
+        documento_id: UUID,
+        ruta: str,
+        nombre: str,
+        tamano: int,
+        ctx: AuditContext,
+    ) -> UUID:
+        ctx.exige(PERMISO_EDITAR_RIESGOS)
+        if not nombre.strip() or len(nombre.strip()) > 255:
+            raise OperacionInvalidaError("The PDF file name is invalid")
+        if not 1 <= tamano <= 50 * 1024 * 1024:
+            raise OperacionInvalidaError("The PDF must be 50 MB or smaller")
+        if not ruta.startswith(f"{ctx.usuario_id}/pentest/{documento_id}/") or not ruta.endswith(
+            ".pdf"
+        ):
+            raise OperacionInvalidaError("The private response file path is invalid")
+        return await self.riesgos.registrar_archivo_respuesta_pentest(
+            documento_id, ruta, nombre.strip(), tamano
+        )
+
+
+@dataclass(frozen=True)
+class ListarArchivosRespuestaPentest:
+    riesgos: RiesgoRepository
+
+    async def ejecutar(self, documento_id: UUID, ctx: AuditContext) -> list[dict[str, Any]]:
+        ctx.exige(PERMISO_VER_DOCUMENTOS)
+        return await self.riesgos.listar_archivos_respuesta_pentest(documento_id)
 
 
 @dataclass(frozen=True)
@@ -495,7 +580,10 @@ class GenerarInformeRiesgos:
 def _informe_detallado(fila: dict[str, Any], hoy: date) -> dict[str, Any]:
     dto = _dto(fila, hoy)
     codigo = dto.datos.get("codigo")
-    identificador = str(codigo) if isinstance(codigo, str) and codigo.strip() else dto.titulo
+    identificador = str(codigo).strip() if isinstance(codigo, str) and codigo.strip() else ""
+    decision = {"aceptacion": "Risk acceptance", "excepcion": "Exception"}.get(
+        dto.decision or "", ""
+    )
     return {
         "service": dto.servicio or "",
         "service_version": dto.version_servicio or "",
@@ -511,9 +599,11 @@ def _informe_detallado(fila: dict[str, Any], hoy: date) -> dict[str, Any]:
         "status": ESTADOS_INFORME.get(dto.estado, dto.estado),
         "responsible": dto.responsable or "",
         "target_date": dto.fecha_objetivo.isoformat() if dto.fecha_objetivo else "",
-        "decision": dto.decision or "",
+        "decision": decision,
         "decision_expiry": dto.decision_fecha.isoformat() if dto.decision_fecha else "",
-        "overdue": dto.vencido,
+        # XLSX readers localize boolean display (e.g. FALSO in Spanish Excel).
+        # Explicit English values keep the exported report language stable.
+        "overdue": "Yes" if dto.vencido else "No",
         "score": dto.datos.get("puntaje", dto.datos.get("score", "")),
         "severity": dto.datos.get("severidad", dto.datos.get("severity", "")),
         "recommendation": dto.datos.get("recomendacion", dto.datos.get("recommendation", "")),

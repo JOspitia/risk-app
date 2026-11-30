@@ -73,6 +73,7 @@ const confirmandoBorrado = ref(false)
 
 /** El dialogo de guardado en el ambito de la organizacion esta abierto. */
 const confirmandoGuardado = ref(false)
+const confirmandoProveedorExterno = ref(false)
 
 onMounted(() => {
   void (async () => {
@@ -206,6 +207,15 @@ async function cambiarAmbito(nuevo: string): Promise<void> {
   aplicar(motor.configuracionDeOrganizacion)
 }
 
+async function confirmarProveedorExterno(): Promise<void> {
+  confirmandoProveedorExterno.value = false
+  if (ambito.value === 'organizacion') {
+    confirmandoGuardado.value = true
+    return
+  }
+  await ejecutarGuardado()
+}
+
 /**
  * Guarda la configuracion del ambito que se esta editando.
  *
@@ -213,6 +223,10 @@ async function cambiarAmbito(nuevo: string): Promise<void> {
  * que se pide confirmacion explicita antes de escribir (HU-04, 7.3).
  */
 async function guardar(): Promise<void> {
+  if (modeloActual.value?.proveedor === 'deepseek') {
+    confirmandoProveedorExterno.value = true
+    return
+  }
   if (ambito.value === 'organizacion') {
     confirmandoGuardado.value = true
     return
@@ -347,6 +361,13 @@ function formatoTemperatura(valor: number): string {
           @update:model-value="elegirModelo"
         />
 
+        <AvisoEnLinea
+          v-if="modeloActual?.proveedor === 'deepseek'"
+          class="mt-3"
+          tono="alerta"
+          mensaje="Cloud inference sends document text to DeepSeek. Use synthetic or non-confidential documents only. This temporary local-test model is not private."
+        />
+
         <p
           v-if="modeloActual !== null && modeloActual.nota !== null"
           class="mt-2 text-xs text-texto-3"
@@ -413,6 +434,7 @@ function formatoTemperatura(valor: number): string {
         titulo="Model on this device"
       >
         <ModeloEnElEquipo
+          v-if="modeloActual?.proveedor !== 'deepseek'"
           :modelo="modeloActual"
           :compatible="capacidad.compatible"
           :motivo="capacidad.motivo"
@@ -519,6 +541,30 @@ function formatoTemperatura(valor: number): string {
           @click="ejecutarGuardado"
         >
           Save for the organization
+        </Boton>
+      </template>
+    </Dialogo>
+
+    <Dialogo
+      :abierto="confirmandoProveedorExterno"
+      titulo="Send document text to DeepSeek?"
+      @cerrar="confirmandoProveedorExterno = false"
+    >
+      <p class="text-sm text-texto-2">
+        DeepSeek is a public external service. The text extracted from each document block will be sent outside this project. Continue only with synthetic or non-confidential data.
+      </p>
+      <template #acciones>
+        <Boton
+          variante="secundario"
+          @click="confirmandoProveedorExterno = false"
+        >
+          Cancel
+        </Boton>
+        <Boton
+          variante="peligro"
+          @click="confirmarProveedorExterno"
+        >
+          I understand; enable DeepSeek
         </Boton>
       </template>
     </Dialogo>

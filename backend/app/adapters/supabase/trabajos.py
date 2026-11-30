@@ -14,6 +14,11 @@ from app.domain.errors import (
 )
 
 TABLA = "trabajos"
+TABLA_DOCUMENTOS = "documentos"
+COLUMNAS_DOCUMENTO = (
+    "id,nombre_archivo,servicio,version_servicio,nombre_evaluacion,"
+    "owner_defecto_nombre,fecha_reporte,fecha_vencimiento"
+)
 COLUMNAS = (
     "id,documento_id,usuario_id,tipo,estado,progreso,paso_actual,modo,"
     "iniciado_en,finalizado_en,duracion_ms,ultimo_latido_en,error_mensaje,creado_en"
@@ -57,7 +62,10 @@ class TrabajoRepositorySupabase:
             if "trabajo_no_pertenece" in detalle:
                 raise NoEncontradoError("El trabajo no existe") from error
             raise
-        return fila if isinstance(fila, dict) else None
+        if not isinstance(fila, dict):
+            return None
+        await self._adjuntar_metadatos_documento([fila])
+        return fila
 
     async def listar(self, usuario_id: UUID, limite: int) -> list[dict[str, Any]]:
         filas = await self._cliente.seleccionar(
@@ -98,7 +106,33 @@ class TrabajoRepositorySupabase:
                 if trabajo_actualizado is not None:
                     fila = trabajo_actualizado
             trabajos.append(fila)
+        await self._adjuntar_metadatos_documento(trabajos)
         return trabajos
+
+    async def _adjuntar_metadatos_documento(self, trabajos: list[dict[str, Any]]) -> None:
+        """Añade datos visibles del pentest sin exponer identificadores en la UI."""
+        documento_ids = list(dict.fromkeys(str(fila["documento_id"]) for fila in trabajos))
+        if not documento_ids:
+            return
+        documentos = await self._cliente.seleccionar(
+            TABLA_DOCUMENTOS,
+            COLUMNAS_DOCUMENTO,
+            {"id": f"in.({','.join(documento_ids)})", "eliminado_en": "is.null"},
+            limite=len(documento_ids),
+        )
+        por_id = {str(documento["id"]): documento for documento in documentos}
+        for trabajo in trabajos:
+            documento = por_id.get(str(trabajo["documento_id"]), {})
+            for campo in (
+                "nombre_archivo",
+                "servicio",
+                "version_servicio",
+                "nombre_evaluacion",
+                "owner_defecto_nombre",
+                "fecha_reporte",
+                "fecha_vencimiento",
+            ):
+                trabajo[campo] = documento.get(campo)
 
     async def reportar(self, trabajo_id: UUID, reporte: dict[str, Any]) -> dict[str, Any]:
         try:

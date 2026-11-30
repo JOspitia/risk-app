@@ -47,12 +47,22 @@ from scripts.bootstrap_admin import (
     generar_contrasena,
 )
 
-ORGANIZACION_POR_DEFECTO = "Equipo de Validacion"
-DOMINIO = "ejemplo.co"
+ORGANIZACION_POR_DEFECTO = "Validation Team"
+DOMINIO = "example.test"
+NOMBRES_ROL = {
+    "admin": "Administrator",
+    "analista": "Analyst",
+    "auditor": "Auditor",
+}
+ALIAS_CORREO_ROL = {
+    "admin": "administrator",
+    "analista": "analyst",
+    "auditor": "auditor",
+}
 
 # El correo del usuario sin perfil. Es el "anonimo" de la aplicacion: la
 # autenticacion en Supabase funciona, pero el backend no lo reconoce.
-CORREO_ANONIMO = f"anonimo@{DOMINIO}"
+CORREO_ANONIMO = f"no-profile@{DOMINIO}"
 # El usuario con la cuenta desactivada.
 CORREO_INACTIVO = f"inactivo@{DOMINIO}"
 # El usuario con la cuenta suspendida en Supabase Auth.
@@ -155,7 +165,7 @@ def ejecutar(organizacion: str, contrasena: str) -> list[UsuarioSembrado]:
         organizacion_id = _upsert_organizacion(cliente, url_base, llave_servicio, organizacion)
 
         for rol in _roles_de_la_matriz(cliente, url_base, llave_servicio):
-            correo = f"{rol}@{DOMINIO}"
+            correo = f"{ALIAS_CORREO_ROL.get(rol, rol)}@{DOMINIO}"
             usuario_id, _ = _crear_o_actualizar_usuario(
                 cliente, url_base, llave_servicio, correo, contrasena
             )
@@ -165,8 +175,8 @@ def ejecutar(organizacion: str, contrasena: str) -> list[UsuarioSembrado]:
                 llave_servicio,
                 usuario_id,
                 correo,
-                nombres=rol.capitalize(),
-                apellido_1="de Prueba",
+                nombres=NOMBRES_ROL.get(rol, rol.replace("_", " ").title()),
+                apellido_1="Test",
                 apellido_2=None,
                 rol=rol,
                 activo=True,
@@ -183,8 +193,11 @@ def ejecutar(organizacion: str, contrasena: str) -> list[UsuarioSembrado]:
             sembrados.append(
                 UsuarioSembrado(
                     correo=correo,
-                    rol=rol,
-                    que_pasa=f"Entra y ve lo que el rol `{rol}` puede ver.",
+                    rol=NOMBRES_ROL.get(rol, rol),
+                    que_pasa=(
+                        "Can sign in and access the features granted to the "
+                        f"{NOMBRES_ROL.get(rol, rol)} role."
+                    ),
                 )
             )
 
@@ -198,7 +211,8 @@ def ejecutar(organizacion: str, contrasena: str) -> list[UsuarioSembrado]:
                 correo=CORREO_ANONIMO,
                 rol=None,
                 que_pasa=(
-                    "Entra, pero la API responde 403 `perfil_inexistente`: no tiene perfil (SP-07)."
+                    "Can sign in, but the API returns 403 `perfil_inexistente` "
+                    "because no profile exists (SP-07)."
                 ),
             )
         )
@@ -213,8 +227,8 @@ def ejecutar(organizacion: str, contrasena: str) -> list[UsuarioSembrado]:
             llave_servicio,
             usuario_id,
             CORREO_INACTIVO,
-            nombres="Inactivo",
-            apellido_1="de Prueba",
+            nombres="Inactive",
+            apellido_1="Test",
             apellido_2=None,
             rol="analista",
             activo=False,
@@ -231,10 +245,10 @@ def ejecutar(organizacion: str, contrasena: str) -> list[UsuarioSembrado]:
         sembrados.append(
             UsuarioSembrado(
                 correo=CORREO_INACTIVO,
-                rol="analista (inactivo)",
+                rol="Analyst (inactive)",
                 que_pasa=(
-                    "Entra en Supabase, pero el backend lo trata como sin permisos: "
-                    "la cuenta esta desactivada."
+                    "Can authenticate with Supabase, but the backend denies access "
+                    "because the account is inactive."
                 ),
             )
         )
@@ -250,8 +264,8 @@ def ejecutar(organizacion: str, contrasena: str) -> list[UsuarioSembrado]:
             llave_servicio,
             usuario_id,
             CORREO_BLOQUEADO,
-            nombres="Bloqueado",
-            apellido_1="de Prueba",
+            nombres="Blocked",
+            apellido_1="Test",
             apellido_2=None,
             rol="analista",
             activo=True,
@@ -269,10 +283,10 @@ def ejecutar(organizacion: str, contrasena: str) -> list[UsuarioSembrado]:
         sembrados.append(
             UsuarioSembrado(
                 correo=CORREO_BLOQUEADO,
-                rol="analista (bloqueado)",
+                rol="Analyst (blocked)",
                 que_pasa=(
-                    "La cuenta esta suspendida en Supabase Auth: el login se "
-                    "rechaza y no llega a la API (SP-06)."
+                    "The account is suspended in Supabase Auth, so sign-in is "
+                    "rejected before reaching the API (SP-06)."
                 ),
             )
         )
@@ -281,16 +295,16 @@ def ejecutar(organizacion: str, contrasena: str) -> list[UsuarioSembrado]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Siembra usuarios de prueba.")
+    parser = argparse.ArgumentParser(description="Seed test users.")
     parser.add_argument(
         "--organizacion",
         default=ORGANIZACION_POR_DEFECTO,
-        help="Nombre de la organizacion donde quedan los usuarios.",
+        help="Organization that will contain the test users.",
     )
     parser.add_argument(
         "--contrasena",
         default=None,
-        help="Contrasena de todos los usuarios. Si no se indica, se genera una.",
+        help="Password for all users. A random one is generated when omitted.",
     )
     argumentos = parser.parse_args()
 
@@ -302,15 +316,15 @@ def main() -> int:
         return 1
 
     print()
-    print("Usuarios de prueba")
+    print("Test users")
     print("===================")
     print()
     for usuario in sembrados:
         print(f"  {usuario.correo}")
-        print(f"      rol: {usuario.rol or 'sin perfil'}")
+        print(f"      role: {usuario.rol or 'no profile'}")
         print(f"      {usuario.que_pasa}")
         print()
-    print(f"  contrasena (todos): {contrasena}")
+    print(f"  password (all users): {contrasena}")
     print()
     return 0
 

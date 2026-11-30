@@ -23,6 +23,7 @@ from app.adapters.http.middleware import ContextoAuditoriaMiddleware
 from app.adapters.http.routers.auth import router as router_auth
 from app.adapters.http.routers.configuracion import router as router_configuracion
 from app.adapters.http.routers.documentos import router as router_documentos
+from app.adapters.http.routers.inferencia import router as router_inferencia
 from app.adapters.http.routers.permisos import router as router_permisos
 from app.adapters.http.routers.plantillas import router as router_plantillas
 from app.adapters.http.routers.reanalisis import router as router_reanalisis
@@ -117,6 +118,7 @@ def crear_app(
     app.include_router(router_usuarios)
     app.include_router(router_configuracion)
     app.include_router(router_documentos)
+    app.include_router(router_inferencia)
     app.include_router(router_reanalisis)
     app.include_router(router_plantillas)
     app.include_router(router_trabajos)

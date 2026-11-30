@@ -629,7 +629,7 @@ cambio de proveedor es un cambio de codigo en los casos de uso.**
 - [x] Metadatos del reporte en `documentos` y origen de clon en `pentest_origen_id` — migracion 032 y `ADR-54`
 - [x] Owner predeterminado asignado solo al insertar hallazgos; reanalisis conserva los campos humanos — migracion 032
 - [x] Seguimiento pertenece al reporte y asocia multiples vulnerabilidades — migracion 033, RPC y `tests/integration/test_riesgos.py`
-- [x] Multiples respuestas PDF por vulnerabilidad en Storage privado — migracion 035 y `test_respuesta_pdf_privada_se_asocia_a_la_vulnerabilidad`
+- [~] Respuestas PDF privadas multiples por vulnerabilidad y por pentest — la asociación por vulnerabilidad está verificada en `test_respuesta_pdf_privada_se_asocia_a_la_vulnerabilidad`; la asociación nueva al pentest está implementada en esa misma prueba y migración 038 aplicada localmente, pero falta ejecutarla con las variables de integración configuradas
 - [ ] Al eliminar un reporte también se eliminan los objetos PDF de respuesta asociados — falta integrar el bucket `respuestas` al flujo seguro de borrado de documentos (ADR-57)
 
 ### 13.2 Reglas de negocio

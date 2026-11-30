@@ -30,6 +30,9 @@ cd backend
 # Configuracion local. El `.env` nunca se versiona.
 cp .env.example .env
 # Edita .env y pega URL y llaves de tu proyecto de Supabase.
+# Para pruebas opt-in con DeepSeek, pega DEEPSEEK_API_KEY solo en este archivo;
+# el texto de los documentos se enviara a un servicio externo. Usa datos
+# sinteticos/no confidenciales y deja la variable vacia para el modo privado.
 
 uv sync                  # instala dependencias y crea el .venv
 uv run python -m uvicorn app.main:app --reload
@@ -51,6 +54,10 @@ Hay **tres** lugares donde viven las claves, y se confunden con facilidad:
 | `backend/.env` | La API: URL y llaves de Supabase | **No.** Esta en `.gitignore` |
 | `frontend/.env` | El navegador: la URL y la llave publicable | **No** |
 | `supabase/` (el CLI) | La base local que levanta el CLI | El codigo si; las llaves no |
+
+`DEEPSEEK_API_KEY` es opcional y solo la lee el backend. Si levantas la API con
+`uvicorn`, configúrala en `backend/.env`; si usas Docker Compose, configúrala en el
+`.env` de la raíz. Nunca la pongas en `frontend/.env` ni en una variable `VITE_*`.
 
 **Supabase no usa "un `.env` propio": el CLI de Supabase administra el suyo.** El
 stack local (`supabase start`) tiene sus propias llaves, y estan en la salida del
@@ -352,11 +359,12 @@ Que crea:
 
 | Correo | Que es | Que pasa al entrar |
 |---|---|---|
-| `admin@ejemplo.co` | Rol `admin` | Ve todo lo de la organizacion |
-| `analista@ejemplo.co` | Rol `analista` | Ve lo del rol |
-| `auditor@ejemplo.co` | Rol `auditor` | Solo lectura |
-| `anonimo@ejemplo.co` | **Sin perfil** | La API responde `403` con el codigo `perfil_inexistente` |
-| `inactivo@ejemplo.co` | Perfil con `activo = false` | La API responde `403`: la cuenta esta desactivada |
+| `administrator@example.test` | Administrator (`admin`) | Can access all permissions granted to the role |
+| `analyst@example.test` | Analyst (`analista`) | Can access the permissions granted to the role |
+| `auditor@example.test` | Auditor (`auditor`) | Read-only access |
+| `no-profile@example.test` | **No profile** | The API returns `403` with code `perfil_inexistente` |
+| `inactive@example.test` | Inactive profile | The API returns `403` because the account is inactive |
+| `blocked@example.test` | Blocked in Supabase Auth | Sign-in is rejected before the request reaches the API |
 
 Los roles se **leen de la matriz** (`public.roles`), no estan escritos en el script:
 si la matriz cambia, el seeder siembra lo que haya.
@@ -380,11 +388,11 @@ sintetico de referencia:
 ```powershell
 cd backend
 uv run python -m scripts.seed_portafolio_sintetico --simular
-uv run python -m scripts.seed_portafolio_sintetico --correo admin@ejemplo.co
+uv run python -m scripts.seed_portafolio_sintetico --correo administrator@example.test
 ```
 
 Por defecto usa `odd/tasks/docs/Informe_Sintetico_de_Vulnerabilidades.pdf` y el perfil
-`admin@ejemplo.co`; ambos se pueden cambiar con `--pdf` y `--correo`. El perfil debe
+`administrator@example.test`; ambos se pueden cambiar con `--pdf` y `--correo`. El perfil debe
 existir, estar activo y pertenecer a una organizacion. El seeder crea un documento
 completado, archiva una copia en el bucket local, y agrega su analisis, bloques y riesgos
 C.1-C.6. Es repetible: usa identificadores deterministas y no reemplaza estado,

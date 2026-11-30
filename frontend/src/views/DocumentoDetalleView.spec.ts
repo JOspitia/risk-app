@@ -243,7 +243,7 @@ describe('DocumentoDetalleView', () => {
     expect(wrapper.text()).toContain('El documento tiene un hallazgo de seguridad relevante.')
     expect(wrapper.text()).toContain('Manejo de credenciales sin cifrar')
     expect(wrapper.text()).toContain('Las credenciales aparecen en texto plano')
-    expect(wrapper.text()).toContain('alta')
+    expect(wrapper.text()).toContain('High')
     expect(wrapper.text()).toContain('12, 13')
     expect(wrapper.text()).toContain('El sistema almacena las claves en texto plano.')
   })

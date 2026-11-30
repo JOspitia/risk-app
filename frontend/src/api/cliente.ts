@@ -63,6 +63,18 @@ export async function descargarArchivo(ruta: string): Promise<Response> {
   return respuesta
 }
 
+/** Solicitud autenticada fuera de OpenAPI, manteniendo el token centralizado. */
+export async function peticionAutenticada(ruta: string, init: RequestInit = {}): Promise<Response> {
+  const baseUrl = import.meta.env.VITE_API_BASE_URL
+  const url = new URL(ruta, baseUrl)
+  const headers = new Headers(init.headers)
+  const token = tokenEnCurso ?? (await tokenDeSupabase())
+  if (token !== null) headers.set('Authorization', `Bearer ${token}`)
+  const respuesta = await globalThis.fetch(url, { ...init, headers })
+  if (respuesta.status === 401) await atenderNoAutenticado()
+  return respuesta
+}
+
 /**
  * Lo que hace la aplicacion cuando el backend responde 401.
  *

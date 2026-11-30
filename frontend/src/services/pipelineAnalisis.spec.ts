@@ -84,6 +84,18 @@ describe('analizarPaginas', () => {
       .toEqual([[1, 2], [2, 3]])
     expect(alProgresar).toHaveBeenCalledWith(expect.objectContaining({ etapa: 'bloque', completados: 2, total: 2 }))
     expect(vi.mocked(motor.generarJson).mock.calls[0]?.[3]).toBe(1536)
+    expect(vi.mocked(motor.generarJson).mock.calls[0]?.[0][0]?.content).toContain(
+      'Write every generated value',
+    )
+    expect(vi.mocked(motor.generarJson).mock.calls[0]?.[0][0]?.content).toContain(
+      'at most one finding per numbered clause',
+    )
+    expect(vi.mocked(motor.generarJson).mock.calls[0]?.[0][0]?.content).toContain(
+      'do not add assumptions',
+    )
+    expect(vi.mocked(motor.generarJson).mock.calls[2]?.[0][1]?.content).toContain(
+      'executive summary in English',
+    )
   })
 
   it('subdivide bloques demasiado largos por pagina antes de inferir', async () => {
