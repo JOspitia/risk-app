@@ -86,7 +86,7 @@ onMounted(() => {
 const opcionesDeAmbito = computed(() => {
   const opciones = [{ valor: 'usuario', texto: 'My configuration' }]
   if (permisos.tiene('configuracion.editar')) {
-    opciones.push({ valor: 'organizacion', texto: 'La de la organizacion' })
+    opciones.push({ valor: 'organizacion', texto: 'Organization policy' })
   }
   return opciones
 })
@@ -181,7 +181,7 @@ function elegirModelo(nuevo: string): void {
   const elegido = motor.modelos.find((unModelo) => unModelo.clave === nuevo)
   if (elegido !== undefined && elegido.vram_estimada_mb > TAMANO_MAXIMO_MODELO_MB) {
     aviso.value = {
-      texto: `El modelo supera el limite de descarga de ${TAMANO_MAXIMO_MODELO_MB} MB. Elija uno mas pequeno.`,
+      texto: `The model exceeds the ${TAMANO_MAXIMO_MODELO_MB} MB download limit. Choose a smaller model.`,
       tono: 'error',
     }
     return
@@ -310,7 +310,7 @@ function formatoTemperatura(valor: number): string {
           :deshabilitado="!puedeGuardar"
           @click="guardar"
         >
-          Guardar
+          Save
         </Boton>
       </div>
     </header>
@@ -422,8 +422,8 @@ function formatoTemperatura(valor: number): string {
           v-if="modeloActual === null"
           class="text-sm text-texto-2"
         >
-          No hay ningun modelo disponible para preparar en este equipo. Elija
-          un modelo del catalogo.
+          No model is available to prepare on this device. Choose a model from
+          the catalog.
         </p>
       </Panel>
 
@@ -500,9 +500,9 @@ function formatoTemperatura(valor: number): string {
       @cerrar="confirmandoGuardado = false"
     >
       <p class="text-sm text-texto-2">
-        Este cambio afecta a todas las personas de la organizacion: sus
-        analisis usaran estos valores. Quien tenga su propia configuracion
-        personal seguira usando la suya.
+        This change affects everyone in the organization: their analyses will
+        use these values. People with a personal configuration will continue to
+        use their own.
       </p>
 
       <template #acciones>
@@ -510,7 +510,7 @@ function formatoTemperatura(valor: number): string {
           variante="secundario"
           @click="confirmandoGuardado = false"
         >
-          Cancelar
+          Cancel
         </Boton>
         <Boton
           id="confirmar-guardado"
@@ -518,7 +518,7 @@ function formatoTemperatura(valor: number): string {
           :deshabilitado="guardando"
           @click="ejecutarGuardado"
         >
-          Guardar para la organizacion
+          Save for the organization
         </Boton>
       </template>
     </Dialogo>
@@ -529,9 +529,8 @@ function formatoTemperatura(valor: number): string {
       @cerrar="confirmandoBorrado = false"
     >
       <p class="text-sm text-texto-2">
-        Se borra la configuracion guardada por esta persona. Si la organizacion
-        tiene una, esa vuelve a aplicarse; si no, se aplican los valores por
-        defecto del sistema.
+        This removes the personal configuration. If the organization has one,
+        it will apply again; otherwise, the system defaults will be used.
       </p>
 
       <template #acciones>
@@ -539,14 +538,14 @@ function formatoTemperatura(valor: number): string {
           variante="secundario"
           @click="confirmandoBorrado = false"
         >
-          Cancelar
+          Cancel
         </Boton>
         <Boton
           id="confirmar-borrado"
           variante="peligro"
           @click="borrarPersonal"
         >
-          Borrar
+          Remove
         </Boton>
       </template>
     </Dialogo>

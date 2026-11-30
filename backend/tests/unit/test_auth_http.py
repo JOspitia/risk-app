@@ -243,8 +243,7 @@ class TestCierreDeSesion:
         )
         assert len(base_de_datos.revocaciones) == 1
         assert (
-            base_de_datos.revocaciones[0]["p_session_id"]
-            == "e5f0cc4f-024f-4b97-aae6-3764ccc4c0cd"
+            base_de_datos.revocaciones[0]["p_session_id"] == "e5f0cc4f-024f-4b97-aae6-3764ccc4c0cd"
         )
 
     def test_registra_el_evento_en_la_bitacora(
@@ -259,9 +258,7 @@ class TestCierreDeSesion:
         )
         assert len(base_de_datos.auditoria) == 1
         assert base_de_datos.auditoria[0]["accion"] == "sesion.cerrada"
-        assert base_de_datos.auditoria[0]["usuario_id"] == (
-            "3ad2a179-04be-4023-86ff-9bfb0660adf7"
-        )
+        assert base_de_datos.auditoria[0]["usuario_id"] == ("3ad2a179-04be-4023-86ff-9bfb0660adf7")
 
     def test_el_cuerpo_vacio_no_es_problema(
         self,
@@ -342,9 +339,7 @@ class TestCambioDeContrasena:
         )
         assert len(base_de_datos.auditoria) == 1
         assert base_de_datos.auditoria[0]["accion"] == "perfil.contrasena_confirmada"
-        assert base_de_datos.auditoria[0]["usuario_id"] == (
-            "3ad2a179-04be-4023-86ff-9bfb0660adf7"
-        )
+        assert base_de_datos.auditoria[0]["usuario_id"] == ("3ad2a179-04be-4023-86ff-9bfb0660adf7")
 
     def test_el_endpoint_no_pide_cuerpo(self, cliente: TestClient) -> None:
         """La contrasena nueva no viaja al backend.
@@ -353,9 +348,9 @@ class TestCambioDeContrasena:
         `updateUser` y despues confirma aqui. Si el endpoint admitiera un
         cuerpo, alguien podria mandar la contrasena nueva por la API.
         """
-        operacion = cliente.get("/openapi.json").json()["paths"][
-            "/api/v1/auth/cambiar-contrasena"
-        ]["post"]
+        operacion = cliente.get("/openapi.json").json()["paths"]["/api/v1/auth/cambiar-contrasena"][
+            "post"
+        ]
         assert "requestBody" not in operacion
 
     def test_sin_token_responde_401(self, cliente: TestClient) -> None:

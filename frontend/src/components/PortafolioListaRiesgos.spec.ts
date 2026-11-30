@@ -34,13 +34,19 @@ const riesgo = {
   id: '00000000-0000-0000-0000-000000000001',
   documento_id: '00000000-0000-0000-0000-000000000002',
   documento_nombre: 'informe.pdf',
+  servicio: 'API',
+  version_servicio: '2',
+  nombre_evaluacion: 'Pentest de prueba',
+  owner_defecto_nombre: 'Owner de prueba',
+  owner_defecto_email: null,
+  fecha_vencimiento_pentest: null,
   analisis_id: null,
   clave: 'clave-opaca-estable',
   titulo: 'Hallazgo de prueba',
   descripcion: 'Descripcion',
   confianza: 'alta',
   evidencia: null,
-  datos: { codigo: 'C.1', puntaje: 9.1, severidad: 'Critical', servicio: 'API', version_servicio: '2' },
+  datos: { codigo: 'C.1', puntaje: 9.1, severidad: 'Critical' },
   detectado_en_analisis: true,
   estado: 'abierta',
   responsable: null,
@@ -71,6 +77,7 @@ describe('PortafolioListaRiesgos', () => {
     expect(wrapper.text()).toContain('Score · severity')
     expect(wrapper.text()).toContain('9.1 · Critical')
     expect(wrapper.text()).toContain('informe.pdf')
+    expect(wrapper.text()).toContain('API · 2 — Pentest de prueba')
     expect(wrapper.text()).toContain('Open')
     expect(wrapper.text()).toContain('Unassigned')
     expect(api.listarRiesgos).toHaveBeenCalledWith({ page: 1, size: 20 })
@@ -82,5 +89,22 @@ describe('PortafolioListaRiesgos', () => {
 
     expect(api.listarAceptaciones).toHaveBeenCalledOnce()
     expect(wrapper.text()).toContain('No vulnerabilities to display')
+  })
+
+  it('agrupa aceptaciones por pentest y nunca muestra la clave UUID', async () => {
+    api.listarAceptaciones.mockResolvedValue([
+      {
+        ...riesgo,
+        clave: '12345678-1234-1234-1234-123456789012',
+        datos: {},
+      },
+    ])
+    const wrapper = mount(PortafolioListaRiesgos, { props: { modo: 'aceptaciones' } })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('API · 2 — Pentest de prueba')
+    expect(wrapper.text()).toContain('Finding')
+    expect(wrapper.text()).toContain('Hallazgo de prueba')
+    expect(wrapper.text()).not.toContain('12345678-1234-1234-1234-123456789012')
   })
 })

@@ -328,7 +328,7 @@ class ContextoAuditoriaMiddleware(BaseHTTPMiddleware):
             credencial.session_id,
         )
         if revocada:
-            logger.info("Sesion revocada: %s", credencial.session_id)
+            logger.info("Session revoked: %s", credencial.session_id)
             return None
 
         return credencial
@@ -382,7 +382,6 @@ class ContextoAuditoriaMiddleware(BaseHTTPMiddleware):
             )
         except Exception:
             logger.exception("No se pudo registrar la anomalia de autorizacion")
-
 
     async def _construir_contexto(
         self,

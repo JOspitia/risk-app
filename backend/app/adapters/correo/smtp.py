@@ -56,6 +56,46 @@ class NotificadorCorreoSMTP:
         # mensaje lleva la credencial (supuesto 8 de la HU-03).
         logger.info("Correo de credencial enviado a %s", correo)
 
+    async def enviar_mensaje(self, destinatarios: list[str], asunto: str, cuerpo: str) -> None:
+        """Envia un mensaje de seguimiento sin registrar su contenido."""
+        mensaje = EmailMessage()
+        mensaje["Subject"] = asunto
+        mensaje["From"] = self._remitente
+        mensaje["To"] = ", ".join(destinatarios)
+        mensaje.set_content(cuerpo)
+        try:
+            await asyncio.to_thread(self._enviar, mensaje)
+        except smtplib.SMTPAuthenticationError as fallo:
+            logger.error(
+                "SMTP follow-up delivery failed: authentication rejected (code=%s)",
+                fallo.smtp_code,
+            )
+            raise
+        except smtplib.SMTPRecipientsRefused as fallo:
+            logger.error(
+                "SMTP follow-up delivery failed: recipients rejected (count=%s)",
+                len(fallo.recipients),
+            )
+            raise
+        except smtplib.SMTPResponseException as fallo:
+            logger.error(
+                "SMTP follow-up delivery failed: server rejected the message (code=%s)",
+                fallo.smtp_code,
+            )
+            raise
+        except OSError as fallo:
+            logger.error(
+                "SMTP follow-up connection failed (host=%s port=%s error_type=%s)",
+                self._host,
+                self._puerto,
+                type(fallo).__name__,
+            )
+            raise
+        except Exception as fallo:
+            logger.error("SMTP follow-up delivery failed (error_type=%s)", type(fallo).__name__)
+            raise
+        logger.info("Correo de seguimiento enviado a %s destinatarios", len(destinatarios))
+
     def _componer(
         self,
         correo: str,
@@ -64,20 +104,20 @@ class NotificadorCorreoSMTP:
     ) -> EmailMessage:
         """El mensaje con la credencial de un solo uso."""
         mensaje = EmailMessage()
-        mensaje["Subject"] = "Tu acceso a Risk-app"
+        mensaje["Subject"] = "Your access to Risk-app"
         mensaje["From"] = self._remitente
         mensaje["To"] = correo
         mensaje.set_content(
-            "Te creamos una cuenta en Risk-app.\n"
+            "We created an account for you in Risk-app.\n"
             "\n"
-            f"Usuario: {correo}\n"
-            f"Contrasena temporal: {contrasena_temporal}\n"
-            f"Enlace para confirmar tu clave: {enlace_confirmacion}\n"
+            f"User: {correo}\n"
+            f"Temporary password: {contrasena_temporal}\n"
+            f"Link to confirm your password: {enlace_confirmacion}\n"
             "\n"
-            "Por seguridad, tendras que cambiar la contrasena en tu primer "
-            "inicio de sesion.\n"
-            "Si no recibes este correo, pide al administrador de tu "
-            "organizacion que te reenvie la credencial.\n"
+            "For security, you will have to change the password on your first "
+            "sign in.\n"
+            "If you did not receive this email, ask your organization "
+            "administrator to resend the credential.\n"
         )
         return mensaje
 

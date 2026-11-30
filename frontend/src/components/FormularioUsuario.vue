@@ -128,7 +128,7 @@ function enviar(): void {
       <CampoTexto
         id="nombres"
         v-model="nombres"
-        etiqueta="Nombres"
+        etiqueta="First name(s)"
         autocomplete="off"
         :requerido="true"
         :error="errores['nombres'] ?? null"
@@ -137,7 +137,7 @@ function enviar(): void {
       <CampoTexto
         id="apellido_1"
         v-model="apellido_1"
-        etiqueta="Apellido 1"
+        etiqueta="Last name"
         autocomplete="off"
         :requerido="true"
         :error="errores['apellido_1'] ?? null"
@@ -146,7 +146,7 @@ function enviar(): void {
       <CampoTexto
         id="apellido_2"
         v-model="apellido_2"
-        etiqueta="Apellido 2"
+        etiqueta="Second last name"
         autocomplete="off"
         :error="errores['apellido_2'] ?? null"
       />
@@ -154,7 +154,7 @@ function enviar(): void {
       <CampoTexto
         id="correo"
         v-model="correo"
-        etiqueta="Correo"
+        etiqueta="Email"
         tipo="email"
         autocomplete="off"
         :requerido="true"
@@ -164,7 +164,7 @@ function enviar(): void {
       <CampoSeleccion
         id="rol"
         v-model="rol"
-        etiqueta="Rol"
+        etiqueta="Role"
         :opciones="opciones"
         placeholder="Choose the role"
         :requerido="true"
@@ -191,7 +191,7 @@ function enviar(): void {
         variante="secundario"
         @click="emit('cancelar')"
       >
-        Cancelar
+        Cancel
       </Boton>
 
       <Boton
@@ -200,7 +200,7 @@ function enviar(): void {
         variante="primario"
         :deshabilitado="enviando"
       >
-        {{ enviando ? 'Creando...' : 'Create user' }}
+        {{ enviando ? 'Creating…' : 'Create user' }}
       </Boton>
     </div>
   </form>

@@ -3,16 +3,23 @@ import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import Boton from '@/components/Boton.vue'
+import CampoSeleccion from '@/components/CampoSeleccion.vue'
 import Cargando from '@/components/Cargando.vue'
 import Panel from '@/components/Panel.vue'
 import TarjetaCifra from '@/components/TarjetaCifra.vue'
 import { obtenerResumenRiesgos } from '@/services/riesgos'
 import type { ResumenRiesgos } from '@/services/riesgos'
+import { descargarInformeRiesgos } from '@/services/informeRiesgos'
+import type { FormatoInformeRiesgos, TipoInformeRiesgos } from '@/services/informeRiesgos'
 
 const resumen = ref<ResumenRiesgos | null>(null)
 const cargando = ref(true)
 const error = ref('')
 const router = useRouter()
+const tipoInforme = ref<TipoInformeRiesgos>('general')
+const formatoInforme = ref<FormatoInformeRiesgos>('xlsx')
+const descargandoInforme = ref(false)
+const errorInforme = ref('')
 
 onMounted(async () => {
   try {
@@ -41,7 +48,20 @@ function estadoVisible(valor: string): string {
 }
 
 function codigoVisible(datos: Record<string, unknown>, clave: string): string {
-  return typeof datos['codigo'] === 'string' ? datos['codigo'] : clave
+  if (typeof datos['codigo'] === 'string') return datos['codigo']
+  return /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(clave) ? 'Finding' : clave
+}
+
+async function descargarInforme(): Promise<void> {
+  descargandoInforme.value = true
+  errorInforme.value = ''
+  try {
+    await descargarInformeRiesgos(tipoInforme.value, formatoInforme.value)
+  } catch (fallo) {
+    errorInforme.value = fallo instanceof Error ? fallo.message : 'Could not generate the vulnerability report.'
+  } finally {
+    descargandoInforme.value = false
+  }
 }
 </script>
 
@@ -94,6 +114,43 @@ function codigoVisible(datos: Record<string, unknown>, clave: string): string {
     </p>
     <Cargando v-if="cargando" />
     <template v-else-if="resumen">
+      <Panel titulo="Vulnerability reports">
+        <div class="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+          <CampoSeleccion
+            v-model="tipoInforme"
+            etiqueta="Report detail"
+            :opciones="[
+              { valor: 'general', texto: 'General · grouped by pentest' },
+              { valor: 'detallado', texto: 'Detailed · one row per vulnerability' },
+            ]"
+          />
+          <CampoSeleccion
+            v-model="formatoInforme"
+            etiqueta="File format"
+            :opciones="[
+              { valor: 'xlsx', texto: 'Excel (.xlsx)' },
+              { valor: 'json', texto: 'JSON (.json)' },
+              { valor: 'csv', texto: 'CSV (.csv)' },
+            ]"
+          />
+          <Boton
+            :deshabilitado="descargandoInforme"
+            @click="descargarInforme"
+          >
+            {{ descargandoInforme ? 'Generating report…' : 'Download report' }}
+          </Boton>
+        </div>
+        <p
+          v-if="errorInforme"
+          class="mt-3 text-sm text-error-texto"
+          role="alert"
+        >
+          {{ errorInforme }}
+        </p>
+        <p class="mt-2 text-xs text-texto-3">
+          Reports include only vulnerabilities visible to your account.
+        </p>
+      </Panel>
       <section
         class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"
         aria-label="Current status indicators"
@@ -119,6 +176,43 @@ function codigoVisible(datos: Record<string, unknown>, clave: string): string {
           descripcion="Decision is still valid"
         />
       </section>
+      <Panel titulo="Pentests by service and version">
+        <p
+          v-if="resumen.por_pentest.length === 0"
+          class="text-sm text-texto-3"
+        >
+          No pentests with vulnerabilities are available.
+        </p>
+        <div
+          v-else
+          class="divide-y divide-borde"
+        >
+          <article
+            v-for="pentest in resumen.por_pentest"
+            :key="pentest.documento_id"
+            class="py-3"
+          >
+            <RouterLink
+              class="font-medium text-enlace hover:underline"
+              :to="{ path: '/riesgos', query: { documento_id: pentest.documento_id } }"
+            >{{ pentest.servicio || 'Service not specified' }} · {{ pentest.version_servicio || 'Version not specified' }}</RouterLink>
+            <p class="text-sm text-texto-2">
+              {{ pentest.nombre_evaluacion }} · {{ pentest.total_vulnerabilidades }} vulnerabilities · Owner: {{ pentest.owner || 'Unassigned' }}
+            </p>
+            <p class="text-xs text-texto-3">
+              {{ pentest.fecha_vencimiento ? `Expires ${pentest.fecha_vencimiento}` : 'No expiration date set' }}
+            </p>
+            <ul class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-texto-3">
+              <li
+                v-for="(cantidad, estado) in pentest.por_estado"
+                :key="estado"
+              >
+                {{ estadoVisible(estado) }}: {{ cantidad }}
+              </li>
+            </ul>
+          </article>
+        </div>
+      </Panel>
       <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <Panel titulo="Needs attention">
           <p

@@ -155,9 +155,7 @@ class PlantillaDetalleResource(BaseModel):
 
     plantilla_id: UUID
     nombre: str
-    version: int = Field(
-        description="Version activa o, si no hay activa, la version mas reciente"
-    )
+    version: int = Field(description="Version activa o, si no hay activa, la version mas reciente")
     activa: bool
     organizacion_id: UUID | None
     es_del_sistema: bool

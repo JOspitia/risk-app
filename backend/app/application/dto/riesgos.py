@@ -24,6 +24,12 @@ class RiesgoDTO:
     id: UUID
     documento_id: UUID
     documento_nombre: str
+    servicio: str | None
+    version_servicio: str | None
+    nombre_evaluacion: str | None
+    owner_defecto_nombre: str | None
+    owner_defecto_email: str | None
+    fecha_vencimiento_pentest: date | None
     analisis_id: UUID | None
     clave: str
     titulo: str
@@ -75,6 +81,20 @@ class ResumenRiesgosDTO:
     seguimientos_pendientes: int
     aceptaciones_vigentes: int
     requieren_atencion: list[RiesgoDTO]
+    por_estado: dict[str, int]
+    por_pentest: list[ResumenPentestDTO]
+
+
+@dataclass(frozen=True)
+class ResumenPentestDTO:
+    documento_id: UUID
+    servicio: str | None
+    version_servicio: str | None
+    nombre_evaluacion: str
+    documento_nombre: str
+    owner: str | None
+    fecha_vencimiento: date | None
+    total_vulnerabilidades: int
     por_estado: dict[str, int]
 
 

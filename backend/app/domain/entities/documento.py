@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID
 
 
@@ -25,3 +25,11 @@ class Documento:
     error_mensaje: str | None = None
     creado_en: datetime | None = None
     actualizado_en: datetime | None = None
+    servicio: str | None = None
+    version_servicio: str | None = None
+    nombre_evaluacion: str | None = None
+    owner_defecto_nombre: str | None = None
+    owner_defecto_email: str | None = None
+    fecha_reporte: date | None = None
+    fecha_vencimiento: date | None = None
+    pentest_origen_id: UUID | None = None

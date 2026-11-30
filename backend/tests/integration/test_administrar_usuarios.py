@@ -85,7 +85,7 @@ def _credencial_del_correo(mensaje: str) -> str:
     El adaptador la compone con una linea fija, asi que se lee del mensaje.
     """
     for linea in _cuerpo_del_correo(mensaje).splitlines():
-        if linea.startswith("Contrasena temporal:"):
+        if linea.startswith("Temporary password:"):
             return linea.split(":", 1)[1].strip()
     raise AssertionError("El correo no traia la credencial temporal")
 

@@ -164,7 +164,7 @@ async function cargarPlantilla(): Promise<void> {
     const detalle = await obtenerPlantilla(idPlantilla.value)
     if (detalle === null) {
       error.value =
-        'La API respondió con una plantilla que no se puede mostrar. Revise la conexión e inténtelo de nuevo.'
+        'The API returned a template that cannot be displayed. Check the connection and try again.'
       return
     }
     plantilla.value = detalle
@@ -174,7 +174,7 @@ async function cargarPlantilla(): Promise<void> {
     error.value =
       fallo instanceof Error
         ? fallo.message
-        : 'No se pudo consultar la plantilla. Revise la conexión e inténtelo de nuevo.'
+        : 'The template could not be loaded. Check the connection and try again.'
   } finally {
     cargando.value = false
   }
@@ -246,7 +246,7 @@ async function guardar(): Promise<void> {
     error.value =
       fallo instanceof Error
         ? fallo.message
-        : 'No se pudo guardar la plantilla. Revise la conexión e inténtelo de nuevo.'
+        : 'The template could not be saved. Check the connection and try again.'
   } finally {
     guardando.value = false
   }
@@ -270,7 +270,7 @@ async function activar(version: number): Promise<void> {
     error.value =
       fallo instanceof Error
         ? fallo.message
-        : 'No se pudo activar la versión. Revise la conexión e inténtelo de nuevo.'
+        : 'The version could not be activated. Check the connection and try again.'
   } finally {
     guardando.value = false
   }
@@ -313,7 +313,7 @@ async function confirmarDesactivacion(): Promise<void> {
     error.value =
       fallo instanceof Error
         ? fallo.message
-        : 'No se pudo desactivar la versión. Revise la conexión e inténtelo de nuevo.'
+        : 'The version could not be deactivated. Check the connection and try again.'
   } finally {
     guardando.value = false
   }
@@ -344,7 +344,7 @@ async function confirmarDesactivacion(): Promise<void> {
         :deshabilitado="guardando || cargando || (!esNueva && plantilla === null)"
         @click="guardar"
       >
-        Guardar
+        Save
       </Boton>
     </header>
 
@@ -372,8 +372,8 @@ async function confirmarDesactivacion(): Promise<void> {
         titulo="Template definition"
       >
         <!--
-          El nombre solo se escribe al crear. Editando, el nombre identifica
-          la plantilla y no se puede cambiar (S2).
+          The name is entered only when creating a template. When editing, it
+          identifies the template and cannot be changed (S2).
         -->
         <CampoTexto
           v-if="esNueva"
@@ -396,7 +396,7 @@ async function confirmarDesactivacion(): Promise<void> {
             {{ plantilla.nombre }}
           </p>
           <p class="text-xs text-texto-3">
-            El nombre identifica la plantilla y no se puede cambiar.
+            The name identifies the template and cannot be changed.
           </p>
         </div>
 
@@ -533,7 +533,7 @@ async function confirmarDesactivacion(): Promise<void> {
           variante="secundario"
           @click="confirmandoDesactivar = false"
         >
-          Cancelar
+          Cancel
         </Boton>
         <Boton
           id="confirmar-desactivar"

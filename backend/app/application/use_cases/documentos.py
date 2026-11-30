@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -75,6 +75,14 @@ class RegistroDocumentoCommand:
     total_paginas: int
     tamano_bytes: int
     tipo_mime: str
+    servicio: str
+    version_servicio: str
+    nombre_evaluacion: str
+    owner_defecto_nombre: str
+    owner_defecto_email: str
+    fecha_reporte: str | None = None
+    fecha_vencimiento: str | None = None
+    pentest_origen_id: UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -121,6 +129,29 @@ class RegistrarDocumento:
             raise ValidacionError("The SHA-256 hash must contain 64 hexadecimal characters")
         if cmd.total_paginas < 1:
             raise ValidacionError("The PDF must contain at least one page")
+        campos = {
+            "Service": cmd.servicio,
+            "Service version": cmd.version_servicio,
+            "Report name": cmd.nombre_evaluacion,
+            "Owner name": cmd.owner_defecto_nombre,
+            "Owner email": cmd.owner_defecto_email,
+        }
+        for etiqueta, valor in campos.items():
+            if not valor.strip():
+                raise ValidacionError(f"{etiqueta} is required")
+            if len(valor.strip()) > 255:
+                raise ValidacionError(f"{etiqueta} cannot exceed 255 characters")
+        if re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", cmd.owner_defecto_email.strip()) is None:
+            raise ValidacionError("Owner email must be a valid email address")
+        for etiqueta, fecha_texto in (
+            ("Report date", cmd.fecha_reporte),
+            ("Expiration date", cmd.fecha_vencimiento),
+        ):
+            if fecha_texto is not None:
+                try:
+                    date.fromisoformat(fecha_texto)
+                except ValueError as error:
+                    raise ValidacionError(f"{etiqueta} must use YYYY-MM-DD format") from error
         usuario_id = _requerir_uuid(ctx.usuario_id)
         organizacion_id = _requerir_uuid(ctx.organizacion_id)
         existente = await self.documentos.buscar_duplicado(usuario_id, cmd.hash_sha256.lower())
@@ -137,6 +168,16 @@ class RegistrarDocumento:
             hash_sha256=cmd.hash_sha256.lower(),
             total_paginas=cmd.total_paginas,
             tamano_bytes=cmd.tamano_bytes,
+            servicio=cmd.servicio.strip(),
+            version_servicio=cmd.version_servicio.strip(),
+            nombre_evaluacion=cmd.nombre_evaluacion.strip(),
+            owner_defecto_nombre=cmd.owner_defecto_nombre.strip(),
+            owner_defecto_email=cmd.owner_defecto_email.strip().lower(),
+            fecha_reporte=(date.fromisoformat(cmd.fecha_reporte) if cmd.fecha_reporte else None),
+            fecha_vencimiento=(
+                date.fromisoformat(cmd.fecha_vencimiento) if cmd.fecha_vencimiento else None
+            ),
+            pentest_origen_id=cmd.pentest_origen_id,
         )
         try:
             await self.documentos.crear(documento)
@@ -647,6 +688,14 @@ class DocumentoListadoDTO:
     tiene_archivo: bool
     creado_en: datetime | None
     trabajo: TrabajoDTO | None = None
+    servicio: str | None = None
+    version_servicio: str | None = None
+    nombre_evaluacion: str | None = None
+    owner_defecto_nombre: str | None = None
+    owner_defecto_email: str | None = None
+    fecha_reporte: date | None = None
+    fecha_vencimiento: date | None = None
+    pentest_origen_id: UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -696,6 +745,14 @@ class DocumentoDetalleDTO:
     tiene_archivo: bool
     creado_en: datetime | None
     trabajo: TrabajoDTO | None = None
+    servicio: str | None = None
+    version_servicio: str | None = None
+    nombre_evaluacion: str | None = None
+    owner_defecto_nombre: str | None = None
+    owner_defecto_email: str | None = None
+    fecha_reporte: date | None = None
+    fecha_vencimiento: date | None = None
+    pentest_origen_id: UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -809,6 +866,14 @@ class ListarDocumentos:
                     tiene_archivo=documento.ruta_archivo is not None,
                     creado_en=documento.creado_en,
                     trabajo=trabajo,
+                    servicio=documento.servicio,
+                    version_servicio=documento.version_servicio,
+                    nombre_evaluacion=documento.nombre_evaluacion,
+                    owner_defecto_nombre=documento.owner_defecto_nombre,
+                    owner_defecto_email=documento.owner_defecto_email,
+                    fecha_reporte=documento.fecha_reporte,
+                    fecha_vencimiento=documento.fecha_vencimiento,
+                    pentest_origen_id=documento.pentest_origen_id,
                 )
             )
         return PaginaDocumentosDTO(
@@ -858,6 +923,14 @@ class ObtenerDetalleDocumento:
             tiene_archivo=documento.ruta_archivo is not None,
             creado_en=documento.creado_en,
             trabajo=trabajo,
+            servicio=documento.servicio,
+            version_servicio=documento.version_servicio,
+            nombre_evaluacion=documento.nombre_evaluacion,
+            owner_defecto_nombre=documento.owner_defecto_nombre,
+            owner_defecto_email=documento.owner_defecto_email,
+            fecha_reporte=documento.fecha_reporte,
+            fecha_vencimiento=documento.fecha_vencimiento,
+            pentest_origen_id=documento.pentest_origen_id,
         )
 
 

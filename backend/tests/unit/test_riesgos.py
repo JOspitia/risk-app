@@ -2,10 +2,12 @@ from uuid import UUID
 
 import pytest
 
+from app.adapters.http.routers.riesgos import _valor_csv
 from app.application.audit.contexto import AuditContext
 from app.application.dto.riesgos import GestionRiesgoCommand
 from app.application.use_cases.riesgos import (
     ActualizarRiesgo,
+    GenerarInformeRiesgos,
     ListarRiesgos,
     ObtenerResumenRiesgos,
 )
@@ -52,7 +54,14 @@ def riesgo(
         "notas": None,
         "creado_en": "2026-11-29T10:00:00Z",
         "actualizado_en": "2026-11-29T10:00:00Z",
-        "documentos": {"nombre_archivo": "informe.pdf"},
+        "documentos": {
+            "nombre_archivo": "informe.pdf",
+            "servicio": "Billing API",
+            "version_servicio": "2.1",
+            "nombre_evaluacion": "External pentest",
+            "owner_defecto_nombre": "Security team",
+            "fecha_vencimiento": "2026-12-12",
+        },
     }
 
 
@@ -69,6 +78,7 @@ class RiesgosFalsos:
         return self.filas, len(self.filas)
 
     async def listar_todos(self, filtros: dict):
+        self.consultas += 1
         return self.filas
 
     async def obtener(self, riesgo_id: UUID):
@@ -106,7 +116,9 @@ async def test_listar_riesgos_exige_permiso_antes_de_consultar() -> None:
 
 @pytest.mark.asyncio
 async def test_listar_filtra_por_estado_servicio_y_busqueda() -> None:
-    repo = RiesgosFalsos([riesgo(datos={"servicio": "Billing API", "version_servicio": None})])
+    fila = riesgo(datos={"version_servicio": None})
+    fila["documentos"]["servicio"] = "Billing API"
+    repo = RiesgosFalsos([fila])
     pagina = await ListarRiesgos(repo).ejecutar(
         contexto("documentos.ver"),
         busqueda="C.1",
@@ -120,6 +132,7 @@ async def test_listar_filtra_por_estado_servicio_y_busqueda() -> None:
     assert pagina.tamano == 100
     assert pagina.datos[0].documento_nombre == "informe.pdf"
     assert "datos->>codigo.ilike.*C.1*" in repo.filtros["or"]
+    assert repo.filtros["documentos.servicio"] == "eq.Billing API"
 
 
 @pytest.mark.asyncio
@@ -151,3 +164,56 @@ async def test_resumen_cuenta_vencidos_y_orden_atencion() -> None:
     assert resumen.aceptaciones_vigentes == 1
     assert resumen.requieren_atencion[0].id == RIESGO_ID
     assert resumen.por_estado["en_remediacion"] == 1
+    assert len(resumen.por_pentest) == 1
+    assert resumen.por_pentest[0].documento_id == UUID("00000000-0000-0000-0000-000000000004")
+    assert resumen.por_pentest[0].total_vulnerabilidades == 2
+
+
+@pytest.mark.asyncio
+async def test_informe_general_agrupa_por_documento_y_detallado_no_expone_clave_interna() -> None:
+    primera = riesgo(datos={"codigo": "C.1", "severidad": "High"})
+    segunda = {**riesgo(), "id": "00000000-0000-0000-0000-000000000005"}
+    tercero = {
+        **riesgo(),
+        "id": "00000000-0000-0000-0000-000000000006",
+        "documento_id": "00000000-0000-0000-0000-000000000007",
+        "clave": "00000000-0000-0000-0000-000000000008",
+        "documentos": {
+            "nombre_archivo": "other.pdf",
+            "servicio": "Identity API",
+            "version_servicio": "1.0",
+            "nombre_evaluacion": "Identity test",
+        },
+    }
+    repo = RiesgosFalsos([primera, segunda, tercero])
+    caso = GenerarInformeRiesgos(repo)
+
+    general = await caso.ejecutar("general", contexto("documentos.ver"))
+    detallado = await caso.ejecutar("detallado", contexto("documentos.ver"))
+
+    assert len(general) == 2
+    billing = next(fila for fila in general if fila["service"] == "Billing API")
+    assert billing["vulnerabilities"] == 2
+    assert len(detallado) == 3
+    assert detallado[0]["vulnerability"] == "C.1"
+    assert all("id" not in fila and "documento_id" not in fila for fila in detallado)
+
+
+@pytest.mark.asyncio
+async def test_generar_informe_exige_permiso_antes_de_leer() -> None:
+    repo = RiesgosFalsos([riesgo()])
+    with pytest.raises(ProhibidoError):
+        await GenerarInformeRiesgos(repo).ejecutar("general", contexto("riesgos.editar"))
+    assert repo.consultas == 0
+
+
+@pytest.mark.parametrize(
+    "valor", ["=1+1", "+cmd", "-1+2", "@SUM(A1)", "\tformula", "\rformula", "\nformula"]
+)
+def test_csv_neutraliza_prefijos_de_formula(valor: str) -> None:
+    assert _valor_csv(valor) == f"'{valor}"
+
+
+@pytest.mark.parametrize("valor", ["ordinary text", 12, 1.5, True])
+def test_csv_conserva_valores_que_no_son_formula(valor: object) -> None:
+    assert _valor_csv(valor) == valor

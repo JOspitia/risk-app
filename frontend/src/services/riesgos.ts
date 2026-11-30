@@ -6,6 +6,7 @@ export type RiesgoDetalle = components['schemas']['RiesgoDetalleResource']
 export type ResumenRiesgos = components['schemas']['ResumenRiesgosResource']
 export type HistorialRiesgo = components['schemas']['HistorialRiesgoResource']
 export type GestionRiesgo = components['schemas']['GestionRiesgoRequest']
+export type SeguimientoPentest = components['schemas']['SeguimientoPentestListadoResource']
 
 export type FiltrosRiesgos = {
   page?: number
@@ -14,6 +15,7 @@ export type FiltrosRiesgos = {
   estado?: string
   servicio?: string
   version_servicio?: string
+  documento_id?: string
 }
 
 export async function listarRiesgos(filtros: FiltrosRiesgos = {}) {
@@ -86,4 +88,29 @@ export async function registrarSeguimiento(
     throw errorDeLaRespuesta(resultado.error, resultado.response.status)
   }
   return resultado.data?.data ?? null
+}
+
+export async function registrarSeguimientoPentest(
+  documentoId: string,
+  riesgoIds: string[],
+  nota: string,
+  destinatarios: string[],
+): Promise<string> {
+  const resultado = await cliente.POST('/api/v1/riesgos/seguimientos/pentest', {
+    body: { documento_id: documentoId, riesgo_ids: riesgoIds, nota, destinatarios },
+  })
+  if (!resultado.response.ok) {
+    throw errorDeLaRespuesta(resultado.error, resultado.response.status)
+  }
+  return resultado.data?.data?.correo_estado ?? 'no_solicitado'
+}
+
+export async function listarSeguimientosPentest(documentoId?: string): Promise<SeguimientoPentest[]> {
+  const resultado = await cliente.GET('/api/v1/riesgos/seguimientos/pentest', {
+    params: { query: documentoId ? { documento_id: documentoId } : {} },
+  })
+  if (!resultado.response.ok) {
+    throw errorDeLaRespuesta(resultado.error, resultado.response.status)
+  }
+  return resultado.data?.data ?? []
 }

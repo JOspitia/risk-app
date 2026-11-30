@@ -264,10 +264,10 @@ async function reenviarCredencial(usuario: Usuario): Promise<void> {
     <header class="flex items-start justify-between gap-4 border-b border-borde pb-4">
       <div>
         <h1 class="text-xl font-semibold text-texto">
-          Usuarios
+          Users
         </h1>
         <p class="mt-1 text-sm text-texto-3">
-          Las cuentas de la organizacion, con su rol y su estado.
+          Organization accounts, roles, and status.
         </p>
       </div>
 
@@ -277,7 +277,7 @@ async function reenviarCredencial(usuario: Usuario): Promise<void> {
         :deshabilitado="organizacionId === ''"
         @click="abrirAlta"
       >
-        Nuevo usuario
+        New user
       </Boton>
     </header>
 
@@ -315,7 +315,7 @@ async function reenviarCredencial(usuario: Usuario): Promise<void> {
         class="w-full border-collapse text-sm"
       >
         <caption class="sr-only">
-          Usuarios de la organizacion, con su rol y su estado
+          Organization members, roles, and account status
         </caption>
         <thead>
           <tr>
@@ -324,7 +324,7 @@ async function reenviarCredencial(usuario: Usuario): Promise<void> {
               class="border-b border-borde bg-superficie-2 px-2 py-1.5 text-left"
             >
               <span class="text-xs uppercase tracking-wide text-texto-3">
-                Nombre
+                Name
               </span>
             </th>
             <th
@@ -332,7 +332,7 @@ async function reenviarCredencial(usuario: Usuario): Promise<void> {
               class="border-b border-borde bg-superficie-2 px-2 py-1.5 text-left"
             >
               <span class="text-xs uppercase tracking-wide text-texto-3">
-                Correo
+                Email
               </span>
             </th>
             <th
@@ -340,7 +340,7 @@ async function reenviarCredencial(usuario: Usuario): Promise<void> {
               class="border-b border-borde bg-superficie-2 px-2 py-1.5 text-left"
             >
               <span class="text-xs uppercase tracking-wide text-texto-3">
-                Rol
+                Role
               </span>
             </th>
             <th
@@ -348,7 +348,7 @@ async function reenviarCredencial(usuario: Usuario): Promise<void> {
               class="border-b border-borde bg-superficie-2 px-2 py-1.5 text-left"
             >
               <span class="text-xs uppercase tracking-wide text-texto-3">
-                Estado
+                Status
               </span>
             </th>
             <th
@@ -356,7 +356,7 @@ async function reenviarCredencial(usuario: Usuario): Promise<void> {
               class="border-b border-borde bg-superficie-2 px-2 py-1.5 text-left"
             >
               <span class="text-xs uppercase tracking-wide text-texto-3">
-                Credencial
+                Credential
               </span>
             </th>
             <th
@@ -364,7 +364,7 @@ async function reenviarCredencial(usuario: Usuario): Promise<void> {
               class="border-b border-borde bg-superficie-2 px-2 py-1.5 text-left"
             >
               <span class="text-xs uppercase tracking-wide text-texto-3">
-                Acciones
+                Actions
               </span>
             </th>
           </tr>
@@ -386,7 +386,7 @@ async function reenviarCredencial(usuario: Usuario): Promise<void> {
                 v-if="esLaPropiaSesion(usuario)"
                 class="block text-xs text-texto-3"
               >
-                (usted)
+                (you)
               </span>
             </th>
 
@@ -408,7 +408,7 @@ async function reenviarCredencial(usuario: Usuario): Promise<void> {
 
             <td class="px-2 py-1.5">
               <InsigniaEstado
-                :texto="usuario.activo ? 'Activo' : 'Inactivo'"
+                :texto="usuario.activo ? 'Active' : 'Inactive'"
                 :tono="usuario.activo ? 'exito' : 'neutro'"
               />
             </td>
@@ -416,7 +416,7 @@ async function reenviarCredencial(usuario: Usuario): Promise<void> {
             <td class="px-2 py-1.5">
               <InsigniaEstado
                 v-if="usuario.debe_cambiar_contrasena"
-                texto="Cambio pendiente"
+                texto="Change required"
                 tono="alerta"
               />
               <span
@@ -435,7 +435,7 @@ async function reenviarCredencial(usuario: Usuario): Promise<void> {
                   :deshabilitado="enCurso === usuario.id"
                   @click="reenviarCredencial(usuario)"
                 >
-                  Reenviar credencial
+                  Resend credential
                 </Boton>
                 <Boton
                   :id="`${usuario.activo ? 'desactivar' : 'reactivar'}-${usuario.id}`"
@@ -443,7 +443,7 @@ async function reenviarCredencial(usuario: Usuario): Promise<void> {
                   :deshabilitado="enCurso === usuario.id"
                   @click="usuario.activo ? pedirDesactivacion(usuario) : reactivar(usuario)"
                 >
-                  {{ usuario.activo ? 'Desactivar' : 'Reactivar' }}
+                  {{ usuario.activo ? 'Deactivate' : 'Reactivate' }}
                 </Boton>
               </div>
             </td>
@@ -474,9 +474,9 @@ async function reenviarCredencial(usuario: Usuario): Promise<void> {
       @cerrar="cerrarDesactivacion"
     >
       <p class="text-sm text-texto-2">
-        La cuenta de {{ porDesactivar ? nombreDe(porDesactivar) : '' }} dejara de
-        poder entrar. Su historia no se borra: los documentos y los analisis
-        siguen siendo suyos.
+        {{ porDesactivar ? nombreDe(porDesactivar) : 'This user' }} will no longer
+        be able to sign in. Their history is retained: their documents and
+        analyses remain available.
       </p>
 
       <AvisoEnLinea
@@ -490,7 +490,7 @@ async function reenviarCredencial(usuario: Usuario): Promise<void> {
           variante="secundario"
           @click="cerrarDesactivacion"
         >
-          Cancelar
+          Cancel
         </Boton>
         <Boton
           id="confirmar-desactivacion"
@@ -498,7 +498,7 @@ async function reenviarCredencial(usuario: Usuario): Promise<void> {
           :deshabilitado="enCurso !== null"
           @click="confirmarDesactivacion"
         >
-          Desactivar
+          Deactivate
         </Boton>
       </template>
     </Dialogo>

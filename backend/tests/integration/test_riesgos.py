@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -30,6 +31,10 @@ def _crear_riesgo(
             "tipo_mime": "application/pdf",
             "modo_procesamiento": "navegador_local",
             "estado": "completado",
+            "servicio": "API",
+            "version_servicio": "2",
+            "nombre_evaluacion": "Integration pentest",
+            "owner_defecto_nombre": "Integration owner",
         },
     )
     riesgo = admin.insertar(
@@ -61,7 +66,7 @@ def test_gestion_de_riesgo_registra_historial_y_seguimiento(
     assert listado.json()["data"][0]["clave"] == "riesgo-integracion-1"
     assert listado.json()["data"][0]["documento_nombre"] == "informe-riesgos.pdf"
     assert listado.json()["data"][0]["estado"] == "abierta"
-    assert listado.json()["data"][0]["responsable"] is None
+    assert listado.json()["data"][0]["responsable"] == "Integration owner"
 
     busqueda_por_codigo = cliente.get("/api/v1/riesgos?busqueda=C.1", headers=headers)
     assert busqueda_por_codigo.status_code == 200, busqueda_por_codigo.text
@@ -172,3 +177,80 @@ def test_usuario_sin_permiso_no_puede_gestionar_y_no_ve_otro_equipo(
     assert actualizacion.status_code == 403, actualizacion.text
     fila = admin.filas("riesgos", {"id": f"eq.{riesgo_id}", "select": "estado"})
     assert fila[0]["estado"] == "abierta"
+
+
+def test_seguimiento_pentest_agrupa_vulnerabilidades_y_guarda_destinatarios(
+    cliente: TestClient,
+    usuario_de_prueba,
+    admin: AdministracionSupabase,
+    servidor_smtp,
+) -> None:
+    usuario = usuario_de_prueba(rol="analista")
+    riesgo_id = _crear_riesgo(admin, usuario, clave="seguimiento-pentest-1")
+    riesgo = admin.filas("riesgos", {"id": f"eq.{riesgo_id}", "select": "documento_id"})[0]
+    respuesta = cliente.post(
+        "/api/v1/riesgos/seguimientos/pentest",
+        headers={"Authorization": f"Bearer {usuario.token}"},
+        json={
+            "documento_id": riesgo["documento_id"],
+            "riesgo_ids": [riesgo_id],
+            "nota": "Please provide an updated remediation plan.",
+            "destinatarios": ["security@example.com", "owner@example.com"],
+        },
+    )
+    assert respuesta.status_code == 200, respuesta.text
+    seguimiento_id = respuesta.json()["data"]["seguimiento_id"]
+    filas = admin.filas(
+        "seguimientos_pentest",
+        {"id": f"eq.{seguimiento_id}", "select": "documento_id,nota,destinatarios,correo_estado"},
+    )
+    assert filas[0]["documento_id"] == riesgo["documento_id"]
+    assert filas[0]["nota"] == "Please provide an updated remediation plan."
+    assert filas[0]["destinatarios"] == ["security@example.com", "owner@example.com"]
+    assert filas[0]["correo_estado"] == "enviado"
+    assert "Follow-up -" in servidor_smtp.ultimo_mensaje()
+    assert "Please provide an updated remediation plan." in servidor_smtp.ultimo_mensaje()
+    listado = cliente.get(
+        f"/api/v1/riesgos/seguimientos/pentest?documento_id={riesgo['documento_id']}",
+        headers={"Authorization": f"Bearer {usuario.token}"},
+    )
+    assert listado.status_code == 200, listado.text
+    assert listado.json()["data"][0]["vulnerabilidades"][0]["riesgo_id"] == riesgo_id
+
+
+def test_respuesta_pdf_privada_se_asocia_a_la_vulnerabilidad(
+    cliente: TestClient,
+    usuario_de_prueba,
+    admin: AdministracionSupabase,
+    config_local,
+) -> None:
+    usuario = usuario_de_prueba(rol="analista")
+    riesgo_id = _crear_riesgo(admin, usuario, clave="respuesta-pdf")
+    ruta = f"{usuario.id}/{riesgo_id}/{uuid.uuid4()}.pdf"
+    subida = httpx.post(
+        f"{config_local.supabase_url}/storage/v1/object/respuestas/{ruta}",
+        headers={
+            "apikey": config_local.supabase_anon_key,
+            "Authorization": f"Bearer {usuario.token}",
+            "Content-Type": "application/pdf",
+            "x-upsert": "false",
+        },
+        content=b"%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\n%%EOF",
+    )
+    assert subida.status_code in (200, 201), subida.text
+    headers = {"Authorization": f"Bearer {usuario.token}"}
+    registro = cliente.post(
+        f"/api/v1/riesgos/{riesgo_id}/respuestas",
+        headers=headers,
+        json={"ruta_archivo": ruta, "nombre_archivo": "remediation.pdf", "tamano_bytes": 48},
+    )
+    assert registro.status_code == 200, registro.text
+    individuales = cliente.get(f"/api/v1/riesgos/{riesgo_id}/respuestas", headers=headers)
+    assert individuales.status_code == 200, individuales.text
+    assert individuales.json()["data"][0]["nombre_archivo"] == "remediation.pdf"
+    riesgo = admin.filas("riesgos", {"id": f"eq.{riesgo_id}", "select": "documento_id"})[0]
+    pentest = cliente.get(
+        f"/api/v1/riesgos/pentest/{riesgo['documento_id']}/respuestas", headers=headers
+    )
+    assert pentest.status_code == 200, pentest.text
+    assert pentest.json()["data"][0]["clave"] == "C.1"

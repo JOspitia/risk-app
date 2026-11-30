@@ -889,9 +889,89 @@
             "title": "Estado",
             "type": "string"
           },
+          "fecha_reporte": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Reporte"
+          },
+          "fecha_vencimiento": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Vencimiento"
+          },
           "nombre_archivo": {
             "title": "Nombre Archivo",
             "type": "string"
+          },
+          "nombre_evaluacion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre Evaluacion"
+          },
+          "owner_defecto_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Defecto Email"
+          },
+          "owner_defecto_nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Defecto Nombre"
+          },
+          "pentest_origen_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pentest Origen Id"
+          },
+          "servicio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Servicio"
           },
           "tiene_archivo": {
             "title": "Tiene Archivo",
@@ -910,6 +990,17 @@
                 "type": "null"
               }
             ]
+          },
+          "version_servicio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Servicio"
           }
         },
         "required": [
@@ -957,9 +1048,89 @@
             "title": "Estado",
             "type": "string"
           },
+          "fecha_reporte": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Reporte"
+          },
+          "fecha_vencimiento": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Vencimiento"
+          },
           "nombre_archivo": {
             "title": "Nombre Archivo",
             "type": "string"
+          },
+          "nombre_evaluacion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre Evaluacion"
+          },
+          "owner_defecto_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Defecto Email"
+          },
+          "owner_defecto_nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Defecto Nombre"
+          },
+          "pentest_origen_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pentest Origen Id"
+          },
+          "servicio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Servicio"
           },
           "tiene_archivo": {
             "title": "Tiene Archivo",
@@ -978,6 +1149,17 @@
                 "type": "null"
               }
             ]
+          },
+          "version_servicio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Servicio"
           }
         },
         "required": [
@@ -1956,6 +2138,30 @@
       "RegistrarDocumentoRequest": {
         "description": "Metadatos calculados por el navegador; no recibe el PDF.",
         "properties": {
+          "fecha_reporte": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Reporte"
+          },
+          "fecha_vencimiento": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Vencimiento"
+          },
           "hash_sha256": {
             "pattern": "^[0-9a-fA-F]{64}$",
             "title": "Hash Sha256",
@@ -1965,6 +2171,42 @@
             "maxLength": 1024,
             "minLength": 1,
             "title": "Nombre Archivo",
+            "type": "string"
+          },
+          "nombre_evaluacion": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Nombre Evaluacion",
+            "type": "string"
+          },
+          "owner_defecto_email": {
+            "maxLength": 255,
+            "minLength": 3,
+            "title": "Owner Defecto Email",
+            "type": "string"
+          },
+          "owner_defecto_nombre": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Owner Defecto Nombre",
+            "type": "string"
+          },
+          "pentest_origen_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pentest Origen Id"
+          },
+          "servicio": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Servicio",
             "type": "string"
           },
           "tamano_bytes": {
@@ -1981,15 +2223,56 @@
             "minimum": 1.0,
             "title": "Total Paginas",
             "type": "integer"
+          },
+          "version_servicio": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Version Servicio",
+            "type": "string"
           }
         },
         "required": [
           "nombre_archivo",
           "hash_sha256",
           "total_paginas",
-          "tamano_bytes"
+          "tamano_bytes",
+          "servicio",
+          "version_servicio",
+          "nombre_evaluacion",
+          "owner_defecto_nombre",
+          "owner_defecto_email"
         ],
         "title": "RegistrarDocumentoRequest",
+        "type": "object"
+      },
+      "RegistrarRespuestaRiesgoRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "nombre_archivo": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Nombre Archivo",
+            "type": "string"
+          },
+          "ruta_archivo": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Ruta Archivo",
+            "type": "string"
+          },
+          "tamano_bytes": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 52428800.0,
+            "title": "Tamano Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ruta_archivo",
+          "nombre_archivo",
+          "tamano_bytes"
+        ],
+        "title": "RegistrarRespuestaRiesgoRequest",
         "type": "object"
       },
       "ReportarTrabajoRequest": {
@@ -2283,6 +2566,92 @@
           "hasPrevious"
         ],
         "title": "RespuestaPaginada[list[RiesgoResource]]",
+        "type": "object"
+      },
+      "RespuestaPentestResource": {
+        "properties": {
+          "clave": {
+            "title": "Clave",
+            "type": "string"
+          },
+          "creado_en": {
+            "format": "date-time",
+            "title": "Creado En",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "nombre_archivo": {
+            "title": "Nombre Archivo",
+            "type": "string"
+          },
+          "riesgo_id": {
+            "format": "uuid",
+            "title": "Riesgo Id",
+            "type": "string"
+          },
+          "ruta_archivo": {
+            "title": "Ruta Archivo",
+            "type": "string"
+          },
+          "tamano_bytes": {
+            "title": "Tamano Bytes",
+            "type": "integer"
+          },
+          "titulo": {
+            "title": "Titulo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nombre_archivo",
+          "ruta_archivo",
+          "tamano_bytes",
+          "creado_en",
+          "riesgo_id",
+          "clave",
+          "titulo"
+        ],
+        "title": "RespuestaPentestResource",
+        "type": "object"
+      },
+      "RespuestaRiesgoResource": {
+        "properties": {
+          "creado_en": {
+            "format": "date-time",
+            "title": "Creado En",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "nombre_archivo": {
+            "title": "Nombre Archivo",
+            "type": "string"
+          },
+          "ruta_archivo": {
+            "title": "Ruta Archivo",
+            "type": "string"
+          },
+          "tamano_bytes": {
+            "title": "Tamano Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "nombre_archivo",
+          "ruta_archivo",
+          "tamano_bytes",
+          "creado_en"
+        ],
+        "title": "RespuestaRiesgoResource",
         "type": "object"
       },
       "Respuesta_AnalisisRegistradoResource_": {
@@ -3454,6 +3823,53 @@
         "title": "Respuesta[RolResource]",
         "type": "object"
       },
+      "Respuesta_SeguimientoPentestResource_": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SeguimientoPentestResource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DetalleError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "timestamp"
+        ],
+        "title": "Respuesta[SeguimientoPentestResource]",
+        "type": "object"
+      },
       "Respuesta_TrabajoResource_": {
         "properties": {
           "data": {
@@ -3546,6 +3962,58 @@
           "timestamp"
         ],
         "title": "Respuesta[UsuarioResource]",
+        "type": "object"
+      },
+      "Respuesta_dict_str__UUID__": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DetalleError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "timestamp"
+        ],
+        "title": "Respuesta[dict[str, UUID]]",
         "type": "object"
       },
       "Respuesta_dict_str__Union_str__bool___": {
@@ -3810,6 +4278,108 @@
         "title": "Respuesta[list[PlantillaResource]]",
         "type": "object"
       },
+      "Respuesta_list_RespuestaPentestResource__": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RespuestaPentestResource"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DetalleError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "timestamp"
+        ],
+        "title": "Respuesta[list[RespuestaPentestResource]]",
+        "type": "object"
+      },
+      "Respuesta_list_RespuestaRiesgoResource__": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RespuestaRiesgoResource"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DetalleError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "timestamp"
+        ],
+        "title": "Respuesta[list[RespuestaRiesgoResource]]",
+        "type": "object"
+      },
       "Respuesta_list_RiesgoResource__": {
         "properties": {
           "data": {
@@ -3859,6 +4429,57 @@
           "timestamp"
         ],
         "title": "Respuesta[list[RiesgoResource]]",
+        "type": "object"
+      },
+      "Respuesta_list_SeguimientoPentestListadoResource__": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SeguimientoPentestListadoResource"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DetalleError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "timestamp"
+        ],
+        "title": "Respuesta[list[SeguimientoPentestListadoResource]]",
         "type": "object"
       },
       "Respuesta_list_TrabajoResource__": {
@@ -3987,6 +4608,92 @@
         "title": "ResumenBloqueResource",
         "type": "object"
       },
+      "ResumenPentestResource": {
+        "properties": {
+          "documento_id": {
+            "format": "uuid",
+            "title": "Documento Id",
+            "type": "string"
+          },
+          "documento_nombre": {
+            "title": "Documento Nombre",
+            "type": "string"
+          },
+          "fecha_vencimiento": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Vencimiento"
+          },
+          "nombre_evaluacion": {
+            "title": "Nombre Evaluacion",
+            "type": "string"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner"
+          },
+          "por_estado": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Por Estado",
+            "type": "object"
+          },
+          "servicio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Servicio"
+          },
+          "total_vulnerabilidades": {
+            "title": "Total Vulnerabilidades",
+            "type": "integer"
+          },
+          "version_servicio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Servicio"
+          }
+        },
+        "required": [
+          "documento_id",
+          "servicio",
+          "version_servicio",
+          "nombre_evaluacion",
+          "documento_nombre",
+          "owner",
+          "fecha_vencimiento",
+          "total_vulnerabilidades",
+          "por_estado"
+        ],
+        "title": "ResumenPentestResource",
+        "type": "object"
+      },
       "ResumenRiesgosResource": {
         "additionalProperties": false,
         "properties": {
@@ -4004,6 +4711,13 @@
             },
             "title": "Por Estado",
             "type": "object"
+          },
+          "por_pentest": {
+            "items": {
+              "$ref": "#/components/schemas/ResumenPentestResource"
+            },
+            "title": "Por Pentest",
+            "type": "array"
           },
           "requieren_atencion": {
             "items": {
@@ -4027,7 +4741,8 @@
           "seguimientos_pendientes",
           "aceptaciones_vigentes",
           "requieren_atencion",
-          "por_estado"
+          "por_estado",
+          "por_pentest"
         ],
         "title": "ResumenRiesgosResource",
         "type": "object"
@@ -4155,6 +4870,172 @@
           "permisos"
         ],
         "title": "RolResource",
+        "type": "object"
+      },
+      "SeguimientoPentestListadoResource": {
+        "properties": {
+          "correo_estado": {
+            "title": "Correo Estado",
+            "type": "string"
+          },
+          "creado_en": {
+            "format": "date-time",
+            "title": "Creado En",
+            "type": "string"
+          },
+          "destinatarios": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Destinatarios",
+            "type": "array"
+          },
+          "documento_id": {
+            "format": "uuid",
+            "title": "Documento Id",
+            "type": "string"
+          },
+          "documento_nombre": {
+            "title": "Documento Nombre",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "nombre_evaluacion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre Evaluacion"
+          },
+          "nota": {
+            "title": "Nota",
+            "type": "string"
+          },
+          "servicio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Servicio"
+          },
+          "usuario_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usuario Id"
+          },
+          "version_servicio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Servicio"
+          },
+          "vulnerabilidades": {
+            "items": {
+              "$ref": "#/components/schemas/VulnerabilidadSeguimientoResource"
+            },
+            "title": "Vulnerabilidades",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "documento_id",
+          "usuario_id",
+          "servicio",
+          "version_servicio",
+          "nombre_evaluacion",
+          "documento_nombre",
+          "nota",
+          "destinatarios",
+          "correo_estado",
+          "creado_en",
+          "vulnerabilidades"
+        ],
+        "title": "SeguimientoPentestListadoResource",
+        "type": "object"
+      },
+      "SeguimientoPentestRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "destinatarios": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Destinatarios",
+            "type": "array"
+          },
+          "documento_id": {
+            "format": "uuid",
+            "title": "Documento Id",
+            "type": "string"
+          },
+          "nota": {
+            "maxLength": 10000,
+            "minLength": 1,
+            "title": "Nota",
+            "type": "string"
+          },
+          "riesgo_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Riesgo Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "documento_id",
+          "riesgo_ids",
+          "nota"
+        ],
+        "title": "SeguimientoPentestRequest",
+        "type": "object"
+      },
+      "SeguimientoPentestResource": {
+        "properties": {
+          "correo_estado": {
+            "title": "Correo Estado",
+            "type": "string"
+          },
+          "seguimiento_id": {
+            "format": "uuid",
+            "title": "Seguimiento Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "seguimiento_id",
+          "correo_estado"
+        ],
+        "title": "SeguimientoPentestResource",
         "type": "object"
       },
       "SeguimientoRequest": {
@@ -4293,6 +5174,30 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "VulnerabilidadSeguimientoResource": {
+        "properties": {
+          "clave": {
+            "title": "Clave",
+            "type": "string"
+          },
+          "riesgo_id": {
+            "format": "uuid",
+            "title": "Riesgo Id",
+            "type": "string"
+          },
+          "titulo": {
+            "title": "Titulo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "riesgo_id",
+          "clave",
+          "titulo"
+        ],
+        "title": "VulnerabilidadSeguimientoResource",
         "type": "object"
       },
       "app__adapters__http__schemas__documentos__RiesgoResource": {
@@ -4510,10 +5415,33 @@
             ],
             "title": "Fecha Objetivo"
           },
+          "fecha_vencimiento_pentest": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Vencimiento Pentest"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "nombre_evaluacion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre Evaluacion"
           },
           "notas": {
             "anyOf": [
@@ -4526,6 +5454,28 @@
             ],
             "title": "Notas"
           },
+          "owner_defecto_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Defecto Email"
+          },
+          "owner_defecto_nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Defecto Nombre"
+          },
           "responsable": {
             "anyOf": [
               {
@@ -4537,6 +5487,17 @@
             ],
             "title": "Responsable"
           },
+          "servicio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Servicio"
+          },
           "titulo": {
             "title": "Titulo",
             "type": "string"
@@ -4544,6 +5505,17 @@
           "vencido": {
             "title": "Vencido",
             "type": "boolean"
+          },
+          "version_servicio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Servicio"
           }
         },
         "required": [
@@ -5918,6 +6890,23 @@
               ],
               "title": "Version Servicio"
             }
+          },
+          {
+            "in": "query",
+            "name": "documento_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Documento Id"
+            }
           }
         ],
         "responses": {
@@ -5969,6 +6958,97 @@
         ]
       }
     },
+    "/api/v1/riesgos/pentest/{documento_id}/respuestas": {
+      "get": {
+        "operationId": "listar_respuestas_pentest_api_v1_riesgos_pentest__documento_id__respuestas_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "documento_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Documento Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Respuesta_list_RespuestaPentestResource__"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Listar Respuestas Pentest",
+        "tags": [
+          "riesgos"
+        ]
+      }
+    },
+    "/api/v1/riesgos/reportes": {
+      "get": {
+        "operationId": "generar_informe_riesgos_api_v1_riesgos_reportes_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tipo",
+            "required": false,
+            "schema": {
+              "default": "general",
+              "pattern": "^(general|detallado)$",
+              "title": "Tipo",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "formato",
+            "required": false,
+            "schema": {
+              "default": "xlsx",
+              "pattern": "^(xlsx|json|csv)$",
+              "title": "Formato",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Generar Informe Riesgos",
+        "tags": [
+          "riesgos"
+        ]
+      }
+    },
     "/api/v1/riesgos/resumen": {
       "get": {
         "operationId": "resumen_riesgos_api_v1_riesgos_resumen_get",
@@ -6006,6 +7086,95 @@
           }
         },
         "summary": "Seguimientos Pendientes",
+        "tags": [
+          "riesgos"
+        ]
+      }
+    },
+    "/api/v1/riesgos/seguimientos/pentest": {
+      "get": {
+        "operationId": "listar_seguimientos_pentest_api_v1_riesgos_seguimientos_pentest_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "documento_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Documento Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Respuesta_list_SeguimientoPentestListadoResource__"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Listar Seguimientos Pentest",
+        "tags": [
+          "riesgos"
+        ]
+      },
+      "post": {
+        "operationId": "registrar_seguimiento_pentest_api_v1_riesgos_seguimientos_pentest_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeguimientoPentestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Respuesta_SeguimientoPentestResource_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Registrar Seguimiento Pentest",
         "tags": [
           "riesgos"
         ]
@@ -6100,6 +7269,100 @@
           }
         },
         "summary": "Actualizar Riesgo",
+        "tags": [
+          "riesgos"
+        ]
+      }
+    },
+    "/api/v1/riesgos/{riesgo_id}/respuestas": {
+      "get": {
+        "operationId": "listar_respuestas_riesgo_api_v1_riesgos__riesgo_id__respuestas_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "riesgo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Riesgo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Respuesta_list_RespuestaRiesgoResource__"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Listar Respuestas Riesgo",
+        "tags": [
+          "riesgos"
+        ]
+      },
+      "post": {
+        "operationId": "registrar_respuesta_riesgo_api_v1_riesgos__riesgo_id__respuestas_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "riesgo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Riesgo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistrarRespuestaRiesgoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Respuesta_dict_str__UUID__"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Registrar Respuesta Riesgo",
         "tags": [
           "riesgos"
         ]

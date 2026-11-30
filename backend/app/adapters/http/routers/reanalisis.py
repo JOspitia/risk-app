@@ -104,7 +104,7 @@ async def comparar_analisis(
     if resultado is None:
         return Respuesta[ComparacionResource](
             success=True,
-            message="El documento no tiene un análisis anterior con el cual comparar",
+            message="The document has no previous analysis to compare with",
             data=None,
             errors=None,
             timestamp=marca_de_tiempo(),

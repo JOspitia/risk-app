@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 from uuid import UUID
 
@@ -35,6 +35,14 @@ class RegistrarDocumentoRequest(BaseModel):
     total_paginas: int = Field(ge=1)
     tamano_bytes: int = Field(gt=0)
     tipo_mime: str = "application/pdf"
+    servicio: str = Field(min_length=1, max_length=255)
+    version_servicio: str = Field(min_length=1, max_length=100)
+    nombre_evaluacion: str = Field(min_length=1, max_length=255)
+    owner_defecto_nombre: str = Field(min_length=1, max_length=255)
+    owner_defecto_email: str = Field(min_length=3, max_length=255)
+    fecha_reporte: date | None = None
+    fecha_vencimiento: date | None = None
+    pentest_origen_id: UUID | None = None
 
     def a_command(self) -> RegistroDocumentoCommand:
         return RegistroDocumentoCommand(
@@ -43,6 +51,16 @@ class RegistrarDocumentoRequest(BaseModel):
             total_paginas=self.total_paginas,
             tamano_bytes=self.tamano_bytes,
             tipo_mime=self.tipo_mime,
+            servicio=self.servicio,
+            version_servicio=self.version_servicio,
+            nombre_evaluacion=self.nombre_evaluacion,
+            owner_defecto_nombre=self.owner_defecto_nombre,
+            owner_defecto_email=self.owner_defecto_email,
+            fecha_reporte=self.fecha_reporte.isoformat() if self.fecha_reporte else None,
+            fecha_vencimiento=(
+                self.fecha_vencimiento.isoformat() if self.fecha_vencimiento else None
+            ),
+            pentest_origen_id=self.pentest_origen_id,
         )
 
 
@@ -280,6 +298,14 @@ class DocumentoListadoResource(BaseModel):
     tiene_archivo: bool
     creado_en: datetime | None = None
     trabajo: TrabajoResource | None = None
+    servicio: str | None = None
+    version_servicio: str | None = None
+    nombre_evaluacion: str | None = None
+    owner_defecto_nombre: str | None = None
+    owner_defecto_email: str | None = None
+    fecha_reporte: date | None = None
+    fecha_vencimiento: date | None = None
+    pentest_origen_id: UUID | None = None
 
     @classmethod
     def desde_dto(cls, dto: DocumentoListadoDTO) -> DocumentoListadoResource:
@@ -292,6 +318,14 @@ class DocumentoListadoResource(BaseModel):
             tiene_archivo=dto.tiene_archivo,
             creado_en=dto.creado_en,
             trabajo=TrabajoResource.desde_dto(dto.trabajo),
+            servicio=dto.servicio,
+            version_servicio=dto.version_servicio,
+            nombre_evaluacion=dto.nombre_evaluacion,
+            owner_defecto_nombre=dto.owner_defecto_nombre,
+            owner_defecto_email=dto.owner_defecto_email,
+            fecha_reporte=dto.fecha_reporte,
+            fecha_vencimiento=dto.fecha_vencimiento,
+            pentest_origen_id=dto.pentest_origen_id,
         )
 
 
@@ -325,6 +359,14 @@ class DocumentoDetalleResource(BaseModel):
     tiene_archivo: bool
     creado_en: datetime | None = None
     trabajo: TrabajoResource | None = None
+    servicio: str | None = None
+    version_servicio: str | None = None
+    nombre_evaluacion: str | None = None
+    owner_defecto_nombre: str | None = None
+    owner_defecto_email: str | None = None
+    fecha_reporte: date | None = None
+    fecha_vencimiento: date | None = None
+    pentest_origen_id: UUID | None = None
 
     @classmethod
     def desde_dto(cls, dto: DocumentoDetalleDTO) -> DocumentoDetalleResource:
@@ -337,6 +379,14 @@ class DocumentoDetalleResource(BaseModel):
             tiene_archivo=dto.tiene_archivo,
             creado_en=dto.creado_en,
             trabajo=TrabajoResource.desde_dto(dto.trabajo),
+            servicio=dto.servicio,
+            version_servicio=dto.version_servicio,
+            nombre_evaluacion=dto.nombre_evaluacion,
+            owner_defecto_nombre=dto.owner_defecto_nombre,
+            owner_defecto_email=dto.owner_defecto_email,
+            fecha_reporte=dto.fecha_reporte,
+            fecha_vencimiento=dto.fecha_vencimiento,
+            pentest_origen_id=dto.pentest_origen_id,
         )
 
 

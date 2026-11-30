@@ -86,9 +86,7 @@ def usuario_a_dto(perfil: Perfil, membresia: Membresia | None) -> UsuarioDTO:
         display_name=perfil.display_name,
         correo=perfil.correo,
         rol=membresia.rol if membresia else perfil.rol,
-        organizacion_id=(
-            membresia.organizacion_id if membresia else perfil.organizacion_id
-        ),
+        organizacion_id=(membresia.organizacion_id if membresia else perfil.organizacion_id),
         debe_cambiar_contrasena=perfil.debe_cambiar_contrasena,
         activo=perfil.activo,
     )

@@ -1,9 +1,9 @@
 -- =============================================================================
--- 031 — Gestion del ciclo de vida de los riesgos (HU-13)
+-- 031 — Management of the risk lifecycle (HU-13)
 --
--- El resultado del analisis sigue siendo la evidencia original. Esta migracion
--- materializa sus hallazgos para asignarles estado, responsable y seguimiento,
--- conservando esos campos humanos al reanalizar un documento.
+-- The analysis result remains the original evidence. This migration materializes
+-- its findings so they can be given a state, an owner and follow-ups, keeping
+-- those human fields when a document is re-analyzed.
 -- =============================================================================
 
 create table public.riesgos (
@@ -47,8 +47,8 @@ create table public.riesgo_historial (
 create index riesgo_historial_riesgo_fecha_idx
   on public.riesgo_historial (riesgo_id, creado_en desc);
 
--- Materializa los analisis ya existentes para que el despliegue de HU-13 no
--- deje documentos historicos sin riesgos gestionables.
+-- Materializes the existing analyses so the HU-13 deployment does not leave
+-- historical documents without manageable risks.
 insert into public.riesgos (
   documento_id, analisis_id, clave, titulo, descripcion, confianza, evidencia, datos
 )
@@ -101,8 +101,8 @@ insert into public.rol_permisos (rol, permiso)
 values ('admin', 'riesgos.editar'), ('analista', 'riesgos.editar')
 on conflict (rol, permiso) do nothing;
 
--- La gestion se escribe exclusivamente dentro de esta funcion, bajo el JWT
--- del usuario y con sus permisos efectivos. El historial es append-only.
+-- The management is written exclusively inside this function, under the user JWT
+-- and with their effective permissions. The history is append-only.
 create or replace function public.actualizar_gestion_riesgo(
   p_riesgo_id uuid,
   p_estado text,
@@ -238,8 +238,8 @@ revoke execute on function public.registrar_riesgo_seguimiento(uuid, text) from 
 revoke execute on function public.registrar_riesgo_seguimiento(uuid, text) from anon;
 grant execute on function public.registrar_riesgo_seguimiento(uuid, text) to authenticated;
 
--- Extiende la persistencia atomica vigente. El cuerpo conserva el contrato de
--- 021 y agrega el upsert de hallazgos; al conflicto solo se actualizan datos
+-- Extends the current atomic persistence. The body keeps the contract of 021 and
+-- adds the upsert of the findings; on conflict only the data
 -- extraidos, nunca los campos humanos de gestion.
 create or replace function public.guardar_analisis(
   p_documento_id uuid,

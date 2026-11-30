@@ -136,7 +136,7 @@ const restante = computed(() => formatoTiempoRestante(props.progreso?.segundosRe
         variante="primario"
         @click="emit('reintentar')"
       >
-        Reintentar
+        Retry
       </Boton>
 
       <Boton

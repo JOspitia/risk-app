@@ -209,6 +209,12 @@ supabase start          # Postgres + Auth + PostgREST + Storage en local
 supabase db reset       # aplica las migraciones de supabase/migrations/
 ```
 
+El correo de desarrollo no sale a internet: Supabase lo captura en Mailpit. La bandeja
+web está en `http://127.0.0.1:54324`; el SMTP local se publica en `127.0.0.1:54325`.
+El contenedor de la API usa `host.docker.internal:54325` para llegar desde Docker al SMTP
+del host. Si se cambian esos puertos en `supabase/config.toml`, hay que reiniciar el stack
+local y mantener sincronizado `EMAIL_SMTP_PORT` en `docker-compose.yml`.
+
 Las migraciones son **SQL puro** en `supabase/migrations/` y las aplica el CLI de
 Supabase. No hay Alembic ni tabla `alembic_version` (ADR-32). El esquema nunca se
 edita a mano: cada cambio es una migracion nueva.

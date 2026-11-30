@@ -50,6 +50,20 @@ const muestraPuntaje = computed(() =>
     return puntaje !== undefined || severidad !== undefined
   }),
 )
+const riesgosPorPentest = computed(() => {
+  const grupos = new Map<string, { servicio: string; version: string; reporte: string; riesgos: Riesgo[] }>()
+  for (const riesgo of riesgos.value) {
+    const grupo = grupos.get(riesgo.documento_id) ?? {
+      servicio: riesgo.servicio || 'Service not specified',
+      version: riesgo.version_servicio || 'Version not specified',
+      reporte: riesgo.nombre_evaluacion || riesgo.documento_nombre,
+      riesgos: [],
+    }
+    grupo.riesgos.push(riesgo)
+    grupos.set(riesgo.documento_id, grupo)
+  }
+  return [...grupos.entries()].map(([documentoId, grupo]) => ({ documentoId, ...grupo }))
+})
 let temporizadorBusqueda: ReturnType<typeof setTimeout> | undefined
 
 const opcionesEstado = [
@@ -79,6 +93,9 @@ async function cargar(): Promise<void> {
         ...(estado.value ? { estado: estado.value } : {}),
         ...(servicio.value ? { servicio: servicio.value } : {}),
         ...(version.value ? { version_servicio: version.value } : {}),
+        ...(typeof route.query.documento_id === 'string'
+          ? { documento_id: route.query.documento_id }
+          : {}),
       })
       riesgos.value = resultado.datos
       total.value = resultado.total
@@ -91,7 +108,14 @@ async function cargar(): Promise<void> {
 }
 
 watch(
-  () => [route.query.busqueda, route.query.estado, route.query.servicio, route.query.version, route.query.page],
+  () => [
+    route.query.busqueda,
+    route.query.estado,
+    route.query.servicio,
+    route.query.version,
+    route.query.documento_id,
+    route.query.page,
+  ],
   () => {
     busqueda.value = typeof route.query.busqueda === 'string' ? route.query.busqueda : ''
     estado.value = typeof route.query.estado === 'string' ? route.query.estado : ''
@@ -182,15 +206,14 @@ async function agregarSeguimiento(nota: string): Promise<void> {
 }
 
 function servicioVisible(riesgo: Riesgo): string {
-  const nombre = riesgo.datos['servicio']
-  const versionServicio = riesgo.datos['version_servicio']
-  if (typeof nombre !== 'string') return 'Service not specified'
-  return `${nombre}${typeof versionServicio === 'string' && versionServicio ? ` · v${versionServicio}` : ''}`
+  if (!riesgo.servicio) return 'Service not specified'
+  return `${riesgo.servicio}${riesgo.version_servicio ? ` · v${riesgo.version_servicio}` : ''}`
 }
 
 function codigoVisible(riesgo: Riesgo): string {
   const codigo = riesgo.datos['codigo']
-  return typeof codigo === 'string' ? codigo : riesgo.clave
+  if (typeof codigo === 'string' && codigo.trim()) return codigo
+  return /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(riesgo.clave) ? 'Finding' : riesgo.clave
 }
 
 function estadoVisible(valor: string): string {
@@ -305,43 +328,56 @@ function tonoEstado(valor: string): 'exito' | 'alerta' | 'error' | 'info' | 'neu
         </tr>
       </thead>
       <tbody>
-        <tr
-          v-for="riesgo in riesgos"
-          :key="riesgo.id"
-          class="border-b border-borde hover:bg-superficie-2"
+        <template
+          v-for="grupo in riesgosPorPentest"
+          :key="grupo.documentoId"
         >
-          <TablaColumna>
-            <button
-              type="button"
-              class="text-left text-enlace underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-primario"
-              @click="abrir(riesgo)"
+          <tr class="bg-superficie-2">
+            <td
+              :colspan="muestraPuntaje ? 7 : 6"
+              class="px-3 py-2 text-left text-xs font-semibold text-texto-2"
             >
-              <span class="font-mono text-xs">{{ codigoVisible(riesgo) }}</span>
-              <span class="block text-sm text-texto">{{ riesgo.titulo }}</span>
-              <span
-                v-if="!riesgo.detectado_en_analisis"
-                class="text-xs text-alerta-texto"
-              >Not found in the latest analysis</span>
-            </button>
-          </TablaColumna>
-          <TablaColumna v-if="muestraPuntaje">
-            {{ puntajeVisible(riesgo) }}
-          </TablaColumna>
-          <TablaColumna>{{ servicioVisible(riesgo) }}</TablaColumna>
-          <TablaColumna>{{ riesgo.documento_nombre }}</TablaColumna>
-          <TablaColumna>
-            <InsigniaEstado
-              :texto="estadoVisible(riesgo.estado)"
-              :tono="tonoEstado(riesgo.estado)"
-            />
-          </TablaColumna>
-          <TablaColumna>{{ riesgo.responsable ?? 'Unassigned' }}</TablaColumna>
-          <TablaColumna>
-            <span :class="riesgo.vencido ? 'font-semibold text-error-texto' : ''">
-              {{ modo === 'aceptaciones' ? riesgo.decision_fecha ?? '—' : riesgo.fecha_objetivo ?? '—' }}
-            </span>
-          </TablaColumna>
-        </tr>
+              {{ grupo.servicio }} · {{ grupo.version }} — {{ grupo.reporte }}
+            </td>
+          </tr>
+          <tr
+            v-for="riesgo in grupo.riesgos"
+            :key="riesgo.id"
+            class="border-b border-borde hover:bg-superficie-2"
+          >
+            <TablaColumna>
+              <button
+                type="button"
+                class="text-left text-enlace underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-primario"
+                @click="abrir(riesgo)"
+              >
+                <span class="font-mono text-xs">{{ codigoVisible(riesgo) }}</span>
+                <span class="block text-sm text-texto">{{ riesgo.titulo }}</span>
+                <span
+                  v-if="!riesgo.detectado_en_analisis"
+                  class="text-xs text-alerta-texto"
+                >Not found in the latest analysis</span>
+              </button>
+            </TablaColumna>
+            <TablaColumna v-if="muestraPuntaje">
+              {{ puntajeVisible(riesgo) }}
+            </TablaColumna>
+            <TablaColumna>{{ servicioVisible(riesgo) }}</TablaColumna>
+            <TablaColumna>{{ riesgo.documento_nombre }}</TablaColumna>
+            <TablaColumna>
+              <InsigniaEstado
+                :texto="estadoVisible(riesgo.estado)"
+                :tono="tonoEstado(riesgo.estado)"
+              />
+            </TablaColumna>
+            <TablaColumna>{{ riesgo.responsable ?? 'Unassigned' }}</TablaColumna>
+            <TablaColumna>
+              <span :class="riesgo.vencido ? 'font-semibold text-error-texto' : ''">
+                {{ modo === 'aceptaciones' ? riesgo.decision_fecha ?? '—' : riesgo.fecha_objetivo ?? '—' }}
+              </span>
+            </TablaColumna>
+          </tr>
+        </template>
       </tbody>
     </TablaDatos>
 

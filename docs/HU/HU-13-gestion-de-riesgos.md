@@ -3,10 +3,10 @@
 ## Encabezado
 
 - **HU ID:** `HU-13`
-- **Fecha:** 2026-11-29
-- **Estado:** Implementada; verificacion programatica aprobada, pendiente del circuito visual con el PDF y el modelo local
-- **Cubre:** RF-26, RF-27, RF-28 (nuevos, ver seccion 11 de esta HU)
-- **ADR relacionados:** ADR-34 (editar una plantilla crea una version nueva), ADR-25 (el reanálisis conserva el analisis anterior), ADR-15 (el resultado es un JSON de resumenes por bloque + resumen ejecutivo, entregado por DTO), ADR-30 (403 sin permiso, 404 cuando la fila no existe)
+- **Fecha:** 2026-11-30
+- **Estado:** Implementacion y validacion automatizada completadas; 510 pruebas backend y 309 frontend pasan. Quedan pendientes la validacion visual completa y las plantillas reutilizables propias (PP-27).
+- **Cubre:** RF-26 a RF-31 (decididos; PP-27 sigue abierta para la administracion de plantillas propias)
+- **ADR relacionados:** ADR-34 (editar una plantilla crea una version nueva), ADR-25 (el reanálisis conserva el analisis anterior), ADR-15 (el resultado es un JSON de resumenes por bloque + resumen ejecutivo, entregado por DTO), ADR-30 (403 sin permiso, 404 cuando la fila no existe), ADR-54 y ADR-61 (reportes, seguimientos y adjuntos)
 - **Cierra:** PP-15 (si el resultado del analisis tiene ciclo de vida o es solo consulta) — **cerrada: tiene ciclo de vida**, por decision del cliente
 - **Se apoya en:** `docs/ANALISIS-REFERENCIA-VULNERABILITY-TRACKER.md` (el analisis del prototipo de referencia, en `referencias/vulnerability-tracker/`)
 - **Bloquea:** ninguna
@@ -18,20 +18,14 @@
 
 **Titulo:** HU-13 — Gestion de los riesgos extraidos
 
-**Descripcion:** El producto ya sabe leer un PDF y devolver riesgos con su evidencia. Falta
-lo que viene despues: que alguien pueda **gestionar** esos riesgos.
+**Descripcion:** El producto ya sabe leer documentos y devolver vulnerabilidades con su evidencia. Esta HU permite agruparlas en pentests versionados, gestionarlas y dar seguimiento por pentest, con comunicacion por correo y documentos de respuesta asociados a cada vulnerabilidad.
 
 Esta HU introduce la **fase de gestion**: un riesgo deja de ser una fila de un `jsonb` y pasa
 a ser una entidad con **ciclo de vida**. Se le asigna un responsable, se le pone fecha
 objetivo, se acepta o se cierra, y se le sigue. El resultado del analisis deja de ser una
 fotografia: pasa a ser algo que se trabaja.
 
-**Terminologia de interfaz:** los elementos C.1-C.6 de un informe se presentan como
-**vulnerabilidades** o **hallazgos**, que es lo que la persona reconoce y lo que el PDF llama
-"findings". Esta plataforma no gestiona riesgos de negocio de forma general ni agrega una
-entidad de pentest: gestiona vulnerabilidades extraidas de documentos. Los identificadores
-tecnicos existentes de la HU (`riesgos`) se mantienen fuera de la interfaz; renombrarlos
-implicaria una migracion de datos y un cambio del contrato de la API.
+**Terminologia de interfaz:** los hallazgos de un informe se presentan como **vulnerabilidades**. La aplicacion incorpora un pentest como agrupacion versionada de una evaluacion de servicio y sus vulnerabilidades; no es un tipo nuevo de archivo. Los identificadores tecnicos existentes (`riesgos`) se mantienen fuera de la interfaz.
 
 Los textos visibles de esta HU se presentan en inglés por requerimiento del cliente. La
 selección entre idiomas y sus catálogos se implementarán en una HU posterior.
@@ -42,15 +36,14 @@ que ya esta escrito en `docs/ANALISIS-REFERENCIA-VULNERABILITY-TRACKER.md`. De a
 **las ideas** y **las reglas de negocio**; no se copia su codigo, porque es un prototipo local
 sin autenticacion, sin multiusuario y sin auditoria, y este producto tiene las tres cosas.
 
-Lo que esta HU trae:
+Lo que esta HU trae tras el nuevo contexto del cliente:
 
-1. El **riesgo como entidad gestionable**, con estado, responsable, fecha objetivo, decision y
-   notas.
-2. El **historial append-only** de las decisiones humanas sobre el riesgo.
-3. Las **reglas** que el prototipo se invento porque el dominio las exige: una aceptacion de
-   riesgo **vence** y vuelve a pedir seguimiento.
-4. Las **pantallas** del prototipo, con la misma forma: el resumen, la lista de riesgos, el
-   seguimiento pendiente y las aceptaciones.
+1. El **pentest versionado**, asociado a servicio, owner, documentos fuente y vulnerabilidades.
+2. Las vulnerabilidades gestionables con su historial append-only.
+3. El **seguimiento por pentest**, que incluye una o varias vulnerabilidades y se puede repetir ilimitadamente, sin cadencia automática.
+4. El envio opcional por correo de un seguimiento guardado, a uno o varios destinatarios, con una plantilla base y posibilidad de crear plantillas propias.
+5. La carga de respuestas externas en PDF, multiples por vulnerabilidad, visibles desde `/seguimientos`.
+6. Las pantallas de resumen, pentests/vulnerabilidades, seguimiento por pentest y aceptaciones.
 
 Lo que **no** trae, y por que, esta en la seccion 2.
 
@@ -62,16 +55,21 @@ Lo que **no** trae, y por que, esta en la seccion 2.
 
 | # | Capacidad |
 |---|---|
-| 1 | Un riesgo deja de ser un `jsonb` y pasa a ser una entidad con su propio ciclo de vida |
-| 2 | Los riesgos se crean con el analisis, en la misma transaccion que lo persiste |
-| 3 | Un reanálisis (HU-10) **actualiza** los datos extraidos del riesgo y **conserva** su gestion |
+| 1 | Un pentest agrupa una evaluacion/version de servicio, owner, documentos fuente y vulnerabilidades |
+| 2 | Al cargar un documento se asocia a un pentest; las vulnerabilidades extraidas quedan asociadas a ese pentest |
+| 3 | Las vulnerabilidades mantienen su ciclo de vida; un reanálisis **actualiza** la extraccion sin perder su gestion |
 | 4 | Cambiar el estado de un riesgo, con las validaciones que el dominio exige |
 | 5 | Asignar responsable, fecha objetivo y decision de aceptacion |
-| 6 | Registrar el seguimiento de un riesgo, en un historial que solo crece |
-| 7 | El resumen: los indicadores, lo que requiere atencion y el estado del portafolio |
-| 8 | La lista de riesgos, con busqueda y filtro por estado |
-| 9 | La bandeja de seguimiento pendiente |
-| 10 | La bandeja de aceptaciones, con su fecha de vencimiento |
+| 6 | Registrar seguimientos por pentest, seleccionando varias vulnerabilidades; cada registro queda fechado y es append-only |
+| 7 | Generar el correo desde una plantilla base con nombre del reporte, ID/titulo de hallazgos y datos del pentest/owner; permitir plantillas propias |
+| 8 | Enviar opcionalmente el seguimiento guardado a una o varias direcciones |
+| 9 | Cargar multiples PDF de respuesta y asociarlos a una vulnerabilidad; mostrarlos con su fecha en `/seguimientos` |
+| 10 | El resumen del portafolio |
+| 11 | `/riesgos` lista pentests; seleccionar uno muestra sus vulnerabilidades |
+| 12 | `/seguimientos` lista pentests pendientes y permite seleccionar vulnerabilidades y revisar sus documentos de respuesta |
+| 13 | La bandeja de aceptaciones, con su fecha de vencimiento |
+| 14 | Crear un pentest nuevo o clonar otro como version siguiente (`n+1`) |
+| 15 | Descargar reportes generales o detallados en Excel, JSON o CSV, limitados a vulnerabilidades visibles para la cuenta |
 
 El puntaje y la severidad se muestran en la lista si la plantilla los extrajo. No determinan
 el orden de atencion ni los indicadores: la escala del PDF sintetico no es una rubrica
@@ -81,12 +79,12 @@ aprobada para priorizar vulnerabilidades reales.
 
 | # | Fuera de alcance | Va en |
 |---|---|---|
-| 1 | **Exportar a CSV** y el respaldo JSON | Fase 2. Exportar es una salida de datos del sistema y cruza la frontera de privacidad: necesita su propia HU (que se exporta, quien puede hacerlo y si queda en la bitacora). El analisis ya lo dejo anotado: "Exportar es una operacion de salida de datos del sistema... **No se implementa en la v1 sin esa HU**" |
-| 2 | El **borrador de correo** al responsable | Fase 2 (la "fase de correos"). El campo `responsable` si entra: es un dato, y el dato es lo que dispara el correo |
-| 3 | La **entidad "pentest"** | No somos un tracker de pentests. El "pentest" del prototipo es un documento, y ese documento ya existe (HU-06 a HU-09). Lo que se copia es la **estructura del hallazgo**, que es un concepto de gestion de riesgo |
-| 4 | La **severidad** y el **CVSS** como columnas fijas | Son campos de la plantilla, y la plantilla la define el cliente (PP-13, abierta). Las pantallas los muestran **genericos**, leyendo los campos que la plantilla defina. Si la plantilla no define severidad, no hay severidad en pantalla: no se inventa |
+| 1 | Plantillas propias de correo reutilizables | PP-27 sigue abierta: faltan alcance, permisos y campos editables |
+| 2 | Notificaciones automaticas por correo | El envio es manual y opcional al guardar un seguimiento; no hay envios programados |
+| 3 | Catalogo de metodologias/tipos de pentest y workflow de auditoria | No se han definido esos conceptos; se gestiona la evaluacion de un servicio/version y sus hallazgos |
+| 4 | La severidad y el CVSS como columnas fijas | Son campos de la plantilla; se muestran genericos y no se inventan |
 | 5 | **Eliminar** un riesgo | Un riesgo viene de un analisis: borrarlo desincroniza la gestion de la evidencia. El prototipo si lo permite; aqui no. Si el analisis ya no lo produce, el riesgo sale del listado vigente (queda en el historial) |
-| 6 | **Notificaciones** dentro de la app | El prototipo no las tiene. El `Notificacion` del sistema de diseno queda para cuando haya algo que notificar |
+| 6 | Notificaciones dentro de la app | No solicitadas; el correo de seguimiento es una accion explicita |
 | 7 | La severidad como **criterio de agrupacion** del resumen | Depende de PP-13: sin rubrica, "criticas y altas" son numeros con apariencia de clasificacion. El resumen cuenta con lo nuestro (abiertos, vencidos, seguimientos pendientes, aceptaciones vigentes) |
 | 8 | Compartir un riesgo entre organizaciones | No hay un modelo de comparticion de riesgos. El alcance es el del documento, que ya tiene el suyo |
 
@@ -104,10 +102,8 @@ aprobada para priorizar vulnerabilidades reales.
 
 ### Esta HU BLOQUEA
 
-- La exportacion (fase 2): necesita el modelo de datos que esta HU define.
-- El correo al responsable (fase 2): necesita el campo `responsable` que esta HU define.
-- La gestion de riesgos **por documento** (un tablero por cliente, un informe por campana):
-  eso es fase de gestion de verdad, y sale de la base que esta HU pone.
+- La implementacion del historial de reportes, seguimiento por pentest, correo y documentos de respuesta hasta cerrar PP-24 a PP-27 y aprobar el ADR de modelo/API.
+- El correo al responsable depende del owner principal y del registro de destinatarios, no solo del responsable individual de una vulnerabilidad.
 
 ---
 
@@ -118,7 +114,7 @@ aprobada para priorizar vulnerabilidades reales.
 | `estados_riesgo` | 6 estados | Los del prototipo: abierta, en_remediacion, pendiente_retest, pendiente_validacion, aceptada, cerrada. Ver seccion 5 |
 | `dias_vencimiento_aceptacion` | `[PROPUESTO]` | Por cuanto vence una aceptacion de riesgo. `[PENDIENTE]`: depende del cliente. **Supuesto aplicado:** la fecha la fija la persona (campo `fecha_objetivo`), y no hay un plazo por defecto |
 | `severidad_requerida_para_cerrar` | false | Si cerrar exige ademas la validacion escrita del cierre. **Supuesto aplicado:** cerrar exige la nota (el prototipo la exige) |
-| `max_seguimientos_por_mes` | 1 | El prototipo considera que un seguimiento registrado este mes cubre el mes. **Supuesto aplicado:** uno |
+| `fecha_vencimiento_pentest` | Ingresada por el usuario | Se captura manualmente al registrar el pentest; no se calcula desde la fecha de reporte ni desde una periodicidad |
 
 ---
 
@@ -154,18 +150,18 @@ aprobada para priorizar vulnerabilidades reales.
    (no quien sea puede), pero **que** transicion es libre: no hay una maquina de estados con
    transiciones permitidas, porque el dominio todavia no la tiene escrita y es inventarla.
 
-6. **Tres reglas, y son reglas de negocio de verdad.** Del prototipo:
+6. **Las reglas de vencimiento y aceptación** se aplican a los campos de gestión del riesgo:
 
    ```text
    vencida            = estado != 'cerrada' AND fecha_objetivo < hoy
    aceptacion_vigente = estado == 'aceptada' AND decision AND fecha_objetivo >= hoy
-   necesita_seguimiento = estado != 'cerrada'
-                           AND NOT aceptacion_vigente
-                           AND NO hay un seguimiento registrado este mes
+    necesita_seguimiento = estado != 'cerrada'
+                            AND NOT aceptacion_vigente
    ```
 
-   La tercera es la que el prototipo se invento porque el dominio la exige: **una aceptacion de
-   riesgo vence y vuelve a pedir seguimiento**. Risk-app no la tenia escrita en ninguna parte.
+    La fecha de vencimiento del pentest se registra manualmente. No se calcula ni se infiere una
+    fecha de siguiente seguimiento a partir de esa fecha; un riesgo aceptado conserva su propia
+    fecha de vencimiento de aceptación.
 
 7. **Cerrar exige la validacion de cierre.** Aceptar exige **decision y fecha de vencimiento**.
    Esas dos reglas existen para que "cerrada" no sea un clic sin consecuencias y para que una
@@ -187,19 +183,26 @@ aprobada para priorizar vulnerabilidades reales.
     severidad, se muestra; si no, no hay severidad. "Un LLM que dice 'Alta' sin definir que es
     'Alta' produce numeros inventados con apariencia de clasificacion".
 
-12. **Servicio y version se asocian por hallazgo, no por documento.** El PDF de ejemplo cubre
-    varios servicios/versiones en una evaluacion y la tabla de pagina 3 no incluye esas columnas.
-    Se guardan en `datos` como campos extraidos solo cuando una pagina del hallazgo identifica
-    explicitamente la asociacion; si no se puede determinar sin inferencia, ambos quedan `null`.
-    No se propaga a cada hallazgo el alcance general de la pagina 2. La necesidad de permitir
-    asociaciones multiples o un catalogo administrable sigue abierta en PP-13.
+12. **Cada pentest representa una evaluacion/version de un servicio.** El mismo servicio puede tener pentests en fechas distintas, con vulnerabilidades diferentes. Crear uno a partir de otro crea version `n+1` y copia los metadatos necesarios del pentest, pero no copia vulnerabilidades: se carga y analiza un documento nuevo, cuyos hallazgos quedan asociados al nuevo pentest. El alcance exacto de los metadatos copiados queda [ABIERTO] en PP-24.
+13. **Cada documento cargado se asocia a un pentest** y las vulnerabilidades extraidas quedan asociadas a esa evaluacion. Si un pentest puede tener varios documentos fuente queda [ABIERTO] en PP-25.
+14. **El seguimiento pertenece al pentest**, no a una vulnerabilidad individual. Cada seguimiento puede incluir varias vulnerabilidades y repetirse ilimitadamente. No se programa ni calcula una cadencia; la fecha de vencimiento del pentest la ingresa manualmente el usuario.
+15. **Las respuestas externas se cargan como PDF y se asocian a una vulnerabilidad.** Se permiten multiples documentos por vulnerabilidad y se muestra la fecha de carga.
+16. **El correo es opcional y posterior al guardado del seguimiento.** Un fallo de envio no revierte el seguimiento. La plantilla base se titula `Follow-up - {report_name}` e incluye las vulnerabilidades seleccionadas y datos del pentest/owner; el alcance de crear/administrar plantillas propias queda [ABIERTO] en PP-27.
 
 ---
 
 ## 6. Modelo de datos
 
-Dos tablas nuevas. La tercera, `analisis_documentos`, **no se toca**: el analisis sigue siendo
-la evidencia.
+El esquema `riesgos`/`riesgo_historial` se extiende con tablas para seguimientos compartidos y respuestas PDF. El modelo persistente implementado comprende:
+
+- **Reporte/pentest**: servicio (requerido), version de servicio (requerida), nombre de evaluacion (requerido), nombre/email de owner (requeridos), fecha oficial del reporte (opcional) y fecha de vencimiento ingresada por el usuario (sin calculo automatico).
+- **Documento fuente**: documento cargado asociado al pentest; cardinalidad por definir en PP-25.
+- **Vulnerabilidades del pentest**: relacion entre el pentest y los hallazgos extraidos, preservando la evidencia del analisis.
+- **Seguimiento de pentest**: autor, nota/cuerpo generado, fecha, conjunto de vulnerabilidades seleccionadas, destinatarios y estado/fecha de envio del correo.
+- **Documentos de respuesta**: metadatos de PDF en Storage privado, asociados a una vulnerabilidad, con uploader y fecha.
+- **Plantillas de correo**: la plantilla base está definida; almacenamiento, edicion y permisos siguen abiertos en PP-27.
+
+> La cardinalidad cerrada es un reporte por documento PDF (PP-25). Las migraciones 032–035 materializan este modelo y aplican RLS; la relacion de hallazgos sigue siendo `riesgos.documento_id`.
 
 ```sql
 -- El riesgo gestionable. La identidad es (documento_id, clave): la clave del
@@ -257,11 +260,7 @@ Eso evita duplicar el modelo de comparticion.
 un responsable o registrar un seguimiento. Lo tienen **admin** y **analista**. Leer no necesita
 permiso propio: basta con que el documento se vea.
 
-**Servicio y version.** Son campos opcionales dentro de `datos` (por ejemplo, `servicio` y
-`version_servicio`), sujetos al esquema de la plantilla. La lista y los filtros pueden agrupar
-por esos valores cuando existan. No se agrega una entidad de servicios ni se fabrican valores a
-partir del alcance general del informe. Si no aparecen explicitamente en el hallazgo, se
-conservan como `null`; los datos extraidos no se editan desde la gestion (CA-12).
+**Servicio, owner y version** pertenecen al pentest y se ingresan al crear la evaluacion. Las versiones son secuenciales al clonar. Las reglas de clonacion y la posible reutilizacion de vulnerabilidades permanecen abiertas en PP-24.
 
 ---
 
@@ -283,15 +282,11 @@ conservan como `null`; los datos extraidos no se editan desde la gestion (CA-12)
 
 ### 7.2 La lista de riesgos
 
-1. El usuario entra a `/riesgos`.
-2. La lista trae los riesgos que puede ver: los de sus documentos y, si tiene
-   `analisis.ver_todos`, los de la organizacion. El ambito es el mismo del listado de
-   documentos.
-3. La barra de herramientas trae **busqueda** (por clave, titulo o responsable) y **filtro por
-   estado**. Los filtros viven en la URL, como en el listado de documentos (HU-09, CA-13).
-4. Cada fila muestra: clave, titulo, documento, estado, responsable ("Sin asignar" si no hay) y
-   fecha objetivo ("—" si no hay, marcada cuando esta vencida).
-5. Pulsar la fila abre el dialogo del riesgo.
+1. El usuario entra a `/riesgos`; la lista principal muestra **pentests**, no vulnerabilidades sueltas.
+2. Cada fila identifica reporte, servicio, version, owner, fecha del reporte (opcional) y fecha de vencimiento (ingresada manualmente), respetando el ambito de documentos y permisos.
+3. El usuario puede crear un pentest o iniciar uno a partir de otro; el segundo caso crea la version siguiente sin copiar vulnerabilidades.
+4. Al seleccionar un pentest, la pantalla muestra sus vulnerabilidades y permite abrir su gestion.
+5. El pentest clonado recibe la version siguiente, no arrastra vulnerabilidades y queda listo para asociar un documento nuevo. Los metadatos exactos que se copian se cierran en PP-24.
 
 ### 7.3 Gestionar un riesgo
 
@@ -313,17 +308,35 @@ conservan como `null`; los datos extraidos no se editan desde la gestion (CA-12)
 
 ### 7.4 Registrar un seguimiento
 
-1. En `/seguimientos` esta la lista de los riesgos que necesitan seguimiento.
-2. Cada fila muestra la clave, el titulo, el documento y el responsable, con las acciones
-   **Abrir** y **Registrar seguimiento**.
-3. Registrar un seguimiento pide una nota y la anade al historial, con la fecha de hoy.
-4. **Un seguimiento registrado este mes saca el riesgo de la bandeja**: esa es la regla 3.
+1. En `/seguimientos` se listan **pentests** que requieren seguimiento; no se lista una fila por vulnerabilidad.
+2. El usuario abre un pentest y selecciona una o varias de sus vulnerabilidades pendientes.
+3. Al pulsar **Follow-up**, aparece el campo `Follow-up note` precargado con una plantilla editable que incluye encabezado `Follow-up - {report_name}`, ID y nombre de cada vulnerabilidad seleccionada, y pie con datos del pentest y owner.
+4. Al pulsar **Preview follow-up email**, se genera una plantilla editable con fecha/autor al guardar y las vulnerabilidades seleccionadas.
+5. El usuario puede modificar el texto y elegir **Save without sending** o **Save and send email**. El texto final editado es el que queda guardado; el correo recibe exactamente ese mismo cuerpo. Un fallo de envio no elimina el seguimiento.
+6. Las respuestas externas se cargan como PDF y se vinculan a una vulnerabilidad concreta. Puede haber varios PDFs por vulnerabilidad; `/seguimientos` los muestra junto con fecha de carga.
+7. La fecha de vencimiento no determina una recurrencia automática de seguimientos; el usuario decide cuándo registrar otro seguimiento.
 
 ### 7.5 Revisar las aceptaciones
 
 1. En `/aceptaciones` estan los riesgos con decision informada.
 2. La pantalla dice, como el prototipo: "Una aceptacion vencida vuelve a requerir seguimiento".
 3. Cada fila muestra la decision y su fecha de vencimiento; la vencida se marca.
+
+### 7.6 Cargar un documento y asociarlo a un pentest
+
+1. En el flujo **Upload document**, antes de completar la carga se crea un pentest o se selecciona uno existente.
+2. Cada reporte PDF registra servicio, version del servicio, nombre de evaluacion, nombre/email del owner principal, fecha oficial del reporte (opcional) y fecha de vencimiento ingresada por el usuario. La obligatoriedad de esta ultima queda pendiente en PP-26.
+3. Al terminar el analisis, las vulnerabilidades encontradas en ese documento quedan vinculadas al pentest seleccionado.
+4. Un mismo servicio puede tener mas de un pentest con versiones distintas y conjuntos distintos de vulnerabilidades.
+5. La carga de PDFs de respuesta se inicia desde la vulnerabilidad correspondiente y conserva el archivo en Storage privado.
+
+### 7.7 Plantilla y envio del correo
+
+1. La plantilla base de seguimiento contiene el asunto `Follow-up - {report_name}`, encabezado, una fila por vulnerabilidad seleccionada (`ID - name`) y pie con los datos del pentest y owner.
+2. El cuerpo precargado se puede editar antes de guardar; el cuerpo final es a la vez la nota persistida y el cuerpo enviado.
+3. El usuario puede guardar sin enviar o ingresar uno o varios destinatarios y guardar/enviar en una sola accion explicita.
+4. En el historial se puede preparar otro seguimiento desde una entrada anterior. La entrada original append-only no se modifica; el nuevo contenido se agrega como un registro nuevo y se puede guardar sin enviar o enviar.
+5. Crear y administrar plantillas reutilizables es requisito del cliente, pero el alcance de edicion/permisos y variables queda abierto en PP-27.
 
 ---
 
@@ -353,13 +366,13 @@ conservan como `null`; los datos extraidos no se editan desde la gestion (CA-12)
 | # | Caso | Comportamiento del sistema |
 |---|---|---|
 | EC-01 | El riesgo **vence** y despues se acepta otra vez | El resumen lo cuenta en vencidos hasta que se acepte con fecha nueva |
-| EC-02 | Un riesgo con **aceptacion vigente** y sin seguimiento este mes | **No** necesita seguimiento: la aceptacion vigente lo cubre (regla 3) |
+| EC-02 | Un riesgo con **aceptacion vigente** | **No** necesita seguimiento: la aceptacion vigente lo cubre |
 | EC-03 | El analisis se **reananaliza** y el riesgo desaparece | Su fila y su gestion se conservan; el listado lo marca como no detectado |
 | EC-04 | El analisis se **reananaliza** y el riesgo vuelve con **otros datos** | Se actualizan los datos extraidos; el estado, el responsable y las notas se conservan |
 | EC-05 | Un riesgo **sin fecha objetivo** | Nunca esta vencido. El resumen no lo cuenta como vencido |
 | EC-06 | La fecha objetivo es **hoy** | No esta vencido todavia: la regla es "fecha objetivo < hoy" |
 | EC-07 | Un riesgo **cerrado** con notas | No aparece en abiertos, ni en vencidos, ni en la bandeja de seguimiento |
-| EC-08 | El usuario registra **dos seguimientos en el mes** | Los dos quedan en el historial. La regla dice "uno", no "alguno" |
+| EC-08 | El usuario registra **varios seguimientos** | Todos quedan en el historial; no se impone limite ni cadencia mensual |
 | EC-09 | El documento tiene **200 riesgos** | La lista pagina. El resumen cuenta sobre el conjunto, no sobre la pagina |
 | EC-10 | La organizacion tiene **muchos documentos** | El ambito lo decide `analisis.ver_todos`, igual que el listado de documentos |
 
@@ -426,12 +439,12 @@ conservan como `null`; los datos extraidos no se editan desde la gestion (CA-12)
 **Entonces** el riesgo aparece en ella
 **PASS** — `tests/unit/test_reglas_riesgo.py` cubre aceptacion vencida; `tests/integration/test_riesgos.py` comprueba que reaparezca en `/seguimientos`.
 
-### CA-08: Un seguimiento del mes saca el riesgo de la bandeja
-**Dado** un riesgo que necesita seguimiento
-**Cuando** se le registra un seguimiento este mes
-**Entonces** deja de aparecer en la bandeja
-**Y** el seguimiento queda en el historial
-**PASS** — `tests/integration/test_riesgos.py` comprueba que un seguimiento del mes saca el riesgo de la bandeja.
+### CA-08: Los seguimientos se registran por pentest sin periodicidad automática
+**Dado** un pentest con vulnerabilidades que requieren seguimiento
+**Cuando** se registra un seguimiento que las incluye
+**Entonces** el seguimiento del pentest queda fechado y las vulnerabilidades seleccionadas quedan identificadas en ese registro
+**Y** el usuario puede registrar otro seguimiento cuando lo considere necesario; no se calcula una recurrencia
+**PASS** — `tests/integration/test_riesgos.py::test_seguimiento_pentest_agrupa_vulnerabilidades_y_guarda_destinatarios` comprueba un seguimiento por reporte con varias vulnerabilidades seleccionadas; no hay recurrencia automática.
 
 ### CA-09: El resumen cuenta con lo nuestro
 **Dado** un conjunto de riesgos
@@ -458,16 +471,35 @@ conservan como `null`; los datos extraidos no se editan desde la gestion (CA-12)
 **PASS** — el esquema HTTP ignora campos extra; la integracion intenta alterar `clave`/`titulo` y verifica que no cambien; el detalle conserva evidencia.
 
 ### CA-13: La pantalla tiene la forma del prototipo
-**Dado** la lista de riesgos
-**Cuando** se abre
-**Entonces** trae busqueda, filtro por estado, y cada fila con clave, titulo, documento, estado, responsable y fecha objetivo
-**Y** el resumen trae los cuatro indicadores, el panel de lo que requiere atencion y el estado del portafolio
-**PASS** — `PortafolioListaRiesgos.spec.ts`, typecheck, lint y build verifican los campos y estados visibles; el resumen muestra cuatro indicadores, atencion y conteo por estado.
+**Dado** el usuario abre `/riesgos`
+**Cuando** carga la lista
+**Entonces** ve pentests y al seleccionar uno ve sus vulnerabilidades
+**Y** puede crear un pentest nuevo o crear la version siguiente desde otro pentest, sin copiar vulnerabilidades y asociando un analisis nuevo
+**PASS** — `RiesgosView.vue` agrupa reportes por servicio/version, permite seleccionar uno y carga sus vulnerabilidades; los endpoints de reportes permiten crear y clonar como siguiente versión. Cobertura de backend y frontend en `test_riesgos.py` y `RiesgosView.spec.ts`.
 
 ### CA-14: Lo que no entra
 **Dado** la fase de gestion
-**Entonces** no hay exportacion a CSV, ni respaldo JSON, ni borrador de correo al responsable
-**PASS** — fuera de alcance; no existen rutas ni acciones de exportacion o correo en HU-13.
+**Entonces** los reportes generales y detallados pueden descargarse como XLSX, JSON o CSV; solo incluyen vulnerabilidades visibles para la cuenta y el CSV neutraliza fórmulas.
+**PASS** para el caso de uso y la neutralización de fórmulas — `tests/unit/test_riesgos.py` verifica agregación, omisión de UUID internos, permiso y prefijos CSV. El router implementa los tres formatos; queda pendiente la prueba HTTP de contenido/headers.
+
+### CA-15: Asociar el documento cargado a un pentest
+**Dado** un usuario que carga un documento
+**Cuando** ingresa los metadatos requeridos y selecciona el PDF en el modal de reporte
+**Entonces** el PDF queda asociado a la evaluacion y las vulnerabilidades resultantes heredan el owner principal como responsable inicial
+**PASS** — `DocumentoNuevoView.vue` solicita y envía los metadatos del reporte; la API persiste el pentest y los hallazgos reciben el owner predeterminado al crearse. Ver pruebas de integración de riesgos y documentos.
+
+### CA-16: Adjuntar respuestas externas por vulnerabilidad
+**Dado** una vulnerabilidad de un pentest
+**Cuando** se carga una respuesta externa PDF
+**Entonces** se almacena de forma privada y queda asociada a esa vulnerabilidad con su fecha de carga
+**Y** se pueden asociar varios documentos a una vulnerabilidad
+**PASS** — `test_respuesta_pdf_privada_se_asocia_a_la_vulnerabilidad` verifica asociación y acceso privado; la migración 035 aplica las políticas del bucket y admite varias respuestas por vulnerabilidad.
+
+### CA-17: Enviar el seguimiento guardado por correo
+**Dado** un seguimiento guardado para una o varias vulnerabilidades
+**Cuando** el usuario edita la plantilla, proporciona destinatarios y pulsa guardar/enviar
+**Entonces** se envia el cuerpo preparado desde la plantilla y se registra el resultado sin perder el seguimiento ante fallos
+**PASS** para la plantilla editable y la decisión explícita de enviar/no enviar: `/riesgos` ofrece guardar sin enviar o guardar/enviar; el historial permite crear una entrada nueva a partir de otra sin modificarla. `test_seguimiento_pentest_agrupa_vulnerabilidades_y_guarda_destinatarios` verifica destinatarios y resultado persistido. **Pendiente**: plantillas reutilizables propias (PP-27) y validación visual con proveedor local.
 
 ---
 
@@ -479,9 +511,12 @@ Se agregan a `docs/CONTEXTO.md` seccion 7.1:
 
 | RF | Requisito |
 |---|---|
-| RF-26 | Gestionar el ciclo de vida de un riesgo extraido: estado, responsable, fecha objetivo y decision de aceptacion |
-| RF-27 | Consultar el portafolio de riesgos: el resumen, la lista con busqueda y filtro, la bandeja de seguimiento y las aceptaciones |
-| RF-28 | Registrar el seguimiento de un riesgo en un historial que solo crece |
+| RF-26 | Gestionar el ciclo de vida de una vulnerabilidad extraida: estado, responsable, fecha objetivo y decision de aceptacion |
+| RF-27 | Consultar el portafolio de vulnerabilidades agrupado por servicio, version y reporte |
+| RF-28 | Registrar seguimientos por pentest, con una o varias vulnerabilidades, en un historial append-only |
+| RF-29 | Capturar metadatos del reporte y asignar el owner como responsable inicial de hallazgos nuevos |
+| RF-30 | Enviar opcionalmente por correo un seguimiento guardado y soportar plantillas reutilizables |
+| RF-31 | Asociar multiples PDFs de respuesta a una vulnerabilidad y consultarlos desde seguimientos |
 
 ### Las pantallas
 
@@ -490,8 +525,8 @@ Se agregan a `docs/ARQUITECTURA-FRONTEND.md` seccion 11 (mapa de pantallas):
 | Ruta | Pantalla | Permiso |
 |---|---|---|
 | `/resumen` | Resumen del portafolio de riesgos | `documentos.ver` |
-| `/riesgos` | Lista de riesgos con busqueda y filtro | `documentos.ver` |
-| `/seguimientos` | Bandeja de seguimiento pendiente | `documentos.ver` |
+| `/riesgos` | Pentests agrupados; vulnerabilidades al seleccionar uno | `documentos.ver` |
+| `/seguimientos` | Seguimientos por pentest, seleccion de vulnerabilidades y respuestas PDF | `documentos.ver` |
 | `/aceptaciones` | Aceptaciones de riesgo y su vencimiento | `documentos.ver` |
 
 ### Lo que hay que construir en el sistema de diseno
@@ -542,6 +577,6 @@ reglas de las secciones 10 y 10.2 del documento de diseno, no como caso particul
 | La forma de las cuatro pantallas | El prototipo |
 | Que el riesgo se crea con el analisis y no a mano | Decision de esta HU: un riesgo que no salio de un analisis no es un riesgo |
 | Que los datos extraidos no se editan a mano | Decision de esta HU: se corrigen reananalizando (HU-10) |
-| Que no hay exportacion ni correo | `docs/ANALISIS-REFERENCIA-VULNERABILITY-TRACKER.md` seccion 5.3, y la "fase de correos" que ya se decidio aplazar |
+| El correo de seguimiento es opcional y posterior al guardado | Nuevo contexto del cliente; el proveedor y la administracion de plantillas quedan abiertos |
 | Que la severidad no es una columna fija | PP-13 abierta: la plantilla la define el cliente |
 | Que no se borra un riesgo | Decision de esta HU: desincroniza la gestion de la evidencia |

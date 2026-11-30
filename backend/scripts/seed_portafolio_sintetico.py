@@ -1,10 +1,10 @@
 """Seed a local demo analysis from the synthetic PDF.
 
-El script no ejecuta un LLM: transcribe los seis hallazgos publicados en el
-documento y crea el documento, los bloques, el analisis y los riesgos para
-validar las pantallas del portafolio. Solo permite escribir contra Supabase
-local. No elimina filas ni reemplaza los campos de gestion si se vuelve a
-ejecutar.
+The script does not run an LLM: it transcribes the six findings published in
+the document and creates the document, the blocks, the analysis and the
+risks, to validate the portfolio screens. It only writes against the local
+Supabase. It deletes no rows and does not replace the management fields if
+it is run again.
 
 Uso desde ``backend/``::
 
@@ -19,7 +19,7 @@ import argparse
 import hashlib
 import sys
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote, urlparse
@@ -33,7 +33,10 @@ RAIZ = Path(__file__).resolve().parents[2]
 PDF_POR_DEFECTO = RAIZ / "odd" / "tasks" / "docs" / "Informe_Sintetico_de_Vulnerabilidades.pdf"
 ESPACIO_NOMBRES = UUID("e71845a2-9f47-4811-b2da-064b8292f60c")
 NOMBRE_DOCUMENTO = "Informe_Sintetico_de_Vulnerabilidades.pdf"
-NOMBRE_PLANTILLA = "Synthetic vulnerability transcription (demo)"
+SERVICIO_DEMO = "Synthetic web application"
+VERSION_DEMO = "1.0"
+REPORTE_DEMO = "Synthetic vulnerability assessment"
+VENCIMIENTO_DEMO = date(2026, 12, 12)
 TOTAL_PAGINAS = 10
 
 
@@ -49,9 +52,9 @@ class Hallazgo:
     cita: str
 
 
-# Transcripcion de la tabla de la pagina 3 y de la descripcion de cada hallazgo
-# en las paginas 4 a 9. Los puntajes y severidades son los que imprime el PDF;
-# su anexo dice expresamente que la escala es sintetica y no aprobada.
+# Transcription of the table on page 3 and of the description of each finding on
+# pages 4 to 9. The scores and severities are the ones the PDF prints; its
+# appendix states explicitly that the scale is synthetic and not approved.
 HALLAZGOS = (
     Hallazgo(
         "C.1",
@@ -130,8 +133,8 @@ def _uuid(nombre: str) -> str:
 def _riesgos(pdf_hash: str) -> list[dict[str, Any]]:
     return [
         {
-            # Esta clave es una identidad tecnica estable del fixture; el codigo
-            # visible C.1-C.6 permanece como dato de negocio extraido del PDF.
+            # This key is a stable technical identity for the fixture; the visible
+            # code C.1-C.6 stays as the business data extracted from the PDF.
             "clave": _uuid(f"{pdf_hash}:{hallazgo.codigo}"),
             "titulo": hallazgo.titulo,
             "descripcion": hallazgo.descripcion,
@@ -145,7 +148,7 @@ def _riesgos(pdf_hash: str) -> list[dict[str, Any]]:
                 "paginas": [hallazgo.pagina_evidencia],
                 "cita": hallazgo.cita,
             },
-            # El PDF no reporta confianza del LLM; no se inventa.
+            # The PDF does not report the confidence of an LLM; it is not invented.
             "confianza": None,
         }
         for hallazgo in HALLAZGOS
@@ -243,7 +246,7 @@ def ejecutar(pdf: Path, correo: str, simulacion: bool = False) -> str:
             f"{url}/rest/v1/perfiles",
             headers=cabeceras,
             params={
-                "select": "id,organizacion_id,rol",
+                "select": "id,organizacion_id,rol,nombres,apellido_1,apellido_2,correo",
                 "correo": f"eq.{correo}",
                 "activo": "eq.true",
                 "eliminado_en": "is.null",
@@ -283,7 +286,7 @@ def ejecutar(pdf: Path, correo: str, simulacion: bool = False) -> str:
         documento_id = _uuid(f"documento:{usuario_id}:{pdf_hash}")
         analisis_id = _uuid(f"analisis:{documento_id}")
         trabajo_id = _uuid(f"trabajo:{documento_id}")
-        plantilla_id = _uuid(f"plantilla:{organizacion_id}:portafolio-sintetico")
+        plantilla_legada_id = _uuid(f"plantilla:{organizacion_id}:portafolio-sintetico")
         ruta_archivo = f"{organizacion_id}/{usuario_id}/{documento_id}.pdf"
         riesgos = _riesgos(pdf_hash)
         bloques = _bloques(riesgos)
@@ -296,54 +299,71 @@ def ejecutar(pdf: Path, correo: str, simulacion: bool = False) -> str:
             print(f"Findings: {len(riesgos)}; pages: {TOTAL_PAGINAS}; blocks: {len(bloques)}")
             return documento_id
 
-        plantilla_existente = cliente.get(
+        # Earlier versions of the seeder left an inactive template of their own.
+        # By ADR-52 any template of the organization shadows the system one, even
+        # an inactive one; this row, created by this same fixture, is safe to
+        # archive to resolve the active Generic template again.
+        plantilla_legada = cliente.patch(
+            f"{url}/rest/v1/plantillas_extraccion",
+            headers={**cabeceras, "Prefer": "return=minimal"},
+            params={"id": f"eq.{plantilla_legada_id}", "eliminado_en": "is.null"},
+            json={"eliminado_en": ahora},
+        )
+        _comprobar(plantilla_legada, "Could not archive the obsolete inactive demo template")
+        plantilla_org = cliente.get(
             f"{url}/rest/v1/plantillas_extraccion",
             headers=cabeceras,
-            params={"select": "id", "id": f"eq.{plantilla_id}"},
+            params={
+                "select": "id,nombre,version,activa",
+                "organizacion_id": f"eq.{organizacion_id}",
+                "activa": "eq.true",
+                "eliminado_en": "is.null",
+                "order": "version.desc,creado_en.desc",
+                "limit": "1",
+            },
         )
-        _comprobar(plantilla_existente, "Could not check the demo template")
-        if not plantilla_existente.json():
-            esquema = {
-                "type": "object",
-                "properties": {
-                    "codigo": {"type": "string", "description": "Codigo C.1-C.6 del PDF"},
-                    "puntaje": {
-                        "type": "number",
-                        "description": "Puntaje tal como aparece en la fuente",
-                    },
-                    "severidad": {
-                        "type": "string",
-                        "description": "Etiqueta tal como aparece en la fuente",
-                    },
-                    "recomendacion": {
-                        "type": "string",
-                        "description": "Recomendacion transcrita de la fuente",
-                    },
-                },
-                "required": ["codigo", "puntaje", "severidad", "recomendacion"],
-                "additionalProperties": False,
-            }
-            respuesta = cliente.post(
+        _comprobar(plantilla_org, "Could not retrieve the active organization template")
+        propias_activas = plantilla_org.json()
+        if propias_activas:
+            plantilla_activa = propias_activas[0]
+        else:
+            propias = cliente.get(
                 f"{url}/rest/v1/plantillas_extraccion",
-                headers={**cabeceras, "Prefer": "return=minimal"},
-                json={
-                    "id": plantilla_id,
-                    "organizacion_id": organizacion_id,
-                    "nombre": NOMBRE_PLANTILLA,
-                    "version": 1,
-                    "esquema": esquema,
-                    "instruccion": (
-                        "Manual transcription template for synthetic local data; "
-                        "do not use for real analyses."
-                    ),
-                    "activa": False,
+                headers=cabeceras,
+                params={
+                    "select": "id,activa",
+                    "organizacion_id": f"eq.{organizacion_id}",
+                    "eliminado_en": "is.null",
+                    "limit": "1",
                 },
             )
-            _comprobar(respuesta, "Could not create the demo template")
+            _comprobar(propias, "Could not check organization template precedence")
+            if propias.json():
+                raise RuntimeError(
+                    "The organization has templates but none is active. Activate one in the "
+                    "template manager before seeding; the system template is intentionally "
+                    "not used as a silent fallback."
+                )
+            generica = cliente.get(
+                f"{url}/rest/v1/plantillas_extraccion",
+                headers=cabeceras,
+                params={
+                    "select": "id,nombre,version,esquema,instruccion",
+                    "organizacion_id": "is.null",
+                    "activa": "eq.true",
+                    "eliminado_en": "is.null",
+                    "order": "version.desc,creado_en.desc",
+                    "limit": "1",
+                },
+            )
+            _comprobar(generica, "Could not retrieve the active system template")
+            if not generica.json():
+                raise RuntimeError("No active system template exists; the demo was not seeded.")
+            plantilla_activa = generica.json()[0]
 
-        # El documento y el analisis usan identificadores deterministas. Los
-        # upserts hacen repetible el fixture; los campos humanos de riesgos se
-        # omiten deliberadamente para preservar cambios de gestion previos.
+        # The document and the analysis use deterministic identifiers. The upserts
+        # make the fixture repeatable; the human fields of the risks are
+        # deliberately omitted to preserve previous management changes.
         documento = {
             "id": documento_id,
             "usuario_id": usuario_id,
@@ -357,6 +377,18 @@ def ejecutar(pdf: Path, correo: str, simulacion: bool = False) -> str:
             "modo_procesamiento": "navegador_local",
             "estado": "completado",
             "archivado_en": ahora,
+            "servicio": SERVICIO_DEMO,
+            "version_servicio": VERSION_DEMO,
+            "nombre_evaluacion": REPORTE_DEMO,
+            "owner_defecto_nombre": " ".join(
+                str(perfil.get(campo) or "").strip()
+                for campo in ("nombres", "apellido_1", "apellido_2")
+                if str(perfil.get(campo) or "").strip()
+            )
+            or str(perfil["correo"]),
+            "owner_defecto_email": str(perfil["correo"]),
+            "fecha_reporte": datetime.now(UTC).date().isoformat(),
+            "fecha_vencimiento": VENCIMIENTO_DEMO.isoformat(),
         }
         respuesta = cliente.post(
             f"{url}/rest/v1/documentos",
@@ -381,8 +413,8 @@ def ejecutar(pdf: Path, correo: str, simulacion: bool = False) -> str:
                 "id": analisis_id,
                 "documento_id": documento_id,
                 "usuario_id": usuario_id,
-                "plantilla_id": plantilla_id,
-                "plantilla_version": 1,
+                "plantilla_id": plantilla_activa["id"],
+                "plantilla_version": plantilla_activa["version"],
                 "modelo": "transcripcion-manual-demo-no-llm",
                 "total_bloques": len(bloques),
                 "resumen_ejecutivo": (
@@ -396,6 +428,17 @@ def ejecutar(pdf: Path, correo: str, simulacion: bool = False) -> str:
             },
         )
         _comprobar(respuesta, "Could not create the demo analysis")
+
+        analisis_actualizado = cliente.patch(
+            f"{url}/rest/v1/analisis_documentos",
+            headers={**cabeceras, "Prefer": "return=minimal"},
+            params={"documento_id": f"eq.{documento_id}"},
+            json={
+                "plantilla_id": plantilla_activa["id"],
+                "plantilla_version": plantilla_activa["version"],
+            },
+        )
+        _comprobar(analisis_actualizado, "Could not bind the demo analysis to an active template")
 
         respuesta = cliente.post(
             f"{url}/rest/v1/bloques",
@@ -435,8 +478,19 @@ def ejecutar(pdf: Path, correo: str, simulacion: bool = False) -> str:
         )
         _comprobar(respuesta, "Could not create demo vulnerabilities")
 
-        # El fixture documenta que el analisis sintetico fue cargado como una
-        # demostracion manual; no simula duraciones ni pasos del LLM.
+        propietario_riesgos = cliente.patch(
+            f"{url}/rest/v1/riesgos",
+            headers={**cabeceras, "Prefer": "return=minimal"},
+            params={
+                "id": f"in.({','.join(fila['id'] for fila in filas_riesgos)})",
+                "responsable": "is.null",
+            },
+            json={"responsable": documento["owner_defecto_nombre"]},
+        )
+        _comprobar(propietario_riesgos, "Could not set the demo owner on unassigned findings")
+
+        # The fixture records that the synthetic analysis was loaded as a manual
+        # demonstration; it does not simulate durations or LLM steps.
         respuesta = cliente.post(
             f"{url}/rest/v1/trabajos",
             headers={**cabeceras, "Prefer": "resolution=merge-duplicates,return=minimal"},

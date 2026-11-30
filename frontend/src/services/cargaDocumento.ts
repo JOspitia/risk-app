@@ -25,6 +25,17 @@ export type MetadatosPdf = {
   paginas: number
 }
 
+export type MetadatosPentest = {
+  servicio: string
+  versionServicio: string
+  nombreEvaluacion: string
+  ownerDefectoNombre: string
+  ownerDefectoEmail: string
+  fechaReporte: string | null
+  fechaVencimiento: string | null
+  pentestOrigenId: string | null
+}
+
 export class ErrorArchivo extends Error {
   constructor(mensaje: string) {
     super(mensaje)
@@ -126,6 +137,7 @@ function documentoExistenteDe(error: unknown): string | null {
 
 export function crearDocumento(
   metadatos: MetadatosPdf,
+  pentest: MetadatosPentest,
 ): Promise<{
   documentoId: string
   ruta: string
@@ -138,6 +150,14 @@ export function crearDocumento(
         total_paginas: metadatos.paginas,
         tamano_bytes: metadatos.tamanoBytes,
         tipo_mime: 'application/pdf',
+        servicio: pentest.servicio,
+        version_servicio: pentest.versionServicio,
+        nombre_evaluacion: pentest.nombreEvaluacion,
+        owner_defecto_nombre: pentest.ownerDefectoNombre,
+        owner_defecto_email: pentest.ownerDefectoEmail,
+        fecha_reporte: pentest.fechaReporte,
+        fecha_vencimiento: pentest.fechaVencimiento,
+        pentest_origen_id: pentest.pentestOrigenId,
       },
     })
     if (!resultado.response.ok) {

@@ -115,9 +115,7 @@ class PerfilesEnMemoria:
 
     async def listar(self, usuario_ids: Sequence[UUID]) -> Sequence[Perfil]:
         return [
-            self.perfiles[usuario_id]
-            for usuario_id in usuario_ids
-            if usuario_id in self.perfiles
+            self.perfiles[usuario_id] for usuario_id in usuario_ids if usuario_id in self.perfiles
         ]
 
     async def registrar(self, perfil: Perfil) -> None:
@@ -151,10 +149,7 @@ class MembresiasEnMemoria:
         rol: str,
     ) -> None:
         for indice, membresia in enumerate(self.membresias):
-            if (
-                membresia.organizacion_id == organizacion_id
-                and membresia.usuario_id == usuario_id
-            ):
+            if membresia.organizacion_id == organizacion_id and membresia.usuario_id == usuario_id:
                 self.membresias[indice] = Membresia(
                     organizacion_id=organizacion_id,
                     usuario_id=usuario_id,
@@ -167,10 +162,7 @@ class MembresiasEnMemoria:
         usuario_id: UUID,
     ) -> Membresia | None:
         for membresia in self.membresias:
-            if (
-                membresia.organizacion_id == organizacion_id
-                and membresia.usuario_id == usuario_id
-            ):
+            if membresia.organizacion_id == organizacion_id and membresia.usuario_id == usuario_id:
                 return membresia
         return None
 

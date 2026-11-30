@@ -98,12 +98,18 @@ from app.application.use_cases.reenviar_credencial import (
 )
 from app.application.use_cases.riesgos import (
     ActualizarRiesgo,
+    GenerarInformeRiesgos,
     ListarAceptaciones,
+    ListarRespuestasPentest,
+    ListarRespuestasRiesgo,
     ListarRiesgos,
     ListarSeguimientos,
+    ListarSeguimientosPentest,
     ObtenerResumenRiesgos,
     ObtenerRiesgo,
+    RegistrarRespuestaRiesgo,
     RegistrarSeguimiento,
+    RegistrarSeguimientoPentest,
 )
 from app.application.use_cases.trabajos import (
     AbrirTrabajo,
@@ -570,6 +576,29 @@ def caso_registrar_seguimiento_riesgo(request: Request) -> RegistrarSeguimiento:
     return RegistrarSeguimiento(RiesgoRepositorySupabase(cliente_datos(request)))
 
 
+def caso_registrar_seguimiento_pentest(request: Request) -> RegistrarSeguimientoPentest:
+    config = cast(Config, request.app.state.config)
+    return RegistrarSeguimientoPentest(
+        RiesgoRepositorySupabase(cliente_datos(request)), NotificadorCorreoSMTP(config)
+    )
+
+
+def caso_listar_seguimientos_pentest(request: Request) -> ListarSeguimientosPentest:
+    return ListarSeguimientosPentest(RiesgoRepositorySupabase(cliente_datos(request)))
+
+
+def caso_registrar_respuesta_riesgo(request: Request) -> RegistrarRespuestaRiesgo:
+    return RegistrarRespuestaRiesgo(RiesgoRepositorySupabase(cliente_datos(request)))
+
+
+def caso_listar_respuestas_riesgo(request: Request) -> ListarRespuestasRiesgo:
+    return ListarRespuestasRiesgo(RiesgoRepositorySupabase(cliente_datos(request)))
+
+
+def caso_listar_respuestas_pentest(request: Request) -> ListarRespuestasPentest:
+    return ListarRespuestasPentest(RiesgoRepositorySupabase(cliente_datos(request)))
+
+
 def caso_listar_seguimientos_riesgo(request: Request) -> ListarSeguimientos:
     return ListarSeguimientos(RiesgoRepositorySupabase(cliente_datos(request)))
 
@@ -580,6 +609,10 @@ def caso_listar_aceptaciones_riesgo(request: Request) -> ListarAceptaciones:
 
 def caso_resumen_riesgos(request: Request) -> ObtenerResumenRiesgos:
     return ObtenerResumenRiesgos(RiesgoRepositorySupabase(cliente_datos(request)))
+
+
+def caso_generar_informe_riesgos(request: Request) -> GenerarInformeRiesgos:
+    return GenerarInformeRiesgos(RiesgoRepositorySupabase(cliente_datos(request)))
 
 
 def caso_comparar_analisis(request: Request) -> CompararAnalisisDocumento:

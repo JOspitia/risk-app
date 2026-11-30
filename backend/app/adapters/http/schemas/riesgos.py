@@ -42,6 +42,63 @@ class SeguimientoRequest(BaseModel):
         return SeguimientoCommand(nota=self.nota)
 
 
+class SeguimientoPentestRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    documento_id: UUID
+    riesgo_ids: list[UUID] = Field(min_length=1, max_length=200)
+    nota: str = Field(min_length=1, max_length=10000)
+    destinatarios: list[str] = Field(default_factory=list, max_length=50)
+
+
+class SeguimientoPentestResource(BaseModel):
+    seguimiento_id: UUID
+    correo_estado: str
+
+
+class VulnerabilidadSeguimientoResource(BaseModel):
+    riesgo_id: UUID
+    clave: str
+    titulo: str
+
+
+class SeguimientoPentestListadoResource(BaseModel):
+    id: UUID
+    documento_id: UUID
+    usuario_id: UUID | None
+    servicio: str | None
+    version_servicio: str | None
+    nombre_evaluacion: str | None
+    documento_nombre: str
+    nota: str
+    destinatarios: list[str]
+    correo_estado: str
+    creado_en: datetime
+    vulnerabilidades: list[VulnerabilidadSeguimientoResource]
+
+
+class RegistrarRespuestaRiesgoRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    ruta_archivo: str = Field(min_length=1, max_length=512)
+    nombre_archivo: str = Field(min_length=1, max_length=255)
+    tamano_bytes: int = Field(gt=0, le=52428800)
+
+
+class RespuestaRiesgoResource(BaseModel):
+    id: UUID
+    nombre_archivo: str
+    ruta_archivo: str
+    tamano_bytes: int
+    creado_en: datetime
+
+
+class RespuestaPentestResource(RespuestaRiesgoResource):
+    riesgo_id: UUID
+    clave: str
+    titulo: str
+
+
 class HistorialRiesgoResource(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -64,6 +121,12 @@ class RiesgoResource(BaseModel):
     id: UUID
     documento_id: UUID
     documento_nombre: str
+    servicio: str | None = None
+    version_servicio: str | None = None
+    nombre_evaluacion: str | None = None
+    owner_defecto_nombre: str | None = None
+    owner_defecto_email: str | None = None
+    fecha_vencimiento_pentest: date | None = None
     analisis_id: UUID | None
     clave: str
     titulo: str
@@ -110,6 +173,7 @@ class ResumenRiesgosResource(BaseModel):
     aceptaciones_vigentes: int
     requieren_atencion: list[RiesgoResource]
     por_estado: dict[str, int]
+    por_pentest: list[ResumenPentestResource]
 
     @classmethod
     def desde_dto(cls, dto: ResumenRiesgosDTO) -> ResumenRiesgosResource:
@@ -120,4 +184,17 @@ class ResumenRiesgosResource(BaseModel):
             aceptaciones_vigentes=dto.aceptaciones_vigentes,
             requieren_atencion=[RiesgoResource.desde_dto(x) for x in dto.requieren_atencion],
             por_estado=dto.por_estado,
+            por_pentest=[ResumenPentestResource(**pentest.__dict__) for pentest in dto.por_pentest],
         )
+
+
+class ResumenPentestResource(BaseModel):
+    documento_id: UUID
+    servicio: str | None
+    version_servicio: str | None
+    nombre_evaluacion: str
+    documento_nombre: str
+    owner: str | None
+    fecha_vencimiento: date | None
+    total_vulnerabilidades: int
+    por_estado: dict[str, int]

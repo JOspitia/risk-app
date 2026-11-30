@@ -18,6 +18,11 @@ def _registrar(cliente: TestClient, usuario: UsuarioDePrueba, **cambios: object)
         "total_paginas": 1,
         "tamano_bytes": 256,
         "tipo_mime": "application/pdf",
+        "servicio": "Example service",
+        "version_servicio": "1.0",
+        "nombre_evaluacion": "Example report",
+        "owner_defecto_nombre": "Test Owner",
+        "owner_defecto_email": "owner@example.com",
     }
     cuerpo.update(cambios)
     return cliente.post(

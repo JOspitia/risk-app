@@ -1,19 +1,20 @@
-"""Siembra cinco plantillas de ejemplo para probar HU-11.
+"""Seeds five example templates to exercise HU-11.
 
-Las plantillas se crean en la organizacion indicada y no sobrescriben una
-version que ya exista. El contenido se deriva del resumen de hallazgos del
-PDF de ejemplo.
+The templates are created in the given organization and never overwrite a
+version that already exists. The content comes from the findings summary of
+the example PDF.
 
-Para activar una plantilla de ejemplo se debe pasar `--activar`. Esa opcion
-desactiva las plantillas activas de la organizacion y deja activa solo la
-elegida: el cambio afecta los analisis nuevos, nunca los historicos.
+To activate an example template you must pass `--activar`. That option
+deactivates the active templates of the organization and leaves only the
+chosen one active: the change affects the new analyses, never the historical
+ones.
 
-Uso desde `backend/`::
+Usage from `backend/`::
 
     uv run python -m scripts.seed_plantillas_ejemplo --organizacion-id <UUID>
     uv run python -m scripts.seed_plantillas_ejemplo --organizacion-id <UUID> --activar
     uv run python -m scripts.seed_plantillas_ejemplo --organizacion-id <UUID> --activar \\
-      --plantilla-activa "Mitigacion de hallazgos"
+      --plantilla-activa "Finding remediation"
 """
 
 from __future__ import annotations

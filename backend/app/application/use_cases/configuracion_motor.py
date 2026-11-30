@@ -174,9 +174,7 @@ class GuardarConfiguracionMotor:
 
         # 4. La ventana de contexto pertenece al modelo (SP-06, EC-02).
         ventana = (
-            cmd.ventana_contexto
-            if cmd.ventana_contexto is not None
-            else modelo.ventana_contexto
+            cmd.ventana_contexto if cmd.ventana_contexto is not None else modelo.ventana_contexto
         )
         ventana = validar_ventana_contexto(ventana, modelo)
 

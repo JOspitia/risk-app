@@ -241,7 +241,7 @@ describe('MotorConfigView', () => {
     const conPermiso = await montar()
     const opcionesConPermiso = conPermiso.findAll('#ambito option')
     expect(opcionesConPermiso).toHaveLength(2)
-    expect(opcionesConPermiso[1]?.text()).toBe('La de la organizacion')
+    expect(opcionesConPermiso[1]?.text()).toBe('Organization policy')
   })
 
   it('la persistencia se pide dentro del manejador del clic', async () => {

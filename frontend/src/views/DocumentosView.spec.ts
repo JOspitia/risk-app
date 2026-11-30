@@ -157,6 +157,8 @@ describe('DocumentosView', () => {
       history: createMemoryHistory(),
       routes: [
         { path: '/documentos', name: 'documentos', component: { template: '<div />' } },
+        { path: '/riesgos', name: 'riesgos', component: { template: '<div />' } },
+        { path: '/documentos/nuevo', name: 'documento-nuevo', component: { template: '<div />' } },
         {
           path: '/documentos/:id',
           name: 'documento-detalle',

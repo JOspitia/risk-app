@@ -55,7 +55,15 @@ type Documento = {
   total_paginas: number
   estado: string
   creado_en?: string | null
+  servicio?: string | null
+  version_servicio?: string | null
+  nombre_evaluacion?: string | null
+  owner_defecto_nombre?: string | null
+  fecha_reporte?: string | null
+  fecha_vencimiento?: string | null
 }
+
+type GrupoServicio = { servicio: string; versiones: { version: string; documentos: Documento[] }[] }
 
 /** Los estados por los que se filtra, con su texto. */
 const ESTADOS: { valor: EstadoFiltro; texto: string }[] = [
@@ -111,6 +119,22 @@ const totalPaginas = ref(0)
 const haySiguiente = ref(false)
 /** Hay una pagina anterior. */
 const hayAnterior = ref(false)
+const documentosAgrupados = computed<GrupoServicio[]>(() => {
+  const servicios = new Map<string, Map<string, Documento[]>>()
+  for (const documento of documentos.value) {
+    const servicio = documento.servicio || 'Service not specified'
+    const version = documento.version_servicio || 'Version not specified'
+    const versiones = servicios.get(servicio) ?? new Map<string, Documento[]>()
+    const reportes = versiones.get(version) ?? []
+    reportes.push(documento)
+    versiones.set(version, reportes)
+    servicios.set(servicio, versiones)
+  }
+  return [...servicios.entries()].map(([servicio, versiones]) => ({
+    servicio,
+    versiones: [...versiones.entries()].map(([version, reportes]) => ({ version, documentos: reportes })),
+  }))
+})
 
 onMounted(() => {
   // Los permisos son de la sesion y se consultan una vez. Sin esto, quien
@@ -378,6 +402,19 @@ const textoEstadoVacio = computed(() => {
 const tituloEstadoVacio = computed(() =>
   total.value > 0 ? 'No documents on this page' : 'No documents yet',
 )
+
+async function visualizarPdf(documentoId: string): Promise<void> {
+  try {
+    const respuesta = await cliente.GET('/api/v1/documentos/{documento_id}/descarga', {
+      params: { path: { documento_id: documentoId } },
+    })
+    if (!respuesta.response.ok) throw errorDeLaRespuesta(respuesta.error, respuesta.response.status)
+    const url = respuesta.data?.data?.url_firmada
+    if (url) window.open(url, '_blank', 'noopener,noreferrer')
+  } catch (fallo) {
+    error.value = fallo instanceof Error ? fallo.message : 'Could not open the report PDF.'
+  }
+}
 </script>
 
 <template>
@@ -385,10 +422,10 @@ const tituloEstadoVacio = computed(() =>
     <header class="flex flex-wrap items-end justify-between gap-4 border-b border-borde pb-4">
       <div>
         <h1 class="text-xl font-semibold text-texto">
-          Documents
+          Services and pentests
         </h1>
         <p class="mt-1 text-sm text-texto-3">
-          Documents analyzed by your organization.
+          History grouped by service, version, and report.
         </p>
       </div>
       <RouterLink
@@ -396,7 +433,7 @@ const tituloEstadoVacio = computed(() =>
         to="/documentos/nuevo"
         class="inline-flex h-8 items-center border border-transparent bg-primario px-3 text-sm font-medium text-white hover:bg-primario-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primario"
       >
-        Upload document
+        + Upload report
       </RouterLink>
     </header>
 
@@ -481,7 +518,7 @@ const tituloEstadoVacio = computed(() =>
               class="border-b border-borde bg-superficie-2 px-2 py-1.5 text-left"
             >
               <span class="text-xs uppercase tracking-wide text-texto-3">
-                Document
+                Version / report
               </span>
             </th>
             <th
@@ -511,38 +548,88 @@ const tituloEstadoVacio = computed(() =>
           </tr>
         </thead>
         <tbody>
-          <tr
-            v-for="documento in documentos"
-            :key="documento.documento_id"
-            class="border-b border-borde"
+          <template
+            v-for="grupo in documentosAgrupados"
+            :key="grupo.servicio"
           >
-            <th
-              scope="row"
-              class="px-2 py-1.5 text-left font-normal"
-            >
-              <RouterLink
-                :to="`/documentos/${documento.documento_id}`"
-                class="font-semibold text-texto-2 hover:text-texto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primario"
+            <tr class="border-b border-borde bg-superficie-2">
+              <th
+                colspan="5"
+                class="px-2 py-2 text-left font-semibold"
               >
-                {{ documento.nombre_archivo }}
-              </RouterLink>
-            </th>
+                {{ grupo.servicio }}
+              </th>
+            </tr>
+            <template
+              v-for="grupoVersion in grupo.versiones"
+              :key="`${grupo.servicio}-${grupoVersion.version}`"
+            >
+              <tr class="border-b border-borde">
+                <th
+                  colspan="5"
+                  class="px-4 py-1.5 text-left font-medium text-texto-2"
+                >
+                  Version {{ grupoVersion.version }}
+                </th>
+              </tr>
+              <tr
+                v-for="documento in grupoVersion.documentos"
+                :key="documento.documento_id"
+                class="border-b border-borde"
+              >
+                <th
+                  scope="row"
+                  class="px-2 py-1.5 text-left font-normal"
+                >
+                  <RouterLink
+                    :to="`/documentos/${documento.documento_id}`"
+                    class="font-semibold text-texto-2 hover:text-texto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primario"
+                  >
+                    {{ documento.version_servicio ? `Version ${documento.version_servicio} · ` : '' }}{{ documento.nombre_evaluacion || documento.nombre_archivo }}
+                    <span class="mt-1 block text-xs text-texto-3">{{ documento.fecha_reporte || '—' }} · {{ documento.nombre_archivo }} · {{ documento.owner_defecto_nombre || 'Unassigned' }}{{ documento.fecha_vencimiento ? ` · Due ${documento.fecha_vencimiento}` : '' }}</span>
+                  </RouterLink>
+                </th>
 
-            <td class="px-2 py-1.5">
-              <InsigniaEstado
-                :texto="textoDelEstado(documento.estado)"
-                :tono="tonoDelEstado(documento.estado)"
-              />
-            </td>
+                <td class="px-2 py-1.5">
+                  <InsigniaEstado
+                    :texto="textoDelEstado(documento.estado)"
+                    :tono="tonoDelEstado(documento.estado)"
+                  />
+                </td>
 
-            <td class="px-2 py-1.5 text-texto-2">
-              {{ documento.total_paginas ?? '—' }}
-            </td>
+                <td class="px-2 py-1.5 text-texto-2">
+                  {{ documento.total_paginas ?? '—' }}
+                </td>
 
-            <td class="px-2 py-1.5 text-texto-2">
-              {{ fechaDe(documento.creado_en ?? null) }}
-            </td>
-          </tr>
+                <td class="px-2 py-1.5 text-texto-2">
+                  {{ fechaDe(documento.creado_en ?? null) }}
+                </td>
+                <td class="px-2 py-1.5">
+                  <div class="flex flex-wrap gap-2">
+                    <button
+                      class="text-enlace underline"
+                      type="button"
+                      @click="visualizarPdf(documento.documento_id)"
+                    >
+                      View PDF
+                    </button>
+                    <RouterLink
+                      class="text-enlace underline"
+                      :to="{ path: '/riesgos', query: { documento_id: documento.documento_id } }"
+                    >View findings</RouterLink>
+                    <RouterLink
+                      class="text-enlace underline"
+                      :to="`/documentos/${documento.documento_id}`"
+                    >Extract / reanalyze</RouterLink>
+                    <RouterLink
+                      class="text-enlace underline"
+                      :to="{ name: 'documento-nuevo', query: { clonar: documento.documento_id } }"
+                    >Clone as next version</RouterLink>
+                  </div>
+                </td>
+              </tr>
+            </template>
+          </template>
         </tbody>
       </table>
 

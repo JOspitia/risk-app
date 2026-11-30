@@ -35,9 +35,9 @@ class StorageS3Presigner:
     ) -> str:
         """Presigna un PUT PDF; Storage valida el JWT/RLS al usar la URL."""
         if not 1 <= expira_en <= 900:
-            raise ValueError("La URL de subida no puede superar 900 segundos")
+            raise ValueError("The upload URL cannot exceed 900 seconds")
         if not self._token_sesion:
-            raise ValueError("Se requiere el JWT del usuario como token de sesion")
+            raise ValueError("The user JWT is required as the session token")
 
         cliente = get_session().create_client(
             "s3",

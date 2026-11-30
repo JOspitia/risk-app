@@ -102,7 +102,7 @@ class CrearUsuarioRequest(BaseModel):
             return valor
         correo = valor.strip().lower()
         if not re.match(PATRON_CORREO, correo):
-            raise ValueError("El correo no tiene un formato valido")
+            raise ValueError("The email is not valid")
         return correo
 
 

@@ -53,8 +53,6 @@ def perfil_a_dto(perfil: Perfil, membresia: Membresia | None) -> PerfilDTO:
         apellido_2=perfil.apellido_2,
         display_name=perfil.display_name,
         rol=membresia.rol if membresia else perfil.rol,
-        organizacion_id=(
-            membresia.organizacion_id if membresia else perfil.organizacion_id
-        ),
+        organizacion_id=(membresia.organizacion_id if membresia else perfil.organizacion_id),
         debe_cambiar_contrasena=perfil.debe_cambiar_contrasena,
     )

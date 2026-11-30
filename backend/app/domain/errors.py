@@ -410,9 +410,7 @@ class PlantillaDuplicadaError(ConflictoError):
 
     def __init__(self, nombre: str | None = None) -> None:
         if nombre is not None:
-            self.mensaje = (
-                f"Ya existe una plantilla con el nombre '{nombre}' en la organizacion"
-            )
+            self.mensaje = f"Ya existe una plantilla con el nombre '{nombre}' en la organizacion"
         super().__init__(self.mensaje)
 
 

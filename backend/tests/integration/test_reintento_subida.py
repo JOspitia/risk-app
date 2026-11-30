@@ -30,6 +30,11 @@ def _registrar(
         "total_paginas": 1,
         "tamano_bytes": len(ARCHIVO),
         "tipo_mime": "application/pdf",
+        "servicio": "Example service",
+        "version_servicio": "1.0",
+        "nombre_evaluacion": "Example report",
+        "owner_defecto_nombre": "Test Owner",
+        "owner_defecto_email": "owner@example.com",
     }
     cuerpo.update(cambios)
     return cliente.post(
@@ -151,9 +156,7 @@ def test_la_descarga_queda_en_la_bitacora_de_auditoria(
     assert "documento.registrado" in acciones
     assert "documento.archivado" in acciones
     assert "documento.descargado" in acciones
-    descargados = [
-        evento for evento in eventos if evento["accion"] == "documento.descargado"
-    ]
+    descargados = [evento for evento in eventos if evento["accion"] == "documento.descargado"]
     assert descargados[0]["entidad_id"] == documento_id
 
 

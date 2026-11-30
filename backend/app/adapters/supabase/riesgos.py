@@ -12,7 +12,8 @@ from app.domain.ports.riesgos import RiesgoRepository
 COLUMNAS_RIESGO = (
     "id,documento_id,analisis_id,clave,titulo,descripcion,confianza,evidencia,datos,"
     "detectado_en_analisis,estado,responsable,fecha_objetivo,decision,decision_fecha,"
-    "notas,creado_en,actualizado_en,documentos(nombre_archivo)"
+    "notas,creado_en,actualizado_en,documentos!inner(nombre_archivo,servicio,version_servicio,"
+    "nombre_evaluacion,owner_defecto_nombre,owner_defecto_email,fecha_vencimiento)"
 )
 COLUMNAS_HISTORIAL = "id,riesgo_id,usuario_id,tipo,nota,estado_anterior,estado_nuevo,creado_en"
 
@@ -22,6 +23,93 @@ class RiesgoRepositorySupabase(RiesgoRepository):
 
     def __init__(self, cliente: ClienteDatos) -> None:
         self._cliente = cliente
+
+    async def registrar_seguimiento_pentest(
+        self,
+        documento_id: UUID,
+        riesgo_ids: list[UUID],
+        nota: str,
+        destinatarios: list[str],
+    ) -> UUID:
+        resultado = await self._cliente.llamar_rpc(
+            "registrar_seguimiento_pentest",
+            {
+                "p_documento_id": str(documento_id),
+                "p_riesgo_ids": [str(riesgo_id) for riesgo_id in riesgo_ids],
+                "p_nota": nota,
+                "p_destinatarios": destinatarios,
+            },
+        )
+        return UUID(str(resultado))
+
+    async def datos_seguimiento_pentest(
+        self, documento_id: UUID, riesgo_ids: list[UUID]
+    ) -> dict[str, Any]:
+        documentos = await self._cliente.seleccionar(
+            "documentos",
+            "servicio,version_servicio,nombre_evaluacion,owner_defecto_nombre,owner_defecto_email",
+            {"id": f"eq.{documento_id}", "eliminado_en": "is.null"},
+            limite=1,
+        )
+        riesgos = await self._cliente.seleccionar(
+            "riesgos",
+            "id,clave,titulo",
+            {
+                "documento_id": f"eq.{documento_id}",
+                "id": f"in.({','.join(str(riesgo_id) for riesgo_id in riesgo_ids)})",
+                "detectado_en_analisis": "eq.true",
+            },
+            limite=200,
+        )
+        return {"documento": documentos[0] if documentos else {}, "riesgos": riesgos}
+
+    async def actualizar_estado_correo_seguimiento(self, seguimiento_id: UUID, estado: str) -> None:
+        await self._cliente.llamar_rpc(
+            "actualizar_estado_correo_seguimiento",
+            {"p_seguimiento_id": str(seguimiento_id), "p_estado": estado},
+        )
+
+    async def listar_seguimientos_pentest(self, documento_id: UUID | None) -> list[dict[str, Any]]:
+        filtros = {"documento_id": f"eq.{documento_id}"} if documento_id else {}
+        return await self._cliente.seleccionar(
+            "seguimientos_pentest",
+            "id,documento_id,usuario_id,nota,destinatarios,correo_estado,creado_en,"
+            "documentos(servicio,version_servicio,nombre_evaluacion,nombre_archivo),"
+            "seguimiento_pentest_riesgos(riesgo_id,riesgos(clave,titulo,datos))",
+            filtros,
+            orden="creado_en.desc",
+            limite=200,
+        )
+
+    async def registrar_respuesta_riesgo(
+        self, riesgo_id: UUID, ruta: str, nombre: str, tamano: int
+    ) -> UUID:
+        resultado = await self._cliente.llamar_rpc(
+            "registrar_respuesta_riesgo",
+            {
+                "p_riesgo_id": str(riesgo_id),
+                "p_ruta_archivo": ruta,
+                "p_nombre_archivo": nombre,
+                "p_tamano_bytes": tamano,
+            },
+        )
+        return UUID(str(resultado))
+
+    async def listar_respuestas_riesgo(self, riesgo_id: UUID) -> list[dict[str, Any]]:
+        resultado = await self._cliente.llamar_rpc(
+            "listar_respuestas_riesgo", {"p_riesgo_id": str(riesgo_id)}
+        )
+        return list(resultado or [])
+
+    async def listar_respuestas_pentest(self, documento_id: UUID) -> list[dict[str, Any]]:
+        return await self._cliente.seleccionar(
+            "respuestas_riesgo",
+            "id,nombre_archivo,ruta_archivo,tamano_bytes,creado_en,"
+            "riesgos!inner(id,clave,titulo,datos,documento_id)",
+            {"riesgos.documento_id": f"eq.{documento_id}"},
+            orden="creado_en.desc",
+            limite=500,
+        )
 
     async def listar(
         self, filtros: dict[str, str], pagina: int, tamano: int

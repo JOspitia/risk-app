@@ -176,6 +176,11 @@ def _registro(nombre: str = "informe.pdf", hash_sha256: str = "a" * 64) -> Regis
         total_paginas=1,
         tamano_bytes=256,
         tipo_mime="application/pdf",
+        servicio="Example service",
+        version_servicio="1.0",
+        nombre_evaluacion="Example report",
+        owner_defecto_nombre="Test Owner",
+        owner_defecto_email="owner@example.com",
     )
 
 

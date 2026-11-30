@@ -54,6 +54,17 @@ const METADATOS = {
   paginas: 2,
 }
 
+const PENTEST = {
+  servicio: 'Example service',
+  versionServicio: '1.0',
+  nombreEvaluacion: 'Example report',
+  ownerDefectoNombre: 'Test Owner',
+  ownerDefectoEmail: 'owner@example.com',
+  fechaReporte: null,
+  fechaVencimiento: null,
+  pentestOrigenId: null,
+}
+
 describe('carga de documentos', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -140,7 +151,7 @@ describe('carga de documentos', () => {
       tamanoBytes: 10,
       hashSha256: 'a'.repeat(64),
       paginas: 2,
-    })
+    }, PENTEST)
 
     expect(registro.documentoId).toBe('doc-1')
     expect(cliente.POST).toHaveBeenCalledWith('/api/v1/documentos', {
@@ -150,6 +161,14 @@ describe('carga de documentos', () => {
         total_paginas: 2,
         tamano_bytes: 10,
         tipo_mime: 'application/pdf',
+        servicio: 'Example service',
+        version_servicio: '1.0',
+        nombre_evaluacion: 'Example report',
+        owner_defecto_nombre: 'Test Owner',
+        owner_defecto_email: 'owner@example.com',
+        fecha_reporte: null,
+        fecha_vencimiento: null,
+        pentest_origen_id: null,
       },
     })
   })
@@ -176,7 +195,7 @@ describe('carga de documentos', () => {
       codigo: 'documento_duplicado',
     } as never)
 
-    const fallo = await crearDocumento(METADATOS).catch((error: unknown) => error)
+    const fallo = await crearDocumento(METADATOS, PENTEST).catch((error: unknown) => error)
 
     expect(fallo).toBeInstanceOf(ErrorDocumentoDuplicado)
     expect((fallo as ErrorDocumentoDuplicado).documentoExistenteId).toBe('doc-existente')
