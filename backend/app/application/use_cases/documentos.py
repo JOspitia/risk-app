@@ -282,10 +282,7 @@ class DescargarArchivoDocumento:
         ctx: AuditContext,
     ) -> DescargaDocumentoDTO:
         ctx.exige(PERMISO_DESCARGAR)
-        documento = await self.documentos.obtener(
-            _requerir_uuid(ctx.usuario_id),
-            documento_id,
-        )
+        documento = await self.documentos.obtener_visible(documento_id)
         if documento is None or documento.ruta_archivo is None:
             raise NoEncontradoError("This document has no archived file")
         url = await self.archivos.url_descarga(documento.ruta_archivo, URL_DESCARGA_TTL)
@@ -672,7 +669,7 @@ class FiltrosListado:
     pagina: int = 1
     tamano: int = TAMANO_PAGINA_POR_DEFECTO
     estado: str = "todos"
-    ambito: str = "mis_documentos"
+    ambito: str = "organizacion"
     plantilla_id: UUID | None = None
 
 

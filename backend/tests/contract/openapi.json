@@ -6239,7 +6239,7 @@
             "name": "filtro_ambito",
             "required": false,
             "schema": {
-              "default": "mis_documentos",
+              "default": "organizacion",
               "description": "mis_documentos | organizacion",
               "title": "Filtro Ambito",
               "type": "string"
