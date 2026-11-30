@@ -43,6 +43,57 @@ const PENTEST = {
 }
 
 describe('RiesgosView pentest metadata', () => {
+  it('expands findings inline in due-date order and keeps the detail shortcut', async () => {
+    doubles.get.mockResolvedValue({
+      response: { ok: true },
+      data: { data: { documentos: [PENTEST] } },
+    })
+    doubles.listarRiesgos.mockResolvedValue({ datos: [
+      {
+        id: 'risk-later',
+        clave: 'C2',
+        datos: { codigo: 'C2' },
+        titulo: 'Later target',
+        estado: 'abierta',
+        responsable: null,
+        fecha_objetivo: '2026-12-12',
+        vencido: false,
+      },
+      {
+        id: 'risk-today',
+        clave: 'C1',
+        datos: { codigo: 'C1' },
+        titulo: 'Due today',
+        estado: 'abierta',
+        responsable: 'Owner',
+        fecha_objetivo: '2026-11-30',
+        vencido: false,
+      },
+    ] })
+
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/riesgos', component: RiesgosView }],
+    })
+    await router.push('/riesgos')
+    await router.isReady()
+    const wrapper = mount(RiesgosView, { global: { plugins: [router] } })
+    await flushPromises()
+
+    const pentest = wrapper.find('details')
+    expect(pentest.exists()).toBe(true)
+    ;(pentest.element as HTMLDetailsElement).open = true
+    await pentest.trigger('toggle')
+    await flushPromises()
+
+    expect(doubles.listarRiesgos).toHaveBeenCalledWith({ documento_id: DOCUMENTO_ID, size: 100 })
+    expect(wrapper.text()).toContain('Due today · Nov 30, 2026')
+    const vulnerabilityLinks = wrapper.findAll('[aria-label="Vulnerabilities ordered by target date"] a')
+    expect(vulnerabilityLinks[0]?.text()).toContain('Due today')
+    expect(vulnerabilityLinks[1]?.text()).toContain('Later target')
+    expect(wrapper.text()).toContain('View findings / follow up')
+  })
+
   it('edits and saves report fields and updates the selected pentest', async () => {
     doubles.get.mockResolvedValue({
       response: { ok: true },
