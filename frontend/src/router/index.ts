@@ -107,6 +107,30 @@ export function crearRouter(
         component: () => import('@/views/DocumentosView.vue'),
       },
       {
+        path: '/resumen',
+        name: 'resumen-riesgos',
+        component: () => import('@/views/ResumenRiesgosView.vue'),
+        meta: { permiso: 'documentos.ver' },
+      },
+      {
+        path: '/riesgos',
+        name: 'riesgos',
+        component: () => import('@/views/RiesgosView.vue'),
+        meta: { permiso: 'documentos.ver' },
+      },
+      {
+        path: '/seguimientos',
+        name: 'seguimientos-riesgo',
+        component: () => import('@/views/SeguimientosView.vue'),
+        meta: { permiso: 'documentos.ver' },
+      },
+      {
+        path: '/aceptaciones',
+        name: 'aceptaciones-riesgo',
+        component: () => import('@/views/AceptacionesView.vue'),
+        meta: { permiso: 'documentos.ver' },
+      },
+      {
         path: '/trabajos',
         name: 'trabajos',
         component: () => import('@/views/TrabajosView.vue'),

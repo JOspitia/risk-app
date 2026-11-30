@@ -149,7 +149,7 @@ describe('UsuariosView', () => {
       envelope(
         {
           success: true,
-          message: 'Usuario creado. Se le envio la credencial por correo.',
+          message: 'User created. Se le envio la credencial por correo.',
           data: USUARIO,
           errors: null,
           timestamp: '2026-11-28T12:00:00Z',
@@ -160,7 +160,7 @@ describe('UsuariosView', () => {
       envelope(
         {
           success: true,
-          message: 'Usuario modificado',
+          message: 'User updated',
           data: {
             ...USUARIO,
             rol: (cuerpo['rol'] as string | undefined) ?? USUARIO.rol,
@@ -249,7 +249,7 @@ describe('UsuariosView', () => {
 
     const wrapper = await montar()
 
-    expect(wrapper.text()).toContain('Todavia no hay usuarios en la organizacion')
+    expect(wrapper.text()).toContain('There are no users in the organization yet')
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
   })
 

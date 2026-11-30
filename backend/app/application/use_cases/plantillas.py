@@ -187,7 +187,7 @@ class ObtenerPlantilla:
         visibles = await self.plantillas.listar_visibles()
         plantilla = _por_id(visibles, plantilla_id)
         if plantilla is None:
-            raise NoEncontradoError("La plantilla no existe")
+            raise NoEncontradoError("The template does not exist")
 
         versiones = sorted(
             _versiones_de(visibles, plantilla),
@@ -238,11 +238,11 @@ class CrearPlantilla:
         ctx.exige(PERMISO_EDITAR_PLANTILLAS)
         organizacion_id = ctx.organizacion_id
         if organizacion_id is None:  # pragma: no cover - `ctx.exige` ya lo impide
-            raise ProhibidoError("El usuario no pertenece a ninguna organizacion")
+            raise ProhibidoError("The user does not belong to any organization")
 
         nombre = cmd.nombre.strip()
         if not nombre:
-            raise OperacionInvalidaError("El nombre de la plantilla es obligatorio")
+            raise OperacionInvalidaError("The template name is required")
 
         # Las validaciones van **antes** de escribir: un 422 no deja nada
         # guardado (SP-03, SP-04, SP-05).
@@ -295,10 +295,10 @@ class EditarPlantilla:
         ctx.exige(PERMISO_EDITAR_PLANTILLAS)
         plantilla = await self.plantillas.obtener_por_id(plantilla_id)
         if plantilla is None:
-            raise NoEncontradoError("La plantilla no existe")
+            raise NoEncontradoError("The template does not exist")
         if plantilla.organizacion_id is None:
             # La plantilla del sistema no se edita desde la interfaz (SP-07).
-            raise ProhibidoError("Las plantillas del sistema no se editan desde la interfaz")
+            raise ProhibidoError("System templates cannot be edited from the interface")
 
         # Las validaciones van **antes** de escribir: un 422 no deja nada
         # guardado (SP-03, SP-04, SP-05).
@@ -426,9 +426,9 @@ async def _plantilla_editable(
     """
     plantilla = await plantillas.obtener_por_id(plantilla_id)
     if plantilla is None:
-        raise NoEncontradoError("La plantilla no existe")
+        raise NoEncontradoError("The template does not exist")
     if plantilla.organizacion_id is None:
-        raise ProhibidoError("Las plantillas del sistema no se editan desde la interfaz")
+        raise ProhibidoError("System templates cannot be edited from the interface")
     visibles = await plantillas.listar_visibles()
     existe = any(
         candidate.version == version and candidate.organizacion_id == plantilla.organizacion_id

@@ -274,13 +274,13 @@ describe('servicio de plantillas', () => {
     )
   })
 
-  it('una lista con forma inesperada devuelve la lista vacia', async () => {
+  it('a list con forma inesperada devuelve la lista vacia', async () => {
     vi.mocked(cliente.GET).mockResolvedValue(envelope({ plantillas: [] }) as never)
 
     await expect(listarPlantillas()).resolves.toEqual([])
   })
 
-  it('una lista con elementos invalidos se queda con los validos', async () => {
+  it('a list con elementos invalidos se queda con los validos', async () => {
     vi.mocked(cliente.GET).mockResolvedValue(envelope([PLANTILLA, { nombre: 'a medias' }]) as never)
 
     const plantillas = await listarPlantillas()

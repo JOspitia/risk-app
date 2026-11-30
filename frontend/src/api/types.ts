@@ -4,6 +4,138 @@
  */
 
 export interface paths {
+    "/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Health
+         * @description Comprueba que el proceso esta vivo.
+         *
+         *     Devuelve `200` con un cuerpo minimo. Deliberadamente **no** comprueba la
+         *     conexion con Supabase: un fallo de la base de datos es un problema de la base de
+         *     datos, y un `/health` que depende de ella reportaria caido el servicio entero y
+         *     el orquestador reiniciaria procesos que funcionan.
+         */
+        get: operations["health_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/health/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Health Config
+         * @description Comprueba que la configuracion se leyo y que los valores obligatorios
+         *     existen.
+         *
+         *     No devuelve ningun valor de configuracion: solo si estan presentes. Una ruta
+         *     que devuelve la URL de Supabase o el emisor del JWT es una ruta que filtra
+         *     informacion de la infraestructura a cualquiera que la llame.
+         */
+        get: operations["health_config_health_config_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ready
+         * @description La sonda de disponibilidad: dice si el servicio puede recibir trafico.
+         *
+         *     A diferencia de `/health`, esta **mira la base**. Consulta la vista publica
+         *     `public.salud` con la **llave publica**, nunca con la de servicio: con la de
+         *     servicio, RLS no aplicaria y la sonda estaria mintiendo sobre lo que el
+         *     servidor veria de verdad.
+         *
+         *     Responde 200 con el envelope cuando la base responde y el esquema esta
+         *     aplicado, y 503 con el envelope cuando no. El 503 sale del error de dominio
+         *     `ServicioNoDisponibleError`, no de una excepcion: el manejador global lo
+         *     traduce.
+         *
+         *     No pide autenticacion, igual que `/health`: es una sonda de la plataforma,
+         *     no un endpoint de negocio. Lo que responde es el catalogo del sistema, no
+         *     datos de persona.
+         */
+        get: operations["ready_ready_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mi Perfil
+         * @description El perfil del usuario autenticado.
+         *
+         *     Responde 200 con el perfil dentro del envelope. Responde 401 si no hay
+         *     credencial valida y 403 con el codigo `perfil_inexistente` si el usuario
+         *     esta autenticado pero no tiene perfil.
+         */
+        get: operations["mi_perfil_api_v1_auth_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cerrar Sesion
+         * @description Cierra la sesion del usuario autenticado.
+         *
+         *     Revoca el `session_id` del token, de modo que el token deja de servir de
+         *     inmediato, sin esperar su expiracion natural (ADR-31). No necesita cuerpo:
+         *     la sesion que se revoca es la del token.
+         */
+        post: operations["cerrar_sesion_api_v1_auth_logout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/cambiar-contrasena": {
         parameters: {
             query?: never;
@@ -36,7 +168,154 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/auth/logout": {
+    "/api/v1/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consultar Catalogo
+         * @description El catalogo de roles, con los permisos efectivos del usuario.
+         *
+         *     Exige `organizacion.gestionar` o `usuarios.gestionar`: sin ninguno de los
+         *     dos, la respuesta es 403.
+         */
+        get: operations["consultar_catalogo_api_v1_roles_get"];
+        put?: never;
+        /**
+         * Crear Rol
+         * @description Crea un rol del catalogo.
+         *
+         *     Exige `usuarios.gestionar`. Si la clave ya existe, la respuesta es 409
+         *     (SP-07). Los roles del sistema no se crean aqui: vienen con el sistema.
+         */
+        post: operations["crear_rol_api_v1_roles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/roles/{clave}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Eliminar Rol
+         * @description Elimina un rol del catalogo y su matriz de permisos.
+         *
+         *     Exige `usuarios.gestionar`. Un rol del sistema es 422 (SP-06) y un rol
+         *     que no existe es 404.
+         */
+        delete: operations["eliminar_rol_api_v1_roles__clave__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Actualizar Rol
+         * @description Modifica un rol del catalogo: su nombre o su matriz de permisos.
+         *
+         *     Exige `usuarios.gestionar`. Un rol del sistema es 422 (SP-05) y un rol
+         *     que no existe es 404.
+         */
+        patch: operations["actualizar_rol_api_v1_roles__clave__patch"];
+        trace?: never;
+    };
+    "/api/v1/permisos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consultar Permisos
+         * @description Los permisos efectivos del usuario autenticado.
+         *
+         *     No exige ningun permiso en particular: son **los suyos**. Un usuario
+         *     desactivado no tiene perfil y recibe 403, como en el resto de las rutas
+         *     (SP-03).
+         */
+        get: operations["consultar_permisos_api_v1_permisos_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/usuarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar Usuarios
+         * @description Los usuarios de la organizacion, con su rol y su estado.
+         *
+         *     Exige `usuarios.gestionar`: sin el, la respuesta es 403.
+         */
+        get: operations["listar_usuarios_api_v1_usuarios_get"];
+        put?: never;
+        /**
+         * Crear Usuario
+         * @description Crea un usuario y le envia la credencial temporal por correo.
+         *
+         *     Exige `usuarios.gestionar`. La contrasena la genera el sistema y **no
+         *     viaja de vuelta**: la respuesta es el recurso del usuario, sin credencial
+         *     (CA-02). Si el correo ya esta en uso, la respuesta es 409; si el rol no
+         *     existe, 422 y el usuario no se crea.
+         */
+        post: operations["crear_usuario_api_v1_usuarios_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/usuarios/{usuario_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener Miembro
+         * @description El perfil de un miembro de la organizacion.
+         *
+         *     Exige `usuarios.gestionar`: sin el, la respuesta es 403 y la fila ni se
+         *     consulta. Con el permiso pero sin fila visible (otra organizacion), la
+         *     respuesta es 404.
+         */
+        get: operations["obtener_miembro_api_v1_usuarios__usuario_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Modificar Usuario
+         * @description Cambia el rol, la organizacion o el estado de un miembro.
+         *
+         *     Exige `usuarios.gestionar`. Lo que no viene, se queda. Un rol que no
+         *     existe es 422, un usuario de otra organizacion es 403 y desactivar al
+         *     ultimo administrador activo es 422.
+         */
+        patch: operations["modificar_usuario_api_v1_usuarios__usuario_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/usuarios/{usuario_id}/credencial": {
         parameters: {
             query?: never;
             header?: never;
@@ -46,38 +325,15 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Cerrar Sesion
-         * @description Cierra la sesion del usuario autenticado.
+         * Reenviar Credencial
+         * @description Reenvia la credencial temporal de un usuario existente.
          *
-         *     Revoca el `session_id` del token, de modo que el token deja de servir de
-         *     inmediato, sin esperar su expiracion natural (ADR-31). No necesita cuerpo:
-         *     la sesion que se revoca es la del token.
+         *     Es el remedio de SP-08 (el correo no pudo enviarse) y de SP-14 (el correo
+         *     ya existia y no se creo un duplicado). La credencial anterior deja de
+         *     servir: se genera una nueva y se vuelve a pedir el cambio en el primer
+         *     inicio de sesion.
          */
-        post: operations["cerrar_sesion_api_v1_auth_logout_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/me": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Mi Perfil
-         * @description El perfil del usuario autenticado.
-         *
-         *     Responde 200 con el perfil dentro del envelope. Responde 401 si no hay
-         *     credencial valida y 403 con el codigo `perfil_inexistente` si el usuario
-         *     esta autenticado pero no tiene perfil.
-         */
-        get: operations["mi_perfil_api_v1_auth_me_get"];
-        put?: never;
-        post?: never;
+        post: operations["reenviar_credencial_api_v1_usuarios__usuario_id__credencial_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -146,6 +402,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documentos/{documento_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener Documento
+         * @description El detalle de un documento: su estado y su avance.
+         */
+        get: operations["obtener_documento_api_v1_documentos__documento_id__get"];
+        put?: never;
+        post?: never;
+        /** Eliminar Documento */
+        delete: operations["eliminar_documento_api_v1_documentos__documento_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documentos": {
         parameters: {
             query?: never;
@@ -170,22 +447,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/documentos/{documento_id}": {
+    "/api/v1/documentos/{documento_id}/archivo": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * Obtener Documento
-         * @description El detalle de un documento: su estado y su avance.
-         */
-        get: operations["obtener_documento_api_v1_documentos__documento_id__get"];
+        get?: never;
+        put?: never;
+        /** Confirmar Archivo */
+        post: operations["confirmar_archivo_api_v1_documentos__documento_id__archivo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documentos/{documento_id}/descarga": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Descargar Archivo */
+        get: operations["descargar_archivo_api_v1_documentos__documento_id__descarga_get"];
         put?: never;
         post?: never;
-        /** Eliminar Documento */
-        delete: operations["eliminar_documento_api_v1_documentos__documento_id__delete"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -221,23 +511,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/documentos/{documento_id}/archivo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Confirmar Archivo */
-        post: operations["confirmar_archivo_api_v1_documentos__documento_id__archivo_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/documentos/{documento_id}/bloques": {
         parameters: {
             query?: never;
@@ -250,46 +523,6 @@ export interface paths {
          * @description Los bloques del documento: de que pagina salio cada dato.
          */
         get: operations["obtener_bloques_api_v1_documentos__documento_id__bloques_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/documentos/{documento_id}/comparacion": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Comparar Analisis
-         * @description La comparacion entre el analisis vigente y el anterior.
-         *
-         *     Si el documento no tiene analisis anterior con el cual comparar, no
-         *     hay nada que devolver: la respuesta viene con `data` nulo.
-         */
-        get: operations["comparar_analisis_api_v1_documentos__documento_id__comparacion_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/documentos/{documento_id}/descarga": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Descargar Archivo */
-        get: operations["descargar_archivo_api_v1_documentos__documento_id__descarga_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -328,7 +561,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/permisos": {
+    "/api/v1/documentos/{documento_id}/comparacion": {
         parameters: {
             query?: never;
             header?: never;
@@ -336,14 +569,40 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Consultar Permisos
-         * @description Los permisos efectivos del usuario autenticado.
+         * Comparar Analisis
+         * @description La comparacion entre el analisis vigente y el anterior.
          *
-         *     No exige ningun permiso en particular: son **los suyos**. Un usuario
-         *     desactivado no tiene perfil y recibe 403, como en el resto de las rutas
-         *     (SP-03).
+         *     Si el documento no tiene analisis anterior con el cual comparar, no
+         *     hay nada que devolver: la respuesta viene con `data` nulo.
          */
-        get: operations["consultar_permisos_api_v1_permisos_get"];
+        get: operations["comparar_analisis_api_v1_documentos__documento_id__comparacion_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plantillas/activa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consultar Plantilla Activa
+         * @description La plantilla activa de la organizacion.
+         *
+         *     Es la que el navegador usa para armar el prompt y el JSON Schema: sin
+         *     ella, el cliente no puede inventar el esquema (SP-08).
+         *
+         *     Y 422 cuando la organizacion tiene plantilla pero **ninguna version
+         *     activa**: la plantilla de la organizacion tapona a la del sistema
+         *     (HU-11, S10).
+         */
+        get: operations["consultar_plantilla_activa_api_v1_plantillas_activa_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -376,33 +635,6 @@ export interface paths {
          *     respuesta es 409 (SP-09).
          */
         post: operations["crear_plantilla_api_v1_plantillas_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/plantillas/activa": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Consultar Plantilla Activa
-         * @description La plantilla activa de la organizacion.
-         *
-         *     Es la que el navegador usa para armar el prompt y el JSON Schema: sin
-         *     ella, el cliente no puede inventar el esquema (SP-08).
-         *
-         *     Y 422 cuando la organizacion tiene plantilla pero **ninguna version
-         *     activa**: la plantilla de la organizacion tapona a la del sistema
-         *     (HU-11, S10).
-         */
-        get: operations["consultar_plantilla_activa_api_v1_plantillas_activa_get"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -505,66 +737,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/roles": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Consultar Catalogo
-         * @description El catalogo de roles, con los permisos efectivos del usuario.
-         *
-         *     Exige `organizacion.gestionar` o `usuarios.gestionar`: sin ninguno de los
-         *     dos, la respuesta es 403.
-         */
-        get: operations["consultar_catalogo_api_v1_roles_get"];
-        put?: never;
-        /**
-         * Crear Rol
-         * @description Crea un rol del catalogo.
-         *
-         *     Exige `usuarios.gestionar`. Si la clave ya existe, la respuesta es 409
-         *     (SP-07). Los roles del sistema no se crean aqui: vienen con el sistema.
-         */
-        post: operations["crear_rol_api_v1_roles_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/roles/{clave}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Eliminar Rol
-         * @description Elimina un rol del catalogo y su matriz de permisos.
-         *
-         *     Exige `usuarios.gestionar`. Un rol del sistema es 422 (SP-06) y un rol
-         *     que no existe es 404.
-         */
-        delete: operations["eliminar_rol_api_v1_roles__clave__delete"];
-        options?: never;
-        head?: never;
-        /**
-         * Actualizar Rol
-         * @description Modifica un rol del catalogo: su nombre o su matriz de permisos.
-         *
-         *     Exige `usuarios.gestionar`. Un rol del sistema es 422 (SP-05) y un rol
-         *     que no existe es 404.
-         */
-        patch: operations["actualizar_rol_api_v1_roles__clave__patch"];
-        trace?: never;
-    };
     "/api/v1/trabajos": {
         parameters: {
             query?: never;
@@ -620,70 +792,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/usuarios": {
+    "/api/v1/riesgos/resumen": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * Listar Usuarios
-         * @description Los usuarios de la organizacion, con su rol y su estado.
-         *
-         *     Exige `usuarios.gestionar`: sin el, la respuesta es 403.
-         */
-        get: operations["listar_usuarios_api_v1_usuarios_get"];
+        /** Resumen Riesgos */
+        get: operations["resumen_riesgos_api_v1_riesgos_resumen_get"];
         put?: never;
-        /**
-         * Crear Usuario
-         * @description Crea un usuario y le envia la credencial temporal por correo.
-         *
-         *     Exige `usuarios.gestionar`. La contrasena la genera el sistema y **no
-         *     viaja de vuelta**: la respuesta es el recurso del usuario, sin credencial
-         *     (CA-02). Si el correo ya esta en uso, la respuesta es 409; si el rol no
-         *     existe, 422 y el usuario no se crea.
-         */
-        post: operations["crear_usuario_api_v1_usuarios_post"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/usuarios/{usuario_id}": {
+    "/api/v1/riesgos/seguimientos": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * Obtener Miembro
-         * @description El perfil de un miembro de la organizacion.
-         *
-         *     Exige `usuarios.gestionar`: sin el, la respuesta es 403 y la fila ni se
-         *     consulta. Con el permiso pero sin fila visible (otra organizacion), la
-         *     respuesta es 404.
-         */
-        get: operations["obtener_miembro_api_v1_usuarios__usuario_id__get"];
+        /** Seguimientos Pendientes */
+        get: operations["seguimientos_pendientes_api_v1_riesgos_seguimientos_get"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        /**
-         * Modificar Usuario
-         * @description Cambia el rol, la organizacion o el estado de un miembro.
-         *
-         *     Exige `usuarios.gestionar`. Lo que no viene, se queda. Un rol que no
-         *     existe es 422, un usuario de otra organizacion es 403 y desactivar al
-         *     ultimo administrador activo es 422.
-         */
-        patch: operations["modificar_usuario_api_v1_usuarios__usuario_id__patch"];
+        patch?: never;
         trace?: never;
     };
-    "/api/v1/usuarios/{usuario_id}/credencial": {
+    "/api/v1/riesgos/aceptaciones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Aceptaciones */
+        get: operations["aceptaciones_api_v1_riesgos_aceptaciones_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/riesgos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listar Riesgos */
+        get: operations["listar_riesgos_api_v1_riesgos_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/riesgos/{riesgo_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Obtener Riesgo */
+        get: operations["obtener_riesgo_api_v1_riesgos__riesgo_id__get"];
+        /** Actualizar Riesgo */
+        put: operations["actualizar_riesgo_api_v1_riesgos__riesgo_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/riesgos/{riesgo_id}/seguimientos": {
         parameters: {
             query?: never;
             header?: never;
@@ -692,100 +887,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Reenviar Credencial
-         * @description Reenvia la credencial temporal de un usuario existente.
-         *
-         *     Es el remedio de SP-08 (el correo no pudo enviarse) y de SP-14 (el correo
-         *     ya existia y no se creo un duplicado). La credencial anterior deja de
-         *     servir: se genera una nueva y se vuelve a pedir el cambio en el primer
-         *     inicio de sesion.
-         */
-        post: operations["reenviar_credencial_api_v1_usuarios__usuario_id__credencial_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/health": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Health
-         * @description Comprueba que el proceso esta vivo.
-         *
-         *     Devuelve `200` con un cuerpo minimo. Deliberadamente **no** comprueba la
-         *     conexion con Supabase: un fallo de la base de datos es un problema de la base de
-         *     datos, y un `/health` que depende de ella reportaria caido el servicio entero y
-         *     el orquestador reiniciaria procesos que funcionan.
-         */
-        get: operations["health_health_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/health/config": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Health Config
-         * @description Comprueba que la configuracion se leyo y que los valores obligatorios
-         *     existen.
-         *
-         *     No devuelve ningun valor de configuracion: solo si estan presentes. Una ruta
-         *     que devuelve la URL de Supabase o el emisor del JWT es una ruta que filtra
-         *     informacion de la infraestructura a cualquiera que la llame.
-         */
-        get: operations["health_config_health_config_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/ready": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Ready
-         * @description La sonda de disponibilidad: dice si el servicio puede recibir trafico.
-         *
-         *     A diferencia de `/health`, esta **mira la base**. Consulta la vista publica
-         *     `public.salud` con la **llave publica**, nunca con la de servicio: con la de
-         *     servicio, RLS no aplicaria y la sonda estaria mintiendo sobre lo que el
-         *     servidor veria de verdad.
-         *
-         *     Responde 200 con el envelope cuando la base responde y el esquema esta
-         *     aplicado, y 503 con el envelope cuando no. El 503 sale del error de dominio
-         *     `ServicioNoDisponibleError`, no de una excepcion: el manejador global lo
-         *     traduce.
-         *
-         *     No pide autenticacion, igual que `/health`: es una sonda de la plataforma,
-         *     no un endpoint de negocio. Lo que responde es el catalogo del sistema, no
-         *     datos de persona.
-         */
-        get: operations["ready_ready_get"];
-        put?: never;
-        post?: never;
+        /** Registrar Seguimiento */
+        post: operations["registrar_seguimiento_api_v1_riesgos__riesgo_id__seguimientos_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -806,44 +909,44 @@ export interface components {
         };
         /** ActividadRequest */
         ActividadRequest: {
-            /** Duracion Ms */
-            duracion_ms?: number | null;
             /** Id Reporte */
             id_reporte: string;
-            /**
-             * Mensaje
-             * @default
-             */
-            mensaje: string;
-            /** Pagina Fin */
-            pagina_fin?: number | null;
-            /** Pagina Inicio */
-            pagina_inicio?: number | null;
             /**
              * Tipo
              * @enum {string}
              */
             tipo: "extraccion" | "bloque" | "reduce" | "persistencia";
+            /**
+             * Mensaje
+             * @default
+             */
+            mensaje: string;
+            /** Pagina Inicio */
+            pagina_inicio?: number | null;
+            /** Pagina Fin */
+            pagina_fin?: number | null;
+            /** Duracion Ms */
+            duracion_ms?: number | null;
         };
         /** ActividadResource */
         ActividadResource: {
+            /** Id Reporte */
+            id_reporte: string;
+            /** Tipo */
+            tipo: string;
+            /** Mensaje */
+            mensaje: string | null;
+            /** Pagina Inicio */
+            pagina_inicio: number | null;
+            /** Pagina Fin */
+            pagina_fin: number | null;
+            /** Duracion Ms */
+            duracion_ms: number | null;
             /**
              * Creado En
              * Format: date-time
              */
             creado_en: string;
-            /** Duracion Ms */
-            duracion_ms: number | null;
-            /** Id Reporte */
-            id_reporte: string;
-            /** Mensaje */
-            mensaje: string | null;
-            /** Pagina Fin */
-            pagina_fin: number | null;
-            /** Pagina Inicio */
-            pagina_inicio: number | null;
-            /** Tipo */
-            tipo: string;
         };
         /**
          * ActualizarRolRequest
@@ -853,10 +956,10 @@ export interface components {
          *     modificacion reemplaza la matriz, no la fusiona.
          */
         ActualizarRolRequest: {
-            /** Descripcion */
-            descripcion?: string | null;
             /** Nombre */
             nombre?: string | null;
+            /** Descripcion */
+            descripcion?: string | null;
             /** Permisos */
             permisos?: string[] | null;
         };
@@ -868,7 +971,6 @@ export interface components {
          *     `null` cuando el documento no tenia analisis previo.
          */
         AnalisisRegistradoResource: {
-            comparacion?: components["schemas"]["ComparacionResource"] | null;
             /**
              * Documento Id
              * Format: uuid
@@ -878,6 +980,7 @@ export interface components {
             resumen_ejecutivo: string;
             /** Total Bloques */
             total_bloques: number;
+            comparacion?: components["schemas"]["ComparacionResource"] | null;
         };
         /**
          * AnalisisResource
@@ -892,16 +995,16 @@ export interface components {
              * Format: uuid
              */
             documento_id: string;
-            /** Plantilla Version */
-            plantilla_version?: number | null;
-            /** Resumen Ejecutivo */
-            resumen_ejecutivo?: string | null;
-            /** Resumenes */
-            resumenes: components["schemas"]["ResumenBloqueResource"][];
-            /** Riesgos */
-            riesgos: components["schemas"]["RiesgoResource"][];
             /** Total Bloques */
             total_bloques: number;
+            /** Resumen Ejecutivo */
+            resumen_ejecutivo?: string | null;
+            /** Riesgos */
+            riesgos: components["schemas"]["app__adapters__http__schemas__documentos__RiesgoResource"][];
+            /** Resumenes */
+            resumenes: components["schemas"]["ResumenBloqueResource"][];
+            /** Plantilla Version */
+            plantilla_version?: number | null;
         };
         /** ArchivoConfirmadoResource */
         ArchivoConfirmadoResource: {
@@ -926,46 +1029,46 @@ export interface components {
          *     es parte del resultado (`SKILL.md` 10.5).
          */
         BloqueRequest: {
-            /** Datos Estructurados */
-            datos_estructurados?: components["schemas"]["RiesgoRequest"][] | null;
             /**
              * Indice
              * @default 0
              */
             indice: number;
             /**
-             * Paginafin
-             * @default 0
-             */
-            paginaFin: number;
-            /**
              * Paginainicio
              * @default 0
              */
             paginaInicio: number;
             /**
+             * Paginafin
+             * @default 0
+             */
+            paginaFin: number;
+            /**
              * Resumen
              * @default
              */
             resumen: string;
-            /** Riesgos */
-            riesgos?: components["schemas"]["RiesgoRequest"][];
             /** Texto */
             texto?: string | null;
+            /** Riesgos */
+            riesgos?: components["schemas"]["RiesgoRequest"][];
+            /** Datos Estructurados */
+            datos_estructurados?: components["schemas"]["RiesgoRequest"][] | null;
         };
         /**
          * BloqueResource
          * @description Un bloque del documento: su rango, su resumen y sus datos.
          */
         BloqueResource: {
-            /** Datos */
-            datos: components["schemas"]["RiesgoResource"][];
             /** Indice */
             indice: number;
             /** Paginas */
             paginas: string;
             /** Resumen */
             resumen: string;
+            /** Datos */
+            datos: components["schemas"]["app__adapters__http__schemas__documentos__RiesgoResource"][];
         };
         /**
          * BloquesDocumentoResource
@@ -984,14 +1087,14 @@ export interface components {
          *     `debe_cambiar_contrasena` quedo limpia.
          */
         CambioContrasenaResource: {
-            /** Confirmado */
-            confirmado: boolean;
             /**
              * Usuario Id
              * Format: uuid
              * @description Usuario cuya credencial quedo confirmada
              */
             usuario_id: string;
+            /** Confirmado */
+            confirmado: boolean;
         };
         /**
          * CatalogoResource
@@ -1001,47 +1104,47 @@ export interface components {
          *     peticion: sale de `organizaciones_miembros` (CA-06).
          */
         CatalogoResource: {
-            /** Permisos Efectivos */
-            permisos_efectivos: string[];
             /** Roles */
             roles: components["schemas"]["RolResource"][];
+            /** Permisos Efectivos */
+            permisos_efectivos: string[];
         };
         /**
          * CierreSesionResource
          * @description Confirmacion del cierre de sesion.
          */
         CierreSesionResource: {
-            /** Revocado */
-            revocado: boolean;
             /**
              * Session Id
              * @description Sesion revocada
              */
             session_id: string;
+            /** Revocado */
+            revocado: boolean;
         };
         /**
          * ComparacionResource
          * @description La comparacion entre el analisis vigente y el anterior (CA-12).
          */
         ComparacionResource: {
-            /** Advertencia Plantilla */
-            advertencia_plantilla: string | null;
-            /** Aviso */
-            aviso: string | null;
-            /** Campos Detectados Actual */
-            campos_detectados_actual: number;
             /** Campos Detectados Anterior */
             campos_detectados_anterior: number;
+            /** Campos Detectados Actual */
+            campos_detectados_actual: number;
             /** Campos Perdidos */
             campos_perdidos: number;
-            /** Desaparecidos */
-            desaparecidos: components["schemas"]["RiesgoComparadoResource"][];
-            /** Nuevos */
-            nuevos: components["schemas"]["RiesgoComparadoResource"][];
             /** Persisten */
             persisten: components["schemas"]["RiesgoComparadoResource"][];
+            /** Nuevos */
+            nuevos: components["schemas"]["RiesgoComparadoResource"][];
+            /** Desaparecidos */
+            desaparecidos: components["schemas"]["RiesgoComparadoResource"][];
             /** Plantillas Distintas */
             plantillas_distintas: boolean;
+            /** Aviso */
+            aviso: string | null;
+            /** Advertencia Plantilla */
+            advertencia_plantilla: string | null;
         };
         /**
          * ConfiguracionMotorResource
@@ -1057,35 +1160,20 @@ export interface components {
              */
             modelo: string;
             /**
-             * Modelo Disponible
-             * @description False cuando el modelo guardado ya no esta en el catalogo (SP-08)
+             * Origen Modelo
+             * @description De donde sale el modelo: usuario | organizacion | default
              */
-            modelo_disponible: boolean;
-            /**
-             * Modelo Sugerido
-             * @description Modelo que sugiere el sistema
-             */
-            modelo_sugerido: string;
+            origen_modelo: string;
             /**
              * Modo Ejecucion
              * @description Donde corre el motor. En la v1, solo el navegador
              */
             modo_ejecucion: string;
             /**
-             * Origen Modelo
-             * @description De donde sale el modelo: usuario | organizacion | default
+             * Ventana Contexto
+             * @description Tokens de contexto que se le piden al modelo
              */
-            origen_modelo: string;
-            /**
-             * Overlap Paginas
-             * @description Paginas de solapamiento entre bloques
-             */
-            overlap_paginas: number;
-            /**
-             * Puede Usar Sugerido
-             * @description True cuando el modelo sugerido sigue disponible en el catalogo
-             */
-            puede_usar_sugerido: boolean;
+            ventana_contexto: number;
             /**
              * Tamano Chunk Paginas
              * @description Paginas por bloque. Derivado, no editable
@@ -1097,15 +1185,30 @@ export interface components {
              */
             tamano_chunk_paginas_calculado: boolean;
             /**
+             * Overlap Paginas
+             * @description Paginas de solapamiento entre bloques
+             */
+            overlap_paginas: number;
+            /**
              * Temperatura
              * @description Temperatura de la generacion
              */
             temperatura: number;
             /**
-             * Ventana Contexto
-             * @description Tokens de contexto que se le piden al modelo
+             * Modelo Disponible
+             * @description False cuando el modelo guardado ya no esta en el catalogo (SP-08)
              */
-            ventana_contexto: number;
+            modelo_disponible: boolean;
+            /**
+             * Modelo Sugerido
+             * @description Modelo que sugiere el sistema
+             */
+            modelo_sugerido: string;
+            /**
+             * Puede Usar Sugerido
+             * @description True cuando el modelo sugerido sigue disponible en el catalogo
+             */
+            puede_usar_sugerido: boolean;
         };
         /**
          * CrearPlantillaRequest
@@ -1120,6 +1223,13 @@ export interface components {
          *     responde 422 con el codigo `instruccion_plantilla_invalida` (SP-05).
          */
         CrearPlantillaRequest: {
+            /** Nombre */
+            nombre: string;
+            /**
+             * Instruccion
+             * @description Instruccion de extraccion. El limite que aplica el backend es de 4000 caracteres
+             */
+            instruccion: string;
             /**
              * Esquema
              * @description JSON Schema de los campos que se le piden al modelo
@@ -1127,13 +1237,6 @@ export interface components {
             esquema: {
                 [key: string]: unknown;
             };
-            /**
-             * Instruccion
-             * @description Instruccion de extraccion. El limite que aplica el backend es de 4000 caracteres
-             */
-            instruccion: string;
-            /** Nombre */
-            nombre: string;
         };
         /**
          * CrearRolRequest
@@ -1145,10 +1248,10 @@ export interface components {
              * @description Clave de rol o permiso
              */
             clave: string;
-            /** Descripcion */
-            descripcion?: string | null;
             /** Nombre */
             nombre: string;
+            /** Descripcion */
+            descripcion?: string | null;
             /**
              * Permisos
              * @description Permisos del rol. Deben existir en el catalogo de permisos.
@@ -1160,29 +1263,29 @@ export interface components {
          * @description El alta de un usuario de la organizacion.
          */
         CrearUsuarioRequest: {
+            /** Nombres */
+            nombres: string;
             /** Apellido 1 */
             apellido_1: string;
             /** Apellido 2 */
             apellido_2?: string | null;
             /** Correo */
             correo: string;
-            /** Nombres */
-            nombres: string;
+            /** Rol */
+            rol: string;
             /**
              * Organizacion Id
              * Format: uuid
              * @description Organizacion del usuario. Tiene que ser la del administrador.
              */
             organizacion_id: string;
-            /** Rol */
-            rol: string;
         };
         /** DescargaDocumentoResource */
         DescargaDocumentoResource: {
-            /** Caduca En */
-            caduca_en: number;
             /** Url Firmada */
             url_firmada: string;
+            /** Caduca En */
+            caduca_en: number;
         };
         /**
          * DetalleError
@@ -1208,38 +1311,38 @@ export interface components {
              */
             estado: string;
             /**
-             * Permisos Cargados
-             * @description Permisos cargados en el esquema
-             */
-            permisos_cargados: number;
-            /**
              * Roles Cargados
              * @description Roles cargados en el esquema
              */
             roles_cargados: number;
+            /**
+             * Permisos Cargados
+             * @description Permisos cargados en el esquema
+             */
+            permisos_cargados: number;
         };
         /**
          * DocumentoDetalleResource
          * @description El detalle de un documento: su estado y su avance.
          */
         DocumentoDetalleResource: {
-            /** Creado En */
-            creado_en?: string | null;
             /**
              * Documento Id
              * Format: uuid
              */
             documento_id: string;
-            /** Error Mensaje */
-            error_mensaje?: string | null;
-            /** Estado */
-            estado: string;
             /** Nombre Archivo */
             nombre_archivo: string;
-            /** Tiene Archivo */
-            tiene_archivo: boolean;
             /** Total Paginas */
             total_paginas: number;
+            /** Estado */
+            estado: string;
+            /** Error Mensaje */
+            error_mensaje?: string | null;
+            /** Tiene Archivo */
+            tiene_archivo: boolean;
+            /** Creado En */
+            creado_en?: string | null;
             trabajo?: components["schemas"]["app__adapters__http__schemas__documentos__TrabajoResource"] | null;
         };
         /**
@@ -1250,23 +1353,23 @@ export interface components {
          *     sale de la API (CA-14).
          */
         DocumentoListadoResource: {
-            /** Creado En */
-            creado_en?: string | null;
             /**
              * Documento Id
              * Format: uuid
              */
             documento_id: string;
-            /** Error Mensaje */
-            error_mensaje?: string | null;
-            /** Estado */
-            estado: string;
             /** Nombre Archivo */
             nombre_archivo: string;
-            /** Tiene Archivo */
-            tiene_archivo: boolean;
             /** Total Paginas */
             total_paginas: number;
+            /** Estado */
+            estado: string;
+            /** Error Mensaje */
+            error_mensaje?: string | null;
+            /** Tiene Archivo */
+            tiene_archivo: boolean;
+            /** Creado En */
+            creado_en?: string | null;
             trabajo?: components["schemas"]["app__adapters__http__schemas__documentos__TrabajoResource"] | null;
         };
         /** DocumentoRegistradoResource */
@@ -1288,22 +1391,22 @@ export interface components {
          */
         EditarPlantillaRequest: {
             /**
-             * Esquema
-             * @description JSON Schema de los campos que se le piden al modelo
+             * Nombre
+             * @description Se recibe y se IGNORA: la edicion no cambia el nombre
              */
-            esquema: {
-                [key: string]: unknown;
-            };
+            nombre?: string | null;
             /**
              * Instruccion
              * @description Instruccion de extraccion. El limite que aplica el backend es de 4000 caracteres
              */
             instruccion: string;
             /**
-             * Nombre
-             * @description Se recibe y se IGNORA: la edicion no cambia el nombre
+             * Esquema
+             * @description JSON Schema de los campos que se le piden al modelo
              */
-            nombre?: string | null;
+            esquema: {
+                [key: string]: unknown;
+            };
         };
         /**
          * EstadoReanalisisResource
@@ -1315,18 +1418,18 @@ export interface components {
              * Format: uuid
              */
             documento_id: string;
+            /** Se Puede Reanalizar */
+            se_puede_reanalizar: boolean;
             /** Motivo */
             motivo: string | null;
             /** Plantilla Id Activa */
             plantilla_id_activa: string | null;
-            /** Plantilla Id Analisis */
-            plantilla_id_analisis: string | null;
             /** Plantilla Version Activa */
             plantilla_version_activa: number | null;
+            /** Plantilla Id Analisis */
+            plantilla_id_analisis: string | null;
             /** Plantilla Version Analisis */
             plantilla_version_analisis: number | null;
-            /** Se Puede Reanalizar */
-            se_puede_reanalizar: boolean;
         };
         /**
          * EvidenciaRequest
@@ -1336,26 +1439,43 @@ export interface components {
          *     comprobarlo sin releer el documento entero.
          */
         EvidenciaRequest: {
+            /** Paginas */
+            paginas?: number[];
             /**
              * Cita
              * @default
              */
             cita: string;
-            /** Paginas */
-            paginas?: number[];
         };
         /**
          * EvidenciaResource
          * @description Evidencia publica de un riesgo, sin campos ajenos al contrato.
          */
         EvidenciaResource: {
+            /** Paginas */
+            paginas?: number[];
             /**
              * Cita
              * @default
              */
             cita: string;
-            /** Paginas */
-            paginas?: number[];
+        };
+        /** GestionRiesgoRequest */
+        GestionRiesgoRequest: {
+            /** Estado */
+            estado: string;
+            /** Responsable */
+            responsable?: string | null;
+            /** Fecha Objetivo */
+            fecha_objetivo?: string | null;
+            /** Decision */
+            decision?: string | null;
+            /** Decision Fecha */
+            decision_fecha?: string | null;
+            /** Notas */
+            notas?: string | null;
+            /** Nota Historial */
+            nota_historial?: string | null;
         };
         /**
          * GuardarConfiguracionMotorRequest
@@ -1388,16 +1508,16 @@ export interface components {
              */
             modo_ejecucion: string;
             /**
+             * Ventana Contexto
+             * @description Tokens de contexto. Si no viene, se usa la del modelo
+             */
+            ventana_contexto?: number | null;
+            /**
              * Overlap Paginas
              * @description Paginas de solapamiento. Tiene que ser menor que el bloque derivado
              * @default 1
              */
             overlap_paginas: number;
-            /**
-             * Tamano Chunk Paginas
-             * @description Se recibe y se IGNORA: el tamano de bloque es derivado de la ventana de contexto del modelo (CA-02, CE-01)
-             */
-            tamano_chunk_paginas?: number | null;
             /**
              * Temperatura
              * @description Temperatura de la generacion, entre 0 y el tope configurado
@@ -1405,15 +1525,38 @@ export interface components {
              */
             temperatura: number;
             /**
-             * Ventana Contexto
-             * @description Tokens de contexto. Si no viene, se usa la del modelo
+             * Tamano Chunk Paginas
+             * @description Se recibe y se IGNORA: el tamano de bloque es derivado de la ventana de contexto del modelo (CA-02, CE-01)
              */
-            ventana_contexto?: number | null;
+            tamano_chunk_paginas?: number | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HistorialRiesgoResource */
+        HistorialRiesgoResource: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Usuario Id */
+            usuario_id: string | null;
+            /** Tipo */
+            tipo: string;
+            /** Nota */
+            nota: string | null;
+            /** Estado Anterior */
+            estado_anterior: string | null;
+            /** Estado Nuevo */
+            estado_nuevo: string | null;
+            /**
+             * Creado En
+             * Format: date-time
+             */
+            creado_en: string;
         };
         /**
          * ModeloMotorResource
@@ -1425,19 +1568,8 @@ export interface components {
              * @description Identificador del modelo en WebLLM
              */
             clave: string;
-            /**
-             * Modo Thinking
-             * @description True si el modelo genera tokens de razonamiento (familia Qwen3)
-             */
-            modo_thinking: boolean;
             /** Nombre */
             nombre: string;
-            /** Nota */
-            nota?: string | null;
-            /** Recomendado Extraccion */
-            recomendado_extraccion: boolean;
-            /** Requiere Shader F16 */
-            requiere_shader_f16: boolean;
             /**
              * Ventana Contexto
              * @description Tokens de contexto del modelo
@@ -1448,6 +1580,17 @@ export interface components {
              * @description Memoria de video estimada, en megabytes
              */
             vram_estimada_mb: number;
+            /** Requiere Shader F16 */
+            requiere_shader_f16: boolean;
+            /**
+             * Modo Thinking
+             * @description True si el modelo genera tokens de razonamiento (familia Qwen3)
+             */
+            modo_thinking: boolean;
+            /** Recomendado Extraccion */
+            recomendado_extraccion: boolean;
+            /** Nota */
+            nota?: string | null;
         };
         /**
          * ModificarUsuarioRequest
@@ -1458,36 +1601,36 @@ export interface components {
          *     actor, no el cuerpo) y `activo` desactiva o reactiva la cuenta.
          */
         ModificarUsuarioRequest: {
-            /** Activo */
-            activo?: boolean | null;
-            /** Organizacion Id */
-            organizacion_id?: string | null;
             /** Rol */
             rol?: string | null;
+            /** Organizacion Id */
+            organizacion_id?: string | null;
+            /** Activo */
+            activo?: boolean | null;
         };
         /**
          * OpcionFiltroPlantillaResource
          * @description Version de plantilla asociada a cero o mas analisis visibles.
          */
         OpcionFiltroPlantillaResource: {
-            /** Activa */
-            activa: boolean;
-            /**
-             * Analisis
-             * @description Analisis visibles que usaron esta version
-             */
-            analisis: number;
-            /** Es Del Sistema */
-            es_del_sistema: boolean;
-            /** Nombre */
-            nombre: string;
             /**
              * Plantilla Id
              * Format: uuid
              */
             plantilla_id: string;
+            /** Nombre */
+            nombre: string;
             /** Version */
             version: number;
+            /** Activa */
+            activa: boolean;
+            /** Es Del Sistema */
+            es_del_sistema: boolean;
+            /**
+             * Analisis
+             * @description Analisis visibles que usaron esta version
+             */
+            analisis: number;
         };
         /**
          * PaginaDocumentosResource
@@ -1509,17 +1652,6 @@ export interface components {
          *     ni la llave de servicio. Solo lo que la HU-01 describe.
          */
         PerfilResource: {
-            /** Apellido 1 */
-            apellido_1: string;
-            /** Apellido 2 */
-            apellido_2?: string | null;
-            /**
-             * Debe Cambiar Contrasena
-             * @default false
-             */
-            debe_cambiar_contrasena: boolean;
-            /** Display Name */
-            display_name?: string | null;
             /**
              * Id
              * Format: uuid
@@ -1528,16 +1660,27 @@ export interface components {
             id: string;
             /** Nombres */
             nombres: string;
+            /** Apellido 1 */
+            apellido_1: string;
+            /** Apellido 2 */
+            apellido_2?: string | null;
+            /** Display Name */
+            display_name?: string | null;
+            /**
+             * Rol
+             * @description Rol efectivo del usuario
+             */
+            rol: string;
             /**
              * Organizacion Id
              * @description Organizacion efectiva del usuario. Nula si no pertenece a ninguna.
              */
             organizacion_id?: string | null;
             /**
-             * Rol
-             * @description Rol efectivo del usuario
+             * Debe Cambiar Contrasena
+             * @default false
              */
-            rol: string;
+            debe_cambiar_contrasena: boolean;
         };
         /**
          * PermisosResource
@@ -1555,12 +1698,6 @@ export interface components {
          *     el cliente necesita, ni el `organizacion_id` ni la `nombre` interno.
          */
         PlantillaActivaResource: {
-            /** Esquema */
-            esquema: {
-                [key: string]: unknown;
-            };
-            /** Instruccion */
-            instruccion: string;
             /**
              * Plantilla Id
              * Format: uuid
@@ -1568,30 +1705,36 @@ export interface components {
             plantilla_id: string;
             /** Version */
             version: number;
+            /** Instruccion */
+            instruccion: string;
+            /** Esquema */
+            esquema: {
+                [key: string]: unknown;
+            };
         };
         /**
          * PlantillaDetalleResource
          * @description La plantilla con su historial de versiones, de la mas nueva a la mas vieja.
          */
         PlantillaDetalleResource: {
-            /** Activa */
-            activa: boolean;
-            /** Es Del Sistema */
-            es_del_sistema: boolean;
-            /** Nombre */
-            nombre: string;
-            /** Organizacion Id */
-            organizacion_id: string | null;
             /**
              * Plantilla Id
              * Format: uuid
              */
             plantilla_id: string;
+            /** Nombre */
+            nombre: string;
             /**
              * Version
              * @description Version activa o, si no hay activa, la version mas reciente
              */
             version: number;
+            /** Activa */
+            activa: boolean;
+            /** Organizacion Id */
+            organizacion_id: string | null;
+            /** Es Del Sistema */
+            es_del_sistema: boolean;
             /** Versiones */
             versiones: components["schemas"]["PlantillaVersionResource"][];
         };
@@ -1605,36 +1748,36 @@ export interface components {
          */
         PlantillaResource: {
             /**
-             * Activa
-             * @description True si esta version es la que esta en uso
-             */
-            activa: boolean;
-            /** Es Del Sistema */
-            es_del_sistema: boolean;
-            /** Esquema */
-            esquema: {
-                [key: string]: unknown;
-            };
-            /** Instruccion */
-            instruccion: string;
-            /** Nombre */
-            nombre: string;
-            /**
-             * Organizacion Id
-             * @description Organizacion de la plantilla. Nulo es la del sistema
-             */
-            organizacion_id: string | null;
-            /**
              * Plantilla Id
              * Format: uuid
              * @description Identificador de la version mostrada
              */
             plantilla_id: string;
+            /** Nombre */
+            nombre: string;
             /**
              * Version
              * @description Version de la plantilla
              */
             version: number;
+            /**
+             * Activa
+             * @description True si esta version es la que esta en uso
+             */
+            activa: boolean;
+            /**
+             * Organizacion Id
+             * @description Organizacion de la plantilla. Nulo es la del sistema
+             */
+            organizacion_id: string | null;
+            /** Es Del Sistema */
+            es_del_sistema: boolean;
+            /** Instruccion */
+            instruccion: string;
+            /** Esquema */
+            esquema: {
+                [key: string]: unknown;
+            };
         };
         /**
          * PlantillaVersionResource
@@ -1645,8 +1788,16 @@ export interface components {
          *     que usaron (CA-07, S11).
          */
         PlantillaVersionResource: {
+            /** Version */
+            version: number;
             /** Activa */
             activa: boolean;
+            /** Instruccion */
+            instruccion: string;
+            /** Esquema */
+            esquema: {
+                [key: string]: unknown;
+            };
             /**
              * Analisis
              * @description Analisis que usaron esta version
@@ -1654,20 +1805,17 @@ export interface components {
             analisis: number;
             /** Creado En */
             creado_en?: string | null;
-            /** Esquema */
-            esquema: {
-                [key: string]: unknown;
-            };
-            /** Instruccion */
-            instruccion: string;
-            /** Version */
-            version: number;
         };
         /**
          * ReanalisisResource
          * @description El reanálisis abierto: el trabajo nuevo y la plantilla que se uso.
          */
         ReanalisisResource: {
+            /**
+             * Trabajo Id
+             * Format: uuid
+             */
+            trabajo_id: string;
             /**
              * Documento Id
              * Format: uuid
@@ -1680,11 +1828,6 @@ export interface components {
             plantilla_id: string;
             /** Plantilla Version */
             plantilla_version: number;
-            /**
-             * Trabajo Id
-             * Format: uuid
-             */
-            trabajo_id: string;
         };
         /**
          * RegistrarAnalisisRequest
@@ -1703,8 +1846,6 @@ export interface components {
          *     snake_case (como las nombra el resto de la API).
          */
         RegistrarAnalisisRequest: {
-            /** Bloques */
-            bloques?: components["schemas"]["BloqueRequest"][];
             /**
              * Plantillaid
              * Format: uuid
@@ -1720,10 +1861,12 @@ export interface components {
              * @default
              */
             resumenEjecutivo: string;
-            /** Resumenes */
-            resumenes?: components["schemas"]["BloqueRequest"][];
             /** Riesgos */
             riesgos?: components["schemas"]["RiesgoRequest"][];
+            /** Bloques */
+            bloques?: components["schemas"]["BloqueRequest"][];
+            /** Resumenes */
+            resumenes?: components["schemas"]["BloqueRequest"][];
             /** Total Bloques */
             total_bloques?: number | null;
         };
@@ -1732,10 +1875,12 @@ export interface components {
          * @description Metadatos calculados por el navegador; no recibe el PDF.
          */
         RegistrarDocumentoRequest: {
-            /** Hash Sha256 */
-            hash_sha256: string;
             /** Nombre Archivo */
             nombre_archivo: string;
+            /** Hash Sha256 */
+            hash_sha256: string;
+            /** Total Paginas */
+            total_paginas: number;
             /** Tamano Bytes */
             tamano_bytes: number;
             /**
@@ -1743,443 +1888,527 @@ export interface components {
              * @default application/pdf
              */
             tipo_mime: string;
-            /** Total Paginas */
-            total_paginas: number;
         };
         /** ReportarTrabajoRequest */
         ReportarTrabajoRequest: {
-            /** Actividades */
-            actividades?: components["schemas"]["ActividadRequest"][];
-            /** Error Mensaje */
-            error_mensaje?: string | null;
             /**
              * Estado
              * @default en_proceso
              * @enum {string}
              */
             estado: "en_proceso" | "error" | "cancelado";
-            /** Paso Actual */
-            paso_actual?: string | null;
             /** Progreso */
             progreso: number;
+            /** Paso Actual */
+            paso_actual?: string | null;
+            /** Error Mensaje */
+            error_mensaje?: string | null;
+            /** Actividades */
+            actividades?: components["schemas"]["ActividadRequest"][];
         };
         /** RespuestaPaginada[BloquesDocumentoResource] */
         RespuestaPaginada_BloquesDocumentoResource_: {
+            /** Success */
+            success: boolean;
+            /** Message */
+            message: string;
             data?: components["schemas"]["BloquesDocumentoResource"] | null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
-            /** Hasnext */
-            hasNext: boolean;
-            /** Hasprevious */
-            hasPrevious: boolean;
-            /** Message */
-            message: string;
+            /** Timestamp */
+            timestamp: string;
             /** Page */
             page: number;
             /** Size */
             size: number;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
             /** Total */
             total: number;
             /** Totalpages */
             totalPages: number;
+            /** Hasnext */
+            hasNext: boolean;
+            /** Hasprevious */
+            hasPrevious: boolean;
         };
         /** RespuestaPaginada[PaginaDocumentosResource] */
         RespuestaPaginada_PaginaDocumentosResource_: {
+            /** Success */
+            success: boolean;
+            /** Message */
+            message: string;
             data?: components["schemas"]["PaginaDocumentosResource"] | null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
-            /** Hasnext */
-            hasNext: boolean;
-            /** Hasprevious */
-            hasPrevious: boolean;
-            /** Message */
-            message: string;
+            /** Timestamp */
+            timestamp: string;
             /** Page */
             page: number;
             /** Size */
             size: number;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
             /** Total */
             total: number;
             /** Totalpages */
             totalPages: number;
+            /** Hasnext */
+            hasNext: boolean;
+            /** Hasprevious */
+            hasPrevious: boolean;
+        };
+        /** RespuestaPaginada[list[RiesgoResource]] */
+        RespuestaPaginada_list_RiesgoResource__: {
+            /** Success */
+            success: boolean;
+            /** Message */
+            message: string;
+            /** Data */
+            data?: components["schemas"]["app__adapters__http__schemas__riesgos__RiesgoResource"][] | null;
+            /** Errors */
+            errors?: components["schemas"]["DetalleError"][] | null;
+            /** Timestamp */
+            timestamp: string;
+            /** Page */
+            page: number;
+            /** Size */
+            size: number;
+            /** Total */
+            total: number;
+            /** Totalpages */
+            totalPages: number;
+            /** Hasnext */
+            hasNext: boolean;
+            /** Hasprevious */
+            hasPrevious: boolean;
         };
         /** Respuesta[AnalisisRegistradoResource] */
         Respuesta_AnalisisRegistradoResource_: {
+            /** Success */
+            success: boolean;
+            /** Message */
+            message: string;
             data?: components["schemas"]["AnalisisRegistradoResource"] | null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
             /** Timestamp */
             timestamp: string;
         };
         /** Respuesta[AnalisisResource] */
         Respuesta_AnalisisResource_: {
+            /** Success */
+            success: boolean;
+            /** Message */
+            message: string;
             data?: components["schemas"]["AnalisisResource"] | null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
             /** Timestamp */
             timestamp: string;
         };
         /** Respuesta[ArchivoConfirmadoResource] */
         Respuesta_ArchivoConfirmadoResource_: {
+            /** Success */
+            success: boolean;
+            /** Message */
+            message: string;
             data?: components["schemas"]["ArchivoConfirmadoResource"] | null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
             /** Timestamp */
             timestamp: string;
         };
         /** Respuesta[CambioContrasenaResource] */
         Respuesta_CambioContrasenaResource_: {
+            /** Success */
+            success: boolean;
+            /** Message */
+            message: string;
             data?: components["schemas"]["CambioContrasenaResource"] | null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
             /** Timestamp */
             timestamp: string;
         };
         /** Respuesta[CatalogoResource] */
         Respuesta_CatalogoResource_: {
+            /** Success */
+            success: boolean;
+            /** Message */
+            message: string;
             data?: components["schemas"]["CatalogoResource"] | null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
             /** Timestamp */
             timestamp: string;
         };
         /** Respuesta[CierreSesionResource] */
         Respuesta_CierreSesionResource_: {
+            /** Success */
+            success: boolean;
+            /** Message */
+            message: string;
             data?: components["schemas"]["CierreSesionResource"] | null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
             /** Timestamp */
             timestamp: string;
         };
         /** Respuesta[ComparacionResource] */
         Respuesta_ComparacionResource_: {
+            /** Success */
+            success: boolean;
+            /** Message */
+            message: string;
             data?: components["schemas"]["ComparacionResource"] | null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
             /** Timestamp */
             timestamp: string;
         };
         /** Respuesta[ConfiguracionMotorResource] */
         Respuesta_ConfiguracionMotorResource_: {
+            /** Success */
+            success: boolean;
+            /** Message */
+            message: string;
             data?: components["schemas"]["ConfiguracionMotorResource"] | null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
             /** Timestamp */
             timestamp: string;
         };
         /** Respuesta[DescargaDocumentoResource] */
         Respuesta_DescargaDocumentoResource_: {
+            /** Success */
+            success: boolean;
+            /** Message */
+            message: string;
             data?: components["schemas"]["DescargaDocumentoResource"] | null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
             /** Timestamp */
             timestamp: string;
         };
         /** Respuesta[DisponibilidadResource] */
         Respuesta_DisponibilidadResource_: {
+            /** Success */
+            success: boolean;
+            /** Message */
+            message: string;
             data?: components["schemas"]["DisponibilidadResource"] | null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
             /** Timestamp */
             timestamp: string;
         };
         /** Respuesta[DocumentoDetalleResource] */
         Respuesta_DocumentoDetalleResource_: {
+            /** Success */
+            success: boolean;
+            /** Message */
+            message: string;
             data?: components["schemas"]["DocumentoDetalleResource"] | null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
             /** Timestamp */
             timestamp: string;
         };
         /** Respuesta[DocumentoRegistradoResource] */
         Respuesta_DocumentoRegistradoResource_: {
+            /** Success */
+            success: boolean;
+            /** Message */
+            message: string;
             data?: components["schemas"]["DocumentoRegistradoResource"] | null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
             /** Timestamp */
             timestamp: string;
         };
         /** Respuesta[EstadoReanalisisResource] */
         Respuesta_EstadoReanalisisResource_: {
+            /** Success */
+            success: boolean;
+            /** Message */
+            message: string;
             data?: components["schemas"]["EstadoReanalisisResource"] | null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** Respuesta[HistorialRiesgoResource] */
+        Respuesta_HistorialRiesgoResource_: {
             /** Success */
             success: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["HistorialRiesgoResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["DetalleError"][] | null;
             /** Timestamp */
             timestamp: string;
         };
         /** Respuesta[NoneType] */
         Respuesta_NoneType_: {
+            /** Success */
+            success: boolean;
+            /** Message */
+            message: string;
             /** Data */
             data?: null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
             /** Timestamp */
             timestamp: string;
         };
         /** Respuesta[PerfilResource] */
         Respuesta_PerfilResource_: {
+            /** Success */
+            success: boolean;
+            /** Message */
+            message: string;
             data?: components["schemas"]["PerfilResource"] | null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
             /** Timestamp */
             timestamp: string;
         };
         /** Respuesta[PermisosResource] */
         Respuesta_PermisosResource_: {
+            /** Success */
+            success: boolean;
+            /** Message */
+            message: string;
             data?: components["schemas"]["PermisosResource"] | null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
             /** Timestamp */
             timestamp: string;
         };
         /** Respuesta[PlantillaActivaResource] */
         Respuesta_PlantillaActivaResource_: {
+            /** Success */
+            success: boolean;
+            /** Message */
+            message: string;
             data?: components["schemas"]["PlantillaActivaResource"] | null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
             /** Timestamp */
             timestamp: string;
         };
         /** Respuesta[PlantillaDetalleResource] */
         Respuesta_PlantillaDetalleResource_: {
+            /** Success */
+            success: boolean;
+            /** Message */
+            message: string;
             data?: components["schemas"]["PlantillaDetalleResource"] | null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
             /** Timestamp */
             timestamp: string;
         };
         /** Respuesta[PlantillaResource] */
         Respuesta_PlantillaResource_: {
+            /** Success */
+            success: boolean;
+            /** Message */
+            message: string;
             data?: components["schemas"]["PlantillaResource"] | null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
             /** Timestamp */
             timestamp: string;
         };
         /** Respuesta[ReanalisisResource] */
         Respuesta_ReanalisisResource_: {
+            /** Success */
+            success: boolean;
+            /** Message */
+            message: string;
             data?: components["schemas"]["ReanalisisResource"] | null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** Respuesta[ResumenRiesgosResource] */
+        Respuesta_ResumenRiesgosResource_: {
             /** Success */
             success: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["ResumenRiesgosResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["DetalleError"][] | null;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** Respuesta[RiesgoDetalleResource] */
+        Respuesta_RiesgoDetalleResource_: {
+            /** Success */
+            success: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["RiesgoDetalleResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["DetalleError"][] | null;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** Respuesta[RiesgoResource] */
+        Respuesta_RiesgoResource_: {
+            /** Success */
+            success: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["app__adapters__http__schemas__riesgos__RiesgoResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["DetalleError"][] | null;
             /** Timestamp */
             timestamp: string;
         };
         /** Respuesta[RolResource] */
         Respuesta_RolResource_: {
+            /** Success */
+            success: boolean;
+            /** Message */
+            message: string;
             data?: components["schemas"]["RolResource"] | null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
             /** Timestamp */
             timestamp: string;
         };
         /** Respuesta[TrabajoResource] */
         Respuesta_TrabajoResource_: {
+            /** Success */
+            success: boolean;
+            /** Message */
+            message: string;
             data?: components["schemas"]["app__adapters__http__schemas__trabajos__TrabajoResource"] | null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
             /** Timestamp */
             timestamp: string;
         };
         /** Respuesta[UsuarioResource] */
         Respuesta_UsuarioResource_: {
+            /** Success */
+            success: boolean;
+            /** Message */
+            message: string;
             data?: components["schemas"]["UsuarioResource"] | null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
             /** Timestamp */
             timestamp: string;
         };
         /** Respuesta[dict[str, Union[str, bool]]] */
         Respuesta_dict_str__Union_str__bool___: {
+            /** Success */
+            success: boolean;
+            /** Message */
+            message: string;
             /** Data */
             data?: {
                 [key: string]: string | boolean;
             } | null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
             /** Timestamp */
             timestamp: string;
         };
         /** Respuesta[dict[str, str]] */
         Respuesta_dict_str__str__: {
+            /** Success */
+            success: boolean;
+            /** Message */
+            message: string;
             /** Data */
             data?: {
                 [key: string]: string;
             } | null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
             /** Timestamp */
             timestamp: string;
         };
         /** Respuesta[list[ModeloMotorResource]] */
         Respuesta_list_ModeloMotorResource__: {
+            /** Success */
+            success: boolean;
+            /** Message */
+            message: string;
             /** Data */
             data?: components["schemas"]["ModeloMotorResource"][] | null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
             /** Timestamp */
             timestamp: string;
         };
         /** Respuesta[list[OpcionFiltroPlantillaResource]] */
         Respuesta_list_OpcionFiltroPlantillaResource__: {
+            /** Success */
+            success: boolean;
+            /** Message */
+            message: string;
             /** Data */
             data?: components["schemas"]["OpcionFiltroPlantillaResource"][] | null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
             /** Timestamp */
             timestamp: string;
         };
         /** Respuesta[list[PlantillaResource]] */
         Respuesta_list_PlantillaResource__: {
+            /** Success */
+            success: boolean;
+            /** Message */
+            message: string;
             /** Data */
             data?: components["schemas"]["PlantillaResource"][] | null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** Respuesta[list[RiesgoResource]] */
+        Respuesta_list_RiesgoResource__: {
             /** Success */
             success: boolean;
+            /** Message */
+            message: string;
+            /** Data */
+            data?: components["schemas"]["app__adapters__http__schemas__riesgos__RiesgoResource"][] | null;
+            /** Errors */
+            errors?: components["schemas"]["DetalleError"][] | null;
             /** Timestamp */
             timestamp: string;
         };
         /** Respuesta[list[TrabajoResource]] */
         Respuesta_list_TrabajoResource__: {
+            /** Success */
+            success: boolean;
+            /** Message */
+            message: string;
             /** Data */
             data?: components["schemas"]["app__adapters__http__schemas__trabajos__TrabajoResource"][] | null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
             /** Timestamp */
             timestamp: string;
         };
         /** Respuesta[list[UsuarioResource]] */
         Respuesta_list_UsuarioResource__: {
+            /** Success */
+            success: boolean;
+            /** Message */
+            message: string;
             /** Data */
             data?: components["schemas"]["UsuarioResource"][] | null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
             /** Timestamp */
             timestamp: string;
         };
@@ -2195,6 +2424,23 @@ export interface components {
             /** Resumen */
             resumen: string;
         };
+        /** ResumenRiesgosResource */
+        ResumenRiesgosResource: {
+            /** Abiertos */
+            abiertos: number;
+            /** Vencidos */
+            vencidos: number;
+            /** Seguimientos Pendientes */
+            seguimientos_pendientes: number;
+            /** Aceptaciones Vigentes */
+            aceptaciones_vigentes: number;
+            /** Requieren Atencion */
+            requieren_atencion: components["schemas"]["app__adapters__http__schemas__riesgos__RiesgoResource"][];
+            /** Por Estado */
+            por_estado: {
+                [key: string]: number;
+            };
+        };
         /**
          * RiesgoComparadoResource
          * @description Un riesgo de la comparacion.
@@ -2202,10 +2448,16 @@ export interface components {
         RiesgoComparadoResource: {
             /** Clave */
             clave: string;
-            /** Datos Cambiaron */
-            datos_cambiaron: boolean;
             /** Titulo */
             titulo: string;
+            /** Datos Cambiaron */
+            datos_cambiaron: boolean;
+        };
+        /** RiesgoDetalleResource */
+        RiesgoDetalleResource: {
+            riesgo: components["schemas"]["app__adapters__http__schemas__riesgos__RiesgoResource"];
+            /** Historial */
+            historial: components["schemas"]["HistorialRiesgoResource"][];
         };
         /**
          * RiesgoRequest
@@ -2221,44 +2473,25 @@ export interface components {
              */
             clave: string;
             /**
-             * Confianza
+             * Titulo
              * @default
              */
-            confianza: string;
-            /** Datos */
-            datos?: {
-                [key: string]: unknown;
-            };
+            titulo: string;
             /**
              * Descripcion
              * @default
              */
             descripcion: string;
-            evidencia?: components["schemas"]["EvidenciaRequest"];
-            /**
-             * Titulo
-             * @default
-             */
-            titulo: string;
-        };
-        /**
-         * RiesgoResource
-         * @description Forma publica de un riesgo; descarta cualquier columna interna.
-         */
-        RiesgoResource: {
-            /** Clave */
-            clave: string;
-            /** Confianza */
-            confianza: string;
             /** Datos */
             datos?: {
                 [key: string]: unknown;
             };
-            /** Descripcion */
-            descripcion: string;
-            evidencia?: components["schemas"]["EvidenciaResource"];
-            /** Titulo */
-            titulo: string;
+            evidencia?: components["schemas"]["EvidenciaRequest"];
+            /**
+             * Confianza
+             * @default
+             */
+            confianza: string;
         };
         /**
          * RolResource
@@ -2267,6 +2500,8 @@ export interface components {
         RolResource: {
             /** Clave */
             clave: string;
+            /** Nombre */
+            nombre: string;
             /** Descripcion */
             descripcion?: string | null;
             /**
@@ -2274,10 +2509,13 @@ export interface components {
              * @description True cuando el rol viene con el sistema: no se puede tocar.
              */
             is_system: boolean;
-            /** Nombre */
-            nombre: string;
             /** Permisos */
             permisos: string[];
+        };
+        /** SeguimientoRequest */
+        SeguimientoRequest: {
+            /** Nota */
+            nota: string;
         };
         /**
          * UsuarioResource
@@ -2288,25 +2526,6 @@ export interface components {
          */
         UsuarioResource: {
             /**
-             * Activo
-             * @description False = la cuenta esta desactivada
-             * @default true
-             */
-            activo: boolean;
-            /** Apellido 1 */
-            apellido_1: string;
-            /** Apellido 2 */
-            apellido_2?: string | null;
-            /** Correo */
-            correo: string;
-            /**
-             * Debe Cambiar Contrasena
-             * @default false
-             */
-            debe_cambiar_contrasena: boolean;
-            /** Display Name */
-            display_name?: string | null;
-            /**
              * Id
              * Format: uuid
              * @description Identificador del usuario
@@ -2314,81 +2533,178 @@ export interface components {
             id: string;
             /** Nombres */
             nombres: string;
+            /** Apellido 1 */
+            apellido_1: string;
+            /** Apellido 2 */
+            apellido_2?: string | null;
+            /** Display Name */
+            display_name?: string | null;
+            /** Correo */
+            correo: string;
+            /**
+             * Rol
+             * @description Rol efectivo del usuario en la organizacion
+             */
+            rol: string;
             /**
              * Organizacion Id
              * @description Organizacion efectiva del usuario. Nula si no pertenece a ninguna.
              */
             organizacion_id?: string | null;
             /**
-             * Rol
-             * @description Rol efectivo del usuario en la organizacion
+             * Debe Cambiar Contrasena
+             * @default false
              */
-            rol: string;
+            debe_cambiar_contrasena: boolean;
+            /**
+             * Activo
+             * @description False = la cuenta esta desactivada
+             * @default true
+             */
+            activo: boolean;
         };
         /** ValidationError */
         ValidationError: {
-            /** Context */
-            ctx?: Record<string, never>;
-            /** Input */
-            input?: unknown;
             /** Location */
             loc: (string | number)[];
             /** Message */
             msg: string;
             /** Error Type */
             type: string;
+            /** Input */
+            input?: unknown;
+            /** Context */
+            ctx?: Record<string, never>;
+        };
+        /**
+         * RiesgoResource
+         * @description Forma publica de un riesgo; descarta cualquier columna interna.
+         */
+        app__adapters__http__schemas__documentos__RiesgoResource: {
+            /** Clave */
+            clave: string;
+            /** Titulo */
+            titulo: string;
+            /** Descripcion */
+            descripcion: string;
+            /** Datos */
+            datos?: {
+                [key: string]: unknown;
+            };
+            evidencia?: components["schemas"]["EvidenciaResource"];
+            /** Confianza */
+            confianza?: string | null;
         };
         /**
          * TrabajoResource
          * @description El ultimo trabajo del documento: su avance.
          */
         app__adapters__http__schemas__documentos__TrabajoResource: {
+            /** Estado */
+            estado: string;
+            /** Progreso */
+            progreso: number;
+            /** Paso Actual */
+            paso_actual?: string | null;
             /** Duracion Ms */
             duracion_ms?: number | null;
             /** Error Mensaje */
             error_mensaje?: string | null;
+        };
+        /** RiesgoResource */
+        app__adapters__http__schemas__riesgos__RiesgoResource: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Documento Id
+             * Format: uuid
+             */
+            documento_id: string;
+            /** Documento Nombre */
+            documento_nombre: string;
+            /** Analisis Id */
+            analisis_id: string | null;
+            /** Clave */
+            clave: string;
+            /** Titulo */
+            titulo: string;
+            /** Descripcion */
+            descripcion: string | null;
+            /** Confianza */
+            confianza: string | null;
+            /** Evidencia */
+            evidencia: {
+                [key: string]: unknown;
+            } | null;
+            /** Datos */
+            datos: {
+                [key: string]: unknown;
+            };
+            /** Detectado En Analisis */
+            detectado_en_analisis: boolean;
             /** Estado */
             estado: string;
-            /** Paso Actual */
-            paso_actual?: string | null;
-            /** Progreso */
-            progreso: number;
-        };
-        /** TrabajoResource */
-        app__adapters__http__schemas__trabajos__TrabajoResource: {
-            /** Actividades */
-            actividades?: components["schemas"]["ActividadResource"][];
+            /** Responsable */
+            responsable: string | null;
+            /** Fecha Objetivo */
+            fecha_objetivo: string | null;
+            /** Decision */
+            decision: string | null;
+            /** Decision Fecha */
+            decision_fecha: string | null;
+            /** Notas */
+            notas: string | null;
+            /** Vencido */
+            vencido: boolean;
             /**
              * Creado En
              * Format: date-time
              */
             creado_en: string;
             /**
-             * Documento Id
-             * Format: uuid
+             * Actualizado En
+             * Format: date-time
              */
-            documento_id: string;
-            /** Duracion Ms */
-            duracion_ms: number | null;
-            /** Error Mensaje */
-            error_mensaje: string | null;
-            /** Estado */
-            estado: string;
-            /** Finalizado En */
-            finalizado_en: string | null;
+            actualizado_en: string;
+        };
+        /** TrabajoResource */
+        app__adapters__http__schemas__trabajos__TrabajoResource: {
             /**
              * Id
              * Format: uuid
              */
             id: string;
-            /** Iniciado En */
-            iniciado_en: string | null;
-            /** Modo */
-            modo: string;
-            /** Paso Actual */
-            paso_actual: string | null;
+            /**
+             * Documento Id
+             * Format: uuid
+             */
+            documento_id: string;
+            /** Estado */
+            estado: string;
             /** Progreso */
             progreso: number;
+            /** Paso Actual */
+            paso_actual: string | null;
+            /** Modo */
+            modo: string;
+            /** Iniciado En */
+            iniciado_en: string | null;
+            /** Finalizado En */
+            finalizado_en: string | null;
+            /** Duracion Ms */
+            duracion_ms: number | null;
+            /** Error Mensaje */
+            error_mensaje: string | null;
+            /**
+             * Creado En
+             * Format: date-time
+             */
+            creado_en: string;
+            /** Actividades */
+            actividades?: components["schemas"]["ActividadResource"][];
             /**
              * Reintentos Reanudacion
              * @default 0
@@ -2404,7 +2720,7 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    cambiar_contrasena_api_v1_auth_cambiar_contrasena_post: {
+    health_health_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -2419,12 +2735,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_CambioContrasenaResource_"];
+                    "application/json": components["schemas"]["Respuesta_dict_str__str__"];
                 };
             };
         };
     };
-    cerrar_sesion_api_v1_auth_logout_post: {
+    health_config_health_config_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -2439,7 +2755,27 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_CierreSesionResource_"];
+                    "application/json": components["schemas"]["Respuesta_dict_str__Union_str__bool___"];
+                };
+            };
+        };
+    };
+    ready_ready_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_DisponibilidadResource_"];
                 };
             };
         };
@@ -2464,71 +2800,7 @@ export interface operations {
             };
         };
     };
-    consultar_configuracion_motor_api_v1_configuracion_motor_get: {
-        parameters: {
-            query?: {
-                ambito?: "efectivo" | "usuario" | "organizacion";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Respuesta_ConfiguracionMotorResource_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    guardar_configuracion_motor_api_v1_configuracion_motor_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GuardarConfiguracionMotorRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Respuesta_ConfiguracionMotorResource_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    eliminar_configuracion_personal_api_v1_configuracion_motor_delete: {
+    cerrar_sesion_api_v1_auth_logout_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -2543,12 +2815,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_ConfiguracionMotorResource_"];
+                    "application/json": components["schemas"]["Respuesta_CierreSesionResource_"];
                 };
             };
         };
     };
-    consultar_modelos_api_v1_configuracion_motor_modelos_get: {
+    cambiar_contrasena_api_v1_auth_cambiar_contrasena_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -2563,641 +2835,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_list_ModeloMotorResource__"];
-                };
-            };
-        };
-    };
-    listar_documentos_api_v1_documentos_get: {
-        parameters: {
-            query?: {
-                /** @description Pagina del listado. Se recorta, no se rechaza */
-                page?: number;
-                /** @description Documentos por pagina. Se recorta a 100 */
-                size?: number;
-                /** @description en_proceso | completado | error | interrumpido | todos */
-                filtro_estado?: string;
-                /** @description mis_documentos | organizacion */
-                filtro_ambito?: string;
-                filtro_plantilla?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RespuestaPaginada_PaginaDocumentosResource_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    registrar_documento_api_v1_documentos_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RegistrarDocumentoRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Respuesta_DocumentoRegistradoResource_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    obtener_documento_api_v1_documentos__documento_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                documento_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Respuesta_DocumentoDetalleResource_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    eliminar_documento_api_v1_documentos__documento_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                documento_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Respuesta_NoneType_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    obtener_analisis_api_v1_documentos__documento_id__analisis_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                documento_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Respuesta_AnalisisResource_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    registrar_analisis_api_v1_documentos__documento_id__analisis_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                documento_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RegistrarAnalisisRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Respuesta_AnalisisRegistradoResource_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    confirmar_archivo_api_v1_documentos__documento_id__archivo_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                documento_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Respuesta_ArchivoConfirmadoResource_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    obtener_bloques_api_v1_documentos__documento_id__bloques_get: {
-        parameters: {
-            query?: {
-                /** @description Pagina de bloques. Se recorta */
-                page?: number;
-                /** @description Bloques por pagina. Se recorta a 100 */
-                size?: number;
-            };
-            header?: never;
-            path: {
-                documento_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RespuestaPaginada_BloquesDocumentoResource_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    comparar_analisis_api_v1_documentos__documento_id__comparacion_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                documento_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Respuesta_ComparacionResource_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    descargar_archivo_api_v1_documentos__documento_id__descarga_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                documento_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Respuesta_DescargaDocumentoResource_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    consultar_estado_reanalisis_api_v1_documentos__documento_id__reanalisis_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                documento_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Respuesta_EstadoReanalisisResource_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    abrir_reanalisis_api_v1_documentos__documento_id__reanalisis_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                documento_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Respuesta_ReanalisisResource_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    consultar_permisos_api_v1_permisos_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Respuesta_PermisosResource_"];
-                };
-            };
-        };
-    };
-    listar_plantillas_api_v1_plantillas_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Respuesta_list_PlantillaResource__"];
-                };
-            };
-        };
-    };
-    crear_plantilla_api_v1_plantillas_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CrearPlantillaRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Respuesta_PlantillaResource_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    consultar_plantilla_activa_api_v1_plantillas_activa_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Respuesta_PlantillaActivaResource_"];
-                };
-            };
-        };
-    };
-    listar_opciones_filtro_plantillas_api_v1_plantillas_opciones_filtro_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Respuesta_list_OpcionFiltroPlantillaResource__"];
-                };
-            };
-        };
-    };
-    obtener_plantilla_api_v1_plantillas__plantilla_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                plantilla_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Respuesta_PlantillaDetalleResource_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    editar_plantilla_api_v1_plantillas__plantilla_id__put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                plantilla_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EditarPlantillaRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Respuesta_PlantillaResource_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    activar_version_plantilla_api_v1_plantillas__plantilla_id__versiones__version__activar_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                plantilla_id: string;
-                version: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Respuesta_PlantillaResource_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    desactivar_version_plantilla_api_v1_plantillas__plantilla_id__versiones__version__desactivar_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                plantilla_id: string;
-                version: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Respuesta_PlantillaResource_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["Respuesta_CambioContrasenaResource_"];
                 };
             };
         };
@@ -3321,11 +2959,9 @@ export interface operations {
             };
         };
     };
-    listar_trabajos_api_v1_trabajos_get: {
+    consultar_permisos_api_v1_permisos_get: {
         parameters: {
-            query?: {
-                limite?: number;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
@@ -3338,115 +2974,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_list_TrabajoResource__"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    abrir_trabajo_api_v1_trabajos_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AbrirTrabajoRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Respuesta_TrabajoResource_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    consultar_trabajo_api_v1_trabajos__trabajo_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                trabajo_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Respuesta_TrabajoResource_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    reportar_progreso_api_v1_trabajos__trabajo_id__progreso_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                trabajo_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReportarTrabajoRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Respuesta_TrabajoResource_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["Respuesta_PermisosResource_"];
                 };
             };
         };
@@ -3601,9 +3129,11 @@ export interface operations {
             };
         };
     };
-    health_health_get: {
+    consultar_configuracion_motor_api_v1_configuracion_motor_get: {
         parameters: {
-            query?: never;
+            query?: {
+                ambito?: "efectivo" | "usuario" | "organizacion";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -3616,19 +3146,32 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_dict_str__str__"];
+                    "application/json": components["schemas"]["Respuesta_ConfiguracionMotorResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
     };
-    health_config_health_config_get: {
+    guardar_configuracion_motor_api_v1_configuracion_motor_put: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuardarConfiguracionMotorRequest"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -3636,12 +3179,21 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_dict_str__Union_str__bool___"];
+                    "application/json": components["schemas"]["Respuesta_ConfiguracionMotorResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
     };
-    ready_ready_get: {
+    eliminar_configuracion_personal_api_v1_configuracion_motor_delete: {
         parameters: {
             query?: never;
             header?: never;
@@ -3656,7 +3208,968 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_DisponibilidadResource_"];
+                    "application/json": components["schemas"]["Respuesta_ConfiguracionMotorResource_"];
+                };
+            };
+        };
+    };
+    consultar_modelos_api_v1_configuracion_motor_modelos_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_list_ModeloMotorResource__"];
+                };
+            };
+        };
+    };
+    obtener_documento_api_v1_documentos__documento_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documento_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_DocumentoDetalleResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    eliminar_documento_api_v1_documentos__documento_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documento_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_NoneType_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listar_documentos_api_v1_documentos_get: {
+        parameters: {
+            query?: {
+                /** @description Pagina del listado. Se recorta, no se rechaza */
+                page?: number;
+                /** @description Documentos por pagina. Se recorta a 100 */
+                size?: number;
+                /** @description en_proceso | completado | error | interrumpido | todos */
+                filtro_estado?: string;
+                /** @description mis_documentos | organizacion */
+                filtro_ambito?: string;
+                filtro_plantilla?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespuestaPaginada_PaginaDocumentosResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    registrar_documento_api_v1_documentos_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegistrarDocumentoRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_DocumentoRegistradoResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirmar_archivo_api_v1_documentos__documento_id__archivo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documento_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_ArchivoConfirmadoResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    descargar_archivo_api_v1_documentos__documento_id__descarga_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documento_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_DescargaDocumentoResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    obtener_analisis_api_v1_documentos__documento_id__analisis_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documento_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_AnalisisResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    registrar_analisis_api_v1_documentos__documento_id__analisis_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documento_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegistrarAnalisisRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_AnalisisRegistradoResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    obtener_bloques_api_v1_documentos__documento_id__bloques_get: {
+        parameters: {
+            query?: {
+                /** @description Pagina de bloques. Se recorta */
+                page?: number;
+                /** @description Bloques por pagina. Se recorta a 100 */
+                size?: number;
+            };
+            header?: never;
+            path: {
+                documento_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespuestaPaginada_BloquesDocumentoResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    consultar_estado_reanalisis_api_v1_documentos__documento_id__reanalisis_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documento_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_EstadoReanalisisResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    abrir_reanalisis_api_v1_documentos__documento_id__reanalisis_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documento_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_ReanalisisResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    comparar_analisis_api_v1_documentos__documento_id__comparacion_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documento_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_ComparacionResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    consultar_plantilla_activa_api_v1_plantillas_activa_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_PlantillaActivaResource_"];
+                };
+            };
+        };
+    };
+    listar_plantillas_api_v1_plantillas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_list_PlantillaResource__"];
+                };
+            };
+        };
+    };
+    crear_plantilla_api_v1_plantillas_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CrearPlantillaRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_PlantillaResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listar_opciones_filtro_plantillas_api_v1_plantillas_opciones_filtro_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_list_OpcionFiltroPlantillaResource__"];
+                };
+            };
+        };
+    };
+    obtener_plantilla_api_v1_plantillas__plantilla_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plantilla_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_PlantillaDetalleResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    editar_plantilla_api_v1_plantillas__plantilla_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plantilla_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditarPlantillaRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_PlantillaResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    activar_version_plantilla_api_v1_plantillas__plantilla_id__versiones__version__activar_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plantilla_id: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_PlantillaResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    desactivar_version_plantilla_api_v1_plantillas__plantilla_id__versiones__version__desactivar_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plantilla_id: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_PlantillaResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listar_trabajos_api_v1_trabajos_get: {
+        parameters: {
+            query?: {
+                limite?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_list_TrabajoResource__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    abrir_trabajo_api_v1_trabajos_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AbrirTrabajoRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_TrabajoResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    consultar_trabajo_api_v1_trabajos__trabajo_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trabajo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_TrabajoResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reportar_progreso_api_v1_trabajos__trabajo_id__progreso_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trabajo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportarTrabajoRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_TrabajoResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resumen_riesgos_api_v1_riesgos_resumen_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_ResumenRiesgosResource_"];
+                };
+            };
+        };
+    };
+    seguimientos_pendientes_api_v1_riesgos_seguimientos_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_list_RiesgoResource__"];
+                };
+            };
+        };
+    };
+    aceptaciones_api_v1_riesgos_aceptaciones_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_list_RiesgoResource__"];
+                };
+            };
+        };
+    };
+    listar_riesgos_api_v1_riesgos_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+                busqueda?: string | null;
+                estado?: string | null;
+                servicio?: string | null;
+                version_servicio?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespuestaPaginada_list_RiesgoResource__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    obtener_riesgo_api_v1_riesgos__riesgo_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                riesgo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_RiesgoDetalleResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    actualizar_riesgo_api_v1_riesgos__riesgo_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                riesgo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GestionRiesgoRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_RiesgoResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    registrar_seguimiento_api_v1_riesgos__riesgo_id__seguimientos_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                riesgo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeguimientoRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_HistorialRiesgoResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

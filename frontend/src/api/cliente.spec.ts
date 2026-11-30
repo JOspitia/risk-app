@@ -106,7 +106,7 @@ describe('cliente HTTP', () => {
     expect(peticiones[0]?.headers.get('Authorization')).toBe('Bearer token-del-sdk')
   })
 
-  it('avisa una sola vez cuando el backend responde 401', async () => {
+  it('avisa downloaded once cuando el backend responde 401', async () => {
     const manejador = vi.fn()
     registrarManejadorNoAutenticado(manejador)
     vi.stubGlobal('fetch', vi.fn(async () => respuesta(ENVELOPE_ERROR, 401)))

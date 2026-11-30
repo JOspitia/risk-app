@@ -369,7 +369,7 @@ async function confirmarDesactivacion(): Promise<void> {
     <template v-else-if="esNueva || plantilla !== null">
       <Panel
         class="mt-6"
-        titulo="Definición de la plantilla"
+        titulo="Template definition"
       >
         <!--
           El nombre solo se escribe al crear. Editando, el nombre identifica
@@ -382,7 +382,7 @@ async function confirmarDesactivacion(): Promise<void> {
           etiqueta="Nombre"
           :error="errorNombre"
           :deshabilitado="guardando"
-          ayuda="Identifica la plantilla dentro de la organización."
+          ayuda="Identifies the template within the organization."
         />
 
         <div
@@ -404,10 +404,10 @@ async function confirmarDesactivacion(): Promise<void> {
           id="instruccion"
           v-model="instruccion"
           class="mt-4"
-          etiqueta="Instrucción"
+          etiqueta="Instruction"
           :error="errorInstruccion"
           :deshabilitado="guardando"
-          ayuda="Se envía tal cual en el prompt. No se concatena con el documento."
+          ayuda="Sent as is in the prompt. It is not concatenated with the document."
         />
 
         <CampoAreaTexto
@@ -417,15 +417,15 @@ async function confirmarDesactivacion(): Promise<void> {
           etiqueta="Esquema (JSON)"
           :error="errorEsquema"
           :deshabilitado="guardando"
-          ayuda="JSON Schema con el subconjunto que admite el motor: type, properties, required, items, enum y additionalProperties."
-          placeholder="Escriba el esquema en JSON"
+          ayuda="JSON Schema with the subset the engine supports: type, properties, required, items, enum and additionalProperties."
+          placeholder="Write the schema in JSON"
         />
       </Panel>
 
       <Panel
         v-if="!esNueva && plantilla !== null"
         class="mt-4"
-        titulo="Historial de versiones"
+        titulo="Version history"
       >
         <table class="w-full border-collapse text-sm">
           <caption class="sr-only">
@@ -482,7 +482,7 @@ async function confirmarDesactivacion(): Promise<void> {
 
               <td class="px-2 py-1.5">
                 <InsigniaEstado
-                  :texto="version.activa ? 'Activa' : 'Inactiva'"
+                  :texto="version.activa ? 'Active' : 'Inactive'"
                   :tono="version.activa ? 'exito' : 'neutro'"
                 />
               </td>
@@ -519,7 +519,7 @@ async function confirmarDesactivacion(): Promise<void> {
 
     <Dialogo
       :abierto="confirmandoDesactivar"
-      titulo="Desactivar la versión"
+      titulo="Deactivate the version"
       @cerrar="confirmandoDesactivar = false"
     >
       <p class="text-sm text-texto-2">

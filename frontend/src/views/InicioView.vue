@@ -48,7 +48,7 @@ async function salir(): Promise<void> {
         Risk-app
       </h1>
       <p class="mt-1 text-sm text-texto-3">
-        Analisis privado de documentos.
+        Private document analysis.
       </p>
     </header>
 
@@ -63,17 +63,17 @@ async function salir(): Promise<void> {
             {{ sesion.perfil.display_name ?? sesion.perfil.nombres }}
           </h2>
           <p class="mt-0.5 text-sm text-texto-3">
-            Rol: <span class="font-mono text-texto-2">{{ sesion.perfil.rol }}</span>
+            Role: <span class="font-mono text-texto-2">{{ sesion.perfil.rol }}</span>
           </p>
         </div>
         <span class="border border-borde bg-superficie-2 px-2.5 py-1 font-mono text-xs text-texto-3">
-          Sesión activa
+          Active session
         </span>
       </div>
     </section>
 
     <!-- Módulos implementados disponibles -->
-    <Panel titulo="Módulos del sistema">
+    <Panel titulo="System modules">
       <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <!-- Documentos -->
         <RouterLink
@@ -82,14 +82,14 @@ async function salir(): Promise<void> {
         >
           <div>
             <h3 class="text-base font-semibold text-texto">
-              Documentos
+              Documents
             </h3>
             <p class="mt-1 text-sm text-texto-3">
-              Listado y gestión de documentos PDF analizados.
+              List and manage analyzed PDF documents.
             </p>
           </div>
           <span class="mt-4 text-xs font-medium text-enlace">
-            Abrir documentos -&gt;
+            Open documents -&gt;
           </span>
         </RouterLink>
 
@@ -99,12 +99,12 @@ async function salir(): Promise<void> {
           class="flex flex-col justify-between border border-borde bg-superficie-2 p-4 transition-colors hover:border-borde-control hover:bg-superficie-3"
         >
           <div>
-            <h3 class="text-base font-semibold text-texto">Seguimiento de análisis</h3>
+            <h3 class="text-base font-semibold text-texto">Analysis jobs</h3>
             <p class="mt-1 text-sm text-texto-3">
-              Consulta el progreso y las actividades de tus análisis.
+              Check the progress and the activities of your analyses.
             </p>
           </div>
-          <span class="mt-4 text-xs font-medium text-enlace">Ver trabajos -&gt;</span>
+          <span class="mt-4 text-xs font-medium text-enlace">View jobs -&gt;</span>
         </RouterLink>
 
         <!-- Configuración del motor -->
@@ -115,14 +115,14 @@ async function salir(): Promise<void> {
         >
           <div>
             <h3 class="text-base font-semibold text-texto">
-              Configuración del motor
+              Model configuration
             </h3>
             <p class="mt-1 text-sm text-texto-3">
-              Parámetros del motor LLM, ventana de contexto y bloque derivado.
+              LLM engine parameters, context window and derived block size.
             </p>
           </div>
           <span class="mt-4 text-xs font-medium text-enlace">
-            Configurar motor -&gt;
+            Configure model -&gt;
           </span>
         </RouterLink>
 
@@ -134,14 +134,14 @@ async function salir(): Promise<void> {
         >
           <div>
             <h3 class="text-base font-semibold text-texto">
-              Matriz de permisos
+              Permission matrix
             </h3>
             <p class="mt-1 text-sm text-texto-3">
-              Administración de la matriz de roles y permisos del equipo.
+              Manage the team's role and permission matrix.
             </p>
           </div>
           <span class="mt-4 text-xs font-medium text-enlace">
-            Ver organizacion -&gt;
+            View organization -&gt;
           </span>
         </RouterLink>
 
@@ -153,21 +153,21 @@ async function salir(): Promise<void> {
         >
           <div>
             <h3 class="text-base font-semibold text-texto">
-              Usuarios
+              Users
             </h3>
             <p class="mt-1 text-sm text-texto-3">
-              Alta y gestión de cuentas de usuario de la organización.
+              Create and manage the organization's user accounts.
             </p>
           </div>
           <span class="mt-4 text-xs font-medium text-enlace">
-            Administrar usuarios -&gt;
+            Manage users -&gt;
           </span>
         </RouterLink>
       </div>
     </Panel>
 
     <!-- Permisos efectivos de la sesión -->
-    <Panel titulo="Permisos de esta sesion">
+    <Panel titulo="Permissions of this session">
       <AvisoEnLinea
         v-if="permisos.error !== null"
         :mensaje="permisos.error"
@@ -179,8 +179,8 @@ async function salir(): Promise<void> {
 
       <EstadoVacio
         v-else-if="permisos.permisos.length === 0"
-        titulo="Esta sesion no tiene permisos concedidos"
-        texto="Un administrador de la organizacion puede concederlos en la matriz de roles."
+        titulo="This session has no granted permissions"
+        texto="An organization administrator can grant them in the role matrix."
       />
 
       <ul
@@ -197,7 +197,7 @@ async function salir(): Promise<void> {
       </ul>
     </Panel>
 
-    <Panel titulo="Este equipo">
+    <Panel titulo="This device">
       <Cargando v-if="capacidad.detectando" />
 
       <template v-else-if="!capacidad.compatible">
@@ -205,18 +205,18 @@ async function salir(): Promise<void> {
           tono="error"
           :mensaje="
             capacidad.motivo ??
-              'Este navegador no puede ejecutar el analisis en el equipo. Use Chrome o Edge en un computador de escritorio.'
+              'This browser cannot run the analysis on this device. Use Chrome or Edge on a desktop computer.'
           "
         />
         <p class="mt-2 text-sm text-texto-2">
-          El analisis en el equipo queda bloqueado mientras el navegador no
-          tenga WebGPU. El resto de la aplicacion sigue funcionando.
+          On-device analysis stays blocked while the browser lacks WebGPU. The rest
+          of the application keeps working.
           <a
             class="text-enlace hover:underline"
             :href="DOCUMENTACION_WEBGPU"
             target="_blank"
             rel="noreferrer"
-          >Documentacion de WebGPU</a>
+          >WebGPU documentation</a>
         </p>
       </template>
 
@@ -228,21 +228,21 @@ async function salir(): Promise<void> {
           WebGPU
         </dt>
         <dd class="text-sm text-texto-2">
-          Disponible
+          Available
         </dd>
 
         <dt class="text-sm text-texto-3">
-          Memoria de grafica estimada
+          Estimated graphics memory
         </dt>
         <dd class="text-sm text-texto-2">
-          {{ capacidad.vramEstimadaMb === null ? 'No la informa el navegador' : `${capacidad.vramEstimadaMb} MB` }}
+          {{ capacidad.vramEstimadaMb === null ? 'Not reported by the browser' : `${capacidad.vramEstimadaMb} MB` }}
         </dd>
 
         <dt class="text-sm text-texto-3">
-          Espacio libre
+          Free space
         </dt>
         <dd class="text-sm text-texto-2">
-          {{ capacidad.espacio === null ? 'No lo informa el navegador' : `${capacidad.espacio.libreMb} MB` }}
+          {{ capacidad.espacio === null ? 'Not reported by the browser' : `${capacidad.espacio.libreMb} MB` }}
         </dd>
       </dl>
     </Panel>
@@ -254,7 +254,7 @@ async function salir(): Promise<void> {
         :deshabilitado="sesion.cargando"
         @click="salir"
       >
-        Salir
+        Log out
       </Boton>
     </div>
   </div>

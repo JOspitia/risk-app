@@ -15,7 +15,7 @@ export type Perfil = components['schemas']['PerfilResource']
  * Es **el mismo** para un correo inexistente y para una contrasena incorrecta
  * (HU-01 SP-01 y CA-02): no se le dice a la persona si su correo existe.
  */
-export const MENSAJE_CREDENCIALES_INVALIDAS = 'Correo o contrasena incorrectos'
+export const MENSAJE_CREDENCIALES_INVALIDAS = 'Wrong email or password'
 
 /**
  * El mensaje de una cuenta sin confirmar (SP-13 de la HU-03).
@@ -26,7 +26,7 @@ export const MENSAJE_CREDENCIALES_INVALIDAS = 'Correo o contrasena incorrectos'
  * correo, no escribir la clave otra vez.
  */
 export const MENSAJE_CORREO_NO_CONFIRMADO =
-  'El correo de la cuenta no esta confirmado. Revise el correo recibido y use el enlace de confirmacion para entrar.'
+  'The account email is not confirmed. Check the received email and use the confirmation link to sign in.'
 
 /** El codigo que Auth devuelve para una cuenta sin confirmar. */
 const CODIGO_CORREO_NO_CONFIRMADO = 'email_not_confirmed'
@@ -273,7 +273,7 @@ export const useSesionStore = defineStore('sesion', () => {
     if (error !== null) {
       return {
         ok: false,
-        mensaje: error.message || 'No se pudo cambiar la contrasena',
+        mensaje: error.message || 'The password could not be changed',
       }
     }
 
@@ -284,7 +284,7 @@ export const useSesionStore = defineStore('sesion', () => {
       // es la limpieza de la bandera. Se avisa en vez de callar, porque en el
       // proximo inicio de sesion se volvera a pedir el cambio.
       aviso =
-        'La contrasena se cambio, pero el servidor no pudo confirmar el cambio. Se volvera a pedir en el proximo inicio de sesion.'
+        'The password was changed, but the server could not confirm it. It will be requested again on the next sign in.'
     }
 
     if (perfil.value !== null) {

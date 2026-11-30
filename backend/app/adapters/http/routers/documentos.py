@@ -58,7 +58,7 @@ async def eliminar_documento(
     caso: EliminarDocumento = Depends(caso_eliminar_documento),
 ) -> Respuesta[None]:
     await caso.ejecutar(documento_id, ctx)
-    return Respuesta.ok(None, mensaje="Se elimino el documento y su archivo")
+    return Respuesta.ok(None, mensaje="Document and file deleted")
 
 
 @router.post(
@@ -75,7 +75,7 @@ async def registrar_documento(
     resultado = await caso.ejecutar(cmd.a_command(), ctx)
     return Respuesta.ok(
         DocumentoRegistradoResource.desde_dto(resultado),
-        mensaje="Documento registrado. Sube el archivo para archivarlo.",
+        mensaje="Document registered. Upload the file to archive it.",
     )
 
 
@@ -92,7 +92,7 @@ async def confirmar_archivo(
     resultado = await caso.ejecutar(documento_id, ctx)
     return Respuesta.ok(
         ArchivoConfirmadoResource.desde_dto(resultado),
-        mensaje="Archivo archivado correctamente",
+        mensaje="File archived successfully",
     )
 
 
@@ -109,7 +109,7 @@ async def descargar_archivo(
     resultado = await caso.ejecutar(documento_id, ctx)
     return Respuesta.ok(
         DescargaDocumentoResource.desde_dto(resultado),
-        mensaje="Enlace de descarga generado",
+        mensaje="Download link generated",
     )
 
 
@@ -153,7 +153,7 @@ async def listar_documentos(
         pagina=resultado.pagina,
         tamano=resultado.tamano,
         total=resultado.total,
-        mensaje="Documentos listados",
+        mensaje="Documents listed",
     )
 
 
@@ -171,7 +171,7 @@ async def obtener_documento(
     resultado = await caso.ejecutar(documento_id, ctx)
     return Respuesta.ok(
         DocumentoDetalleResource.desde_dto(resultado),
-        mensaje="Documento consultado",
+        mensaje="Document retrieved",
     )
 
 
@@ -193,7 +193,7 @@ async def obtener_analisis(
     resultado = await caso.ejecutar(documento_id, ctx)
     return Respuesta.ok(
         AnalisisResource.desde_dto(resultado),
-        mensaje="Analisis consultado",
+        mensaje="Analysis retrieved",
     )
 
 
@@ -216,7 +216,7 @@ async def obtener_bloques(
         pagina=resultado.pagina,
         tamano=resultado.tamano,
         total=resultado.total,
-        mensaje="Bloques del documento",
+        mensaje="Document blocks retrieved",
     )
 
 
@@ -240,5 +240,5 @@ async def registrar_analisis(
     resultado = await caso.ejecutar(cmd.a_command(documento_id), ctx)
     return Respuesta.ok(
         AnalisisRegistradoResource.desde_dto(resultado),
-        mensaje="Analisis registrado",
+        mensaje="Analysis saved",
     )

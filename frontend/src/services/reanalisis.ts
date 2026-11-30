@@ -60,19 +60,19 @@ export interface EstadoReanalisis {
  */
 export const MOTIVOS_REANALISIS: Record<string, string> = {
   documento_no_archivado:
-    'Este documento no está archivado: hay que volver a subir el archivo para reanalizarlo.',
+    'This document is not archived: the file has to be uploaded again to re-analyze it.',
   documento_en_proceso:
-    'El documento se está analizando ahora mismo: espera a que termine.',
+    'The document is being analyzed right now: wait until it finishes.',
   sin_plantilla_activa:
-    'La organización no tiene una plantilla activa: no hay contra qué reanalizar.',
+    'The organization has no active template: there is nothing to re-analyze against.',
   documento_sin_analisis:
-    'Este documento no tiene un análisis anterior que reanalizar.',
+    'This document has no previous analysis to re-analyze.',
   plantilla_sin_cambio:
-    'La plantilla no cambió desde el análisis anterior: no hay nada que actualizar.',
+    'The template did not change since the previous analysis: there is nothing to update.',
 }
 
 /** El texto que se muestra cuando el motivo no se conoce. */
-const MOTIVO_DESCONOCIDO = 'No se puede reanalizar este documento ahora mismo.'
+const MOTIVO_DESCONOCIDO = 'This document cannot be re-analyzed right now.'
 
 /** Un objeto de la respuesta de la API, leído campo por campo. */
 function registro(datos: unknown): Record<string, unknown> {

@@ -58,10 +58,10 @@ describe('pipelineTexto', () => {
   })
 
   it('falla si todas las paginas carecen de texto', () => {
-    expect(() => crearBloques(['  ', '\u0000'], 3, 1)).toThrow(/no tiene texto seleccionable/)
+    expect(() => crearBloques(['  ', '\u0000'], 3, 1)).toThrow(/has no selectable text/)
   })
 
   it('rechaza un solapamiento que impediria avanzar', () => {
-    expect(() => crearBloques(['a', 'b'], 1, 1)).toThrow(/solapamiento/)
+    expect(() => crearBloques(['a', 'b'], 1, 1)).toThrow(/overlap/)
   })
 })

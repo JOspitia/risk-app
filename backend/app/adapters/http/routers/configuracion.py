@@ -70,7 +70,7 @@ async def consultar_configuracion_motor(
     configuracion = await caso.ejecutar(ambito, ctx)
     return Respuesta.ok(
         data=ConfiguracionMotorResource.from_model(configuracion),
-        mensaje="Configuracion del motor consultada",
+        mensaje="Model configuration retrieved",
     )
 
 
@@ -89,7 +89,7 @@ async def consultar_modelos(
     modelos = await caso.ejecutar(ctx)
     return Respuesta.ok(
         data=[ModeloMotorResource.from_model(modelo) for modelo in modelos],
-        mensaje="Catalogo de modelos consultado",
+        mensaje="Model catalog retrieved",
     )
 
 
@@ -109,7 +109,7 @@ async def guardar_configuracion_motor(
     configuracion = await caso.ejecutar(cmd.a_command(), ctx)
     return Respuesta.ok(
         data=ConfiguracionMotorResource.from_model(configuracion),
-        mensaje="Configuracion del motor guardada",
+        mensaje="Model configuration saved",
     )
 
 
@@ -127,5 +127,5 @@ async def eliminar_configuracion_personal(
     configuracion = await caso.ejecutar(ctx)
     return Respuesta.ok(
         data=ConfiguracionMotorResource.from_model(configuracion),
-        mensaje="Configuracion personal borrada",
+        mensaje="Personal configuration deleted",
     )

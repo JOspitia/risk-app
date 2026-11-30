@@ -367,7 +367,7 @@ class RiesgoResource(BaseModel):
     descripcion: str
     datos: dict[str, Any] = Field(default_factory=dict)
     evidencia: EvidenciaResource = Field(default_factory=EvidenciaResource)
-    confianza: str
+    confianza: str | None = None
 
 
 class AnalisisResource(BaseModel):

@@ -32,6 +32,7 @@ from app.domain.errors import (
     ErrorInesperado,
     NoAutenticadoError,
     NoEncontradoError,
+    OperacionInvalidaError,
     ProhibidoError,
     RolDeSistemaError,
     RolDuplicadoError,
@@ -76,6 +77,11 @@ ERRORES_DE_FUNCION: dict[str, type[ErrorDominio]] = {
     CODIGO_CONFIGURACION_PROHIBIDA: ProhibidoError,
     CODIGO_DOCUMENTO_SIN_PERMISO: ProhibidoError,
     CODIGO_DOCUMENTO_NO_ENCONTRADO: NoEncontradoError,
+    "P0900": OperacionInvalidaError,
+    "P0901": OperacionInvalidaError,
+    "P0902": OperacionInvalidaError,
+    "P0904": OperacionInvalidaError,
+    "P0905": ProhibidoError,
 }
 
 

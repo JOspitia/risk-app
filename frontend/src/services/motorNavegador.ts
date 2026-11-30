@@ -241,45 +241,45 @@ export function clasificarError(
   if (/webgpu/i.test(mensaje)) {
     return new ErrorMotor(
       'sin_webgpu',
-      'Este navegador no puede ejecutar el motor en el equipo. Use Chrome o Edge en un computador de escritorio.',
+      'This browser cannot run the engine on this device. Use Chrome or Edge on a desktop computer.',
     )
   }
 
   if (/model_list|Cannot find model record|model not found/i.test(mensaje)) {
     return new ErrorMotor(
       'modelo_desconocido',
-      'El modelo elegido no existe en el catalogo del motor. Elija otro modelo en la configuracion.',
+      'The chosen model does not exist in the engine catalog. Choose another model in the configuration.',
     )
   }
 
   if (/quota|not enough space|no space|disk full/i.test(mensaje)) {
     const espacio =
       espacioLibreMb === undefined
-        ? 'El navegador no informa cuanto espacio hay disponible.'
-        : `El navegador reporta ${formatoTamano(bytesDeMegabytes(espacioLibreMb))} disponibles.`
+        ? 'The browser does not report how much space is available.'
+        : `The browser reports ${formatoTamano(bytesDeMegabytes(espacioLibreMb))} available.`
     return new ErrorMotor(
       'sin_espacio',
-      `No hay espacio en el equipo para el modelo: hacen falta ${formatoTamano(bytesTotales)}. ${espacio}`,
+      `There is no space on this device for the model: ${formatoTamano(bytesTotales)} are needed. ${espacio}`,
     )
   }
 
   if (/fetch|network|connection|ECONN|ETIMEDOUT/i.test(mensaje)) {
     return new ErrorMotor(
       'red',
-      'La descarga se corto por un problema de conexion. Se puede reintentar.',
+      'The download was cut off by a connection problem. It can be retried.',
     )
   }
 
   if (estabaEnCache) {
     return new ErrorMotor(
       'cache_invalida',
-      'La copia del modelo en este equipo esta danada. Se limpio y hay que descargarlo otra vez.',
+      'The model copy on this device is damaged. It was cleaned and has to be downloaded again.',
     )
   }
 
   return new ErrorMotor(
     'desconocido',
-    'No se pudo preparar el modelo en este equipo. Revise la conexion e intentelo de nuevo.',
+    'The model could not be prepared on this device. Check the connection and try again.',
   )
 }
 
@@ -305,7 +305,7 @@ async function conTimeout<T>(
             rechazar(
               new ErrorMotor(
                 'timeout',
-                `La descarga supero el tiempo limite (${minutos} ${minutos === 1 ? 'minuto' : 'minutos'}) y se cancelo. Se puede reintentar.`,
+                `The download exceeded the time limit (${minutos} ${minutos === 1 ? 'minuto' : 'minutos'}) y se cancelo. Se puede reintentar.`,
               ),
             )
           }
@@ -349,7 +349,7 @@ export async function descargarModelo(
   if (opciones.bytesTotales > limiteEnBytes) {
     throw new ErrorMotor(
       'modelo_supera_limite',
-      `El modelo supera el limite de descarga de ${TAMANO_MAXIMO_MODELO_MB} MB. Elija uno mas pequeno.`,
+      `The model exceeds the ${TAMANO_MAXIMO_MODELO_MB} MB download limit. Choose a smaller one.`,
     )
   }
 
@@ -357,7 +357,7 @@ export async function descargarModelo(
   if (locks === undefined) {
     throw new ErrorMotor(
       'sin_bloqueo',
-      'Este navegador no permite coordinar la descarga entre pestanas. Actualice el navegador para continuar.',
+      'This browser cannot coordinate the download across tabs. Update the browser to continue.',
     )
   }
 
@@ -428,7 +428,7 @@ export async function descargarModelo(
 
     throw new ErrorMotor(
       'desconocido',
-      'No se pudo preparar el modelo en este equipo. Revise la conexion e intentelo de nuevo.',
+      'The model could not be prepared on this device. Check the connection and try again.',
     )
   })
 }
@@ -466,10 +466,10 @@ export function formatoTamano(bytes: number): string {
  */
 export function formatoTiempoRestante(segundos: number | null): string {
   if (segundos === null) {
-    return 'calculando el tiempo restante'
+    return 'calculating the remaining time'
   }
   if (segundos < 60) {
-    return 'menos de un minuto'
+    return 'less than a minute'
   }
   if (segundos < 3600) {
     const minutos = Math.round(segundos / 60)

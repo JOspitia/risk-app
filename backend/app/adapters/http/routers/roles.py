@@ -57,7 +57,7 @@ async def consultar_catalogo(
     catalogo = await caso.ejecutar(ctx)
     return Respuesta.ok(
         data=CatalogoResource.from_model(catalogo),
-        mensaje="Catalogo consultado",
+        mensaje="Catalog retrieved",
     )
 
 
@@ -81,7 +81,7 @@ async def crear_rol(
         ),
         ctx,
     )
-    return Respuesta.ok(data=RolResource.from_model(rol), mensaje="Rol creado")
+    return Respuesta.ok(data=RolResource.from_model(rol), mensaje="Role created")
 
 
 @router.patch("/{clave}", response_model=Respuesta[RolResource])
@@ -105,7 +105,7 @@ async def actualizar_rol(
         ),
         ctx,
     )
-    return Respuesta.ok(data=RolResource.from_model(rol), mensaje="Rol modificado")
+    return Respuesta.ok(data=RolResource.from_model(rol), mensaje="Role updated")
 
 
 @router.delete("/{clave}", response_model=Respuesta[RolResource])
@@ -120,4 +120,4 @@ async def eliminar_rol(
     que no existe es 404.
     """
     rol = await caso.ejecutar(clave, ctx)
-    return Respuesta.ok(data=RolResource.from_model(rol), mensaje="Rol eliminado")
+    return Respuesta.ok(data=RolResource.from_model(rol), mensaje="Role deleted")

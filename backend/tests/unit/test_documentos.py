@@ -562,7 +562,7 @@ class TestComparacionEnLaRespuesta:
         assert comparacion.campos_detectados_actual == 1
         assert comparacion.campos_perdidos == 1
         assert comparacion.aviso is not None
-        assert "1 campos obligatorios menos" in comparacion.aviso
+        assert "1 fewer fields" in comparacion.aviso
         assert [riesgo.clave for riesgo in comparacion.persisten] == ["r-a"]
         assert comparacion.persisten[0].datos_cambiaron is True
         assert comparacion.plantillas_distintas is True

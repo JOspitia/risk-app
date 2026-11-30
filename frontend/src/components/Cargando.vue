@@ -11,7 +11,7 @@
     role="status"
   >
     <p class="text-sm text-texto-3">
-      Cargando...
+      Loading...
     </p>
     <div class="h-0.5 w-full bg-primario" />
   </div>

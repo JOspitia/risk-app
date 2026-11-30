@@ -307,7 +307,7 @@ describe('DocumentoAnalisisView', () => {
           documento_id: DOCUMENTO_ID,
           estado: 'en_proceso',
           progreso: 5,
-          paso_actual: 'Extrayendo texto',
+          paso_actual: 'Extracting text',
           modo: 'navegador_local',
           iniciado_en: new Date().toISOString(),
           finalizado_en: null,
@@ -421,7 +421,7 @@ describe('DocumentoAnalisisView', () => {
     expect(resultados.map(([, opciones]) =>
       (opciones as { params: { path: { documento_id: string } } }).params.path.documento_id,
     )).toEqual(documentos)
-    expect(wrapper.text()).toContain('Analizar documento')
+    expect(wrapper.text()).toContain('Analyze document')
   })
 
   it('el pipeline recibe el texto de las paginas, la plantilla y el motor, y el resultado se envia al backend', async () => {
@@ -486,12 +486,12 @@ describe('DocumentoAnalisisView', () => {
 
     await pulsaAnalizar(wrapper)
 
-    const consola = wrapper.find('[aria-label="Consola del analisis"]')
+    const consola = wrapper.find('[aria-label="Analysis console"]')
     expect(consola.exists()).toBe(true)
-    expect(consola.text()).toContain('PDF descargado en este equipo')
-    expect(consola.text()).toContain('Solicitudes de inferencia previstas: 1.')
-    expect(consola.text()).toContain('Inferencia local iniciada')
-    expect(consola.text()).toContain('Bloque 1 de 1 completado')
+    expect(consola.text()).toContain('PDF downloaded to this device')
+    expect(consola.text()).toContain('Planned inference requests: 1.')
+    expect(consola.text()).toContain('Inference started')
+    expect(consola.text()).toContain('Block 1 of 1 completed')
     expect(consola.text()).not.toContain('Texto de la pagina uno')
   })
 
@@ -531,7 +531,7 @@ describe('DocumentoAnalisisView', () => {
 
     await pulsaAnalizar(wrapper)
 
-    expect(wrapper.text()).toContain('Bloque 17 de 50 analizado')
+    expect(wrapper.text()).toContain('Block 17 of 50 analyzed')
     const barra = wrapper.find('[role="progressbar"]')
     expect(barra.exists()).toBe(true)
     expect(barra.attributes('aria-valuenow')).toBe('33')
@@ -551,7 +551,7 @@ describe('DocumentoAnalisisView', () => {
 
     await pulsaAnalizar(wrapper)
 
-    expect(wrapper.text()).toContain('el resultado no se pudo enviar')
+    expect(wrapper.text()).toContain('the result could not be sent')
     const reintentar = wrapper.find('#reenviar-resultado')
     expect(reintentar.exists()).toBe(true)
 
@@ -569,7 +569,7 @@ describe('DocumentoAnalisisView', () => {
     // Un PDF sin capa de texto: el ETL se detiene y no se persiste nada.
     dobles.extraerPaginasPdf.mockRejectedValue(
       new Error(
-        'Este documento no tiene texto seleccionable. Necesita un OCR que todavia no esta disponible.',
+        'This document has no selectable text. It needs an OCR that is not available yet.',
       ),
     )
 
@@ -579,7 +579,7 @@ describe('DocumentoAnalisisView', () => {
 
     const aviso = wrapper.find('[role="alert"]')
     expect(aviso.exists()).toBe(true)
-    expect(aviso.text()).toContain('Este documento no tiene texto seleccionable')
+    expect(aviso.text()).toContain('This document has no selectable text')
     expect(
       dobles.post.mock.calls.some(([ruta]) => ruta === '/api/v1/documentos/{documento_id}/analisis'),
     ).toBe(false)
@@ -618,7 +618,7 @@ describe('DocumentoAnalisisView', () => {
 
     const wrapper = await montar('reanalisis')
 
-    expect(wrapper.text()).toContain('La plantilla no cambió desde el análisis anterior')
+    expect(wrapper.text()).toContain('The template did not change since the previous analysis')
     expect(
       dobles.post.mock.calls.some(
         ([ruta]) => ruta === '/api/v1/documentos/{documento_id}/reanalisis',
@@ -674,10 +674,10 @@ describe('DocumentoAnalisisView', () => {
 
     await pulsaReanalizar(wrapper)
 
-    expect(wrapper.text()).toContain('Comparación con el análisis anterior')
-    expect(wrapper.text()).toContain('Campos detectados antes')
-    expect(wrapper.text()).toContain('Campos detectados ahora')
-    expect(wrapper.text()).toContain('Campos perdidos')
+    expect(wrapper.text()).toContain('Comparison with previous analysis')
+    expect(wrapper.text()).toContain('Fields detected before')
+    expect(wrapper.text()).toContain('Fields detected now')
+    expect(wrapper.text()).toContain('Fields lost')
     expect(wrapper.text()).toContain('Riesgo que persiste')
     expect(wrapper.text()).toContain('Riesgo nuevo')
     expect(wrapper.text()).toContain('Riesgo que desapareció')

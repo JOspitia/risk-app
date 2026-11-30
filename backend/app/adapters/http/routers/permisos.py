@@ -43,5 +43,5 @@ async def consultar_permisos(
     permisos = await caso.ejecutar(ctx)
     return Respuesta.ok(
         data=PermisosResource.from_model(permisos),
-        mensaje="Permisos consultados",
+        mensaje="Permissions retrieved",
     )

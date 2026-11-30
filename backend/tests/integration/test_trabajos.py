@@ -50,7 +50,7 @@ def test_reporte_persistido_es_monotono_y_idempotente(
     actividad = {
         "id_reporte": "bloque-1",
         "tipo": "bloque",
-        "mensaje": "Bloque 1 de 1 completado.",
+        "mensaje": "Block 1 of 1 completed.",
         "pagina_inicio": 1,
         "pagina_fin": 1,
         "duracion_ms": 10,
@@ -58,7 +58,7 @@ def test_reporte_persistido_es_monotono_y_idempotente(
     reporte = {
         "estado": "en_proceso",
         "progreso": 80,
-        "paso_actual": "Bloque 1 de 1 analizado. Paginas 1-1.",
+        "paso_actual": "Block 1 of 1 analyzed. Pages 1-1.",
         "actividades": [actividad],
     }
     assert (
@@ -84,7 +84,7 @@ def test_reporte_persistido_es_monotono_y_idempotente(
     segunda_actividad = {
         **actividad,
         "id_reporte": "bloque-2",
-        "mensaje": "Bloque 2 de 2 completado.",
+        "mensaje": "Block 2 of 2 completed.",
     }
     cliente.post(
         f"/api/v1/trabajos/{trabajo_id}/progreso",
@@ -277,7 +277,7 @@ def test_duracion_se_calcula_en_servidor_y_no_se_acepta_desde_cliente(
         json={
             "estado": "error",
             "progreso": 0,
-            "error_mensaje": "El análisis falló en el navegador.",
+            "error_mensaje": "Analysis failed in the browser.",
             "actividades": [],
         },
         headers=headers,

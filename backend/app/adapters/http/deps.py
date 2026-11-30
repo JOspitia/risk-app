@@ -36,6 +36,7 @@ from app.adapters.supabase.membresias import MembresiaRepositorySupabase
 from app.adapters.supabase.perfiles import PerfilRepositorySupabase
 from app.adapters.supabase.plantillas import PlantillaRepositorySupabase
 from app.adapters.supabase.reanalisis import ReanalisisRepositorySupabase
+from app.adapters.supabase.riesgos import RiesgoRepositorySupabase
 from app.adapters.supabase.sesiones import SesionRevocadaRepositorySupabase
 from app.adapters.supabase.trabajos import TrabajoRepositorySupabase
 from app.application.audit.contexto import AuditContext
@@ -94,6 +95,15 @@ from app.application.use_cases.reanalisis import (
 from app.application.use_cases.reenviar_credencial import (
     ACCION_CREDENCIAL_REENVIADA,
     ReenviarCredencial,
+)
+from app.application.use_cases.riesgos import (
+    ActualizarRiesgo,
+    ListarAceptaciones,
+    ListarRiesgos,
+    ListarSeguimientos,
+    ObtenerResumenRiesgos,
+    ObtenerRiesgo,
+    RegistrarSeguimiento,
 )
 from app.application.use_cases.trabajos import (
     AbrirTrabajo,
@@ -542,6 +552,34 @@ def caso_consultar_estado_reanalisis(request: Request) -> ConsultarEstadoReanali
         plantillas=PlantillaRepositorySupabase(cliente),
         reanalisis=ReanalisisRepositorySupabase(cliente),
     )
+
+
+def caso_listar_riesgos(request: Request) -> ListarRiesgos:
+    return ListarRiesgos(RiesgoRepositorySupabase(cliente_datos(request)))
+
+
+def caso_obtener_riesgo(request: Request) -> ObtenerRiesgo:
+    return ObtenerRiesgo(RiesgoRepositorySupabase(cliente_datos(request)))
+
+
+def caso_actualizar_riesgo(request: Request) -> ActualizarRiesgo:
+    return ActualizarRiesgo(RiesgoRepositorySupabase(cliente_datos(request)))
+
+
+def caso_registrar_seguimiento_riesgo(request: Request) -> RegistrarSeguimiento:
+    return RegistrarSeguimiento(RiesgoRepositorySupabase(cliente_datos(request)))
+
+
+def caso_listar_seguimientos_riesgo(request: Request) -> ListarSeguimientos:
+    return ListarSeguimientos(RiesgoRepositorySupabase(cliente_datos(request)))
+
+
+def caso_listar_aceptaciones_riesgo(request: Request) -> ListarAceptaciones:
+    return ListarAceptaciones(RiesgoRepositorySupabase(cliente_datos(request)))
+
+
+def caso_resumen_riesgos(request: Request) -> ObtenerResumenRiesgos:
+    return ObtenerResumenRiesgos(RiesgoRepositorySupabase(cliente_datos(request)))
 
 
 def caso_comparar_analisis(request: Request) -> CompararAnalisisDocumento:

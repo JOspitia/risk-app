@@ -35,7 +35,7 @@ const fase = ref<'validando' | 'registrando' | 'archivando' | null>(null)
  * ruta. Por eso la pantalla lo dice y deja el reintento a la vista (CA-10).
  */
 const REGISTRO_SIN_ARCHIVAR =
-  'El documento quedo registrado, pero su archivo no se pudo archivar. Puedes reintentar la subida: no se creara otro documento.'
+  'The document was registered, but its file could not be archived. You can retry the upload: no other document will be created.'
 
 /** El documento esta registrado y su archivo todavia no. */
 const registradoSinArchivar = computed(
@@ -45,12 +45,12 @@ const registradoSinArchivar = computed(
 const mensajeDeOcupacion = computed(() => {
   switch (fase.value) {
     case 'registrando':
-      return 'Registrando el documento…'
+      return 'Registering the document…'
     case 'archivando':
-      return 'Subiendo el PDF directamente al almacenamiento privado…'
+      return 'Uploading the PDF directly to private storage…'
     case 'validando':
     default:
-      return 'Validando el PDF en el navegador…'
+      return 'Validating the PDF in the browser…'
   }
 })
 
@@ -76,7 +76,7 @@ async function seleccionar(evento: Event): Promise<void> {
   try {
     metadatos.value = await validarYLeerPdf(seleccionado)
   } catch (fallo) {
-    error.value = fallo instanceof Error ? fallo.message : 'No se pudo validar el archivo.'
+    error.value = fallo instanceof Error ? fallo.message : 'The file could not be validated.'
     archivo.value = null
   } finally {
     ocupado.value = false
@@ -105,9 +105,9 @@ async function archivar(): Promise<void> {
     fase.value = 'archivando'
     await subirYConfirmarArchivo(documentoId.value, rutaArchivo.value, archivo.value)
     archivado.value = true
-    mensaje.value = 'El PDF quedo archivado de forma privada.'
+    mensaje.value = 'The PDF was archived privately.'
   } catch (fallo) {
-    error.value = fallo instanceof Error ? fallo.message : 'No se pudo archivar el PDF.'
+    error.value = fallo instanceof Error ? fallo.message : 'The PDF could not be archived.'
     // El hash repetido no es un callejon: la persona puede seguir con el
     // documento que ya existe (SP-03).
     if (fallo instanceof ErrorDocumentoDuplicado) {
@@ -133,23 +133,23 @@ async function continuarConElDocumentoExistente(): Promise<void> {
   <div class="space-y-6">
     <header class="border-b border-borde pb-4">
       <h1 class="text-xl font-semibold text-texto">
-        Cargar documento
+        Upload document
       </h1>
       <p class="mt-1 text-sm text-texto-3">
-        El PDF se valida en este navegador y se sube directamente al almacenamiento privado.
+        The PDF is validated in this browser and uploaded directly to private storage.
       </p>
     </header>
 
-    <Panel titulo="Seleccionar un PDF">
+    <Panel titulo="Select a PDF">
       <div class="space-y-4">
         <p class="text-sm text-texto-2">
-          Solo se aceptan archivos PDF digitales de hasta 50 MB. El contenido no pasa por la API.
+          Only digital PDF files up to 50 MB are accepted. The content does not go through the API.
         </p>
         <label
           class="block text-sm font-medium text-texto"
           for="archivo-pdf"
         >
-          Archivo PDF
+          PDF file
         </label>
         <input
           id="archivo-pdf"
@@ -165,7 +165,7 @@ async function continuarConElDocumentoExistente(): Promise<void> {
           id="ayuda-archivo"
           class="text-xs text-texto-3"
         >
-          Se verifica la firma PDF, se calcula SHA-256 y se cuentan las páginas en el navegador.
+          The PDF signature is verified, SHA-256 is computed and the pages are counted in the browser.
         </p>
 
         <AvisoEnLinea
@@ -189,7 +189,7 @@ async function continuarConElDocumentoExistente(): Promise<void> {
           variante="secundario"
           @click="continuarConElDocumentoExistente"
         >
-          Continuar con el documento existente
+          Continue with the existing document
         </Boton>
 
         <dl
@@ -206,7 +206,7 @@ async function continuarConElDocumentoExistente(): Promise<void> {
           </div>
           <div>
             <dt class="text-texto-3">
-              Tamaño
+              Size
             </dt>
             <dd class="text-texto">
               {{ tamanoLegible }}
@@ -214,7 +214,7 @@ async function continuarConElDocumentoExistente(): Promise<void> {
           </div>
           <div>
             <dt class="text-texto-3">
-              Páginas
+              Pages
             </dt>
             <dd class="text-texto">
               {{ metadatos.paginas }}
@@ -249,7 +249,7 @@ async function continuarConElDocumentoExistente(): Promise<void> {
             :deshabilitado="ocupado"
             @click="router.push({ name: 'documento-analisis', params: { id: documentoId } })"
           >
-            Analizar documento
+            Analyze document
           </Boton>
           <Boton
             :deshabilitado="ocupado"

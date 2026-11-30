@@ -614,6 +614,42 @@ create table analisis_historial (
   creado_en         timestamptz not null default now()
 );
 
+-- Hallazgos gestionables. La clave del contrato es estable por documento;
+-- los campos de gestion se conservan al reanalizar.
+create table riesgos (
+  id                    uuid primary key default gen_random_uuid(),
+  documento_id          uuid not null references documentos(id) on delete cascade,
+  analisis_id           uuid references analisis_documentos(id) on delete set null,
+  clave                 text not null,
+  titulo                text not null,
+  descripcion           text,
+  confianza             text,
+  evidencia             jsonb,
+  datos                 jsonb not null default '{}'::jsonb,
+  detectado_en_analisis boolean not null default true,
+  estado                text not null default 'abierta',
+  responsable           text,
+  fecha_objetivo        date,
+  decision              text,
+  decision_fecha        date,
+  notas                 text,
+  creado_en             timestamptz not null default now(),
+  actualizado_en        timestamptz not null default now(),
+  unique (documento_id, clave)
+);
+
+-- Historial append-only: las escrituras solo ocurren mediante RPC autorizadas.
+create table riesgo_historial (
+  id              uuid primary key default gen_random_uuid(),
+  riesgo_id       uuid not null references riesgos(id) on delete cascade,
+  usuario_id      uuid references auth.users(id) on delete set null,
+  tipo            text not null,
+  nota            text,
+  estado_anterior text,
+  estado_nuevo    text,
+  creado_en       timestamptz not null default now()
+);
+
 -- Seguimiento de un analisis en curso.
 create table trabajos (
   id              uuid primary key default gen_random_uuid(),
@@ -673,6 +709,9 @@ create index documentos_usuario_idx    on documentos (usuario_id, creado_en desc
 create index bloques_documento_idx     on bloques (documento_id, indice);
 create index analisis_documento_idx    on analisis_documentos (documento_id);
 create index historial_documento_idx   on analisis_historial (documento_id, creado_en desc);
+create index riesgos_documento_estado_idx on riesgos (documento_id, estado);
+create index riesgos_estado_fecha_idx on riesgos (estado, fecha_objetivo);
+create index riesgo_historial_riesgo_fecha_idx on riesgo_historial (riesgo_id, creado_en desc);
 create index trabajos_documento_idx    on trabajos (documento_id);
 -- Soporta la expiracion perezosa: buscar los trabajos activos sin latido reciente.
 create index trabajos_latido_idx       on trabajos (estado, ultimo_latido_en);
@@ -2092,6 +2131,9 @@ es un archivo nuevo, no un proyecto nuevo**.
 | ADR-55 | El filtro de documentos ofrece versiones legibles de plantillas y busca analisis vigentes e historicos | 2026-11-29 | Aceptada | El filtro original pedia escribir a mano un UUID, aunque la persona conoce el nombre de la plantilla. El selector ofrece solo versiones visibles usadas por al menos un analisis y conserva el identificador exacto que este guardo; el conteo incluye las dos tablas de analisis y el filtro busca en ambas, de modo que un reanalisis no hace desaparecer el uso de la version anterior. Los documentos sin analisis no se asignan a una plantilla ni aparecen al filtrar. La consulta conserva el JWT del usuario y la RLS define que versiones y analisis son visibles. Se usa ADR-55 porque el plan `docs/PLAN-IMPLEMENTACION.md` reserva ADR-54 para el modelo de datos de HU-13 |
 | ADR-56 | El analista elige una plantilla activa para cada analisis nuevo, sin cambiar otras plantillas | 2026-11-29 | Aceptada | El navegador lista solo versiones activas del grupo aplicable: las de la organizacion si esta tiene plantillas propias; la del sistema solo cuando no hay propias. El backend vuelve a resolver la eleccion bajo RLS, comprueba version, estado activo y precedencia de organizacion antes de validar el resultado contra ese esquema. La eleccion queda en el analisis y no activa/desactiva versiones. El reanalisis conserva su regla HU-10 y consulta la plantilla activa vigente |
 | ADR-57 | El archivo se elimina antes del tombstone y la limpieza de dependencias y auditoria va en una RPC atomica | 2026-11-29 | Aceptada | Storage y Postgres no comparten transaccion. Primero se elimina el objeto con el JWT del actor y se verifica que ya no exista; solo entonces la RPC elimina las filas dependientes, marca `documentos.eliminado_en`, limpia `ruta_archivo` y registra la auditoria en una transaccion. Si Storage falla, el tombstone no se escribe. El dueño puede eliminar lo propio; el administrador, documentos de su organizacion. Como el documento queda como tombstone, las FK `ON DELETE CASCADE` no se disparan y los hijos se borran explicitamente |
+| ADR-58 | Los hallazgos gestionables viven en tablas propias y se sincronizan atomicamente con cada analisis | 2026-11-30 | Aceptada | El JSON del analisis es evidencia inmutable; estado, responsable, fechas, decision y notas pertenecen al ciclo humano. `riesgos` usa la identidad `(documento_id, clave)`, conserva sus campos de gestion durante el upsert y marca como no detectados los hallazgos ausentes en el analisis nuevo. La migracion materializa los analisis vigentes existentes. `riesgo_historial` es append-only; el RLS hereda la visibilidad del documento y las RPC comprueban `riesgos.editar`. No se fija una maquina de transiciones ni se hace editable el contenido extraido, para no inventar reglas o campos no definidos |
+| ADR-59 | La confianza de un hallazgo puede ser nula en la respuesta de consulta | 2026-11-30 | Aceptada | La confianza representa una estimacion del modelo, no un dato presente en todos los documentos. En particular, la transcripcion sintetica del PDF no inventa confianza y la persiste como `null`; exigir `str` hacia la salida convertia el GET del analisis en HTTP 500 aunque el analisis y sus vulnerabilidades existieran. El DTO de consulta conserva `null`; la interfaz omite la insignia si no hay valor |
+| ADR-60 | Los textos visibles de la aplicacion y los mensajes HTTP se presentan en ingles | 2026-11-30 | Aceptada | Requerimiento del cliente para que la interfaz, los mensajes de respuesta del backend y los datos de demostracion mantengan un idioma coherente. No se agrega selector ni sistema de internacionalizacion en esta HU; el idioma adicional queda para una HU futura |
 
 ### 10.1 Como se registra una decision nueva
 

@@ -96,17 +96,17 @@ export function crearBloques(
   paginasPorBloque: number,
   solapamiento: number,
 ): BloqueTexto[] {
-  if (paginas.length < 1) throw new Error('El documento debe tener al menos una pagina.')
+  if (paginas.length < 1) throw new Error('The document must have at least one page.')
   if (!Number.isInteger(paginasPorBloque) || paginasPorBloque < 1) {
-    throw new Error('El tamano del bloque debe ser positivo.')
+    throw new Error('The block size must be positive.')
   }
   if (!Number.isInteger(solapamiento) || solapamiento < 0 || solapamiento >= paginasPorBloque) {
-    throw new Error('El solapamiento debe ser menor que el tamano del bloque.')
+    throw new Error('The overlap must be smaller than the block size.')
   }
 
   const limpias = paginas.map(limpiarTextoPagina)
   if (!limpias.some((pagina) => pagina.length > 0)) {
-    throw new Error('Este documento no tiene texto seleccionable. Necesita un OCR que todavia no esta disponible.')
+    throw new Error('This document has no selectable text. It needs an OCR that is not available yet.')
   }
 
   const bloques: BloqueTexto[] = []

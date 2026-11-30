@@ -24,14 +24,14 @@ class ActividadRequest(BaseModel):
     def mensaje_sin_contenido_documental(cls, mensaje: str) -> str:
         """Solo permite mensajes de estado conocidos; nunca texto libre del PDF."""
         permitidos = (
-            r"Análisis en cola\.",
-            r"Texto extraído localmente\.",
-            r"Bloque \d+ de \d+ completado\.",
-            r"Consolidación \d+ de \d+\.",
-            r"El análisis terminó con error\.",
+            r"Analysis queued\.",
+            r"Text extracted locally\.",
+            r"Block \d+ of \d+ completed\.",
+            r"Consolidation \d+ of \d+\.",
+            r"Analysis ended with an error\.",
         )
         if mensaje and not any(re.fullmatch(patron, mensaje) for patron in permitidos):
-            raise ValueError("La actividad debe ser un mensaje de estado, no texto libre")
+            raise ValueError("Activity must be a status message, not free text")
         return mensaje
 
 
@@ -50,21 +50,21 @@ class ReportarTrabajoRequest(BaseModel):
         if paso is None:
             return None
         permitidos = (
-            r"Trabajo iniciado",
-            r"Extrayendo texto",
-            r"Análisis detenido",
-            r"Bloque \d+ de \d+ analizado\. Paginas \d+-\d+\.",
-            r"Consolidando los resumenes parciales: \d+ de \d+\.",
+            r"Analysis started",
+            r"Extracting text",
+            r"Analysis stopped",
+            r"Block \d+ of \d+ analyzed\. Pages \d+-\d+\.",
+            r"Consolidating partial summaries: \d+ of \d+\.",
         )
         if not any(re.fullmatch(patron, paso) for patron in permitidos):
-            raise ValueError("El paso debe ser una etiqueta de progreso segura")
+            raise ValueError("The step must be a safe progress label")
         return paso
 
     @field_validator("error_mensaje")
     @classmethod
     def error_generico(cls, mensaje: str | None) -> str | None:
-        if mensaje not in (None, "El análisis falló en el navegador."):
-            raise ValueError("El error del trabajo debe ser genérico")
+        if mensaje not in (None, "Analysis failed in the browser."):
+            raise ValueError("The job error message must be generic")
         return mensaje
 
     def a_dict(self) -> dict[str, object]:

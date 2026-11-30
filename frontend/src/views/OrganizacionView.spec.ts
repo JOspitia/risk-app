@@ -82,7 +82,7 @@ describe('OrganizacionView', () => {
     const wrapper = montar()
 
     expect(wrapper.text()).toContain('rol actual')
-    expect(wrapper.text()).toContain('Permisos de esta sesion')
+    expect(wrapper.text()).toContain('Permissions of this session')
   })
 
   it('el catalogo vacio se muestra como estado vacio, no como un error', () => {
@@ -91,7 +91,7 @@ describe('OrganizacionView', () => {
 
     const wrapper = montar()
 
-    expect(wrapper.text()).toContain('El catalogo de roles esta vacio')
+    expect(wrapper.text()).toContain('The role catalog is empty')
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
   })
 

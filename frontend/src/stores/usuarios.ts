@@ -37,7 +37,7 @@ export type Resultado =
 
 /** El mensaje de una falla que no tiene codigo propio. */
 const MENSAJE_SIN_CODIGO =
-  'No se pudo completar la operacion. Revise la conexion e intentelo de nuevo.'
+  'The operation could not be completed. Check the connection and try again.'
 
 /**
  * Traduce una falla en el resultado que la vista entiende.
@@ -107,12 +107,12 @@ export const useUsuariosStore = defineStore('usuarios', () => {
         usuarios.value = resultado.data?.data ?? []
         cargados.value = true
       } catch (fallo) {
-        // El listado anterior se queda: es mejor una lista que puede estar
+        // El listado anterior se queda: es mejor a list que puede estar
         // desactualizada que una pantalla vacia sin explicacion.
         error.value =
           fallo instanceof ErrorApi
             ? fallo.detalle
-            : 'No se pudo consultar el listado de usuarios. Revise la conexion e intentelo de nuevo.'
+            : 'The user list could not be loaded. Check the connection and try again.'
       } finally {
         cargando.value = false
         enCurso = null
@@ -148,7 +148,7 @@ export const useUsuariosStore = defineStore('usuarios', () => {
       }
       return {
         ok: true,
-        mensaje: resultado.data?.message ?? 'Usuario creado',
+        mensaje: resultado.data?.message ?? 'User created',
         usuario: resultado.data?.data ?? null,
       }
     } catch (fallo) {
@@ -168,7 +168,7 @@ export const useUsuariosStore = defineStore('usuarios', () => {
       }
       return {
         ok: true,
-        mensaje: resultado.data?.message ?? 'Usuario modificado',
+        mensaje: resultado.data?.message ?? 'User updated',
         usuario: resultado.data?.data ?? null,
       }
     } catch (fallo) {
@@ -188,7 +188,7 @@ export const useUsuariosStore = defineStore('usuarios', () => {
       }
       return {
         ok: true,
-        mensaje: resultado.data?.message ?? 'Usuario modificado',
+        mensaje: resultado.data?.message ?? 'User updated',
         usuario: resultado.data?.data ?? null,
       }
     } catch (fallo) {

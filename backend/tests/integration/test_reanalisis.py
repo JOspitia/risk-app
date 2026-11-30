@@ -438,6 +438,81 @@ def test_al_registrar_el_resultado_el_analisis_anterior_queda_en_el_historial(
     assert historial[0]["id"] != analisis_anterior
 
 
+def test_el_reanalisis_actualiza_hallazgos_y_conserva_su_gestion(
+    cliente: TestClient,
+    usuario_de_prueba,
+    admin: AdministracionSupabase,
+    config_local: Config,
+    plantilla_vigente,
+) -> None:
+    """HU-13: la sincronizacion extraida no pisa decisiones humanas."""
+    usuario = usuario_de_prueba(rol="analista")
+    plantilla_v1 = _plantilla_activa(cliente, usuario)
+    plantilla_v2 = plantilla_vigente(usuario, plantilla_v1)
+    documento_id = _crear_documento(admin, usuario, config_local)
+    analisis_id = _crear_analisis(
+        admin,
+        usuario,
+        documento_id,
+        plantilla_v1["plantilla_id"],
+        plantilla_v1["version"],
+        riesgos=[_riesgo("r-a"), _riesgo("r-d")],
+    )
+    riesgo_gestionado = admin.insertar(
+        "riesgos",
+        {
+            "documento_id": documento_id,
+            "analisis_id": analisis_id,
+            "clave": "r-a",
+            "titulo": "Hallazgo previo",
+            "datos": {"servicio": "API anterior"},
+            "estado": "en_remediacion",
+            "responsable": "remediador@ejemplo.co",
+            "notas": "Conservar esta gestion",
+        },
+    )
+    riesgo_ausente = admin.insertar(
+        "riesgos",
+        {
+            "documento_id": documento_id,
+            "analisis_id": analisis_id,
+            "clave": "r-d",
+            "titulo": "Hallazgo que desaparecera",
+            "datos": {},
+            "estado": "cerrada",
+            "notas": "Conservar cierre aunque desaparezca",
+        },
+    )
+
+    nuevo = _riesgo("r-a", titulo="Hallazgo actualizado")
+    respuesta = _enviar_analisis(
+        cliente,
+        usuario,
+        documento_id,
+        {"plantilla_id": plantilla_v2["id"], "version": 2},
+        riesgos=[nuevo],
+    )
+
+    assert respuesta.status_code == 201, respuesta.text
+    filas = admin.filas(
+        "riesgos",
+        {"documento_id": f"eq.{documento_id}", "select": "*"},
+    )
+    por_clave = {fila["clave"]: fila for fila in filas}
+    actualizado = por_clave["r-a"]
+    assert actualizado["id"] == riesgo_gestionado["id"]
+    assert actualizado["titulo"] == "Hallazgo actualizado"
+    assert actualizado["datos"] == {}
+    assert actualizado["estado"] == "en_remediacion"
+    assert actualizado["responsable"] == "remediador@ejemplo.co"
+    assert actualizado["notas"] == "Conservar esta gestion"
+    desaparecido = por_clave["r-d"]
+    assert desaparecido["id"] == riesgo_ausente["id"]
+    assert desaparecido["detectado_en_analisis"] is False
+    assert desaparecido["estado"] == "cerrada"
+    assert desaparecido["notas"] == "Conservar cierre aunque desaparezca"
+
+
 def test_la_comparacion_dice_los_tres_grupos(
     cliente: TestClient,
     usuario_de_prueba,
@@ -540,7 +615,7 @@ def test_un_reanalisis_que_falla_deja_el_analisis_anterior_vigente(
     trabajo_id = respuesta.json()["data"]["trabajo_id"]
 
     # El motor se detiene a mitad: el cliente reporta el fallo.
-    fallo_mensaje = "El análisis falló en el navegador."
+    fallo_mensaje = "Analysis failed in the browser."
     fallo = cliente.post(
         f"/api/v1/trabajos/{trabajo_id}/progreso",
         json={"estado": "error", "progreso": 40, "error_mensaje": fallo_mensaje},

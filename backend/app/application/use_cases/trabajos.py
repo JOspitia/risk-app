@@ -20,7 +20,7 @@ class AbrirTrabajo:
     async def ejecutar(self, documento_id: UUID, ctx: AuditContext) -> dict[str, Any]:
         ctx.exige(PERMISO_ANALIZAR)
         if ctx.usuario_id is None:
-            raise NoEncontradoError("El documento no existe")
+            raise NoEncontradoError("The document does not exist")
         return await self.trabajos.crear(documento_id, ctx.usuario_id)
 
 
@@ -32,9 +32,9 @@ class ConsultarTrabajo:
         ctx.exige("documentos.ver")
         trabajo = await self.trabajos.obtener(trabajo_id)
         if trabajo is None:
-            raise NoEncontradoError("El trabajo no existe")
+            raise NoEncontradoError("The job does not exist")
         if str(trabajo["usuario_id"]) != str(ctx.usuario_id):
-            raise NoEncontradoError("El trabajo no existe")
+            raise NoEncontradoError("The job does not exist")
         return trabajo
 
 

@@ -76,7 +76,7 @@ const permisosDelCatalogo = computed(() => {
     <template v-else>
       <Panel
         class="mt-6"
-        titulo="Permisos de esta sesion"
+        titulo="Permissions of this session"
       >
         <p class="text-sm text-texto-3">
           Rol efectivo:
@@ -98,19 +98,19 @@ const permisosDelCatalogo = computed(() => {
 
         <EstadoVacio
           v-else
-          titulo="Esta sesion no tiene permisos concedidos"
-          texto="Un administrador de la organizacion puede concederlos en la matriz de roles."
+          titulo="This session has no granted permissions"
+          texto="An organization administrator can grant them in the role matrix."
         />
       </Panel>
 
       <Panel
         class="mt-6"
-        titulo="Matriz de roles y permisos"
+        titulo="Role and permission matrix"
       >
         <EstadoVacio
           v-if="catalogo.roles.length === 0"
-          titulo="El catalogo de roles esta vacio"
-          texto="Todavia no hay roles en esta organizacion."
+          titulo="The role catalog is empty"
+          texto="There are no roles in this organization yet."
         />
 
         <table

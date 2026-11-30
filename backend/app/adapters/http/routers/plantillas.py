@@ -65,7 +65,7 @@ async def consultar_plantilla_activa(
     resultado = await caso.ejecutar(ctx)
     return Respuesta.ok(
         PlantillaActivaResource.desde_dto(resultado),
-        mensaje="Plantilla activa",
+        mensaje="Active template",
     )
 
 
@@ -86,7 +86,7 @@ async def listar_plantillas(
     resultado = await caso.ejecutar(ctx)
     return Respuesta.ok(
         [PlantillaResource.desde_dto(plantilla) for plantilla in resultado],
-        mensaje="Plantillas",
+        mensaje="Templates",
     )
 
 
@@ -109,7 +109,7 @@ async def crear_plantilla(
     resultado = await caso.ejecutar(cmd.a_command(), ctx)
     return Respuesta.ok(
         PlantillaResource.desde_dto(resultado),
-        mensaje="Plantilla creada",
+        mensaje="Template created",
     )
 
 
@@ -126,7 +126,7 @@ async def listar_opciones_filtro_plantillas(
     resultado = await caso.ejecutar(ctx)
     return Respuesta.ok(
         [OpcionFiltroPlantillaResource.desde_dto(opcion) for opcion in resultado],
-        mensaje="Opciones de filtro de plantillas",
+        mensaje="Template filter options",
     )
 
 
@@ -147,7 +147,7 @@ async def obtener_plantilla(
     resultado = await caso.ejecutar(plantilla_id, ctx)
     return Respuesta.ok(
         PlantillaDetalleResource.desde_dto(resultado),
-        mensaje="Plantilla",
+        mensaje="Template",
     )
 
 
@@ -171,7 +171,7 @@ async def editar_plantilla(
     resultado = await caso.ejecutar(cmd.a_command(), plantilla_id, ctx)
     return Respuesta.ok(
         PlantillaResource.desde_dto(resultado),
-        mensaje="Plantilla actualizada",
+        mensaje="Template updated",
     )
 
 
@@ -201,7 +201,7 @@ async def activar_version_plantilla(
     )
     return Respuesta.ok(
         PlantillaResource.desde_dto(resultado),
-        mensaje="Version activada",
+        mensaje="Version activated",
     )
 
 
@@ -231,5 +231,5 @@ async def desactivar_version_plantilla(
     )
     return Respuesta.ok(
         PlantillaResource.desde_dto(resultado),
-        mensaje="Version desactivada",
+        mensaje="Version deactivated",
     )

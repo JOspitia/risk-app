@@ -34,12 +34,14 @@ type ItemNavegacion = {
     | 'plantillas'
     | 'organizacion'
     | 'usuarios'
+    | 'riesgos'
 }
 
 const seccionPrincipal: ItemNavegacion[] = [
-  { nombre: 'Inicio', ruta: '/', icono: 'inicio' },
-  { nombre: 'Documentos', ruta: '/documentos', icono: 'documentos' },
-  { nombre: 'Seguimiento', ruta: '/trabajos', permiso: 'documentos.ver', icono: 'trabajos' },
+  { nombre: 'Home', ruta: '/', icono: 'inicio' },
+  { nombre: 'Documents', ruta: '/documentos', icono: 'documentos' },
+  { nombre: 'Analysis jobs', ruta: '/trabajos', permiso: 'documentos.ver', icono: 'trabajos' },
+  { nombre: 'Vulnerabilities', ruta: '/resumen', permiso: 'documentos.ver', icono: 'riesgos' },
 ]
 
 const itemsPrincipalesVisibles = computed(() =>
@@ -50,25 +52,25 @@ const itemsPrincipalesVisibles = computed(() =>
 
 const seccionAdministracion: ItemNavegacion[] = [
   {
-    nombre: 'Configuración del motor',
+    nombre: 'Model configuration',
     ruta: '/motor',
     permiso: 'configuracion.ver',
     icono: 'motor',
   },
   {
-    nombre: 'Plantillas',
+    nombre: 'Templates',
     ruta: '/plantillas',
     permiso: 'plantillas.ver',
     icono: 'plantillas',
   },
   {
-    nombre: 'Organización',
+    nombre: 'Organization',
     ruta: '/organizacion',
     permiso: 'organizacion.gestionar',
     icono: 'organizacion',
   },
   {
-    nombre: 'Usuarios',
+    nombre: 'Users',
     ruta: '/usuarios',
     permiso: 'usuarios.gestionar',
     icono: 'usuarios',
@@ -85,6 +87,9 @@ function esRutaActiva(ruta: string): boolean {
   if (ruta === '/') {
     return route.path === '/'
   }
+  if (ruta === '/resumen') {
+    return ['/resumen', '/riesgos', '/seguimientos', '/aceptaciones'].includes(route.path)
+  }
   return route.path.startsWith(ruta)
 }
 
@@ -95,11 +100,18 @@ async function salir(): Promise<void> {
 
 const nombreUsuario = computed(() => {
   const p = sesion.perfil
-  if (!p) return 'Usuario'
+  if (!p) return 'User'
   return p.display_name ?? `${p.nombres} ${p.apellido_1}`
 })
 
-const rolUsuario = computed(() => sesion.perfil?.rol ?? 'analista')
+const rolUsuario = computed(() => {
+  const rol = sesion.perfil?.rol
+  const etiquetas: Record<string, string> = {
+    administrador: 'Administrator',
+    analista: 'Analyst',
+  }
+  return rol ? etiquetas[rol] ?? rol : 'Analyst'
+})
 </script>
 
 <template>
@@ -115,7 +127,7 @@ const rolUsuario = computed(() => sesion.perfil?.rol ?? 'analista')
         </RouterLink>
         <span class="text-borde">|</span>
         <span class="text-xs text-texto-3">
-          {{ sesion.perfil?.organizacion_id ? 'Organización activa' : 'Análisis documental' }}
+          {{ sesion.perfil?.organizacion_id ? 'Active organization' : 'Document analysis' }}
         </span>
       </div>
 
@@ -137,7 +149,7 @@ const rolUsuario = computed(() => sesion.perfil?.rol ?? 'analista')
           :deshabilitado="sesion.cargando"
           @click="salir"
         >
-          Salir
+          Log out
         </Boton>
       </div>
     </header>
@@ -147,13 +159,13 @@ const rolUsuario = computed(() => sesion.perfil?.rol ?? 'analista')
       <!-- Barra lateral 232 px -->
       <aside
         class="flex w-[232px] shrink-0 flex-col justify-between border-r border-borde bg-superficie py-3"
-        aria-label="Navegación principal"
+        aria-label="Primary navigation"
       >
         <div class="flex flex-col gap-4">
           <!-- Sección Principal -->
           <div>
             <p class="px-3 pb-1 text-xs font-semibold tracking-wider text-texto-4 uppercase">
-              Principal
+              Main
             </p>
             <nav class="flex flex-col">
               <RouterLink
@@ -213,6 +225,24 @@ const rolUsuario = computed(() => sesion.perfil?.rol ?? 'analista')
                   <path d="M12 7v5l3 2" />
                 </svg>
 
+                <svg
+                  v-else-if="item.icono === 'riesgos'"
+                  class="h-4 w-4 shrink-0"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  aria-hidden="true"
+                >
+                  <path d="M4 19V5M4 19h17" />
+                  <path d="m7 15 4-4 3 2 5-6" />
+                  <circle
+                    cx="19"
+                    cy="7"
+                    r="1"
+                  />
+                </svg>
+
                 <span>{{ item.nombre }}</span>
               </RouterLink>
             </nav>
@@ -221,7 +251,7 @@ const rolUsuario = computed(() => sesion.perfil?.rol ?? 'analista')
           <!-- Sección Administración -->
           <div v-if="itemsAdminVisibles.length > 0">
             <p class="px-3 pb-1 text-xs font-semibold tracking-wider text-texto-4 uppercase">
-              Administración
+              Administration
             </p>
             <nav class="flex flex-col">
               <RouterLink
@@ -321,7 +351,7 @@ const rolUsuario = computed(() => sesion.perfil?.rol ?? 'analista')
         <!-- Pie lateral -->
         <div class="border-t border-borde px-3 pt-3">
           <p class="text-xs text-texto-4">
-            v0.1.0 · Análisis privado
+            v0.1.0 · Private analysis
           </p>
         </div>
       </aside>

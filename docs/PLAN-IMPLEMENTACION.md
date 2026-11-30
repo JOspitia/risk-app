@@ -19,10 +19,10 @@ Lo que falta es **el circuito completo**, y este plan lo ordena:
 
 1. HU-11, plantillas de extraccion, ya esta integrada en `main` (PR #45).
 2. Cerrar HU-12, eliminacion de documentos, en `feat/hu-12-eliminacion-documento`.
-3. **Hacer que la plantilla de extraccion sea la de este cliente** (la que sus informes
-   necesitan): hoy la plantilla es generica.
-4. Implementar la gestion de riesgos (HU-13).
-5. Comprobar el circuito entero con el PDF real del cliente, de punta a punta.
+3. **Preparar una plantilla provisional** basada en la pagina 3 del PDF de ejemplo. No es
+   una plantilla ni una rubrica aprobadas por el cliente; esa limitacion queda en PP-13.
+4. Implementar la gestion de riesgos (HU-13) usando el mismo PDF como fixture sintetico.
+5. Comprobar el circuito entero con el PDF de ejemplo, de punta a punta.
 
 Las tres fuentes de este plan:
 
@@ -51,17 +51,17 @@ Las tres fuentes de este plan:
 | HU-09 | Consulta de resultados y descarga | Mergeada |
 | HU-10 | Reanalisis con la plantilla vigente | Mergeada (PR #42) |
 | HU-11 | Plantillas de extraccion versionadas | Mergeada (PR #45) |
-| HU-13 | **Gestion de los riesgos extraidos** | **Especificada** (PR #43), sin implementar |
+| HU-13 | **Gestion de los riesgos extraidos** | **Especificada** (PR #43), en implementacion desde `feat/hu-13-gestion-riesgos-implementacion` |
 
 La suite del backend tiene **314 pruebas no integrales** y la del frontend **300**, todas en verde, mas
 `ruff`, `mypy`, `lint-imports`, el typecheck y el verificador de diseno.
 
 ### 2.2 En marcha
 
-**HU-12 (eliminacion de un documento y su archivo)**: implementada en
-`feat/hu-12-eliminacion-documento`. La migracion 030 se aplico a Supabase local; no se ha aplicado
-al proyecto remoto. La verificacion enfocada incluye 2 pruebas de integracion contra Supabase,
-24 pruebas unitarias/contrato de backend, 22 pruebas de la vista, y typecheck.
+**HU-12 (eliminacion de un documento y su archivo)**: integrada en `main` mediante PR #46
+(`ac37ed8`). La migracion 030 se aplico a Supabase local; no se ha aplicado al proyecto
+remoto. Pasaron 2 pruebas de integracion, 323 pruebas backend no integrales, 305 pruebas
+frontend, lint, build, Ruff, mypy y lint-imports.
 
 ### 2.3 Especificado, sin empezar
 
@@ -84,7 +84,7 @@ sin riesgo de privacidad.
 |---|---|
 | 1 | Portada: titulo, cliente, fecha, estado ("Training / demonstration only") y el aviso de que todo es ficticio |
 | 2 | Overview: resumen ejecutivo (6 hallazgos: 1 Critical, 2 High, 2 Moderate, 1 Low), objetivo, grafico por severidad y alcance |
-| **3** | **Findings Summary: la tabla de hallazgos** |
+| **3** | **Findings Summary: la tabla de hallazgos** (fuente principal de C.1 a C.6) |
 | 4 a 9 | Una pagina por hallazgo, con la misma estructura: `C.x` titulo, `Risk:`, `CVSS Score:`, `Location:`, Descripcion, Business Impact, Recommendations (vinetas), References (CWE/OWASP), Illustrative Evidence |
 | 10 | Appendix: la escala de severidad (puntaje -> severidad, con la justificacion) |
 
@@ -188,11 +188,11 @@ La plantilla es lo que el motor recibe para armar el prompt y el JSON Schema. La
 
 | # | Tarea | Donde |
 |---|---|---|
-| 1.1 | Definir el JSON Schema de la plantilla "Informe de vulnerabilidades v1" | migracion nueva (semilla) |
-| 1.2 | Escribir la instruccion: donde esta la tabla, como se lee una fila, y la escala de severidad | la misma migracion |
+| 1.1 | Definir el JSON Schema provisional de la plantilla "Informe de vulnerabilidades" con la tabla de pagina 3 como fuente principal | migracion nueva (semilla) |
+| 1.2 | Escribir la instruccion: pagina 3 como fuente de hallazgos; paginas 4-9 como detalle; pagina 10 como rubrica sintetica no aprobada | la misma migracion |
 | 1.3 | Sembrarla en `supabase/seed.sql` y en la migracion (como hizo la "Generica v1" en 021) | `supabase/seed.sql`, migracion |
-| 1.4 | Fixture con los **6 hallazgos esperados** (codigo, titulo, puntaje, severidad) | `shared/` o `backend/tests/fixtures/` |
-| 1.5 | Prueba: el analisis del PDF produce 6 riesgos con los codigos `C.1`..`C.6` y los puntajes correctos | `backend/tests/` (unitario del prompt) + verificacion manual |
+| 1.4 | Fixture con los **6 hallazgos esperados** (codigo, titulo, puntaje, severidad) | `backend/tests/fixtures/` |
+| 1.5 | Verificar C.1..C.6 y puntajes/severidades literales con fixture y ejecucion manual; no asumir resultados deterministas del LLM en pruebas unitarias | pruebas de contrato/fixture + verificacion manual local |
 
 **El JSON Schema propuesto** (los campos que salen del documento; el `datos` del contrato):
 
@@ -207,6 +207,8 @@ La plantilla es lo que el motor recibe para armar el prompt y el JSON Schema. La
 | `impacto` | string | `Business Impact` |
 | `referencias` | string | `References` (CWE-639, OWASP API1:2023, ...) |
 | `evidencia_ilustrativa` | string | `Illustrative Evidence` |
+| `servicio` | string nullable | `Location` del detalle solo cuando identifica un servicio sin ambiguedad |
+| `version_servicio` | string nullable | Solo cuando el informe atribuye explicitamente esa version al servicio del hallazgo |
 
 > **Los campos de gestion no van en la plantilla.** `estado`, `responsable`, `fecha_objetivo` y
 > `decision` no estan en el PDF: los define una persona, y son de HU-13. Si fueran parte de la
@@ -238,16 +240,17 @@ La implementacion va en bloques, cada uno en su rama:
 
 | # | Bloque | Que lleva | Toca |
 |---|---|---|---|
-| 3.1 | **Modelo de datos** | Tablas `riesgos` y `riesgo_historial`, la migracion **030**, el **ADR 54**, el permiso `riesgos.editar` en la matriz, y el `upsert` de los riesgos en la RPC `guardar_analisis` | `supabase/migrations/`, `domain/`, `adapters/` |
+| 3.1 | **Modelo de datos** | Tablas `riesgos` y `riesgo_historial`, la migracion **031**, el **ADR-58**, el permiso `riesgos.editar` en la matriz, el backfill de analisis existentes y el `upsert` atomico en `guardar_analisis` | `supabase/migrations/`, `domain/`, `adapters/` |
 | 3.2 | **Reglas y validaciones** | Las tres reglas (vencida, aceptacion vigente, necesita seguimiento) en codigo puro, y las validaciones de cerrar y aceptar | `domain/services/`, `application/use_cases/` |
 | 3.3 | **HTTP** | Los siete endpoints, los recursos y los providers | `adapters/http/` |
 | 3.4 | **Componentes del sistema de diseno** | `TablaDatos`, `TablaColumna`, `BarraHerramientas`, `Paginacion` y `TarjetaCifra`: el inventario del documento de diseno los pide y **no existen** | `frontend/src/components/` |
 | 3.5 | **Las cuatro pantallas** | `/resumen`, `/riesgos`, `/seguimientos`, `/aceptaciones` | `frontend/src/views/`, `router/` |
-| 3.6 | **Verificacion manual** | El circuito de prueba de la seccion 5 | — |
+| 3.6 | **Verificacion manual** | El circuito de prueba de la seccion 5, al disponer del modelo local compatible con WebGPU | Pendiente de ejecucion visual |
 
-> **La numeracion de las migraciones y de los ADR**, para que las ramas no se pisen:
+> **La numeracion de las migraciones y de los ADR**:
 > migraciones **027** (HU-10), **029** (HU-11), **030** (HU-12) y **031** (HU-13).
-> HU-13. ADR: **48-49** (HU-10), **50-53** (HU-11) y del **54** en adelante (HU-13).
+> ADR: **48-49** (HU-10), **50-53** (HU-11), **55-57** (HU-12 y trabajo relacionado) y
+> **58** (HU-13). El 54 quedo reservado por un plan anterior, pero no se registro.
 > El CLI de Supabase lleva el control por el prefijo numerico: dos migraciones con el mismo
 > numero hacen que la segunda se salte **en silencio**.
 
@@ -332,10 +335,10 @@ funciona:
 
 ## 8. Trazabilidad
 
-- **HU**: HU-11 (mergeada, PR #45), HU-12 (implementada; pendiente de cierre/PR, bloque 4), HU-13 (bloque 3)
+- **HU**: HU-11 (mergeada, PR #45), HU-12 (mergeada, PR #46), HU-13 (bloque 3)
 - **PP**: PP-13 (la plantilla de este cliente), PP-15 (cerrada: el resultado tiene ciclo de vida)
 - **Gate**: Gate 13 (activado por HU-13), Gate 6 (el ETL y el LLM)
 - **ADR**: ADR-25 (el historial del analisis), ADR-30 (403 sin permiso), ADR-34 (editar una
-  plantilla crea una version), y el ADR 54 que escribira el bloque 3.1
+  plantilla crea una version), y el ADR-58 que cierra el bloque 3.1
 - **RF**: RF-11 (plantillas), RF-26 a RF-28 (la gestion)
 - **Referencia**: `docs/ANALISIS-REFERENCIA-VULNERABILITY-TRACKER.md`

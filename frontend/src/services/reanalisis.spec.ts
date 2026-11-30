@@ -17,19 +17,19 @@ import {
 describe('reanalisis', () => {
   it('traduce cada motivo de la API al texto que se muestra en pantalla', () => {
     expect(textoDelMotivo('documento_no_archivado')).toBe(
-      'Este documento no está archivado: hay que volver a subir el archivo para reanalizarlo.',
+      'This document is not archived: the file has to be uploaded again to re-analyze it.',
     )
     expect(textoDelMotivo('documento_en_proceso')).toBe(
-      'El documento se está analizando ahora mismo: espera a que termine.',
+      'The document is being analyzed right now: wait until it finishes.',
     )
     expect(textoDelMotivo('sin_plantilla_activa')).toBe(
-      'La organización no tiene una plantilla activa: no hay contra qué reanalizar.',
+      'The organization has no active template: there is nothing to re-analyze against.',
     )
     expect(textoDelMotivo('documento_sin_analisis')).toBe(
-      'Este documento no tiene un análisis anterior que reanalizar.',
+      'This document has no previous analysis to re-analyze.',
     )
     expect(textoDelMotivo('plantilla_sin_cambio')).toBe(
-      'La plantilla no cambió desde el análisis anterior: no hay nada que actualizar.',
+      'The template did not change since the previous analysis: there is nothing to update.',
     )
   })
 
@@ -37,7 +37,7 @@ describe('reanalisis', () => {
     expect(textoDelMotivo(null)).toBeNull()
     expect(textoDelMotivo('   ')).toBeNull()
     expect(textoDelMotivo('motivo_inventado')).toBe(
-      'No se puede reanalizar este documento ahora mismo.',
+      'This document cannot be re-analyzed right now.',
     )
     // Un motivo que llega como texto se muestra tal cual.
     expect(textoDelMotivo('El documento está ocupado.')).toBe('El documento está ocupado.')
@@ -61,7 +61,7 @@ describe('reanalisis', () => {
   it('sin motivo no se reanálisis y se dice con un texto generico', () => {
     const estado = evaluarReanalisis({ se_puede_reanalizar: false, motivo: null })
     expect(estado.sePuede).toBe(false)
-    expect(estado.mensaje).toBe('No se puede reanalizar este documento ahora mismo.')
+    expect(estado.mensaje).toBe('This document cannot be re-analyzed right now.')
   })
 
   it('lee la comparación con el análisis anterior tal como la devuelve la API', () => {

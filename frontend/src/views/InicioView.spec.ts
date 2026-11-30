@@ -167,30 +167,30 @@ describe('InicioView', () => {
     await flushPromises()
 
     expect(capacidad.detectar).toHaveBeenCalled()
-    expect(wrapper.text()).toContain('Este equipo')
+    expect(wrapper.text()).toContain('This device')
     expect(wrapper.text()).toContain('WebGPU')
-    expect(wrapper.text()).toContain('Disponible')
+    expect(wrapper.text()).toContain('Available')
   })
 
   it('sin WebGPU el mensaje dice que falta, por que y que hacer', async () => {
     // CA-02: no es un error generico ni una pantalla vacia.
     capacidad.compatible = false
     capacidad.motivo =
-      'Este navegador no tiene WebGPU, que es lo que el motor necesita para correr en el equipo. Chrome o Edge en un equipo con GPU compatible lo tienen.'
+      'This browser does not support WebGPU, which the model needs to run on this device. Chrome or Edge on a compatible GPU device supports it.'
 
     const { wrapper } = await montarInicio()
     await flushPromises()
 
     const texto = wrapper.text()
     expect(texto).toContain('WebGPU')
-    expect(texto).toContain('Chrome o Edge')
-    expect(texto).toContain('bloqueado')
+    expect(texto).toContain('Chrome or Edge')
+    expect(texto).toContain('blocked')
   })
 
   it('el aviso de WebGPU lleva a la documentacion del navegador', async () => {
     // SP-08: el aviso tiene que decir donde mirar.
     capacidad.compatible = false
-    capacidad.motivo = 'Este navegador no tiene WebGPU.'
+    capacidad.motivo = 'This browser does not support WebGPU.'
 
     const { wrapper } = await montarInicio()
     await flushPromises()

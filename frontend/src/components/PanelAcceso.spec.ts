@@ -8,18 +8,18 @@ describe('PanelAcceso', () => {
     const wrapper = mount(PanelAcceso)
 
     const texto = wrapper.text()
-    expect(texto).toContain('El analisis ocurre en su equipo')
-    expect(texto).toContain('Sin APIs de terceros')
-    expect(texto).toContain('Archivo en almacenamiento privado')
+    expect(texto).toContain('Analysis runs on your device')
+    expect(texto).toContain('No third-party APIs')
+    expect(texto).toContain('File stored privately')
   })
 
   it('explica el detalle de cada propiedad', () => {
     const wrapper = mount(PanelAcceso)
 
     const texto = wrapper.text()
-    expect(texto).toContain('se ejecutan en el navegador')
-    expect(texto).toContain('salen a ningun servicio externo')
-    expect(texto).toContain('con acceso por permisos y borrado a peticion')
+    expect(texto).toContain('run in your browser')
+    expect(texto).toContain('is sent to an external service')
+    expect(texto).toContain('protected by permissions and deleted on request')
   })
 
   it('el titulo es un encabezado con nombre accesible', () => {

@@ -61,7 +61,7 @@ export const useCatalogoStore = defineStore('catalogo', () => {
         error.value =
           fallo instanceof ErrorApi
             ? fallo.detalle
-            : 'No se pudo consultar el catalogo de roles. Revise la conexion e intentelo de nuevo.'
+            : 'The role catalog could not be loaded. Check the connection and try again.'
       } finally {
         cargando.value = false
         enCurso = null

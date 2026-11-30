@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
  *
  * Aqui se comprueba lo que la pantalla **decide** y lo que **muestra**:
  *
- * - El documento se registra una sola vez: un fallo de subida deja el
+ * - El documento se registra downloaded once: un fallo de subida deja el
  *   reintento a la vista y no crea otro documento (CA-10).
  * - Un duplicado no es un callejon: el error original se queda en la pantalla
  *   y se ofrece continuar con el documento que ya existe (SP-03).
@@ -57,7 +57,7 @@ const METADATOS = {
 }
 
 const FALLO_DE_SUBIDA = new Error(
-  'No se pudo subir el PDF al almacenamiento. Verifica la conexión y reintenta.',
+  'The PDF could not be uploaded to storage. Check the connection and try again.',
 )
 
 async function montar() {
@@ -131,21 +131,21 @@ describe('DocumentoNuevoView', () => {
     await elegirArchivo(wrapper)
     await archivar(wrapper)
 
-    // El documento quedo registrado una sola vez.
+    // The document was registered downloaded once.
     expect(servicio.crearDocumento).toHaveBeenCalledTimes(1)
     expect(servicio.subirYConfirmarArchivo).toHaveBeenCalledTimes(1)
     // La pantalla lo dice y deja el reintento a la vista.
-    expect(wrapper.text()).toContain('El documento quedo registrado')
+    expect(wrapper.text()).toContain('The document was registered')
     expect(wrapper.find('#archivar-pdf').text()).toBe('Reintentar subida')
     // El error de la subida se queda en la pantalla (seccion 12).
-    expect(wrapper.find('[role="alert"]').text()).toContain('No se pudo subir el PDF')
+    expect(wrapper.find('[role="alert"]').text()).toContain('The PDF could not be uploaded to storage')
 
     await archivar(wrapper)
 
     // El segundo intento reintenta la subida: no crea otro documento.
     expect(servicio.crearDocumento).toHaveBeenCalledTimes(1)
     expect(servicio.subirYConfirmarArchivo).toHaveBeenCalledTimes(2)
-    expect(wrapper.text()).toContain('El PDF quedo archivado de forma privada.')
+    expect(wrapper.text()).toContain('The PDF was archived privately.')
     expect(wrapper.find('#archivar-pdf').text()).toBe('Archivado')
   })
 
@@ -160,7 +160,7 @@ describe('DocumentoNuevoView', () => {
     await archivar(wrapper)
 
     expect(servicio.crearDocumento).toHaveBeenCalledTimes(1)
-    expect(wrapper.text()).toContain('El documento quedo registrado')
+    expect(wrapper.text()).toContain('The document was registered')
     expect(wrapper.find('#archivar-pdf').text()).toBe('Reintentar subida')
     expect(wrapper.find('[role="alert"]').text()).toContain('La API no pudo archivar el archivo.')
 

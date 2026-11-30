@@ -59,17 +59,17 @@ type Documento = {
 
 /** Los estados por los que se filtra, con su texto. */
 const ESTADOS: { valor: EstadoFiltro; texto: string }[] = [
-  { valor: 'todos', texto: 'Todos' },
-  { valor: 'en_proceso', texto: 'En proceso' },
-  { valor: 'completado', texto: 'Completado' },
+  { valor: 'todos', texto: 'All' },
+  { valor: 'en_proceso', texto: 'In progress' },
+  { valor: 'completado', texto: 'Completed' },
   { valor: 'error', texto: 'Error' },
-  { valor: 'interrumpido', texto: 'Interrumpido' },
+  { valor: 'interrumpido', texto: 'Interrupted' },
 ]
 
 /** Los ambitos por los que se filtra, con su texto. */
 const AMBITOS: { valor: AmbitoFiltro; texto: string }[] = [
-  { valor: 'mis_documentos', texto: 'Mis documentos' },
-  { valor: 'organizacion', texto: 'Organizacion' },
+  { valor: 'mis_documentos', texto: 'My documents' },
+  { valor: 'organizacion', texto: 'Organization' },
 ]
 
 /** El tamano de pagina por defecto (HU-09, seccion 4). */
@@ -151,7 +151,7 @@ async function cargarOpcionesPlantilla(): Promise<void> {
     opcionesFiltroPlantillas.value = await listarOpcionesFiltroPlantillas()
   } catch (fallo) {
     errorOpcionesPlantilla.value =
-      fallo instanceof Error ? fallo.message : 'No se pudieron consultar las plantillas.'
+      fallo instanceof Error ? fallo.message : 'Could not load templates.'
   } finally {
     cargandoOpcionesPlantilla.value = false
   }
@@ -160,17 +160,17 @@ async function cargarOpcionesPlantilla(): Promise<void> {
 const opcionesDePlantilla = computed(() =>
   opcionesFiltroPlantillas.value.map((opcion) => ({
     valor: opcion.plantilla_id,
-    texto: `${opcion.nombre} · v${opcion.version} · ${opcion.analisis} analisis${opcion.es_del_sistema ? ' · sistema' : ''}`,
+    texto: `${opcion.nombre} · v${opcion.version} · ${opcion.analisis} analyses${opcion.es_del_sistema ? ' · system' : ''}`,
   })),
 )
 
 const ayudaFiltroPlantilla = computed(() => {
   if (errorOpcionesPlantilla.value !== null) return errorOpcionesPlantilla.value
-  if (cargandoOpcionesPlantilla.value) return 'Cargando versiones de plantilla...'
+  if (cargandoOpcionesPlantilla.value) return 'Loading template versions...'
   if (opcionesDePlantilla.value.length === 0) {
-    return 'Todavia no hay analisis asociados a una version de plantilla.'
+    return 'No analyses are associated with a template version yet.'
   }
-  return 'Filtra por la version que uso el analisis, incluido el historial.'
+  return 'Filter by the version used for analysis, including history.'
 })
 
 /** El texto de un estado es uno de los que acepta el filtro. */
@@ -292,7 +292,7 @@ async function cargarDocumentos(): Promise<void> {
     error.value =
       fallo instanceof Error
         ? fallo.message
-        : 'No se pudo consultar el listado de documentos. Revise la conexion e intentelo de nuevo.'
+        : 'Could not load documents. Check your connection and try again.'
   } finally {
     cargando.value = false
   }
@@ -302,15 +302,15 @@ async function cargarDocumentos(): Promise<void> {
 function textoDelEstado(estado: string): string {
   switch (estado) {
     case 'en_proceso':
-      return 'En proceso'
+      return 'In progress'
     case 'completado':
-      return 'Completado'
+      return 'Completed'
     case 'error':
       return 'Error'
     case 'interrumpido':
-      return 'Interrumpido'
+      return 'Interrupted'
     case 'en_cola':
-      return 'En cola'
+      return 'Queued'
     default:
       return estado
   }
@@ -340,7 +340,7 @@ function fechaDe(iso: string | null): string {
   if (iso === null || iso === '') return '—'
   const fecha = new Date(iso)
   if (Number.isNaN(fecha.getTime())) return '—'
-  return fecha.toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' })
+  return fecha.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })
 }
 
 /** Se puede analizar: hay permiso para analizar. */
@@ -367,16 +367,16 @@ const opcionesDeEstado = computed(() => ESTADOS)
  */
 const textoEstadoVacio = computed(() => {
   if (total.value > 0) {
-    return 'Esta pagina no tiene documentos. Vuelve a la primera para verlos.'
+    return 'There are no documents on this page. Return to the first page to view them.'
   }
   return puedeAnalizar.value
-    ? 'Puede cargar un PDF: se valida en el navegador y se archiva en el almacenamiento privado de la organizacion. El documento queda registrado desde el momento de la carga.'
-    : 'Cargar un documento en esta organizacion requiere el permiso documentos.analizar.'
+    ? 'Upload a PDF. It is validated in your browser and archived in your organization’s private storage. The document is registered as soon as it is uploaded.'
+    : 'Uploading a document to this organization requires the documentos.analizar permission.'
 })
 
 /** El titulo del estado vacio: hay documentos o falta esta pagina. */
 const tituloEstadoVacio = computed(() =>
-  total.value > 0 ? 'No hay documentos en esta pagina' : 'Todavia no hay documentos',
+  total.value > 0 ? 'No documents on this page' : 'No documents yet',
 )
 </script>
 
@@ -385,10 +385,10 @@ const tituloEstadoVacio = computed(() =>
     <header class="flex flex-wrap items-end justify-between gap-4 border-b border-borde pb-4">
       <div>
         <h1 class="text-xl font-semibold text-texto">
-          Documentos
+          Documents
         </h1>
         <p class="mt-1 text-sm text-texto-3">
-          Los documentos analizados de la organizacion.
+          Documents analyzed by your organization.
         </p>
       </div>
       <RouterLink
@@ -396,7 +396,7 @@ const tituloEstadoVacio = computed(() =>
         to="/documentos/nuevo"
         class="inline-flex h-8 items-center border border-transparent bg-primario px-3 text-sm font-medium text-white hover:bg-primario-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primario"
       >
-        Cargar documento
+        Upload document
       </RouterLink>
     </header>
 
@@ -410,7 +410,7 @@ const tituloEstadoVacio = computed(() =>
         id="filtro-estado"
         v-model="filtroEstado"
         class="w-44"
-        etiqueta="Estado"
+        etiqueta="Status"
         :opciones="opcionesDeEstado"
         @update:model-value="aplicarElFiltro"
       />
@@ -418,7 +418,7 @@ const tituloEstadoVacio = computed(() =>
         id="filtro-ambito"
         v-model="filtroAmbito"
         class="w-56"
-        etiqueta="Ambito"
+        etiqueta="Scope"
         :opciones="opcionesDeAmbito"
         @update:model-value="aplicarElFiltro"
       />
@@ -426,10 +426,10 @@ const tituloEstadoVacio = computed(() =>
         id="filtro-plantilla"
         v-model="filtroPlantilla"
         class="w-72"
-        etiqueta="Plantilla"
+        etiqueta="Template"
         :ayuda="ayudaFiltroPlantilla"
         :opciones="opcionesDePlantilla"
-        placeholder="Todas las plantillas"
+        placeholder="All templates"
         :deshabilitado="cargandoOpcionesPlantilla || opcionesDePlantilla.length === 0"
         @update:model-value="aplicarElFiltro"
       />
@@ -448,7 +448,7 @@ const tituloEstadoVacio = computed(() =>
       variante="secundario"
       @click="cargarDocumentos"
     >
-      Reintentar
+      Retry
     </Boton>
 
     <Cargando
@@ -459,7 +459,7 @@ const tituloEstadoVacio = computed(() =>
     <Panel
       v-else-if="error === null"
       class="mt-6"
-      titulo="Documentos"
+      titulo="Documents"
     >
       <EstadoVacio
         v-if="documentos.length === 0"
@@ -472,7 +472,7 @@ const tituloEstadoVacio = computed(() =>
         class="w-full border-collapse text-sm"
       >
         <caption class="sr-only">
-          Documentos visibles, con su estado, su tamano y su fecha de carga
+          Visible documents, their status, size, and upload date
         </caption>
         <thead>
           <tr>
@@ -481,7 +481,7 @@ const tituloEstadoVacio = computed(() =>
               class="border-b border-borde bg-superficie-2 px-2 py-1.5 text-left"
             >
               <span class="text-xs uppercase tracking-wide text-texto-3">
-                Documento
+                Document
               </span>
             </th>
             <th
@@ -489,7 +489,7 @@ const tituloEstadoVacio = computed(() =>
               class="border-b border-borde bg-superficie-2 px-2 py-1.5 text-left"
             >
               <span class="text-xs uppercase tracking-wide text-texto-3">
-                Estado
+                Status
               </span>
             </th>
             <th
@@ -497,7 +497,7 @@ const tituloEstadoVacio = computed(() =>
               class="border-b border-borde bg-superficie-2 px-2 py-1.5 text-left"
             >
               <span class="text-xs uppercase tracking-wide text-texto-3">
-                Paginas
+                Pages
               </span>
             </th>
             <th
@@ -505,7 +505,7 @@ const tituloEstadoVacio = computed(() =>
               class="border-b border-borde bg-superficie-2 px-2 py-1.5 text-left"
             >
               <span class="text-xs uppercase tracking-wide text-texto-3">
-                Cargado
+                Uploaded
               </span>
             </th>
           </tr>
@@ -555,7 +555,7 @@ const tituloEstadoVacio = computed(() =>
         class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-borde pt-3"
       >
         <p class="text-xs text-texto-3">
-          Pagina {{ pagina }} de {{ totalPaginas }} · {{ total }} documentos
+          Page {{ pagina }} of {{ totalPaginas }} · {{ total }} documents
         </p>
         <div class="flex items-center gap-2">
           <Boton
@@ -564,7 +564,7 @@ const tituloEstadoVacio = computed(() =>
             :deshabilitado="!hayAnterior"
             @click="irAPagina(pagina - 1)"
           >
-            Anterior
+            Previous
           </Boton>
           <Boton
             id="pagina-siguiente"
@@ -572,7 +572,7 @@ const tituloEstadoVacio = computed(() =>
             :deshabilitado="!haySiguiente"
             @click="irAPagina(pagina + 1)"
           >
-            Siguiente
+            Next
           </Boton>
         </div>
       </div>

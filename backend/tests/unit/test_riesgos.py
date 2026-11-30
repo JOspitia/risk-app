@@ -1,0 +1,153 @@
+from uuid import UUID
+
+import pytest
+
+from app.application.audit.contexto import AuditContext
+from app.application.dto.riesgos import GestionRiesgoCommand
+from app.application.use_cases.riesgos import (
+    ActualizarRiesgo,
+    ListarRiesgos,
+    ObtenerResumenRiesgos,
+)
+from app.domain.errors import OperacionInvalidaError, ProhibidoError
+from app.domain.services.permisos import Permisos
+
+USUARIO_ID = UUID("00000000-0000-0000-0000-000000000001")
+ORG_ID = UUID("00000000-0000-0000-0000-000000000002")
+RIESGO_ID = UUID("00000000-0000-0000-0000-000000000003")
+
+
+def contexto(*permisos: str) -> AuditContext:
+    return AuditContext(
+        usuario_id=USUARIO_ID,
+        organizacion_id=ORG_ID,
+        permisos=Permisos(permisos),
+    )
+
+
+def riesgo(
+    *,
+    estado: str = "abierta",
+    fecha_objetivo: str | None = None,
+    decision: str | None = None,
+    decision_fecha: str | None = None,
+    datos: dict | None = None,
+) -> dict:
+    return {
+        "id": str(RIESGO_ID),
+        "documento_id": "00000000-0000-0000-0000-000000000004",
+        "analisis_id": None,
+        "clave": "r-abc123",
+        "titulo": "Hallazgo de prueba",
+        "descripcion": None,
+        "confianza": "alta",
+        "evidencia": None,
+        "datos": datos or {},
+        "detectado_en_analisis": True,
+        "estado": estado,
+        "responsable": None,
+        "fecha_objetivo": fecha_objetivo,
+        "decision": decision,
+        "decision_fecha": decision_fecha,
+        "notas": None,
+        "creado_en": "2026-11-29T10:00:00Z",
+        "actualizado_en": "2026-11-29T10:00:00Z",
+        "documentos": {"nombre_archivo": "informe.pdf"},
+    }
+
+
+class RiesgosFalsos:
+    def __init__(self, filas: list[dict] | None = None) -> None:
+        self.filas = filas or []
+        self.consultas = 0
+        self.filtros: dict = {}
+        self.cambios: dict | None = None
+
+    async def listar(self, filtros: dict, pagina: int, tamano: int):
+        self.consultas += 1
+        self.filtros = filtros
+        return self.filas, len(self.filas)
+
+    async def listar_todos(self, filtros: dict):
+        return self.filas
+
+    async def obtener(self, riesgo_id: UUID):
+        return self.filas[0] if self.filas else None
+
+    async def historial(self, riesgo_id: UUID):
+        return []
+
+    async def seguimientos_desde(self, riesgo_ids: list[UUID], desde: str):
+        return {}
+
+    async def actualizar(self, riesgo_id: UUID, cambios: dict, actor_id: UUID):
+        self.cambios = cambios
+        return {**self.filas[0], **cambios}
+
+    async def registrar_seguimiento(self, riesgo_id: UUID, nota: str, actor_id: UUID):
+        return {
+            "id": str(RIESGO_ID),
+            "usuario_id": str(actor_id),
+            "tipo": "seguimiento",
+            "nota": nota,
+            "estado_anterior": None,
+            "estado_nuevo": None,
+            "creado_en": "2026-11-29T10:00:00Z",
+        }
+
+
+@pytest.mark.asyncio
+async def test_listar_riesgos_exige_permiso_antes_de_consultar() -> None:
+    repo = RiesgosFalsos([riesgo()])
+    with pytest.raises(ProhibidoError):
+        await ListarRiesgos(repo).ejecutar(contexto("riesgos.editar"))
+    assert repo.consultas == 0
+
+
+@pytest.mark.asyncio
+async def test_listar_filtra_por_estado_servicio_y_busqueda() -> None:
+    repo = RiesgosFalsos([riesgo(datos={"servicio": "Billing API", "version_servicio": None})])
+    pagina = await ListarRiesgos(repo).ejecutar(
+        contexto("documentos.ver"),
+        busqueda="C.1",
+        estado="abierta",
+        servicio="Billing API",
+        pagina=2,
+        tamano=500,
+    )
+    assert pagina.total == 1
+    assert pagina.pagina == 2
+    assert pagina.tamano == 100
+    assert pagina.datos[0].documento_nombre == "informe.pdf"
+    assert "datos->>codigo.ilike.*C.1*" in repo.filtros["or"]
+
+
+@pytest.mark.asyncio
+async def test_actualizar_riesgo_valida_antes_de_persistir() -> None:
+    repo = RiesgosFalsos([riesgo()])
+    cmd = GestionRiesgoCommand(
+        estado="cerrada",
+        responsable=None,
+        fecha_objetivo=None,
+        decision=None,
+        decision_fecha=None,
+        notas=None,
+        nota_historial=None,
+    )
+    with pytest.raises(OperacionInvalidaError, match="closure validation"):
+        await ActualizarRiesgo(repo).ejecutar(RIESGO_ID, cmd, contexto("riesgos.editar"))
+    assert repo.cambios is None
+
+
+@pytest.mark.asyncio
+async def test_resumen_cuenta_vencidos_y_orden_atencion() -> None:
+    vencido = riesgo(estado="en_remediacion", fecha_objetivo="2026-11-01")
+    vigente = riesgo(estado="aceptada", decision="aceptacion", decision_fecha="2099-01-01")
+    vigente["id"] = "00000000-0000-0000-0000-000000000005"
+    repo = RiesgosFalsos([vencido, vigente])
+    resumen = await ObtenerResumenRiesgos(repo).ejecutar(contexto("documentos.ver"))
+    assert resumen.abiertos == 2
+    assert resumen.vencidos == 1
+    assert resumen.aceptaciones_vigentes == 1
+    assert resumen.requieren_atencion[0].id == RIESGO_ID
+    assert resumen.por_estado["en_remediacion"] == 1

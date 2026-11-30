@@ -599,15 +599,13 @@ cambio de proveedor es un cambio de codigo en los casos de uso.**
 
 ---
 
-## Gate 13 — Ciclo de vida del riesgo (fase 2)
+## Gate 13 — Ciclo de vida del riesgo (HU-13)
 
-> **Este gate no aplica en la v1.** La v1 entrega el analisis: extrae, consolida y
-> persiste. Este gate verifica la fase siguiente, en la que el resultado **se gestiona**.
+> **Activo en la v1 desde HU-13.** El cliente cerro PP-15 a favor de gestionar los hallazgos;
+> HU-13 implementa este gate con tablas propias y permisos.
 >
-> **Esta aplazado hasta que PP-15 se cierre.** La pregunta "el resultado tiene ciclo de
-> vida o es solo una consulta" es del cliente. Si la respuesta es "es solo una consulta",
-> este gate se elimina. Si es "se gestiona", se convierte en gates nuevos de permisos y
-> seguimiento.
+> PP-15 esta cerrada: el resultado tiene ciclo de vida (ver ADR-58 y
+> `docs/DECISIONES-PENDIENTES.md`). La exportacion y el correo siguen aplazados a fase 2.
 >
 > El material de este gate viene de dos fuentes:
 > - `docs/ANALISIS-REFERENCIA-VULNERABILITY-TRACKER.md` — el analisis del prototipo de
@@ -616,63 +614,59 @@ cambio de proveedor es un cambio de codigo en los casos de uso.**
 
 ### 13.1 Modelo de datos
 
-- [ ] **PP-15 esta cerrada** y la respuesta esta escrita en `DECISIONES-PENDIENTES.md`
-- [ ] El modelo de datos del riesgo esta decidido: **columnas** en una tabla propia, o
-      **campos dentro del `jsonb` `riesgos`** con validacion
-- [ ] Si es tabla propia, existe **ADR** (cambia el modelo de datos) y la migracion esta
-      aplicada contra una base vacia
-- [ ] El riesgo tiene **estado**, con la lista de estados y las transiciones validas
-- [ ] El riesgo tiene **responsable**, y se sabe si es un correo o un usuario del sistema
-- [ ] El riesgo tiene **fecha objetivo**, y se sabe si es obligatoria
-- [ ] La **decision de aceptacion** tiene su tipo (aceptacion / excepcion) y su **fecha de
-      vencimiento**
-- [ ] El **historial** es append-only: se anota, no se edita ni se borra
-- [ ] El historial referencia el riesgo por su `clave` estable
+- [x] **PP-15 esta cerrada** — respuesta y fecha en `DECISIONES-PENDIENTES.md`; ADR-58
+- [x] Modelo decidido: tablas `riesgos` y `riesgo_historial`, separadas de la evidencia JSON — ADR-58
+- [x] Migracion **031** aplicada desde base vacia — `supabase db reset`, 2026-11-30; tambien hace backfill de analisis vigentes
+- [x] Estado con seis valores definidos — `supabase/migrations/031_gestion_riesgos.sql`; no se inventa una maquina de transiciones
+- [x] Responsable libre como dato humano; no se exige que sea usuario del sistema — columna `text`, HU-13 §5
+- [x] Fecha objetivo opcional — columna nullable y pruebas de riesgo sin fecha
+- [x] Decision `aceptacion`/`excepcion` exige fecha — validacion de caso de uso, RPC y pruebas unitarias/integracion
+- [x] Historial append-only — RLS niega escritura directa; las RPC solo insertan y no hay endpoint de edicion/borrado
+- [x] Historial referencia por `riesgo_id`; la unicidad estable sigue siendo `(documento_id, clave)` — migracion 031
 
 ### 13.2 Reglas de negocio
 
 > Cada regla de aqui salio del prototipo de referencia. Copiadas sin entenderlas, fallan
 > en silencio.
 
-- [ ] **Una aceptacion vencida vuelve a requerir seguimiento.** "Aceptada" no es un estado
+- [x] **Una aceptacion vencida vuelve a requerir seguimiento.** "Aceptada" no es un estado
       terminal: es una decision con fecha que hay que renovar
-- [ ] **Cerrar exige el comentario de validacion de cierre.** Sin el, "Cerrada" es un clic
+- [x] **Cerrar exige el comentario de validacion de cierre.** Sin el, "Cerrada" es un clic
       sin consecuencias
-- [ ] **Aceptar exige tipo de decision *y* fecha de vencimiento.** Una aceptacion sin
+- [x] **Aceptar exige tipo de decision *y* fecha de vencimiento.** Una aceptacion sin
       fecha es eternal
-- [ ] **Un riesgo no puede quedar cerrado sin commentario**, y el backend lo rechaza
-- [ ] El **historial es de solo agregado**: no hay endpoint que edite una entrada
-- [ ] La transicion de estados se valida **en el caso de uso**, no solo en el formulario
+- [x] **Un riesgo no puede quedar cerrado sin comentario**, y el backend lo rechaza — pruebas unitarias e integracion
+- [x] El **historial es de solo agregado**: no hay endpoint que edite una entrada — router HU-13 y RLS
+- [x] El conjunto de estados se valida en el caso de uso y la RPC; las transiciones no estan restringidas porque no hay politica decidida
 
 ### 13.3 Contrato e integracion con lo ya construido
 
-- [ ] El **envoltorio del riesgo** del contrato se respeta: `clave`, `titulo`,
+- [x] El **envoltorio del riesgo** del contrato se respeta: `clave`, `titulo`,
       `descripcion`, `evidencia`, `confianza` siguen siendo los mismos
-- [ ] Los **campos de gestion** (estado, responsable, fecha, decision) se anaden **sin
+- [x] Los **campos de gestion** (estado, responsable, fecha, decision) se anaden **sin
       romper** el contrato: van en `datos` o en campos propios, segun la decision del
-      punto 13.1
-- [ ] La `clave` permite **comparar riesgo por riesgo** entre dos analisis del mismo
+      punto 13.1 — campos propios, ADR-58
+- [x] La `clave` permite **comparar riesgo por riesgo** entre dos analisis del mismo
       documento (HU-10 7.6)
-- [ ] Un analisis ya guardado **no se invalida** por el cambio: si la forma se materializa
-      en columnas, hay migracion de los datos existentes
-- [ ] El backend valida el envoltorio **ademas** del contenido: clave unica, paginas de
+- [x] Un analisis ya guardado **no se invalida**: migracion 031 backfill + prueba de sincronizacion/reanalisis
+- [x] El backend valida el envoltorio **ademas** del contenido: clave unica, paginas de
       evidencia dentro del documento y cubiertas por algun bloque, `confianza` de un valor
-      permitido
+      permitido — validacion existente HU-07, ejecutada tambien en `tests/unit`
 
 ### 13.4 Exportacion y respaldo
 
 > **Aplazado a la fase 2.** Exportar es una operacion de **salida de datos del sistema**,
 > y el resultado del analisis es el activo mas sensible del producto.
 
-- [ ] Existe **HU** para la exportacion: que se exporta, quien puede hacerlo, y si queda
+- [-] Existe **HU** para la exportacion: fuera del alcance de HU-13 y aplazado a fase 2
       registrado en la bitacora
-- [ ] La exportacion **no** incluye datos de otros usuarios ni de otras organizaciones
-- [ ] El CSV **escapa las formulas**: toda celda que empieza por `=`, `+`, `-`, `@`, tab o
+- [-] La exportacion **no** incluye datos de otros usuarios ni de otras organizaciones — no hay exportacion en esta HU
+- [-] El CSV **escapa las formulas**: aplazado hasta la HU de exportacion
       CR lleva un apostrofo delante (la inyeccion de formulas en la hoja de calculo del
       receptor)
-- [ ] La exportacion dice **que snapshot es**: el estado actual, no una fotografia
+- [-] La exportacion dice **que snapshot es**: aplazado hasta la HU de exportacion
       historica. El prototipo lo dice en la propia interfaz
-- [ ] El respaldo JSON se puede **restaurar** y la restauracion **valida** antes de
+- [-] El respaldo JSON se puede **restaurar** y la restauracion **valida** antes de
       reemplazar los datos actuales
 
 ### 13.5 Correo
@@ -680,12 +674,12 @@ cambio de proveedor es un cambio de codigo en los casos de uso.**
 > **Aplazado a la fase 2.** La "fase de correos" del prototipo es el `mailto:` que se abre
 > al registrar un seguimiento.
 
-- [ ] Existe **HU** para el correo, con el alcance claro
-- [ ] El correo se envia por el **puerto de correo**, no por un `mailto:` del navegador
-- [ ] El cuerpo del correo **no** aparece en los logs
-- [ ] La implementacion de desarrollo escribe el correo en el log, para probar el flujo sin
+- [-] Existe **HU** para el correo — fuera del alcance, requiere una HU de fase 2
+- [-] El correo se envia por el **puerto de correo**, no por un `mailto:` del navegador — no se envia correo en HU-13
+- [-] El cuerpo del correo **no** aparece en los logs — no se envia correo en HU-13
+- [-] La implementacion de desarrollo escribe el correo en el log — no se envia correo en HU-13
       contratar proveedor
-- [ ] El **dato** que dispara el correo (`responsable`) es un campo del riesgo, no una
+- [x] El **dato** que dispara el correo (`responsable`) es un campo del riesgo, no una
       direccion inventada por el sistema
 
 ---

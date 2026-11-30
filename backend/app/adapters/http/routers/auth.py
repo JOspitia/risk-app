@@ -50,7 +50,7 @@ async def mi_perfil(
     """
     return Respuesta.ok(
         data=PerfilResource.from_model(perfil),
-        mensaje="Perfil consultado",
+        mensaje="Profile retrieved",
     )
 
 
@@ -69,7 +69,7 @@ async def cerrar_sesion(
     resultado = await caso.ejecutar(credencial, ctx)
     return Respuesta.ok(
         data=CierreSesionResource.from_model(resultado),
-        mensaje="Sesion cerrada",
+        mensaje="Session closed",
     )
 
 
@@ -97,5 +97,5 @@ async def cambiar_contrasena(
     resultado = await caso.ejecutar(credencial, ctx)
     return Respuesta.ok(
         data=CambioContrasenaResource.from_model(resultado),
-        mensaje="Credencial confirmada",
+        mensaje="Credentials confirmed",
     )

@@ -41,7 +41,7 @@ async def listar_trabajos(
     filas = await caso.ejecutar(ctx, limite)
     return Respuesta.ok(
         [TrabajoResource.desde_fila(fila) for fila in filas],
-        mensaje="Trabajos consultados",
+        mensaje="Jobs retrieved",
     )
 
 
@@ -53,7 +53,7 @@ async def abrir_trabajo(
     casos: tuple[AbrirTrabajo, ConsultarTrabajo, ReportarTrabajo] = Depends(caso_trabajos),
 ) -> Respuesta[TrabajoResource]:
     fila = await casos[0].ejecutar(cmd.documento_id, ctx)
-    return Respuesta.ok(TrabajoResource.desde_fila(fila), mensaje="Trabajo abierto")
+    return Respuesta.ok(TrabajoResource.desde_fila(fila), mensaje="Job started")
 
 
 @router.get("/{trabajo_id}", response_model=Respuesta[TrabajoResource])
@@ -64,7 +64,7 @@ async def consultar_trabajo(
     casos: tuple[AbrirTrabajo, ConsultarTrabajo, ReportarTrabajo] = Depends(caso_trabajos),
 ) -> Respuesta[TrabajoResource]:
     fila = await casos[1].ejecutar(trabajo_id, ctx)
-    return Respuesta.ok(TrabajoResource.desde_fila(fila), mensaje="Trabajo consultado")
+    return Respuesta.ok(TrabajoResource.desde_fila(fila), mensaje="Job retrieved")
 
 
 @router.post("/{trabajo_id}/progreso", response_model=Respuesta[TrabajoResource])
@@ -76,4 +76,4 @@ async def reportar_progreso(
     casos: tuple[AbrirTrabajo, ConsultarTrabajo, ReportarTrabajo] = Depends(caso_trabajos),
 ) -> Respuesta[TrabajoResource]:
     fila = await casos[2].ejecutar(trabajo_id, cmd.a_dict(), ctx)
-    return Respuesta.ok(TrabajoResource.desde_fila(fila), mensaje="Progreso registrado")
+    return Respuesta.ok(TrabajoResource.desde_fila(fila), mensaje="Progress recorded")

@@ -35,7 +35,7 @@ def organizacion_del_actor(ctx: AuditContext) -> UUID:
     no con un opcional.
     """
     if ctx.organizacion_id is None:
-        raise ProhibidoError("El usuario no pertenece a ninguna organizacion")
+        raise ProhibidoError("The user does not belong to any organization")
     return ctx.organizacion_id
 
 

@@ -7,6 +7,6 @@ describe('Cargando', () => {
   it('dice que esta cargando', () => {
     const wrapper = mount(Cargando)
 
-    expect(wrapper.text()).toContain('Cargando...')
+    expect(wrapper.text()).toContain('Loading...')
   })
 })

@@ -84,7 +84,7 @@ describe('carga de documentos', () => {
     )
 
     await expect(validarYLeerPdf(archivoSimulado(new TextEncoder().encode('%PDF-test'))))
-      .rejects.toThrow('protegido con contrasena')
+      .rejects.toThrow('password protected')
   })
 
   it('no atribuye errores de lectura o del worker a una contraseña', async () => {
@@ -93,11 +93,11 @@ describe('carga de documentos', () => {
     )
 
     await expect(validarYLeerPdf(archivoSimulado(new TextEncoder().encode('%PDF-test'))))
-      .rejects.toThrow('contenido no es valido o esta danado')
+      .rejects.toThrow('content is invalid or damaged')
 
     getDocument.mockReturnValue(tareaPdfFallida(new Error('Worker failed to load')))
     await expect(validarYLeerPdf(archivoSimulado(new TextEncoder().encode('%PDF-test'))))
-      .rejects.toThrow('lector de PDF no pudo iniciarse')
+      .rejects.toThrow('the PDF reader failed to start')
   })
 
   it('calcula SHA-256 y cuenta paginas con PDF.js en el navegador', async () => {
@@ -216,7 +216,7 @@ describe('carga de documentos', () => {
     const archivo = archivoSimulado(new Uint8Array([1]))
 
     await expect(subirPdfDirectamente('org/user/doc-1.pdf', archivo)).rejects.toThrow(
-      'No se pudo subir el PDF al almacenamiento',
+      'The PDF could not be uploaded to storage',
     )
     expect(upload).toHaveBeenCalledTimes(2)
   })
@@ -234,7 +234,7 @@ describe('carga de documentos', () => {
     expect(fallo).toBeInstanceOf(Error)
     const mensaje = (fallo as Error).message
     // El mensaje es el de permiso, no el de conexion.
-    expect(mensaje).toContain('El almacenamiento rechazo la carga')
+    expect(mensaje).toContain('Storage rejected the upload')
     expect(mensaje).not.toContain('Verifica la conexión y reintenta')
     // Un solo intento: el rechazo no pasa por el reintento automatico.
     expect(upload).toHaveBeenCalledTimes(1)

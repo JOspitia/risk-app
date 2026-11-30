@@ -302,12 +302,12 @@ async function reenviarCredencial(usuario: Usuario): Promise<void> {
     <Panel
       v-if="usuarios.cargados"
       class="mt-6"
-      titulo="Miembros de la organizacion"
+      titulo="Organization members"
     >
       <EstadoVacio
         v-if="usuarios.usuarios.length === 0"
-        titulo="Todavia no hay usuarios en la organizacion"
-        texto="Use el boton 'Nuevo usuario' para crear la primera cuenta."
+        titulo="There are no users in the organization yet"
+        texto="Use the 'New user' button to create the first account."
       />
 
       <table
@@ -398,7 +398,7 @@ async function reenviarCredencial(usuario: Usuario): Promise<void> {
               <CampoSeleccion
                 :id="`rol-${usuario.id}`"
                 :model-value="rolPropuesto[usuario.id] ?? usuario.rol"
-                :etiqueta="`Rol de ${nombreDe(usuario)}`"
+                :etiqueta="`Role of ${nombreDe(usuario)}`"
                 ocultar-etiqueta
                 :opciones="opcionesDeRol"
                 :deshabilitado="enCurso === usuario.id"
@@ -454,7 +454,7 @@ async function reenviarCredencial(usuario: Usuario): Promise<void> {
 
     <Dialogo
       :abierto="altaAbierta"
-      titulo="Nuevo usuario"
+      titulo="New user"
       @cerrar="cerrarAlta"
     >
       <FormularioUsuario
@@ -470,7 +470,7 @@ async function reenviarCredencial(usuario: Usuario): Promise<void> {
 
     <Dialogo
       :abierto="porDesactivar !== null"
-      titulo="Desactivar la cuenta"
+      titulo="Deactivate the account"
       @cerrar="cerrarDesactivacion"
     >
       <p class="text-sm text-texto-2">

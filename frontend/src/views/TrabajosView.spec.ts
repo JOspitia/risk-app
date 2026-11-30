@@ -20,7 +20,7 @@ const trabajo = {
   documento_id: 'd0c00000-0000-0000-0000-000000000000',
   estado: 'en_proceso',
   progreso: 45,
-  paso_actual: 'Bloque 2 de 4 analizado.',
+  paso_actual: 'Block 2 of 4 analyzed.',
   modo: 'navegador_local',
   iniciado_en: '2026-11-29T10:00:00Z',
   finalizado_en: null,
@@ -40,7 +40,7 @@ describe('TrabajosView', () => {
       return respuestaOk({ ...trabajo, actividades: [{
         id_reporte: 'reporte-1',
         tipo: 'bloque',
-        mensaje: 'Bloque 2 completado.',
+        mensaje: 'Block 2 completed.',
         pagina_inicio: 4,
         pagina_fin: 6,
         duracion_ms: 3000,
@@ -57,18 +57,18 @@ describe('TrabajosView', () => {
     const wrapper = mount(TrabajosView)
     await flushPromises()
 
-    expect(wrapper.text()).toContain('Seguimiento de análisis')
-    expect(wrapper.text()).toContain('En proceso')
-    expect(wrapper.text()).toContain('Bloque 2 de 4 analizado.')
+    expect(wrapper.text()).toContain('Analysis tracking')
+    expect(wrapper.text()).toContain('In progress')
+    expect(wrapper.text()).toContain('Block 2 of 4 analyzed.')
     expect(wrapper.text()).toContain('00:12')
 
-    const verActividades = wrapper.findAll('button').find((boton) => boton.text() === 'Ver actividades')
+    const verActividades = wrapper.findAll('button').find((boton) => boton.text() === 'View activity')
     expect(verActividades).toBeDefined()
     await verActividades?.trigger('click')
     await flushPromises()
 
-    expect(wrapper.text()).toContain('Bloque 2 completado.')
-    expect(wrapper.text()).toContain('páginas 4–6')
+    expect(wrapper.text()).toContain('Block 2 completed.')
+    expect(wrapper.text()).toContain('pages 4–6')
   })
 
   it('muestra el estado vacío si todavía no hay trabajos', async () => {
@@ -76,7 +76,7 @@ describe('TrabajosView', () => {
     const wrapper = mount(TrabajosView)
     await flushPromises()
 
-    expect(wrapper.text()).toContain('No hay análisis iniciados')
+    expect(wrapper.text()).toContain('No analyses started')
   })
 
   it('ofrece reintentar un trabajo interrumpido y oculta la acción al alcanzar el límite', async () => {
@@ -86,7 +86,7 @@ describe('TrabajosView', () => {
     const wrapper = mount(TrabajosView)
     await flushPromises()
 
-    const reintentar = wrapper.findAll('button').find((boton) => boton.text() === 'Reintentar análisis')
+    const reintentar = wrapper.findAll('button').find((boton) => boton.text() === 'Retry analysis')
     expect(reintentar).toBeDefined()
     await reintentar?.trigger('click')
     expect(api.push).toHaveBeenCalledWith({
@@ -99,7 +99,7 @@ describe('TrabajosView', () => {
     ]))
     await wrapper.find('button').trigger('click')
     await flushPromises()
-    expect(wrapper.findAll('button').some((boton) => boton.text() === 'Reintentar análisis')).toBe(false)
+    expect(wrapper.findAll('button').some((boton) => boton.text() === 'Retry analysis')).toBe(false)
   })
 
   it('actualiza automáticamente el trabajo seleccionado cada dos segundos', async () => {
@@ -115,7 +115,7 @@ describe('TrabajosView', () => {
         actividades: [{
           id_reporte: `reporte-${detalle}`,
           tipo: 'bloque',
-          mensaje: detalle === 1 ? 'Bloque 2 completado.' : 'Bloque 3 completado.',
+          mensaje: detalle === 1 ? 'Block 2 completed.' : 'Block 3 completed.',
           pagina_inicio: 4,
           pagina_fin: 6,
           duracion_ms: 3000,
@@ -125,15 +125,15 @@ describe('TrabajosView', () => {
     })
     const wrapper = mount(TrabajosView)
     await flushPromises()
-    const verActividades = wrapper.findAll('button').find((boton) => boton.text() === 'Ver actividades')
+    const verActividades = wrapper.findAll('button').find((boton) => boton.text() === 'View activity')
     await verActividades?.trigger('click')
     await flushPromises()
-    expect(wrapper.text()).toContain('Bloque 2 completado.')
+    expect(wrapper.text()).toContain('Block 2 completed.')
 
     await vi.advanceTimersByTimeAsync(2000)
     await flushPromises()
 
-    expect(wrapper.text()).toContain('Bloque 3 completado.')
+    expect(wrapper.text()).toContain('Block 3 completed.')
     expect(wrapper.find('[role="progressbar"]').attributes('aria-valuenow')).toBe('70')
   })
 })

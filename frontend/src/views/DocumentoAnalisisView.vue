@@ -126,7 +126,7 @@ const dialogoModelo = ref(false)
 /** Cuantos bloques salen del documento, para decirlos antes de empezar. */
 const totalDeBloques = ref(0)
 /** Eventos sanitizados: nunca incluyen el prompt ni la salida del modelo. */
-const eventosConsola = ref<string[]>(['Consola lista. El contenido del documento no se muestra aqui.'])
+const eventosConsola = ref<string[]>(['Console ready. Document content is not displayed here.'])
 const inferenciaEnCurso = ref(false)
 const segundosInferencia = ref(0)
 let temporizadorInferencia: ReturnType<typeof setInterval> | null = null
@@ -183,11 +183,11 @@ const descripcionProgreso = computed(() => {
   if (evento === null) return ''
   switch (evento.etapa) {
     case 'extraccion':
-      return 'Extrayendo el texto del PDF, pagina a pagina, en este equipo.'
+      return 'Extracting PDF text page by page on this device.'
     case 'bloque':
-      return `Bloque ${evento.completados} de ${evento.total} analizado. Paginas ${evento.paginaInicio}-${evento.paginaFin}.`
+      return `Block ${evento.completados} of ${evento.total} analyzed. Pages ${evento.paginaInicio}-${evento.paginaFin}.`
     case 'reduce':
-      return `Consolidando los resumenes parciales: ${evento.completados} de ${evento.total}.`
+      return `Consolidating partial summaries: ${evento.completados} of ${evento.total}.`
     default:
       return ''
   }
@@ -228,7 +228,7 @@ async function preparar(): Promise<void> {
     await motor.cargar()
     if (motor.configuracion === null) {
       throw new Error(
-        'No se pudo consultar la configuracion del motor. Revise la conexion e intentelo de nuevo.',
+        'Could not load model configuration. Check your connection and try again.',
       )
     }
     await capacidad.detectar()
@@ -247,7 +247,7 @@ async function preparar(): Promise<void> {
         plantillasDisponibles.value.find((opcion) => opcion.activa) ??
         plantillasDisponibles.value[0]
       if (predeterminada === undefined) {
-        throw new Error('No hay versiones activas de plantilla disponibles para analizar.')
+        throw new Error('No active template versions are available for analysis.')
       }
       seleccionarPlantilla(predeterminada.plantilla_id)
     }
@@ -258,7 +258,7 @@ async function preparar(): Promise<void> {
         // Sin reanálisis no hay trabajo ni PDF: el motivo se queda en la
         // pantalla y el flujo termina aqui.
         tonoError.value = 'alerta'
-        error.value = estado.mensaje ?? 'No se puede reanalizar este documento.'
+        error.value = estado.mensaje ?? 'This document cannot be reanalyzed.'
         return
       }
     }
@@ -266,7 +266,7 @@ async function preparar(): Promise<void> {
     if (!esReanalisis.value && siguienteDocumentoEnCola() === documentoId.value) void analizar()
   } catch (fallo) {
     tonoError.value = 'error'
-    error.value = mensajeDe(fallo, 'No se pudo preparar el analisis del documento.')
+    error.value = mensajeDe(fallo, 'Could not prepare document analysis.')
   }
 }
 
@@ -291,7 +291,7 @@ const textoPlantillaSeleccionada = computed(() => {
     (opcion) => opcion.plantilla_id === plantilla.value?.plantillaId,
   )
   return seleccionada === undefined
-    ? (plantilla.value?.plantillaId ?? 'No hay plantilla seleccionada')
+    ? (plantilla.value?.plantillaId ?? 'No template selected')
     : `${seleccionada.nombre} · v${seleccionada.version}`
 })
 
@@ -326,7 +326,7 @@ async function pedirLaPlantilla(): Promise<PlantillaAnalisis> {
   }
   const datos = respuesta.data?.data
   if (datos === null || datos === undefined) {
-    throw new Error('La API no devolvio la plantilla activa.')
+    throw new Error('The API did not return the active template.')
   }
   return {
     plantillaId: datos.plantilla_id,
@@ -352,11 +352,11 @@ async function pedirElPdf(): Promise<File> {
   }
   const datos = respuesta.data?.data
   if (datos === null || datos === undefined) {
-    throw new Error('La API no devolvio la direccion de descarga del documento.')
+    throw new Error('The API did not return a document download URL.')
   }
   const descarga = await fetch(datos.url_firmada)
   if (!descarga.ok) {
-    throw new Error('No se pudo descargar el PDF del almacenamiento privado.')
+    throw new Error('Could not download the PDF from private storage.')
   }
   const bytes = await descarga.blob()
   return new File([bytes], 'documento.pdf', { type: 'application/pdf' })
@@ -381,7 +381,7 @@ async function abrirElTrabajo(): Promise<{ id: string; estado: string }> {
     }
     const datos = apertura.data?.data
     if (datos === null || datos === undefined) {
-      throw new Error('La API no devolvió el trabajo de reanalisis.')
+      throw new Error('The API did not return the reanalysis job.')
     }
     return { id: datos.trabajo_id, estado: 'en_cola' }
   }
@@ -393,7 +393,7 @@ async function abrirElTrabajo(): Promise<{ id: string; estado: string }> {
   }
   const trabajo = apertura.data?.data
   if (trabajo === null || trabajo === undefined) {
-    throw new Error('La API no devolvió el trabajo.')
+    throw new Error('The API did not return the job.')
   }
   return { id: trabajo.id, estado: trabajo.estado }
 }
@@ -419,7 +419,7 @@ async function analizar(): Promise<void> {
   totalDeBloques.value = 0
   eventosConsola.value = []
   registrarEventoConsola(
-    esReanalisis.value ? 'Reanálisis iniciado en este equipo.' : 'Analisis iniciado en este equipo.',
+    esReanalisis.value ? 'Reanalysis started on this device.' : 'Analysis started on this device.',
   )
   fase.value = 'analizando'
 
@@ -429,7 +429,7 @@ async function analizar(): Promise<void> {
     fase.value = 'listo'
     tonoError.value = 'alerta'
     error.value =
-      'El modelo no esta en este equipo. Descargalo para poder analizar el documento: se descarga una sola vez.'
+      'The model is not on this device. Download it to analyze this document; it only needs to be downloaded once.'
     dialogoModelo.value = true
     return
   }
@@ -438,11 +438,11 @@ async function analizar(): Promise<void> {
     const trabajo = await abrirElTrabajo()
     trabajoId.value = trabajo.id
     estadoTrabajo.value = trabajo.estado
-    await reportarTrabajo(0, 'Trabajo iniciado', 'extraccion', 'Análisis en cola.')
+    await reportarTrabajo(0, 'Analysis started', 'extraccion', 'Analysis queued.')
     iniciarPollingTrabajo()
   } catch (fallo) {
     tonoError.value = 'error'
-    error.value = mensajeDe(fallo, 'No se pudo abrir el seguimiento del análisis.')
+    error.value = mensajeDe(fallo, 'Could not start analysis tracking.')
     fase.value = 'listo'
     return
   }
@@ -450,14 +450,14 @@ async function analizar(): Promise<void> {
   let motorDelNavegador: { motor: MotorAnalisis; cerrar: () => void } | null = null
   try {
     // 1. El PDF, en este equipo.
-    registrarEventoConsola('Solicitando el PDF al almacenamiento privado.')
+    registrarEventoConsola('Requesting the PDF from private storage.')
     const archivo = await pedirElPdf()
-    registrarEventoConsola('PDF descargado en este equipo.')
+    registrarEventoConsola('PDF downloaded to this device.')
     // 2. El texto, pagina a pagina.
     const paginas = await extraerPaginasPdf(archivo)
     const texto = paginas.map(limpiarTextoPagina)
-    registrarEventoConsola(`Texto extraido localmente: ${paginas.length} paginas.`)
-    await reportarTrabajo(5, 'Extrayendo texto', 'extraccion', 'Texto extraído localmente.')
+    registrarEventoConsola(`Text extracted locally: ${paginas.length} pages.`)
+    await reportarTrabajo(5, 'Extracting text', 'extraccion', 'Text extracted locally.')
     // 3. Los bloques, con el tamano derivado de la ventana del modelo.
     const bloquesPorBloque = paginasPorBloque(config.ventana_contexto)
     const tokensDisponiblesEntrada = calcularTokensDisponiblesEntradaMap(
@@ -470,10 +470,10 @@ async function analizar(): Promise<void> {
       config.overlap_paginas,
       tokensDisponiblesEntrada,
     )
-    registrarEventoConsola(`Solicitudes de inferencia previstas: ${totalDeBloques.value}.`)
+    registrarEventoConsola(`Planned inference requests: ${totalDeBloques.value}.`)
     // 4. El mapa y el reduce, con el motor del navegador.
     motorDelNavegador = await crearMotorAnalisisWebllm(config.modelo)
-    registrarEventoConsola('Motor local listo. Inferencia local iniciada; generando y validando JSON.')
+    registrarEventoConsola('Local model ready. Inference started; generating and validating JSON.')
     iniciarTemporizadorInferencia()
     const salida = await analizarPaginas(texto, {
       plantilla: plantillaActiva,
@@ -485,18 +485,18 @@ async function analizar(): Promise<void> {
       alProgresar: registrarProgreso,
     })
     resultado.value = salida
-    registrarEventoConsola('Inferencias completadas y salida validada.')
+    registrarEventoConsola('Inference completed and output validated.')
     // 5. El envio: la unica peticion con contenido del documento.
     fase.value = 'enviando'
-    registrarEventoConsola('Enviando solo el resultado procesado al servidor.')
+    registrarEventoConsola('Sending only the processed result to the server.')
     await enviarElResultado(salida)
     await esperarReportes()
     envioPendiente.value = false
     fase.value = 'terminado'
     registrarEventoConsola(
       esReanalisis.value
-        ? 'Reanálisis completado y resultado guardado.'
-        : 'Analisis completado y resultado guardado.',
+        ? 'Reanalysis completed and results saved.'
+        : 'Analysis completed and results saved.',
     )
     const esCabezaDeCola =
       !esReanalisis.value && siguienteDocumentoEnCola() === documentoId.value
@@ -513,21 +513,21 @@ async function analizar(): Promise<void> {
       envioPendiente.value = true
       tonoError.value = 'alerta'
       error.value =
-        'El analisis se completo en este equipo, pero el resultado no se pudo enviar. Se puede reintentar el envio sin volver a analizar.'
+        'Analysis completed on this device, but the result could not be sent. Retry sending without running the analysis again.'
     } else {
       if (trabajoId.value !== null) {
         void reportarTrabajo(
           porcentaje.value,
-          'Análisis detenido',
+          'Analysis stopped',
           'persistencia',
-          'El análisis terminó con error.',
+          'Analysis ended with an error.',
           'error',
-          'El análisis falló en el navegador.',
+          'Analysis failed in the browser.',
         )
       }
       tonoError.value = 'error'
-      error.value = mensajeDe(fallo, 'No se pudo completar el analisis del documento.')
-      registrarEventoConsola('Analisis detenido. Consulta el detalle del error mostrado arriba.')
+      error.value = mensajeDe(fallo, 'Could not complete document analysis.')
+      registrarEventoConsola('Analysis stopped. See the error details above.')
     }
     fase.value = resultado.value === null ? 'listo' : 'terminado'
   } finally {
@@ -558,10 +558,10 @@ function registrarProgreso(evento: ProgresoAnalisis): void {
   progreso.value = evento
   if (evento.etapa === 'bloque') {
     registrarEventoConsola(
-      `Bloque ${evento.completados} de ${evento.total} completado (paginas ${evento.paginaInicio}-${evento.paginaFin}).`,
+      `Block ${evento.completados} of ${evento.total} completed (pages ${evento.paginaInicio}-${evento.paginaFin}).`,
     )
   } else if (evento.etapa === 'reduce') {
-    registrarEventoConsola(`Consolidacion: ${evento.completados} de ${evento.total}.`)
+    registrarEventoConsola(`Consolidation: ${evento.completados} of ${evento.total}.`)
   }
   const avance = evento.total > 0
     ? evento.etapa === 'bloque'
@@ -571,8 +571,8 @@ function registrarProgreso(evento: ProgresoAnalisis): void {
   if (avance > porcentaje.value) porcentaje.value = avance
   const tipo = evento.etapa === 'bloque' ? 'bloque' : 'reduce'
   const mensaje = evento.etapa === 'bloque'
-    ? `Bloque ${evento.completados} de ${evento.total} completado.`
-    : `Consolidación ${evento.completados} de ${evento.total}.`
+     ? `Block ${evento.completados} of ${evento.total} completed.`
+     : `Consolidation ${evento.completados} of ${evento.total}.`
   colaDeReportes = colaDeReportes.then(() => reportarTrabajo(
     porcentaje.value,
     descripcionProgreso.value,
@@ -620,11 +620,11 @@ async function reportarTrabajo(
       if (respuesta.response.ok) return
       ultimoError = errorDeLaRespuesta(respuesta.error, respuesta.response.status)
     } catch (fallo) {
-      ultimoError = fallo instanceof Error ? fallo : new Error('No se pudo reportar el progreso.')
+      ultimoError = fallo instanceof Error ? fallo : new Error('Could not report progress.')
     }
     if (intento < 2) await new Promise((resolver) => setTimeout(resolver, 250 * (intento + 1)))
   }
-  throw ultimoError ?? new Error('No se pudo reportar el progreso.')
+  throw ultimoError ?? new Error('Could not report progress.')
 }
 
 async function esperarReportes(): Promise<void> {
@@ -708,7 +708,7 @@ async function reenviarElResultado(): Promise<void> {
     envioPendiente.value = true
     tonoError.value = 'alerta'
     error.value =
-      'El resultado sigue sin poder enviarse. Revise la conexion e intentelo de nuevo.'
+      'The result still cannot be sent. Check your connection and try again.'
     fase.value = 'terminado'
   }
 }
@@ -740,8 +740,20 @@ function tonoDeConfianza(confianza: string): 'exito' | 'alerta' | 'neutro' {
 /** El texto del boton principal: segun el modo y la fase de la pantalla. */
 const textoDelBoton = computed(() => {
   const enCurso = fase.value === 'analizando' || fase.value === 'enviando'
-  if (esReanalisis.value) return enCurso ? 'Reanalizando...' : 'Reanalizar documento'
-  return enCurso ? 'Analizando...' : 'Analizar documento'
+  if (esReanalisis.value) return enCurso ? 'Reanalyzing...' : 'Reanalyze document'
+  return enCurso ? 'Analyzing...' : 'Analyze document'
+})
+
+const estadoTrabajoVisible = computed(() => {
+  const etiquetas: Record<string, string> = {
+    en_cola: 'Queued',
+    en_proceso: 'In progress',
+    completado: 'Completed',
+    error: 'Error',
+    cancelado: 'Canceled',
+    interrumpido: 'Interrupted',
+  }
+  return estadoTrabajo.value ? etiquetas[estadoTrabajo.value] ?? estadoTrabajo.value : 'Preparing'
 })
 
 /**
@@ -754,9 +766,9 @@ const gruposDeComparacion = computed(() => {
   const comparacionActual = comparacion.value
   if (comparacionActual === null) return []
   return [
-    { titulo: 'Persisten', riesgos: comparacionActual.persisten },
-    { titulo: 'Nuevos', riesgos: comparacionActual.nuevos },
-    { titulo: 'Desaparecidos', riesgos: comparacionActual.desaparecidos },
+    { titulo: 'Unchanged', riesgos: comparacionActual.persisten },
+    { titulo: 'New', riesgos: comparacionActual.nuevos },
+    { titulo: 'No longer detected', riesgos: comparacionActual.desaparecidos },
   ]
 })
 
@@ -773,29 +785,26 @@ const advertenciaDeComparacion = computed(
   <div class="space-y-6">
     <header class="border-b border-borde pb-4">
       <h1 class="text-xl font-semibold text-texto">
-        {{ esReanalisis ? 'Reanalizar documento' : 'Analizar documento' }}
+        {{ esReanalisis ? 'Reanalyze document' : 'Analyze document' }}
       </h1>
       <p class="mt-1 text-sm text-texto-3">
         <template v-if="esReanalisis">
-          Se vuelve a analizar con la plantilla vigente: el documento no sale
-          de aqui.
+          Analyze the document again with the current template. The document stays on this device.
         </template>
         <template v-else>
-          El analisis ocurre en este equipo: el documento no sale de aqui.
+          Analysis runs on this device. The document never leaves this device.
         </template>
       </p>
     </header>
 
-    <Panel :titulo="esReanalisis ? 'Reanalizacion' : 'Preparacion'">
+    <Panel :titulo="esReanalisis ? 'Reanalysis' : 'Setup'">
       <div class="space-y-4">
         <p class="text-sm text-texto-2">
           <template v-if="esReanalisis">
-            El reanálisis vuelve a pasar el documento por el modelo, con la
-            plantilla vigente. Tarda lo mismo que un analisis.
+            Reanalysis processes the document again with the current template. It takes as long as an analysis.
           </template>
           <template v-else>
-            Un documento de 100 paginas tarda minutos, no segundos. El modelo
-            trabaja en este equipo y el avance se muestra aqui.
+            A 100-page document takes minutes, not seconds. The model runs on this device, and progress is shown here.
           </template>
         </p>
 
@@ -808,7 +817,7 @@ const advertenciaDeComparacion = computed(
         <dl class="grid gap-2 border border-borde bg-superficie-2 p-3 text-sm sm:grid-cols-3">
           <div>
             <dt class="text-texto-3">
-              Plantilla
+              Template
             </dt>
             <dd class="break-all text-texto">
               {{ textoPlantillaSeleccionada }}
@@ -816,7 +825,7 @@ const advertenciaDeComparacion = computed(
           </div>
           <div>
             <dt class="text-texto-3">
-              Modelo
+              Model
             </dt>
             <dd class="text-texto">
               {{ modeloEnCatalogo?.nombre ?? configuracion?.modelo ?? 'Sin configurar' }}
@@ -824,10 +833,10 @@ const advertenciaDeComparacion = computed(
           </div>
           <div>
             <dt class="text-texto-3">
-              Tamano de bloque
+              Chunk size
             </dt>
             <dd class="text-texto">
-              {{ paginasPorBloqueDelModelo }} paginas por bloque
+              {{ paginasPorBloqueDelModelo }} pages per chunk
             </dd>
           </div>
         </dl>
@@ -836,22 +845,22 @@ const advertenciaDeComparacion = computed(
           v-if="!esReanalisis"
           id="plantilla-analisis"
           v-model="plantillaSeleccionadaId"
-          etiqueta="Plantilla para este analisis"
+          etiqueta="Template for this analysis"
           :opciones="opcionesPlantilla"
           :deshabilitado="fase !== 'listo' || opcionesPlantilla.length === 0"
-          ayuda="Solo aparecen versiones activas. La eleccion aplica a este analisis y no cambia otras plantillas."
+          ayuda="Only active versions are shown. The selection applies to this analysis and does not change other templates."
           @update:model-value="seleccionarPlantilla"
         />
 
         <div class="flex flex-wrap items-center gap-2">
           <InsigniaEstado
             v-if="modeloListo === true"
-            texto="Modelo en el equipo"
+            texto="Model available on this device"
             tono="exito"
           />
           <InsigniaEstado
             v-else-if="modeloListo === false"
-            texto="Falta el modelo"
+            texto="Model not downloaded"
             tono="alerta"
           />
 
@@ -870,17 +879,17 @@ const advertenciaDeComparacion = computed(
             variante="secundario"
             @click="dialogoModelo = true"
           >
-            Descargar el modelo
+            Download model
           </Boton>
         </div>
 
         <div class="mt-4 border border-borde bg-superficie p-3">
           <p class="text-xs font-semibold text-texto">
-            Consola del analisis
+            Analysis console
           </p>
           <ol
             class="mt-2 max-h-48 space-y-1 overflow-y-auto font-mono text-xs text-texto-2"
-            aria-label="Consola del analisis"
+            aria-label="Analysis console"
             aria-live="polite"
             role="log"
           >
@@ -904,17 +913,17 @@ const advertenciaDeComparacion = computed(
 
     <Panel
       v-if="progreso !== null || trabajoId !== null"
-      titulo="Avance"
+      titulo="Progress"
     >
       <p
         class="mb-2 text-sm text-texto-2"
         role="status"
       >
-        Estado: {{ estadoTrabajo ?? 'Preparando' }} · Tiempo transcurrido: {{ tiempoTranscurrido }}
+        Status: {{ estadoTrabajoVisible }} · Elapsed time: {{ tiempoTranscurrido }}
       </p>
       <BarraProgreso
         :porcentaje="porcentaje"
-        etiqueta="Avance del analisis"
+        etiqueta="Analysis progress"
       />
       <p
         class="mt-2 text-sm text-texto-2"
@@ -925,42 +934,42 @@ const advertenciaDeComparacion = computed(
       <ol
         v-if="actividadesTrabajo.length > 0"
         class="mt-3 space-y-1 border-t border-borde pt-3 text-xs text-texto-3"
-        aria-label="Actividades del trabajo"
+        aria-label="Job activity"
       >
         <li
           v-for="actividad in actividadesTrabajo"
           :key="actividad.id_reporte"
         >
-          {{ actividad.mensaje }}<span v-if="actividad.pagina_inicio !== null"> · páginas {{ actividad.pagina_inicio }}-{{ actividad.pagina_fin }}</span>
+          {{ actividad.mensaje }}<span v-if="actividad.pagina_inicio !== null"> · pages {{ actividad.pagina_inicio }}-{{ actividad.pagina_fin }}</span>
         </li>
       </ol>
       <p
         v-if="totalDeBloques > 0"
         class="mt-1 text-xs text-texto-3"
       >
-        El analisis requiere {{ totalDeBloques }} solicitudes de inferencia.
+        Analysis requires {{ totalDeBloques }} inference requests.
       </p>
     </Panel>
 
     <Panel
       v-if="resultado !== null"
-      titulo="Resultado"
+      titulo="Result"
     >
       <h2 class="text-base font-semibold text-texto">
-        Resumen ejecutivo
+        Executive summary
       </h2>
       <p class="mt-1 text-sm text-texto-2">
         {{ resultado.resumenEjecutivo }}
       </p>
 
       <h2 class="mt-4 text-base font-semibold text-texto">
-        Riesgos
+        Vulnerabilities
       </h2>
 
       <EstadoVacio
         v-if="resultado.riesgos.length === 0"
-        titulo="No se encontraron riesgos"
-        texto="El modelo no encontro riesgos en este documento. Eso no significa que el documento no tenga ninguno."
+        titulo="No vulnerabilities found"
+        texto="The model found no vulnerabilities in this document. This does not mean that none exist."
       />
 
       <table
@@ -968,7 +977,7 @@ const advertenciaDeComparacion = computed(
         class="w-full border-collapse text-sm"
       >
         <caption class="sr-only">
-          Riesgos encontrados, con su confianza y las paginas de evidencia
+          Vulnerabilities found, with confidence and evidence pages
         </caption>
         <thead>
           <tr>
@@ -977,7 +986,7 @@ const advertenciaDeComparacion = computed(
               class="border-b border-borde bg-superficie-2 px-2 py-1.5 text-left"
             >
               <span class="text-xs uppercase tracking-wide text-texto-3">
-                Riesgo
+                Vulnerability
               </span>
             </th>
             <th
@@ -985,7 +994,7 @@ const advertenciaDeComparacion = computed(
               class="border-b border-borde bg-superficie-2 px-2 py-1.5 text-left"
             >
               <span class="text-xs uppercase tracking-wide text-texto-3">
-                Confianza
+                Confidence
               </span>
             </th>
             <th
@@ -993,7 +1002,7 @@ const advertenciaDeComparacion = computed(
               class="border-b border-borde bg-superficie-2 px-2 py-1.5 text-left"
             >
               <span class="text-xs uppercase tracking-wide text-texto-3">
-                Evidencia
+                Evidence
               </span>
             </th>
           </tr>
@@ -1019,7 +1028,7 @@ const advertenciaDeComparacion = computed(
               />
             </td>
             <td class="px-2 py-1.5 align-top text-texto-2">
-              Paginas {{ riesgo.evidencia.paginas.join(', ') }}
+              Pages {{ riesgo.evidencia.paginas.join(', ') }}
             </td>
           </tr>
         </tbody>
@@ -1034,19 +1043,19 @@ const advertenciaDeComparacion = computed(
           variante="secundario"
           @click="reenviarElResultado"
         >
-          Reintentar el envio
+          Retry sending
         </Boton>
       </div>
     </Panel>
 
     <Panel
       v-if="comparacion !== null"
-      titulo="Comparación con el análisis anterior"
+      titulo="Comparison with previous analysis"
     >
       <dl class="grid gap-2 border border-borde bg-superficie-2 p-3 text-sm sm:grid-cols-3">
         <div>
           <dt class="text-texto-3">
-            Campos detectados antes
+            Fields detected before
           </dt>
           <dd class="text-texto">
             {{ comparacion?.campos_detectados_anterior ?? 0 }}
@@ -1054,7 +1063,7 @@ const advertenciaDeComparacion = computed(
         </div>
         <div>
           <dt class="text-texto-3">
-            Campos detectados ahora
+            Fields detected now
           </dt>
           <dd class="text-texto">
             {{ comparacion?.campos_detectados_actual ?? 0 }}
@@ -1062,7 +1071,7 @@ const advertenciaDeComparacion = computed(
         </div>
         <div>
           <dt class="text-texto-3">
-            Campos perdidos
+            Fields lost
           </dt>
           <dd class="text-texto">
             {{ comparacion?.campos_perdidos ?? 0 }}
@@ -1107,14 +1116,14 @@ const advertenciaDeComparacion = computed(
               <span
                 v-if="riesgo.datos_cambiaron"
                 class="text-texto-3"
-              > · sus datos cambiaron</span>
+              > · extracted data changed</span>
             </li>
           </ul>
           <p
             v-else
             class="mt-2 text-sm text-texto-3"
           >
-            Ninguno.
+            None.
           </p>
         </div>
       </div>

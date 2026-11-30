@@ -4,7 +4,7 @@
 
 - **HU ID:** `HU-13`
 - **Fecha:** 2026-11-29
-- **Estado:** Escrita; pendiente de implementacion
+- **Estado:** Implementada; verificacion programatica aprobada, pendiente del circuito visual con el PDF y el modelo local
 - **Cubre:** RF-26, RF-27, RF-28 (nuevos, ver seccion 11 de esta HU)
 - **ADR relacionados:** ADR-34 (editar una plantilla crea una version nueva), ADR-25 (el reanálisis conserva el analisis anterior), ADR-15 (el resultado es un JSON de resumenes por bloque + resumen ejecutivo, entregado por DTO), ADR-30 (403 sin permiso, 404 cuando la fila no existe)
 - **Cierra:** PP-15 (si el resultado del analisis tiene ciclo de vida o es solo consulta) — **cerrada: tiene ciclo de vida**, por decision del cliente
@@ -25,6 +25,16 @@ Esta HU introduce la **fase de gestion**: un riesgo deja de ser una fila de un `
 a ser una entidad con **ciclo de vida**. Se le asigna un responsable, se le pone fecha
 objetivo, se acepta o se cierra, y se le sigue. El resultado del analisis deja de ser una
 fotografia: pasa a ser algo que se trabaja.
+
+**Terminologia de interfaz:** los elementos C.1-C.6 de un informe se presentan como
+**vulnerabilidades** o **hallazgos**, que es lo que la persona reconoce y lo que el PDF llama
+"findings". Esta plataforma no gestiona riesgos de negocio de forma general ni agrega una
+entidad de pentest: gestiona vulnerabilidades extraidas de documentos. Los identificadores
+tecnicos existentes de la HU (`riesgos`) se mantienen fuera de la interfaz; renombrarlos
+implicaria una migracion de datos y un cambio del contrato de la API.
+
+Los textos visibles de esta HU se presentan en inglés por requerimiento del cliente. La
+selección entre idiomas y sus catálogos se implementarán en una HU posterior.
 
 La forma de esa gestion no sale de la imaginacion: sale del **prototipo de referencia** que
 entrego el usuario (`referencias/vulnerability-tracker/`, un GRC de pentests) y del analisis
@@ -62,6 +72,10 @@ Lo que **no** trae, y por que, esta en la seccion 2.
 | 8 | La lista de riesgos, con busqueda y filtro por estado |
 | 9 | La bandeja de seguimiento pendiente |
 | 10 | La bandeja de aceptaciones, con su fecha de vencimiento |
+
+El puntaje y la severidad se muestran en la lista si la plantilla los extrajo. No determinan
+el orden de atencion ni los indicadores: la escala del PDF sintetico no es una rubrica
+aprobada para priorizar vulnerabilidades reales.
 
 ### Fuera de alcance
 
@@ -173,6 +187,13 @@ Lo que **no** trae, y por que, esta en la seccion 2.
     severidad, se muestra; si no, no hay severidad. "Un LLM que dice 'Alta' sin definir que es
     'Alta' produce numeros inventados con apariencia de clasificacion".
 
+12. **Servicio y version se asocian por hallazgo, no por documento.** El PDF de ejemplo cubre
+    varios servicios/versiones en una evaluacion y la tabla de pagina 3 no incluye esas columnas.
+    Se guardan en `datos` como campos extraidos solo cuando una pagina del hallazgo identifica
+    explicitamente la asociacion; si no se puede determinar sin inferencia, ambos quedan `null`.
+    No se propaga a cada hallazgo el alcance general de la pagina 2. La necesidad de permitir
+    asociaciones multiples o un catalogo administrable sigue abierta en PP-13.
+
 ---
 
 ## 6. Modelo de datos
@@ -235,6 +256,12 @@ Eso evita duplicar el modelo de comparticion.
 **Los permisos.** Uno nuevo: `riesgos.editar`, para los que pueden cambiar el estado, asignar
 un responsable o registrar un seguimiento. Lo tienen **admin** y **analista**. Leer no necesita
 permiso propio: basta con que el documento se vea.
+
+**Servicio y version.** Son campos opcionales dentro de `datos` (por ejemplo, `servicio` y
+`version_servicio`), sujetos al esquema de la plantilla. La lista y los filtros pueden agrupar
+por esos valores cuando existan. No se agrega una entidad de servicios ni se fabrican valores a
+partir del alcance general del informe. Si no aparecen explicitamente en el hallazgo, se
+conservan como `null`; los datos extraidos no se editan desde la gestion (CA-12).
 
 ---
 
@@ -357,90 +384,90 @@ permiso propio: basta con que el documento se vea.
 **Cuando** se consultan sus riesgos
 **Entonces** cada riesgo tiene su propio estado, responsable, fecha objetivo y decision
 **Y** no es solo una fila del `jsonb` del analisis
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — `tests/integration/test_riesgos.py::test_gestion_de_riesgo_registra_historial_y_seguimiento`: listado y detalle salen de `riesgos`, no del JSON del analisis.
 
 ### CA-02: El estado inicial es abierta
 **Dado** un riesgo recien extraido
 **Cuando** se consulta
 **Entonces** su estado es `abierta`
 **Y** no tiene responsable, ni fecha objetivo, ni decision
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — la misma prueba verifica `abierta` y `responsable = null` al crear el riesgo.
 
 ### CA-03: Cerrar exige la validacion de cierre
 **Dado** un riesgo con estado `cerrada` y sin notas
 **Cuando** se guarda
 **Entonces** la respuesta es 422 y dice que falta la validacion de cierre
 **Y** el estado anterior sigue vigente
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — `tests/integration/test_riesgos.py` verifica 422 y que el estado permanezca sin cambios; reglas cubiertas tambien en `tests/unit/test_riesgos.py`.
 
 ### CA-04: Aceptar exige decision y fecha
 **Dado** un riesgo con estado `aceptada` sin decision, o sin fecha de vencimiento
 **Cuando** se guarda
 **Entonces** la respuesta es 422 y dice que falta el tipo o la fecha
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — `tests/integration/test_riesgos.py` verifica 422 sin tipo/fecha; `tests/unit/test_reglas_riesgo.py` cubre el caso de dominio.
 
 ### CA-05: El historial solo crece
 **Dado** un riesgo al que se le cambió el estado y se le registro un seguimiento
 **Cuando** se consulta su historial
 **Entonces** estan las dos entradas, con su autor y su fecha
 **Y** no hay ninguna forma de editarlas ni de borrarlas
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — la integracion comprueba estado, asignacion y seguimiento con actor/fecha; no hay operaciones HTTP de edicion o borrado del historial y RLS bloquea escritura directa.
 
 ### CA-06: Un reanálisis conserva la gestion
 **Dado** un riesgo con estado `en_remediacion`, responsable y notas
 **Cuando** el documento se reananaliza y el riesgo vuelve con otros datos extraidos
 **Entonces** los datos extraidos se actualizan
 **Y** el estado, el responsable y las notas siguen iguales
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — `tests/integration/test_reanalisis.py::test_el_reanalisis_actualiza_hallazgos_y_conserva_su_gestion` verifica actualizacion de datos extraidos, conservacion de gestion e identificador, y marcado del hallazgo ausente.
 
 ### CA-07: La aceptacion vencida vuelve a pedir seguimiento
 **Dado** un riesgo aceptado con fecha de vencimiento ya pasada
 **Cuando** se consulta la bandeja de seguimiento
 **Entonces** el riesgo aparece en ella
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — `tests/unit/test_reglas_riesgo.py` cubre aceptacion vencida; `tests/integration/test_riesgos.py` comprueba que reaparezca en `/seguimientos`.
 
 ### CA-08: Un seguimiento del mes saca el riesgo de la bandeja
 **Dado** un riesgo que necesita seguimiento
 **Cuando** se le registra un seguimiento este mes
 **Entonces** deja de aparecer en la bandeja
 **Y** el seguimiento queda en el historial
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — `tests/integration/test_riesgos.py` comprueba que un seguimiento del mes saca el riesgo de la bandeja.
 
 ### CA-09: El resumen cuenta con lo nuestro
 **Dado** un conjunto de riesgos
 **Cuando** se consulta el resumen
 **Entonces** devuelve los riesgos abiertos, los vencidos, los seguimientos pendientes y las aceptaciones vigentes
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — `tests/unit/test_riesgos.py::test_resumen_cuenta_vencidos_y_orden_atencion` y prueba de integracion verifican indicadores.
 
 ### CA-10: El permiso se comprueba en el caso de uso
 **Dado** un usuario sin `riesgos.editar`
 **Cuando** cambia el estado de un riesgo por la API
 **Entonces** la operacion se deniega aunque el router lo permitiera
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — `tests/integration/test_riesgos.py` verifica 403 para un auditor, y el caso de uso exige el permiso antes de consultar (`test_listar_riesgos_exige_permiso_antes_de_consultar`).
 
 ### CA-11: El riesgo se ve cuando se ve su documento
 **Dado** un usuario que no puede ver un documento
 **Cuando** pide sus riesgos
 **Entonces** la respuesta es 404
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — `tests/integration/test_riesgos.py` verifica 404 del detalle de un riesgo fuera de la visibilidad del actor.
 
 ### CA-12: Los datos extraidos no se editan a mano
 **Dado** un riesgo con titulo, evidencia y campos de la plantilla
 **Cuando** se consulta su detalle
 **Entonces** esos datos estan, pero no se pueden cambiar por la API
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — el esquema HTTP ignora campos extra; la integracion intenta alterar `clave`/`titulo` y verifica que no cambien; el detalle conserva evidencia.
 
 ### CA-13: La pantalla tiene la forma del prototipo
 **Dado** la lista de riesgos
 **Cuando** se abre
 **Entonces** trae busqueda, filtro por estado, y cada fila con clave, titulo, documento, estado, responsable y fecha objetivo
 **Y** el resumen trae los cuatro indicadores, el panel de lo que requiere atencion y el estado del portafolio
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — `PortafolioListaRiesgos.spec.ts`, typecheck, lint y build verifican los campos y estados visibles; el resumen muestra cuatro indicadores, atencion y conteo por estado.
 
 ### CA-14: Lo que no entra
 **Dado** la fase de gestion
 **Entonces** no hay exportacion a CSV, ni respaldo JSON, ni borrador de correo al responsable
-&nbsp;&nbsp;&nbsp;&nbsp;PASS / FAIL
+**PASS** — fuera de alcance; no existen rutas ni acciones de exportacion o correo en HU-13.
 
 ---
 

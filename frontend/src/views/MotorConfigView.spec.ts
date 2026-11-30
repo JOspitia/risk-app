@@ -15,12 +15,12 @@ const motor = vi.hoisted(() => ({
   cargarDeOrganizacion: vi.fn(async () => {}),
   guardar: vi.fn(async () => ({
     ok: true as const,
-    mensaje: 'Configuracion del motor guardada',
+    mensaje: 'Engine configuration guardada',
     configuracion: null,
   })),
   borrarPersonal: vi.fn(async () => ({
     ok: true as const,
-    mensaje: 'Configuracion personal borrada',
+    mensaje: 'Personal configuration removed',
     configuracion: null,
   })),
 }))
@@ -186,7 +186,7 @@ describe('MotorConfigView', () => {
     // CA-06: la sugerencia se muestra, pero la persona decide.
     const wrapper = await montar()
 
-    expect(wrapper.text()).toContain('Usar este modelo')
+    expect(wrapper.text()).toContain('Use this model')
     expect(wrapper.text()).toContain('Llama 3.2 3B')
     // No se guardo nada: la sugerencia no se aplica sola.
     expect(motor.guardar).not.toHaveBeenCalled()
@@ -208,8 +208,8 @@ describe('MotorConfigView', () => {
     const opcionPesada = wrapper.find(`#modelo option[value="${MODELO_PESADO}"]`)
 
     expect(opcionPesada.exists()).toBe(true)
-    expect(opcionPesada.text()).toContain('supera el limite de 3072 MB')
-    expect(wrapper.text()).toContain('El modelo guardado supera el limite')
+    expect(opcionPesada.text()).toContain('exceeds the 3072 MB limit')
+    expect(wrapper.text()).toContain('The saved model exceeds the')
     expect(wrapper.find('#guardar-configuracion').attributes('disabled')).toBeDefined()
 
     await wrapper.find('#modelo').setValue(MODELO_EQUILIBRIO)
@@ -223,8 +223,8 @@ describe('MotorConfigView', () => {
 
     const wrapper = await montar()
 
-    expect(wrapper.text()).toContain('necesita 2200 MB de VRAM')
-    expect(wrapper.text()).toContain('el equipo reporta 1000 MB')
+    expect(wrapper.text()).toContain('needs 2200 MB of VRAM')
+    expect(wrapper.text()).toContain('the device reports 1000 MB')
     // El modelo que no cabe no bloquea el guardado: la deteccion es
     // aproximada.
     expect(wrapper.find('#guardar-configuracion').attributes('disabled')).toBeUndefined()
@@ -235,7 +235,7 @@ describe('MotorConfigView', () => {
     const sinPermiso = await montar()
     const opcionesSinPermiso = sinPermiso.findAll('#ambito option')
     expect(opcionesSinPermiso).toHaveLength(1)
-    expect(opcionesSinPermiso[0]?.text()).toBe('Mi configuracion')
+    expect(opcionesSinPermiso[0]?.text()).toBe('My configuration')
 
     permisos.concedidos = ['configuracion.ver', 'configuracion.editar']
     const conPermiso = await montar()

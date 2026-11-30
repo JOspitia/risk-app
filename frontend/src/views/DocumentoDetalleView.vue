@@ -221,7 +221,7 @@ async function cargarElDocumento(): Promise<void> {
     documento.value = null
     error.value = mensajeDe(
       fallo,
-      'No se pudo consultar el documento. Revise la conexion e intentelo de nuevo.',
+      'Could not load the document. Check your connection and try again.',
     )
   } finally {
     cargando.value = false
@@ -272,7 +272,7 @@ async function cargarElAnalisis(): Promise<void> {
     analisis.value = null
     errorAnalisis.value = mensajeDe(
       fallo,
-      'No se pudo consultar el analisis. Revise la conexion e intentelo de nuevo.',
+      'Could not load the analysis. Check your connection and try again.',
     )
   } finally {
     cargandoAnalisis.value = false
@@ -291,7 +291,7 @@ function normalizarRiesgo(valor: unknown): Riesgo | null {
     typeof riesgo['clave'] !== 'string' ||
     typeof riesgo['titulo'] !== 'string' ||
     typeof riesgo['descripcion'] !== 'string' ||
-    typeof riesgo['confianza'] !== 'string' ||
+    (typeof riesgo['confianza'] !== 'string' && riesgo['confianza'] !== null) ||
     !Array.isArray(paginas) ||
     !paginas.every((pagina) => typeof pagina === 'number')
   ) {
@@ -309,7 +309,7 @@ function normalizarRiesgo(valor: unknown): Riesgo | null {
       paginas,
       cita: typeof evidenciaObjeto['cita'] === 'string' ? evidenciaObjeto['cita'] : '',
     },
-    confianza: riesgo['confianza'],
+    confianza: typeof riesgo['confianza'] === 'string' ? riesgo['confianza'] : '',
   }
 }
 
@@ -334,7 +334,7 @@ async function cargarBloques(): Promise<void> {
     bloques.value = []
     errorBloques.value = mensajeDe(
       fallo,
-      'No se pudieron consultar los bloques del analisis.',
+      'Could not load the analysis blocks.',
     )
   } finally {
     cargandoBloques.value = false
@@ -390,14 +390,14 @@ async function previsualizar(): Promise<void> {
   try {
     const enlace = await pedirElEnlace()
     if (enlace === null) {
-      errorDescarga.value = 'No se pudo generar el enlace para previsualizar el documento.'
+      errorDescarga.value = 'Could not create a preview link for this document.'
       return
     }
     abrirVistaPrevia(enlace.url)
   } catch (fallo) {
     errorDescarga.value = mensajeDe(
       fallo,
-      'No se pudo abrir la vista previa. Revise la conexion e intentelo de nuevo.',
+      'Could not open the preview. Check your connection and try again.',
     )
   } finally {
     descargando.value = false
@@ -417,7 +417,7 @@ async function descargar(): Promise<void> {
   try {
     const enlace = await pedirElEnlace()
     if (enlace === null) {
-      errorDescarga.value = 'No se pudo generar el enlace de descarga.'
+      errorDescarga.value = 'Could not create a download link.'
       return
     }
     abrirElEnlace(enlace.url)
@@ -434,14 +434,14 @@ async function descargar(): Promise<void> {
       } catch (segundoFallo) {
         errorDescarga.value = mensajeDe(
           segundoFallo,
-          'No se pudo generar el enlace de descarga. Revise la conexion e intentelo de nuevo.',
+          'Could not create a download link. Check your connection and try again.',
         )
         return
       }
     }
     errorDescarga.value = mensajeDe(
       fallo,
-      'No se pudo generar el enlace de descarga. Revise la conexion e intentelo de nuevo.',
+      'Could not create a download link. Check your connection and try again.',
     )
   } finally {
     descargando.value = false
@@ -486,7 +486,7 @@ async function eliminarDocumento(): Promise<void> {
   } catch (fallo) {
     errorEliminar.value = mensajeDe(
       fallo,
-      'No se pudo eliminar el documento. El archivo y el registro siguen sin cambios.',
+      'Could not delete the document. The file and record have not changed.',
     )
   } finally {
     eliminando.value = false
@@ -497,15 +497,15 @@ async function eliminarDocumento(): Promise<void> {
 function textoDelEstado(estado: string): string {
   switch (estado) {
     case 'en_proceso':
-      return 'En proceso'
+      return 'In progress'
     case 'completado':
-      return 'Completado'
+      return 'Completed'
     case 'error':
       return 'Error'
     case 'interrumpido':
-      return 'Interrumpido'
+      return 'Interrupted'
     case 'en_cola':
-      return 'En cola'
+      return 'Queued'
     default:
       return estado
   }
@@ -532,8 +532,8 @@ function tonoDelEstado(
 
 /** El tono de la insignia de la confianza de un riesgo. */
 function tonoDeConfianza(confianza: string): 'exito' | 'alerta' | 'neutro' {
-  if (confianza === 'alta') return 'exito'
-  if (confianza === 'media') return 'alerta'
+  if (confianza === 'high' || confianza === 'alta') return 'exito'
+  if (confianza === 'medium' || confianza === 'media') return 'alerta'
   return 'neutro'
 }
 
@@ -542,7 +542,7 @@ function fechaDe(iso: string | null): string {
   if (iso === null || iso === '') return '—'
   const fecha = new Date(iso)
   if (Number.isNaN(fecha.getTime())) return '—'
-  return fecha.toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' })
+  return fecha.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })
 }
 
 /** El tiempo que lleva el trabajo en marcha. */
@@ -590,17 +590,17 @@ const puedeReanalizar = computed(
 const mensajeSinAnalisis = computed(() => {
   const estado = documento.value?.estado
   if (estado === 'en_proceso') {
-    return 'El documento esta en proceso. El resumen ejecutivo y los riesgos apareceran aqui cuando el analisis termine.'
+    return 'Analysis is in progress. The executive summary and findings will appear here when it is complete.'
   }
   if (estado === 'error') {
-    return 'El documento termino en error: no hay analisis que consultar.'
+    return 'The document analysis failed. There are no results to display.'
   }
-  return 'Todavia no hay un analisis para este documento.'
+  return 'There is no analysis for this document yet.'
 })
 
 /** El titulo de la seccion del resultado. */
 const tituloDelResultado = computed(() =>
-  analisisAusente.value ? 'Todavia no hay analisis' : 'Resultado del analisis',
+  analisisAusente.value ? 'No analysis yet' : 'Analysis results',
 )
 </script>
 
@@ -612,7 +612,7 @@ const tituloDelResultado = computed(() =>
           {{ documento?.nombre_archivo ?? 'Documento' }}
         </h1>
         <p class="mt-1 text-sm text-texto-3">
-          El estado del analisis y sus resultados.
+          Analysis status and results.
         </p>
       </div>
 
@@ -624,7 +624,7 @@ const tituloDelResultado = computed(() =>
           :deshabilitado="descargando"
           @click="previsualizar"
         >
-          {{ descargando ? 'Preparando...' : 'Vista previa' }}
+          {{ descargando ? 'Preparing...' : 'Preview' }}
         </Boton>
         <Boton
           v-if="puedeDescargar"
@@ -633,7 +633,7 @@ const tituloDelResultado = computed(() =>
           :deshabilitado="descargando"
           @click="descargar"
         >
-          {{ descargando ? 'Preparando...' : 'Descargar original' }}
+          {{ descargando ? 'Preparing...' : 'Download original' }}
         </Boton>
         <Boton
           v-if="puedeAnalizar"
@@ -641,7 +641,7 @@ const tituloDelResultado = computed(() =>
           variante="primario"
           @click="analizar"
         >
-          Analizar documento
+          Analyze document
         </Boton>
         <Boton
           v-if="puedeAnalizar"
@@ -649,7 +649,7 @@ const tituloDelResultado = computed(() =>
           variante="secundario"
           @click="encolarAnalisis"
         >
-          Encolar analisis
+          Queue analysis
         </Boton>
         <Boton
           v-if="puedeReanalizar"
@@ -657,7 +657,7 @@ const tituloDelResultado = computed(() =>
           variante="secundario"
           @click="reanalizar"
         >
-          Reanalizar con la plantilla vigente
+          Reanalyze with the current template
         </Boton>
         <Boton
           v-if="puedeEliminar"
@@ -665,7 +665,7 @@ const tituloDelResultado = computed(() =>
           variante="peligro"
           @click="pedirConfirmacionDeBorrado"
         >
-          Eliminar documento
+          Delete document
         </Boton>
       </div>
     </header>
@@ -678,12 +678,12 @@ const tituloDelResultado = computed(() =>
 
     <Dialogo
       :abierto="dialogoEliminarAbierto"
-      titulo="Eliminar documento"
+      titulo="Delete document"
       @cerrar="dialogoEliminarAbierto = false"
     >
       <p class="text-sm text-texto-2">
-        Se eliminaran permanentemente este documento y su archivo original del almacenamiento.
-        Esta accion no se puede deshacer ni recuperar.
+        This document and its original file will be permanently deleted from storage.
+        This action cannot be undone.
       </p>
       <template #acciones>
         <Boton
@@ -691,7 +691,7 @@ const tituloDelResultado = computed(() =>
           :deshabilitado="eliminando"
           @click="dialogoEliminarAbierto = false"
         >
-          Cancelar
+          Cancel
         </Boton>
         <Boton
           id="confirmar-eliminar-documento"
@@ -699,7 +699,7 @@ const tituloDelResultado = computed(() =>
           :deshabilitado="eliminando"
           @click="eliminarDocumento"
         >
-          {{ eliminando ? 'Eliminando...' : 'Eliminar permanentemente' }}
+          {{ eliminando ? 'Deleting...' : 'Delete permanently' }}
         </Boton>
       </template>
     </Dialogo>
@@ -729,11 +729,11 @@ const tituloDelResultado = computed(() =>
     />
 
     <template v-else-if="error === null">
-      <Panel titulo="Documento">
+      <Panel titulo="Document">
         <dl class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <dt class="text-xs uppercase tracking-wide text-texto-3">
-              Estado
+              Status
             </dt>
             <dd class="mt-1">
               <InsigniaEstado
@@ -744,7 +744,7 @@ const tituloDelResultado = computed(() =>
           </div>
           <div>
             <dt class="text-xs uppercase tracking-wide text-texto-3">
-              Paginas
+              Pages
             </dt>
             <dd class="mt-1 text-sm text-texto-2">
               {{ documento?.total_paginas ?? '—' }}
@@ -752,7 +752,7 @@ const tituloDelResultado = computed(() =>
           </div>
           <div>
             <dt class="text-xs uppercase tracking-wide text-texto-3">
-              Cargado
+              Uploaded
             </dt>
             <dd class="mt-1 text-sm text-texto-2">
               {{ fechaDe(documento?.creado_en ?? null) }}
@@ -773,20 +773,20 @@ const tituloDelResultado = computed(() =>
       -->
       <Panel
         v-if="avance !== null"
-        titulo="Avance"
+        titulo="Progress"
       >
         <BarraProgreso
           :porcentaje="avance.progreso"
-          etiqueta="Avance del analisis"
+          etiqueta="Analysis progress"
         />
         <p
           class="mt-2 text-sm text-texto-2"
           role="status"
         >
-          {{ avance.paso_actual ?? 'Esperando el siguiente paso' }}
+          {{ avance.paso_actual ?? 'Waiting for the next step' }}
         </p>
         <p class="mt-1 text-xs text-texto-3">
-          {{ textoDelEstado(avance.estado) }} · Duracion: {{ duracionDe(avance.duracion_ms ?? null) }}
+          {{ textoDelEstado(avance.estado) }} · Duration: {{ duracionDe(avance.duracion_ms ?? null) }}
         </p>
       </Panel>
 
@@ -810,20 +810,20 @@ const tituloDelResultado = computed(() =>
 
         <template v-else>
           <h2 class="text-base font-semibold text-texto">
-            Resumen ejecutivo
+            Executive summary
           </h2>
           <p class="mt-1 text-sm text-texto-2">
-            {{ analisis.resumen_ejecutivo ?? 'Sin resumen ejecutivo' }}
+            {{ analisis.resumen_ejecutivo ?? 'No executive summary' }}
           </p>
 
           <h2 class="mt-4 text-base font-semibold text-texto">
-            Riesgos
+            Vulnerabilities
           </h2>
 
           <EstadoVacio
             v-if="analisis.riesgos.length === 0"
-            titulo="No se encontraron riesgos"
-            texto="El modelo no encontro riesgos en este documento. Eso no significa que el documento no tenga ninguno."
+            titulo="No vulnerabilities found"
+            texto="The model found no vulnerabilities in this document. This does not mean that none exist."
           />
 
           <table
@@ -831,7 +831,7 @@ const tituloDelResultado = computed(() =>
             class="w-full border-collapse text-sm"
           >
             <caption class="sr-only">
-              Riesgos encontrados, con sus datos, confianza y paginas de evidencia
+              Vulnerabilities found, with details, confidence, and evidence pages
             </caption>
             <thead>
               <tr>
@@ -840,7 +840,7 @@ const tituloDelResultado = computed(() =>
                   class="border-b border-borde bg-superficie-2 px-2 py-1.5 text-left"
                 >
                   <span class="text-xs uppercase tracking-wide text-texto-3">
-                    Riesgo
+                    Vulnerability
                   </span>
                 </th>
                 <th
@@ -848,7 +848,7 @@ const tituloDelResultado = computed(() =>
                   class="border-b border-borde bg-superficie-2 px-2 py-1.5 text-left"
                 >
                   <span class="text-xs uppercase tracking-wide text-texto-3">
-                    Confianza
+                    Confidence
                   </span>
                 </th>
                 <th
@@ -856,7 +856,7 @@ const tituloDelResultado = computed(() =>
                   class="border-b border-borde bg-superficie-2 px-2 py-1.5 text-left"
                 >
                   <span class="text-xs uppercase tracking-wide text-texto-3">
-                    Evidencia
+                    Evidence
                   </span>
                 </th>
               </tr>
@@ -881,12 +881,13 @@ const tituloDelResultado = computed(() =>
                 </td>
                 <td class="px-2 py-1.5 align-top">
                   <InsigniaEstado
+                    v-if="riesgo.confianza !== ''"
                     :texto="riesgo.confianza"
                     :tono="tonoDeConfianza(riesgo.confianza)"
                   />
                 </td>
                 <td class="px-2 py-1.5 align-top text-texto-2">
-                  Paginas {{ riesgo.evidencia.paginas.join(', ') }}
+                  Pages {{ riesgo.evidencia.paginas.join(', ') }}
                   <p
                     v-if="riesgo.evidencia.cita !== ''"
                     class="mt-1 text-xs text-texto-3"
@@ -899,13 +900,13 @@ const tituloDelResultado = computed(() =>
           </table>
 
           <h2 class="mt-4 text-base font-semibold text-texto">
-            Detalle por bloques
+            Block details
           </h2>
 
           <EstadoVacio
             v-if="!cargandoBloques && errorBloques === null && bloques.length === 0"
-            titulo="El analisis no tiene bloques"
-            texto="Un documento sin bloques no tiene datos de origen que mostrar."
+            titulo="Analysis has no blocks"
+            texto="There is no source data to display for this document."
           />
 
           <Cargando v-else-if="cargandoBloques" />
@@ -920,7 +921,7 @@ const tituloDelResultado = computed(() =>
           >
             <table class="w-full border-collapse text-sm">
               <caption class="sr-only">
-                Datos estructurados y resumen de cada bloque, con su rango de paginas
+                Structured data and summary for each block, with its page range
               </caption>
               <thead>
                 <tr>
@@ -929,7 +930,7 @@ const tituloDelResultado = computed(() =>
                     class="border-b border-borde bg-superficie-2 px-2 py-1.5 text-left"
                   >
                     <span class="text-xs uppercase tracking-wide text-texto-3">
-                      Bloque
+                      Block
                     </span>
                   </th>
                   <th
@@ -938,7 +939,7 @@ const tituloDelResultado = computed(() =>
                     class="border-b border-borde bg-superficie-2 px-2 py-1.5 text-left"
                   >
                     <span class="text-xs uppercase tracking-wide text-texto-3">
-                      Paginas
+                      Pages
                     </span>
                   </th>
                   <th
@@ -946,7 +947,7 @@ const tituloDelResultado = computed(() =>
                     class="border-b border-borde bg-superficie-2 px-2 py-1.5 text-left"
                   >
                     <span class="text-xs uppercase tracking-wide text-texto-3">
-                      Resumen y datos extraidos
+                      Summary and extracted data
                     </span>
                   </th>
                 </tr>
@@ -979,7 +980,7 @@ const tituloDelResultado = computed(() =>
             <nav
               v-if="totalPaginasBloques > 1"
               class="mt-2 flex items-center justify-between"
-              aria-label="Paginacion de bloques"
+              aria-label="Block pagination"
             >
               <Boton
                 id="pagina-bloques-anterior"
@@ -987,16 +988,16 @@ const tituloDelResultado = computed(() =>
                 :deshabilitado="paginaBloques <= 1"
                 @click="cambiarPaginaBloques(-1)"
               >
-                Anterior
+                Previous
               </Boton>
-              <span class="text-xs text-texto-3">Pagina {{ paginaBloques }} de {{ totalPaginasBloques }} · {{ totalBloques }} bloques</span>
+              <span class="text-xs text-texto-3">Page {{ paginaBloques }} of {{ totalPaginasBloques }} · {{ totalBloques }} blocks</span>
               <Boton
                 id="pagina-bloques-siguiente"
                 variante="secundario"
                 :deshabilitado="paginaBloques >= totalPaginasBloques"
                 @click="cambiarPaginaBloques(1)"
               >
-                Siguiente
+                Next
               </Boton>
             </nav>
           </div>

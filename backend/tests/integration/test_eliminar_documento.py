@@ -138,7 +138,7 @@ def test_elimina_archivo_dependientes_y_conserva_tombstone_y_auditoria(
             )
         )
     )
-    assert "archivo" in borrado.json()["message"].lower()
+    assert "file" in borrado.json()["message"].lower()
     fila = admin.filas("documentos", {"id": f"eq.{documento_id}", "select": "*"})[0]
     assert fila["eliminado_en"] is not None
     assert fila["ruta_archivo"] is None

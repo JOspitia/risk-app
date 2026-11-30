@@ -47,7 +47,7 @@ class ObtenerMiembro:
 
         perfil = await self.perfiles.obtener(usuario_id)
         if perfil is None:
-            raise NoEncontradoError("El usuario no existe en esta organizacion")
+            raise NoEncontradoError("The user does not exist in this organization")
 
         membresia = await self.perfiles.membresia_actual(usuario_id)
         return perfil_a_dto(perfil, membresia)
