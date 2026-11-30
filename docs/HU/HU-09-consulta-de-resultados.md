@@ -84,7 +84,7 @@ Tres cosas resuelven la visibilidad, que es el objetivo declarado del sistema de
 | `size` | 20 | Maximo 100 |
 | `duracion_url_firmada` | 3600 s | **1 hora.** `[PROPUESTO]` Confirmar con el cliente |
 | `filtro_estado` | todos | `en_proceso \| completado \| error \| interrumpido` |
-| `filtro_ambito` | `mis_documentos` | `mis_documentos \| organizacion` |
+| `filtro_ambito` | `organizacion` | `mis_documentos \| organizacion` |
 | `filtro_plantilla` | sin filtro | UUID de la version seleccionada por nombre y numero de version; incluye analisis vigentes e historicos (ADR-55) |
 | `max_bloques_por_consulta` | 100 | Pagina del detalle por bloques |
 
@@ -171,7 +171,7 @@ el bucket privado, y aunque sola no sirva para nada, no tiene por que viajar.
 ### 7.1 Listar documentos
 
 1. El usuario abre la lista de documentos.
-2. El frontend llama a `GET /api/v1/documentos?page=1&size=20&ambito=mis_documentos`.
+2. El frontend llama a `GET /api/v1/documentos?page=1&size=20&filtro_ambito=organizacion`.
 3. El backend:
    - resuelve el contexto de auditoria (usuario, rol, organizacion),
    - comprueba el permiso `documentos.ver` **en el caso de uso**,

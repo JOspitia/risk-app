@@ -130,23 +130,21 @@ def test_un_documento_personal_sin_organizacion_se_lista(
     ] == ["personal.pdf"]
 
 
-def test_un_analista_sin_ver_todos_que_pide_organizacion_ve_solo_lo_propio(
+def test_analista_ve_documentos_de_toda_su_organizacion_por_defecto(
     cliente: TestClient,
     usuario_de_prueba,
 ) -> None:
-    """SP-04: sin permiso, el filtro de organizacion no amplía la consulta."""
-    usuario = usuario_de_prueba()
-    companero = usuario_de_prueba(organizacion_id=usuario.organizacion_id)
-    propio = _registrar(cliente, usuario, nombre_archivo="propio.pdf")
-    ajeno = _registrar(cliente, companero, nombre_archivo="companero.pdf")
-    assert propio.status_code == 201, propio.text
-    assert ajeno.status_code == 201, ajeno.text
+    """Un analista puede ver un documento cargado por el administrador de su equipo."""
+    admin = usuario_de_prueba(rol="admin")
+    analista = usuario_de_prueba(rol="analista", organizacion_id=admin.organizacion_id)
+    registro = _registrar(cliente, admin, nombre_archivo="cargado-por-admin.pdf")
+    assert registro.status_code == 201, registro.text
 
-    respuesta = _listar(cliente, usuario, filtro_ambito="organizacion")
+    respuesta = _listar(cliente, analista)
 
     assert respuesta.status_code == 200, respuesta.text
     documentos = respuesta.json()["data"]["documentos"]
-    assert [documento["nombre_archivo"] for documento in documentos] == ["propio.pdf"]
+    assert [documento["nombre_archivo"] for documento in documentos] == ["cargado-por-admin.pdf"]
 
 
 def test_el_detalle_muestra_el_avance_del_trabajo(

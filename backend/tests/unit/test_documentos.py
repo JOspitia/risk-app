@@ -96,6 +96,7 @@ class DocumentoEnMemoria:
         self.creados: list[Documento] = []
         self.confirmaciones: list[str] = []
         self.lecturas: list[UUID] = []
+        self.lecturas_visibles: list[UUID] = []
         self.duplicado: UUID | None = None
         self.error_al_crear: Exception | None = None
 
@@ -110,6 +111,10 @@ class DocumentoEnMemoria:
 
     async def obtener(self, usuario_id: UUID, documento_id: UUID) -> Documento | None:
         self.lecturas.append(documento_id)
+        return self.documento
+
+    async def obtener_visible(self, documento_id: UUID) -> Documento | None:
+        self.lecturas_visibles.append(documento_id)
         return self.documento
 
     async def confirmar_archivo(
@@ -217,6 +222,23 @@ class TestDescargaSinPermiso:
             await caso.ejecutar(DOCUMENTO_ID, _contexto("documentos.ver"))
 
         assert documentos.lecturas == []
+        assert documentos.lecturas_visibles == []
+
+    async def test_consulta_documento_visible_por_rls(self) -> None:
+        documento = _documento(ruta_archivo="documentos/organizacion/informe.pdf")
+        documentos = DocumentoEnMemoria(documento)
+        archivos = ArchivoEnMemoria()
+        caso = DescargarArchivoDocumento(
+            documentos=documentos,
+            archivos=archivos,
+            auditoria=AuditoriaEnMemoria(),
+        )
+
+        await caso.ejecutar(DOCUMENTO_ID, _contexto("archivos.descargar"))
+
+        assert documentos.lecturas == []
+        assert documentos.lecturas_visibles == [DOCUMENTO_ID]
+        assert archivos.firmas_llamadas == [(documento.ruta_archivo, 3600)]
 
 
 class TestCarreraDelDuplicado:

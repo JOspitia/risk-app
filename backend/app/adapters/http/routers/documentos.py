@@ -125,7 +125,7 @@ async def listar_documentos(
         description="en_proceso | completado | error | interrumpido | todos",
     ),
     filtro_ambito: str = Query(
-        "mis_documentos",
+        "organizacion",
         description="mis_documentos | organizacion",
     ),
     filtro_plantilla: UUID | None = Query(None),

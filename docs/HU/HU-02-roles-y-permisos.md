@@ -131,13 +131,13 @@ porque `roles` y `rol_permisos` no tienen politica de escritura.
 
 | Permiso | admin | analista | auditor |
 |---|:---:|:---:|:---:|
-| `documentos.ver` | si | si (los propios y los compartidos) | si (lectura) |
+| `documentos.ver` | si | si (toda la organizacion) | si (lectura) |
 | `documentos.analizar` | si | si | no |
 | `documentos.borrar` | si | los propios | no |
 | `documentos.compartir` | si | si | no |
-| `archivos.descargar` | si | el propio | si (lectura) |
+| `archivos.descargar` | si | toda la organizacion | si (lectura) |
 | `archivos.eliminar` | si | el propio | no |
-| `analisis.ver_todos` | si | **no** | si (lectura) |
+| `analisis.ver_todos` | si | si | si (lectura) |
 | `plantillas.ver` | si | si | si (lectura) |
 | `plantillas.editar` | si | no | no |
 | `configuracion.ver` | si | si | si (lectura) |
@@ -165,9 +165,9 @@ porque `roles` y `rol_permisos` no tienen politica de escritura.
    hueco abierto en cuanto alguien llama al caso de uso desde otro camino.
 6. Un recurso que **existe** pero sobre el que el usuario no tiene permiso produce `403`, no
    `404`. Producir `404` oculta la diferencia entre "no existe" y "no es tuyo".
-7. El **rol `analista` no recibe `analisis.ver_todos` por defecto.** Ve lo propio y lo que
-   se le comparte de forma explicita. Una organizacion que quiera lo contrario lo concede
-   en la matriz, sin cambiar codigo.
+7. El rol `analista` recibe `analisis.ver_todos` y `archivos.descargar`: puede consultar y
+   descargar los documentos y resultados de su organizacion. RLS conserva el aislamiento
+   entre organizaciones y estos permisos no permiten editar documentos ajenos.
 8. El auditor es de **solo lectura**. No puede analizar, ni borrar, ni crear usuarios.
 9. El `admin` es de la organizacion. No hay un administrador global por encima de las
    organizaciones. `[PENDIENTE]` Si el cliente necesita alguien con acceso transversal a

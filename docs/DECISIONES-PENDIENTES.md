@@ -180,16 +180,17 @@ usuarios (crear cuentas, asignar roles) es parte del alcance.
 - El permiso se comprueba **en el caso de uso**, no solo en el router.
 - La regla de visibilidad es **"se ve lo que el permiso autoriza"**. No hay una regla fija
   de "solo lo propio" ni de "el equipo ve todo": lo decide la fila de `rol_permisos`. Por
-  defecto el `analista` **no** recibe `analisis.ver_todos` y ve lo propio y lo que se le
-  comparte de forma explicita (ADR-17).
+  decision confirmada en reunion, el `analista` recibe `analisis.ver_todos` y
+  `archivos.descargar`; puede consultar y descargar todo el portafolio de su organizacion
+  (ADR-67). El RLS sigue impidiendo el acceso a otras organizaciones.
 - Crear usuarios usa la Admin API de Supabase, a traves de un **adaptador de
   administracion** que es el unico modulo autorizado a usar la `service_role`. La excepcion
   queda documentada y acotada, con auditoria.
 - La matriz inicial por rol (`admin`, `analista`, `auditor`) esta en
   `ARQUITECTURA.md` seccion 5.5.
 
-**Pendiente de refinamiento.** Que un `analista` vea los analisis de otros o no, y si un
-`auditor` ve tambien los bloques crudos o solo el resumen consolidado.
+**Pendiente de refinamiento.** Si un `auditor` ve tambien los bloques crudos o solo el
+resumen consolidado.
 
 ## DP-07 — Que hace el LLM — CERRADA (para la v1)
 

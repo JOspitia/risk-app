@@ -220,7 +220,7 @@ def test_storage_directo_exige_permiso_archivos_descargar(
 ) -> None:
     propietario = usuario_de_prueba()
     lector = usuario_de_prueba(
-        rol="auditor",
+        rol="analista",
         organizacion_id=propietario.organizacion_id,
     )
     archivo = b"%PDF-1.4\n%%EOF"
@@ -244,9 +244,24 @@ def test_storage_directo_exige_permiso_archivos_descargar(
     )
     assert confirmacion.status_code == 200, confirmacion.text
 
+    descarga_permitida = cliente.get(
+        f"/api/v1/documentos/{documento_id}/descarga",
+        headers={"Authorization": f"Bearer {lector.token}"},
+    )
+    assert descarga_permitida.status_code == 200, descarga_permitida.text
+    lectura_directa_permitida = httpx.get(
+        f"{config_local.supabase_url}/storage/v1/object/documentos/{datos['ruta']}",
+        headers={
+            "apikey": config_local.supabase_anon_key,
+            "Authorization": f"Bearer {lector.token}",
+        },
+        timeout=30,
+    )
+    assert lectura_directa_permitida.status_code == 200, lectura_directa_permitida.text
+
     admin.borrar(
         "rol_permisos",
-        {"rol": "eq.auditor", "permiso": "eq.archivos.descargar"},
+        {"rol": "eq.analista", "permiso": "eq.archivos.descargar"},
     )
     try:
         descarga_api = cliente.get(
@@ -269,7 +284,7 @@ def test_storage_directo_exige_permiso_archivos_descargar(
     finally:
         admin.insertar(
             "rol_permisos",
-            {"rol": "auditor", "permiso": "archivos.descargar"},
+            {"rol": "analista", "permiso": "archivos.descargar"},
         )
 
 
