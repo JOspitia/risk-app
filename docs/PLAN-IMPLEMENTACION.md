@@ -17,11 +17,12 @@ resultado. Y ya esta especificado como se gestiona ese resultado (HU-13).
 
 Lo que falta es **el circuito completo**, y este plan lo ordena:
 
-1. Cerrar lo que esta a medias (HU-11).
-2. **Hacer que la plantilla de extraccion sea la de este cliente** (la que sus informes
+1. Cerrar HU-11 y su PR.
+2. Implementar HU-12, la eliminacion de documentos, como siguiente trabajo desde `main`.
+3. **Hacer que la plantilla de extraccion sea la de este cliente** (la que sus informes
    necesitan): hoy la plantilla es generica.
-3. Implementar la gestion de riesgos (HU-13).
-4. Comprobar el circuito entero con el PDF real del cliente, de punta a punta.
+4. Implementar la gestion de riesgos (HU-13).
+5. Comprobar el circuito entero con el PDF real del cliente, de punta a punta.
 
 Las tres fuentes de este plan:
 
@@ -51,25 +52,24 @@ Las tres fuentes de este plan:
 | HU-10 | Reanalisis con la plantilla vigente | Mergeada (PR #42) |
 | HU-13 | **Gestion de los riesgos extraidos** | **Especificada** (PR #43), sin implementar |
 
-La suite del backend tiene **448 pruebas** y la del frontend **257**, todas en verde, mas
+La suite del backend tiene **314 pruebas no integrales** y la del frontend **300**, todas en verde, mas
 `ruff`, `mypy`, `lint-imports`, el typecheck y el verificador de diseno.
 
 ### 2.2 En marcha
 
-**HU-11 (plantillas de extraccion)**: 10 commits en `feat/hu-11-plantillas-de-extraccion`, con
-el dominio, los seis casos de uso, las seis rutas HTTP, la migracion `029` (el indice de version
-activa unica y las dos RPC), el frontend completo (`/plantillas` y `/plantillas/:id`) y sus
-pruebas.
+**HU-11 (plantillas de extraccion)**: implementacion y pruebas listas en
+`feat/hu-11-plantillas-de-extraccion`; incluye versionado, editor, seleccion de versiones activas,
+filtro legible para analisis historicos, seeder de ejemplos y pruebas de backend y frontend. La
+verificacion local incluye 314 pruebas de backend no integrales, 10 pruebas de integracion de
+plantillas, 300 pruebas de frontend, typecheck, lint, mypy, lint-imports y build.
 
-> **Lo que falta: las pruebas de backend de HU-11.** El writer se pauso justo antes de
-> escribirlas, asi que **ningun criterio de aceptacion de HU-11 tiene todavia una prueba de
-> backend**. Es el primer trabajo al retomar, y son tres archivos:
-> `backend/tests/unit/test_validacion_esquema_plantilla.py`,
-> `backend/tests/unit/test_plantillas.py` y `backend/tests/integration/test_plantillas.py`.
+> **Siguiente paso:** crear una sola PR de HU-11 y, tras integrarla en `main`, iniciar HU-12 desde
+> esa rama. La prueba de integracion de seleccion activa tambien paso contra Supabase local.
 
 ### 2.3 Especificado, sin empezar
 
-- **HU-12** (eliminacion de un documento y su archivo): escrita, no implementada. Es corta.
+- **HU-12** (eliminacion de un documento y su archivo): escrita, no implementada; es el siguiente
+  trabajo despues de integrar HU-11.
 - **HU-13** (gestion de los riesgos): escrita y mergeada. Cierra **PP-15** y activa el
   **Gate 13** del checklist, que existia esperando esa respuesta.
 
@@ -95,7 +95,7 @@ sin riesgo de privacidad.
 
 ### 3.2 La pagina 3: la tabla de hallazgos
 
-Es la parte que el usuario pointed: **lo que se va a analizar es la tabla de la pagina 3**.
+Es la parte que indico el solicitante: **lo que se va a analizar es la tabla de la pagina 3**.
 Sus columnas son exactamente las del prototipo de referencia:
 
 | # | Finding Title | Score | Description | Recommendation |
@@ -304,7 +304,7 @@ funciona:
 
 | # | Riesgo o pregunta | Que pasa si | Que se hace |
 |---|---|---|---|
-| 1 | **La tabla aplanada** confunde al modelo | Salen 5 riesgos, o con codigo cruzado | Instruction mas precisa (camino A) o reconstruir la tabla en el ETL (camino B) |
+| 1 | **La tabla aplanada** confunde al modelo | Salen 5 riesgos, o con codigo cruzado | Instruccion mas precisa (camino A) o reconstruir la tabla en el ETL (camino B) |
 | 2 | **La rúbrica real** del cliente | El PDF dice que su escala es ilustrativa y que no es la metodologia de Appgate | **PP-13**: la plantilla usa la escala del documento, y se pide al cliente la suya |
 | 3 | **El analisis de 10 paginas** con un modelo de 3B | Tarda minutos, y el tiempo de espera es largo | El motor ya reporta el avance (HU-08). El PDF de 10 paginas es el caso de prueba del tiempo |
 | 4 | **La gestion sin formulario visual** | La v1 edita JSON a mano, sin arrastrar y soltar | Fuera de alcance por decision de la HU-11 |
