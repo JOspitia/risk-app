@@ -4,9 +4,9 @@ import { cliente, errorDeLaRespuesta } from '@/api/cliente'
 import AvisoEnLinea from '@/components/AvisoEnLinea.vue'
 import Boton from '@/components/Boton.vue'
 import Cargando from '@/components/Cargando.vue'
+import InsigniaEstado from '@/components/InsigniaEstado.vue'
 import CampoAreaTexto from '@/components/CampoAreaTexto.vue'
 import CampoTexto from '@/components/CampoTexto.vue'
-import PortafolioListaRiesgos from '@/components/PortafolioListaRiesgos.vue'
 import {
   listarSeguimientos,
   listarSeguimientosPentest,
@@ -87,6 +87,14 @@ const seguimientosAgrupados = computed(() => {
   })).filter((grupo) => grupo.elementos.length > 0)
 })
 
+const cantidadSeguimientosVisibles = computed(() =>
+  seguimientosAgrupados.value.reduce((total, grupo) => total + grupo.elementos.length, 0),
+)
+
+const filtrosHistorialActivos = computed(() =>
+  Boolean(busquedaHistorial.value.trim() || estadoCorreoHistorial.value),
+)
+
 onMounted(async () => {
   try {
     const respuesta = await cliente.GET('/api/v1/documentos', {
@@ -145,6 +153,12 @@ function estadoCorreo(estado: string): string {
   if (estado === 'enviado') return 'Email sent'
   if (estado === 'error') return 'Email delivery failed'
   return 'Email not sent'
+}
+
+function tonoCorreo(estado: string): 'exito' | 'error' | 'neutro' {
+  if (estado === 'enviado') return 'exito'
+  if (estado === 'error') return 'error'
+  return 'neutro'
 }
 
 function accionCorreo(seguimiento: SeguimientoPentest): string {
@@ -222,6 +236,10 @@ async function guardarSeguimiento(enviarCorreo: boolean): Promise<void> {
         to="/aceptaciones"
         class="pb-2 text-enlace"
       >Acceptances</RouterLink>
+      <RouterLink
+        to="/reportes"
+        class="pb-2 text-enlace"
+      >Reports</RouterLink>
     </nav>
     <AvisoEnLinea
       v-if="error"
@@ -276,17 +294,18 @@ async function guardarSeguimiento(enviarCorreo: boolean): Promise<void> {
                 {{ pentest.fecha_vencimiento ? `Expires ${pentest.fecha_vencimiento}` : 'No expiration date set' }}
               </p>
             </div>
-            <RouterLink
-              class="text-enlace underline"
-              :to="{ path: '/riesgos', query: { documento_id: pentest.documento_id } }"
-            >Select vulnerabilities and follow up</RouterLink>
-            <button
-              class="text-enlace underline"
-              type="button"
-              @click="cargarRespuestas(pentest.documento_id)"
-            >
-              {{ pentestExpandido === pentest.documento_id ? 'Hide response PDFs' : 'View response PDFs' }}
-            </button>
+            <div class="flex flex-wrap justify-end gap-2">
+              <RouterLink
+                class="text-enlace underline"
+                :to="{ path: '/riesgos', query: { documento_id: pentest.documento_id } }"
+              >Select vulnerabilities and follow up</RouterLink>
+              <Boton
+                variante="fantasma"
+                @click="cargarRespuestas(pentest.documento_id)"
+              >
+                {{ pentestExpandido === pentest.documento_id ? 'Hide response PDFs' : 'View response PDFs' }}
+              </Boton>
+            </div>
             <ul
               v-if="pentestExpandido === pentest.documento_id"
               class="w-full space-y-1 text-sm"
@@ -301,92 +320,132 @@ async function guardarSeguimiento(enviarCorreo: boolean): Promise<void> {
                 v-for="archivo in respuestasPorPentest[pentest.documento_id]"
                 :key="archivo.id"
               >
-                <button
-                  class="text-enlace underline"
-                  type="button"
+                <Boton
+                  variante="fantasma"
                   @click="verRespuesta(archivo.ruta_archivo)"
                 >
                   {{ archivo.clave }} · {{ archivo.titulo }} — {{ archivo.nombre_archivo }} · {{ new Date(archivo.creado_en).toLocaleDateString() }}
-                </button>
+                </Boton>
               </li>
             </ul>
           </article>
         </div>
       </section>
     </section>
-    <section class="space-y-3">
-      <h2 class="text-lg font-semibold text-texto">
-        Follow-up history
+    <section class="space-y-3 border-t border-borde pt-4">
+      <h2 class="font-semibold text-texto">
+        Follow-up history ({{ filtrosHistorialActivos
+          ? `${cantidadSeguimientosVisibles} of ${seguimientos.length}`
+          : seguimientos.length }})
       </h2>
-      <div class="grid gap-3 md:grid-cols-[minmax(0,1fr)_14rem]">
-        <CampoTexto
-          v-model="busquedaHistorial"
-          etiqueta="Search follow-up history"
-          placeholder="Report, vulnerability, or note"
-        />
-        <CampoSeleccion
-          v-model="estadoCorreoHistorial"
-          etiqueta="Email status"
-          :opciones="[
-            { valor: 'enviado', texto: 'Email sent' },
-            { valor: 'error', texto: 'Delivery failed' },
-            { valor: 'no_solicitado', texto: 'Not sent' },
-          ]"
-          placeholder="All email statuses"
-        />
-      </div>
-      <p
-        v-if="seguimientosAgrupados.length === 0"
-        class="text-sm text-texto-3"
-      >
-        {{ seguimientos.length === 0 ? 'No follow-ups have been recorded yet.' : 'No follow-ups match these filters.' }}
-      </p>
-      <article
-        v-for="grupo in seguimientosAgrupados"
-        :key="grupo.seguimiento.documento_id"
-        class="space-y-3 border border-borde bg-superficie p-4"
-      >
-        <h3 class="font-semibold text-texto">
-          {{ grupo.seguimiento.servicio || 'Service not specified' }} · {{ grupo.seguimiento.version_servicio || 'Version not specified' }}
-        </h3>
-        <p class="text-sm text-texto-2">
-          {{ grupo.seguimiento.nombre_evaluacion || grupo.seguimiento.documento_nombre }}
-        </p>
-        <article
-          v-for="seguimiento in grupo.elementos"
-          :key="seguimiento.id"
-          class="grid gap-3 border-t border-borde pt-3 md:grid-cols-[minmax(0,1fr)_16rem]"
+      <section class="space-y-3 pt-2">
+        <div class="grid gap-3 md:grid-cols-[minmax(0,1fr)_14rem]">
+          <CampoTexto
+            v-model="busquedaHistorial"
+            etiqueta="Search follow-up history"
+            placeholder="Report, vulnerability, or note"
+          />
+          <CampoSeleccion
+            v-model="estadoCorreoHistorial"
+            etiqueta="Email status"
+            :opciones="[
+              { valor: 'enviado', texto: 'Email sent' },
+              { valor: 'error', texto: 'Delivery failed' },
+              { valor: 'no_solicitado', texto: 'Not sent' },
+            ]"
+            placeholder="All email statuses"
+          />
+        </div>
+        <p
+          v-if="seguimientosAgrupados.length === 0"
+          class="text-sm text-texto-3"
         >
-          <div class="min-w-0 space-y-2">
-            <ul class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-texto-2">
-              <li
-                v-for="vulnerabilidad in seguimiento.vulnerabilidades"
-                :key="vulnerabilidad.riesgo_id"
-              >
-                {{ vulnerabilidad.clave }} · {{ vulnerabilidad.titulo }}
-              </li>
-            </ul>
-            <p class="whitespace-pre-wrap break-words text-sm text-texto">
-              {{ notaVisible(seguimiento.nota) }}
+          {{ seguimientos.length === 0 ? 'No follow-ups have been recorded yet.' : 'No follow-ups match these filters.' }}
+        </p>
+        <section
+          v-for="grupo in seguimientosAgrupados"
+          :key="grupo.seguimiento.documento_id"
+          class="space-y-2"
+          :aria-label="`Follow-up history for ${grupo.seguimiento.servicio || 'service not specified'}`"
+        >
+          <header class="border-b border-borde pb-2">
+            <h3 class="font-semibold text-texto">
+              {{ grupo.seguimiento.servicio || 'Service not specified' }} · {{ grupo.seguimiento.version_servicio || 'Version not specified' }}
+            </h3>
+            <p class="mt-1 text-sm text-texto-3">
+              {{ grupo.seguimiento.nombre_evaluacion || grupo.seguimiento.documento_nombre }}
             </p>
-          </div>
-          <div class="flex flex-col items-start gap-2 md:border-l md:border-borde md:pl-3">
-            <p class="text-xs text-texto-3">
-              {{ new Date(seguimiento.creado_en).toLocaleString('en-US') }}
-            </p>
-            <p class="text-sm text-texto-2">
-              {{ estadoCorreo(seguimiento.correo_estado) }}
-            </p>
-            <Boton
-              variante="secundario"
-              :deshabilitado="guardandoSeguimiento"
-              @click="prepararSeguimiento(seguimiento)"
+          </header>
+          <ol class="relative space-y-0 pl-5 before:absolute before:bottom-3 before:left-[7px] before:top-3 before:w-px before:bg-borde">
+            <li
+              v-for="seguimiento in grupo.elementos"
+              :key="seguimiento.id"
+              class="relative border-b border-borde py-3 first:pt-1 last:border-b-0 last:pb-1"
             >
-              {{ accionCorreo(seguimiento) }}
-            </Boton>
-          </div>
-        </article>
-      </article>
+              <span
+                class="absolute -left-[19px] top-4 h-2 w-2 rounded-full border border-primario bg-superficie"
+                aria-hidden="true"
+              />
+              <article class="border border-borde bg-superficie-2 p-3">
+                <header class="flex flex-wrap items-start justify-between gap-3 border-b border-borde pb-2">
+                  <div>
+                    <h4 class="text-sm font-semibold text-texto">
+                      Follow-up
+                    </h4>
+                    <time
+                      class="mt-1 block text-xs text-texto-3"
+                      :datetime="seguimiento.creado_en"
+                      :title="seguimiento.creado_en"
+                    >
+                      {{ new Date(seguimiento.creado_en).toLocaleString('en-US') }}
+                    </time>
+                  </div>
+                  <InsigniaEstado
+                    :texto="estadoCorreo(seguimiento.correo_estado)"
+                    :tono="tonoCorreo(seguimiento.correo_estado)"
+                  />
+                </header>
+                <div class="grid gap-3 pt-3 md:grid-cols-[minmax(0,1fr)_auto]">
+                  <div class="min-w-0 space-y-3">
+                    <section aria-label="Selected vulnerabilities">
+                      <h5 class="text-xs font-semibold uppercase tracking-wide text-texto-3">
+                        Selected vulnerabilities ({{ seguimiento.vulnerabilidades.length }})
+                      </h5>
+                      <ul class="mt-1 space-y-1">
+                        <li
+                          v-for="vulnerabilidad in seguimiento.vulnerabilidades"
+                          :key="vulnerabilidad.riesgo_id"
+                          class="flex flex-wrap items-baseline gap-x-2 text-sm"
+                        >
+                          <span class="font-mono text-xs text-primario-texto">{{ vulnerabilidad.clave }}</span>
+                          <span class="text-texto">{{ vulnerabilidad.titulo }}</span>
+                        </li>
+                      </ul>
+                    </section>
+                    <section aria-label="Follow-up note">
+                      <h5 class="text-xs font-semibold uppercase tracking-wide text-texto-3">
+                        Follow-up note
+                      </h5>
+                      <blockquote class="mt-1 whitespace-pre-wrap break-words border-l-2 border-borde bg-fondo px-3 py-2 text-sm text-texto-2">
+                        {{ notaVisible(seguimiento.nota) }}
+                      </blockquote>
+                    </section>
+                  </div>
+                  <div class="flex items-start md:border-l md:border-borde md:pl-3">
+                    <Boton
+                      variante="secundario"
+                      :deshabilitado="guardandoSeguimiento"
+                      @click="prepararSeguimiento(seguimiento)"
+                    >
+                      {{ accionCorreo(seguimiento) }}
+                    </Boton>
+                  </div>
+                </div>
+              </article>
+            </li>
+          </ol>
+        </section>
+      </section>
     </section>
     <section
       v-if="borradorSeguimiento"
@@ -437,12 +496,6 @@ async function guardarSeguimiento(enviarCorreo: boolean): Promise<void> {
           Cancel
         </Boton>
       </div>
-    </section>
-    <section class="space-y-3">
-      <h2 class="text-lg font-semibold text-texto">
-        Pending vulnerabilities
-      </h2>
-      <PortafolioListaRiesgos modo="seguimientos" />
     </section>
   </div>
 </template>
