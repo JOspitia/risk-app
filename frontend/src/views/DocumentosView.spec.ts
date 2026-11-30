@@ -214,6 +214,30 @@ describe('DocumentosView', () => {
     expect(wrapper.text()).toContain('42')
   })
 
+  it('opens a private PDF preview without the forced-download query parameter', async () => {
+    cliente.GET.mockImplementation((ruta: string) => {
+      if (ruta === '/api/v1/permisos') return envelopePermisos(permisosEfectivos)
+      if (ruta === '/api/v1/plantillas/opciones-filtro') return envelopeOpcionesPlantilla()
+      if (ruta === '/api/v1/documentos') return envelopeListado([DOCUMENTO])
+      if (ruta === '/api/v1/documentos/{documento_id}/descarga') {
+        return {
+          data: { data: { url_firmada: 'http://localhost:54321/storage/report.pdf?token=private&download=' } },
+          error: undefined,
+          response: new Response(null, { status: 200 }),
+        }
+      }
+      return envelopeError('Ruta sin stub', 'desconocido', 500)
+    })
+    const wrapper = await montar()
+    const botonPreview = wrapper.findAll('button').find((button) => button.text().includes('View PDF'))
+
+    await botonPreview?.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('iframe').attributes('src')).toBe('http://localhost:54321/storage/report.pdf?token=private')
+    expect(wrapper.find('iframe').attributes('title')).toContain('contrato-de-prueba.pdf')
+  })
+
   it('cada fila lleva al detalle del documento', async () => {
     const wrapper = await montar()
 
