@@ -9,7 +9,7 @@ Tres casos devuelven el conjunto **vacio**, y los tres se responden igual
 
 - El usuario esta desactivado: la desactivacion es una fila mas fuerte que
   el permiso (suposicion 4 de la HU-02).
-- El usuario no pertenece a ninguna organizacion.
+- The user does not belong to any organization.
 - El rol de `organizaciones_miembros` no existe en el catalogo (SP-04).
 
 **El rol sale siempre de `organizaciones_miembros`**, nunca del cuerpo de la
@@ -62,5 +62,5 @@ class ConsultarPermisos:
         llega aqui: no tiene perfil, y el guard lo rechaza antes (SP-03).
         """
         if ctx.organizacion_id is None:
-            raise ProhibidoError("El usuario no pertenece a ninguna organizacion")
+            raise ProhibidoError("The user does not belong to any organization")
         return PermisosDTO(permisos=tuple(sorted(ctx.permisos.concedidos)))

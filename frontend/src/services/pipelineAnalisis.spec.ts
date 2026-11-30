@@ -62,7 +62,7 @@ describe('analizarPaginas', () => {
     }
 
     expect(() => calcularTokensDisponiblesEntradaMap(4096, plantillaGrande))
-      .toThrow('no caben en la ventana del modelo')
+      .toThrow('do not fit in the model window')
   })
 
   it('analiza bloques en orden, reduce y reporta progreso', async () => {
@@ -133,7 +133,7 @@ describe('analizarPaginas', () => {
 
     const llamadasMap = vi.mocked(motor.generarJson).mock.calls.slice(0, 4)
     expect(llamadasMap).toHaveLength(4)
-    expect(llamadasMap.every(([mensajes]) => mensajes[1]?.content.includes('paginas entre 1 y 1')))
+    expect(llamadasMap.every(([mensajes]) => mensajes[1]?.content.includes('pages between 1 and 1')))
       .toBe(true)
     expect(llamadasMap.every(([mensajes]) => {
       const texto = mensajes[1]?.content.match(/<documento>\n([\s\S]*?)\n<\/documento>/)?.[1] ?? ''
@@ -149,7 +149,7 @@ describe('analizarPaginas', () => {
     const motor: MotorAnalisis = {
       generarJson: vi.fn()
         .mockRejectedValueOnce(new Error(
-          'JSON invalido (finish_reason=length; tokens_salida=3380/3584; caracteres=19092).',
+          'Invalid JSON (finish_reason=length; tokens_salida=3380/3584; caracteres=19092).',
         ))
         .mockResolvedValueOnce(izquierdo)
         .mockResolvedValueOnce(derecho)
@@ -159,7 +159,7 @@ describe('analizarPaginas', () => {
 
     const resultado = await analizarPaginas([texto], {
       ...opciones(motor),
-      tokensDisponiblesEntrada: 1000,
+      tokensDisponiblesEntrada: 100,
     })
 
     expect(motor.generarJson).toHaveBeenCalledTimes(4)
@@ -183,14 +183,14 @@ describe('analizarPaginas', () => {
     })
     expect(motor.generarJson).toHaveBeenCalledTimes(3)
     expect(vi.mocked(motor.generarJson).mock.calls[1]?.[0][1]?.content)
-      .toContain('Corrige estos errores de validacion')
+      .toContain('Fix these validation errors')
   })
 
   it('falla de forma acotada si el modelo no produce una salida valida', async () => {
     const motor: MotorAnalisis = { generarJson: vi.fn().mockResolvedValue({ salida: 'invalida' }) }
 
     await expect(analizarPaginas(['pagina uno'], opciones(motor)))
-      .rejects.toThrow('no produjo una respuesta valida tras 2 reintentos')
+      .rejects.toThrow('did not produce a valid response after 2 retries')
     expect(motor.generarJson).toHaveBeenCalledTimes(3)
   })
 
@@ -202,8 +202,8 @@ describe('analizarPaginas', () => {
     const resultado = await analizarPaginas(['pagina uno'], opciones(motor)).catch((error: unknown) => error)
 
     expect(resultado).toBeInstanceOf(Error)
-    expect((resultado as Error).message).toContain('Rechazo no estandar')
-    expect((resultado as Error).message).toContain('campos: code, message')
+    expect((resultado as Error).message).toContain('Non-standard rejection')
+    expect((resultado as Error).message).toContain('fields: code, message')
     expect((resultado as Error).message).not.toContain('texto privado del documento')
   })
 
@@ -216,7 +216,7 @@ describe('analizarPaginas', () => {
 
     const resultado = await analizarPaginas(['pagina uno'], opciones(motor)).catch((error: unknown) => error)
 
-    expect((resultado as Error).message).toContain('Ventana de contexto excedida')
+    expect((resultado as Error).message).toContain('Context window exceeded')
     expect((resultado as Error).message).toContain('4200')
     expect((resultado as Error).message).toContain('4096')
     expect((resultado as Error).message).not.toContain('Prompt tokens exceed')
@@ -231,8 +231,8 @@ describe('analizarPaginas', () => {
 
     const resultado = await analizarPaginas(['pagina uno'], opciones(motor)).catch((error: unknown) => error)
 
-    expect((resultado as Error).message).toContain('clase: Error')
-    expect((resultado as Error).message).toContain('categoria: salida estructurada')
+    expect((resultado as Error).message).toContain('class: Error')
+    expect((resultado as Error).message).toContain('category: salida estructurada')
     expect((resultado as Error).message).not.toContain('private document payload')
   })
 
@@ -345,7 +345,7 @@ describe('analizarPaginas', () => {
     })
 
     expect(motor.generarJson).toHaveBeenCalledTimes(3)
-    expect(vi.mocked(motor.generarJson).mock.calls[1]?.[0][1]?.content).toContain('no cumple el esquema')
+    expect(vi.mocked(motor.generarJson).mock.calls[1]?.[0][1]?.content).toContain('does not match the template schema')
     expect(resultado.riesgos).toHaveLength(1)
   })
 
@@ -371,7 +371,7 @@ describe('analizarPaginas', () => {
     }
 
     await expect(analizarPaginas(['pagina uno'], opciones(motor))).rejects.toThrow(
-      /claves de riesgo deben ser unicas/,
+      /Risk keys must be unique/,
     )
   })
 
@@ -382,7 +382,7 @@ describe('analizarPaginas', () => {
       const promesa = analizarPaginas(['pagina uno'], opciones(motor))
       // La espera se engancha antes de que corran los relojes: si no, la
       // promesa rechazada queda sin manejar un instante.
-      const espera = expect(promesa).rejects.toThrow(/tiempo total/)
+      const espera = expect(promesa).rejects.toThrow(/the total time/)
 
       await vi.advanceTimersByTimeAsync(TIMEOUT_TOTAL_MS + 1000)
 

@@ -50,7 +50,7 @@ class ArchivoPrivadoSupabase:
         cuerpo = await self._pedir(
             "GET",
             f"object/info/{BUCKET_DOCUMENTOS}/{ruta}",
-            sin_archivo="El archivo aun no existe en Storage",
+            sin_archivo="The file does not exist in Storage yet",
         )
         tipo = cuerpo.get("content_type", cuerpo.get("contentType"))
         tamano = cuerpo.get("size")
@@ -68,11 +68,11 @@ class ArchivoPrivadoSupabase:
             "POST",
             f"object/sign/{BUCKET_DOCUMENTOS}/{ruta}",
             cuerpo={"expiresIn": expira_en},
-            sin_archivo="Este documento no tiene archivo archivado",
+            sin_archivo="This document has no archived file",
         )
         signed_url = cuerpo.get("signedURL")
         if not isinstance(signed_url, str):
-            raise ServicioNoDisponibleError("Storage no devolvio una URL firmada")
+            raise ServicioNoDisponibleError("Storage did not return a signed URL")
         url = httpx.URL(f"{self._storage_url_publica.rstrip('/')}{signed_url}")
         return str(url.copy_add_param("download", ""))
 
@@ -89,7 +89,7 @@ class ArchivoPrivadoSupabase:
         metodo: str,
         ruta: str,
         cuerpo: dict[str, Any] | None = None,
-        sin_archivo: str = "El archivo no existe en Storage",
+        sin_archivo: str = "The file does not exist in Storage",
     ) -> dict[str, Any]:
         """Una peticion a Storage, con la traduccion de sus errores.
 
@@ -117,7 +117,7 @@ class ArchivoPrivadoSupabase:
                     headers=self._cabeceras,
                 )
         except httpx.HTTPError as error:
-            raise ServicioNoDisponibleError("El almacenamiento no respondio") from error
+            raise ServicioNoDisponibleError("Storage did not respond") from error
         if respuesta.status_code >= 400:
             raise _error_de_storage(respuesta, sin_archivo)
         return _cuerpo(respuesta)
@@ -151,5 +151,5 @@ def _error_de_storage(respuesta: httpx.Response, sin_archivo: str) -> ErrorDomin
     if estado == 404:
         return NoEncontradoError(sin_archivo)
     if estado in (401, 403):
-        return ProhibidoError("El token del usuario no alcanza el archivo privado")
-    return ServicioNoDisponibleError("El almacenamiento no esta disponible")
+        return ProhibidoError("The user token does not reach the private file")
+    return ServicioNoDisponibleError("Storage is not available")

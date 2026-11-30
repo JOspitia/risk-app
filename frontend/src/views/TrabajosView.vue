@@ -59,7 +59,7 @@ async function cargarTrabajos(): Promise<void> {
     }
     error.value = null
   } catch (fallo) {
-    error.value = fallo instanceof Error ? fallo.message : 'No se pudo consultar el seguimiento.'
+    error.value = fallo instanceof Error ? fallo.message : 'Could not load analysis jobs.'
   } finally {
     cargando.value = false
     consultaEnCurso = false
@@ -75,7 +75,7 @@ async function verActividades(trabajoId: string, mostrarCarga = true): Promise<v
     if (!respuesta.response.ok) throw errorDeLaRespuesta(respuesta.error, respuesta.response.status)
     trabajoSeleccionado.value = respuesta.data?.data ?? null
   } catch (fallo) {
-    error.value = fallo instanceof Error ? fallo.message : 'No se pudo consultar el detalle del trabajo.'
+    error.value = fallo instanceof Error ? fallo.message : 'Could not load job details.'
   } finally {
     if (mostrarCarga) consultandoDetalle.value = false
   }
@@ -83,12 +83,12 @@ async function verActividades(trabajoId: string, mostrarCarga = true): Promise<v
 
 function estadoVisible(estado: string): string {
   const etiquetas: Record<string, string> = {
-    en_cola: 'En cola',
-    en_proceso: 'En proceso',
-    completado: 'Completado',
+    en_cola: 'Queued',
+    en_proceso: 'In progress',
+    completado: 'Completed',
     error: 'Error',
-    cancelado: 'Cancelado',
-    interrumpido: 'Interrumpido',
+    cancelado: 'Canceled',
+    interrumpido: 'Interrupted',
   }
   return etiquetas[estado] ?? estado
 }
@@ -116,17 +116,17 @@ function reintentar(trabajo: Trabajo): void {
     <header class="flex flex-wrap items-end justify-between gap-4 border-b border-borde pb-4">
       <div>
         <h1 class="text-xl font-semibold text-texto">
-          Seguimiento de análisis
+          Analysis tracking
         </h1>
         <p class="mt-1 text-sm text-texto-3">
-          Estado, progreso y actividades de los análisis iniciados por ti.
+          Status, progress, and activity for analyses you started.
         </p>
       </div>
       <Boton
         variante="secundario"
         @click="cargarTrabajos"
       >
-        Actualizar
+        Refresh
       </Boton>
     </header>
 
@@ -138,12 +138,12 @@ function reintentar(trabajo: Trabajo): void {
       {{ error }}
     </p>
 
-    <Panel titulo="Trabajos recientes">
+    <Panel titulo="Recent jobs">
       <Cargando v-if="cargando" />
       <EstadoVacio
         v-else-if="trabajos.length === 0"
-        titulo="No hay análisis iniciados"
-        texto="Cuando inicies un análisis desde un documento, su estado aparecerá aquí."
+        titulo="No analyses started"
+        texto="When you start an analysis from a document, its status will appear here."
       />
       <div
         v-else
@@ -151,7 +151,7 @@ function reintentar(trabajo: Trabajo): void {
       >
         <table class="w-full border-collapse text-left text-sm">
           <caption class="sr-only">
-            Trabajos de análisis recientes
+            Recent analysis jobs
           </caption>
           <thead>
             <tr class="border-b border-borde text-xs text-texto-3">
@@ -159,31 +159,31 @@ function reintentar(trabajo: Trabajo): void {
                 scope="col"
                 class="px-2 py-2 font-medium"
               >
-                Documento
+                Document
               </th>
               <th
                 scope="col"
                 class="px-2 py-2 font-medium"
               >
-                Estado
+                Status
               </th>
               <th
                 scope="col"
                 class="px-2 py-2 font-medium"
               >
-                Progreso
+                Progress
               </th>
               <th
                 scope="col"
                 class="px-2 py-2 font-medium"
               >
-                Tiempo
+                Duration
               </th>
               <th
                 scope="col"
                 class="px-2 py-2 font-medium"
               >
-                Acción
+                Action
               </th>
             </tr>
           </thead>
@@ -205,10 +205,10 @@ function reintentar(trabajo: Trabajo): void {
               <td class="min-w-40 px-2 py-3">
                 <BarraProgreso
                   :porcentaje="trabajo.progreso"
-                  :etiqueta="`Progreso ${trabajo.progreso}%`"
+                  :etiqueta="`Progress ${trabajo.progreso}%`"
                 />
                 <p class="mt-1 text-xs text-texto-3">
-                  {{ trabajo.paso_actual ?? 'Esperando inicio' }}
+                  {{ trabajo.paso_actual ?? 'Waiting to start' }}
                 </p>
               </td>
               <td class="px-2 py-3 font-mono text-xs text-texto-2">
@@ -220,7 +220,7 @@ function reintentar(trabajo: Trabajo): void {
                   type="button"
                   @click="verActividades(trabajo.id)"
                 >
-                  Ver actividades
+                  View activity
                 </button>
                 <button
                   v-if="trabajo.estado === 'interrumpido' && trabajo.reintentos_reanudacion < 3"
@@ -228,7 +228,7 @@ function reintentar(trabajo: Trabajo): void {
                   type="button"
                   @click="reintentar(trabajo)"
                 >
-                  Reintentar análisis
+                  Retry analysis
                 </button>
               </td>
             </tr>
@@ -239,16 +239,16 @@ function reintentar(trabajo: Trabajo): void {
 
     <Panel
       v-if="trabajoSeleccionado"
-      titulo="Actividades del trabajo"
+      titulo="Job activity"
     >
       <Cargando v-if="consultandoDetalle" />
       <template v-else>
         <p class="mb-3 text-xs text-texto-3">
-          Trabajo {{ trabajoSeleccionado.id }}
+          Job {{ trabajoSeleccionado.id }}
         </p>
         <EstadoVacio
           v-if="(trabajoSeleccionado.actividades ?? []).length === 0"
-          titulo="Este trabajo todavía no tiene actividades"
+          titulo="This job has no activity yet"
         />
         <ol
           v-else
@@ -264,7 +264,7 @@ function reintentar(trabajo: Trabajo): void {
               v-if="actividad.pagina_inicio !== null"
               class="text-xs text-texto-3"
             >
-              · páginas {{ actividad.pagina_inicio }}–{{ actividad.pagina_fin }}
+              · pages {{ actividad.pagina_inicio }}–{{ actividad.pagina_fin }}
             </span>
           </li>
         </ol>

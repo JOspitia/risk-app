@@ -41,8 +41,7 @@ COLUMNAS_SESION_REVOCADA = "session_id, usuario_id, revocado_en, expira_en"
 
 # `auditoria`: la bitacora. `creado_en` lo pone la base de datos.
 COLUMNAS_AUDITORIA = (
-    "usuario_id, organizacion_id, actor, accion, entidad, entidad_id, "
-    "detalles, ip, user_agent"
+    "usuario_id, organizacion_id, actor, accion, entidad, entidad_id, detalles, ip, user_agent"
 )
 
 # `roles`: el catalogo de roles. `is_system` si el rol viene con el sistema y
@@ -78,6 +77,4 @@ COLUMNAS_ANALISIS = "id,documento_id,plantilla_id,plantilla_version,riesgos"
 # `plantillas_extraccion`: las columnas de una version de plantilla (HU-11).
 # `activa` se pide porque el listado dice si cada plantilla tiene version
 # activa, y `creado_en` porque el historial ordena por el.
-COLUMNAS_PLANTILLA = (
-    "id,organizacion_id,nombre,version,esquema,instruccion,activa,creado_en"
-)
+COLUMNAS_PLANTILLA = "id,organizacion_id,nombre,version,esquema,instruccion,activa,creado_en"

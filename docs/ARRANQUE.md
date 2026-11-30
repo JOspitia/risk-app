@@ -209,6 +209,12 @@ supabase start          # Postgres + Auth + PostgREST + Storage en local
 supabase db reset       # aplica las migraciones de supabase/migrations/
 ```
 
+El correo de desarrollo no sale a internet: Supabase lo captura en Mailpit. La bandeja
+web está en `http://127.0.0.1:54324`; el SMTP local se publica en `127.0.0.1:54325`.
+El contenedor de la API usa `host.docker.internal:54325` para llegar desde Docker al SMTP
+del host. Si se cambian esos puertos en `supabase/config.toml`, hay que reiniciar el stack
+local y mantener sincronizado `EMAIL_SMTP_PORT` en `docker-compose.yml`.
+
 Las migraciones son **SQL puro** en `supabase/migrations/` y las aplica el CLI de
 Supabase. No hay Alembic ni tabla `alembic_version` (ADR-32). El esquema nunca se
 edita a mano: cada cambio es una migracion nueva.
@@ -364,6 +370,32 @@ Es **idempotente**: se puede volver a ejecutar y deja a los usuarios en el mismo
 estado, con la contrasena que se indique. Los usuarios se crean con la **API de
 administracion** de Supabase (`service_role`), nunca con un `insert` en
 `auth.users`: por la misma razon que `supabase/seed.sql` no trae usuarios.
+
+### Datos de demostracion para el portafolio de riesgos
+
+El dashboard aparece vacio hasta que exista un analisis con hallazgos. Para recorrer
+HU-13 sin ejecutar el LLM, hay un seeder local que transcribe los seis hallazgos del PDF
+sintetico de referencia:
+
+```powershell
+cd backend
+uv run python -m scripts.seed_portafolio_sintetico --simular
+uv run python -m scripts.seed_portafolio_sintetico --correo admin@ejemplo.co
+```
+
+Por defecto usa `odd/tasks/docs/Informe_Sintetico_de_Vulnerabilidades.pdf` y el perfil
+`admin@ejemplo.co`; ambos se pueden cambiar con `--pdf` y `--correo`. El perfil debe
+existir, estar activo y pertenecer a una organizacion. El seeder crea un documento
+completado, archiva una copia en el bucket local, y agrega su analisis, bloques y riesgos
+C.1-C.6. Es repetible: usa identificadores deterministas y no reemplaza estado,
+responsable, fechas, decision, notas ni historial de gestion.
+
+> **Solo para validacion local.** El script rechaza destinos que no sean el Supabase local
+> del puerto 54321. No ejecuta un LLM: titulo, descripcion, puntaje, severidad,
+> recomendacion y citas se transcriben del PDF. `confianza` queda nula porque el documento
+> no la proporciona. El propio PDF marca todos los hallazgos y su escala como sinteticos;
+> no son riesgos reales ni una metodologia aprobada. El seeder crea una plantilla inactiva
+> y escribe directamente el fixture: no valida el pipeline ETL/LLM.
 
 ---
 

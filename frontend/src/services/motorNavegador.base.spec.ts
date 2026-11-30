@@ -28,8 +28,8 @@ describe('helpers del motor del navegador', () => {
     const error = clasificarError(new Error('Quota exceeded'), false, 2200 * 1024 * 1024, 512)
 
     expect(error.codigo).toBe('sin_espacio')
-    expect(error.message).toContain('hacen falta 2.2 GB')
-    expect(error.message).toContain('512 MB disponibles')
+    expect(error.message).toContain('2.2 GB are needed')
+    expect(error.message).toContain('512 MB available')
   })
 
   it('reconoce un fallo de carga de un modelo que ya estaba en cache', () => {

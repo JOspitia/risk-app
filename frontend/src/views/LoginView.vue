@@ -65,7 +65,7 @@ async function enviar(): Promise<void> {
             Risk-app
           </span>
           <span class="text-xs text-texto-4">
-            Analisis privado de documentos
+            Private document analysis
           </span>
         </div>
 
@@ -85,10 +85,10 @@ async function enviar(): Promise<void> {
       <div class="flex flex-1 items-center px-6 py-10 lg:px-10">
         <div class="w-full max-w-sm">
           <h1 class="text-xl font-semibold text-texto">
-            Iniciar sesion
+            Sign in
           </h1>
           <p class="mt-1 text-sm text-texto-3">
-            Analisis privado de documentos.
+            Private document analysis.
           </p>
 
           <form
@@ -98,7 +98,7 @@ async function enviar(): Promise<void> {
             <CampoTexto
               id="correo"
               v-model="correo"
-              etiqueta="Correo"
+              etiqueta="Email"
               tipo="email"
               autocomplete="username"
               :requerido="true"
@@ -107,7 +107,7 @@ async function enviar(): Promise<void> {
             <CampoTexto
               id="contrasena"
               v-model="contrasena"
-              etiqueta="Contrasena"
+              etiqueta="Password"
               tipo="password"
               autocomplete="current-password"
               :requerido="true"
@@ -128,7 +128,7 @@ async function enviar(): Promise<void> {
               :deshabilitado="sesion.cargando"
               class="w-full"
             >
-              {{ sesion.cargando ? 'Entrando...' : 'Entrar' }}
+              {{ sesion.cargando ? 'Signing in...' : 'Sign in' }}
             </Boton>
           </form>
 
@@ -138,8 +138,7 @@ async function enviar(): Promise<void> {
             decide si entra.
           -->
           <p class="mt-6 border-t border-borde pt-4 text-xs text-texto-4">
-            El analisis ocurre en su equipo. El documento y su texto no salen a
-            APIs de terceros.
+            Analysis runs on your device. Your document and its text are never sent to third-party APIs.
           </p>
         </div>
       </div>

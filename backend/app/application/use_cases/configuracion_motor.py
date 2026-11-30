@@ -116,7 +116,7 @@ class ConsultarConfiguracionMotor:
         usuario_id = _usuario_del_actor(ctx)
         organizacion_id = ctx.organizacion_id
         if organizacion_id is None:
-            raise ConfiguracionInvalidaError("El usuario no pertenece a ninguna organizacion")
+            raise ConfiguracionInvalidaError("The user does not belong to any organization")
 
         fila, origen = await _leer_ambito(
             self.configuracion,
@@ -153,7 +153,7 @@ class GuardarConfiguracionMotor:
         usuario_id = _usuario_del_actor(ctx)
         organizacion_del_actor = ctx.organizacion_id
         if organizacion_del_actor is None:
-            raise ConfiguracionInvalidaError("El usuario no pertenece a ninguna organizacion")
+            raise ConfiguracionInvalidaError("The user does not belong to any organization")
 
         ambito = _ambito_de(cmd.ambito)
 
@@ -174,9 +174,7 @@ class GuardarConfiguracionMotor:
 
         # 4. La ventana de contexto pertenece al modelo (SP-06, EC-02).
         ventana = (
-            cmd.ventana_contexto
-            if cmd.ventana_contexto is not None
-            else modelo.ventana_contexto
+            cmd.ventana_contexto if cmd.ventana_contexto is not None else modelo.ventana_contexto
         )
         ventana = validar_ventana_contexto(ventana, modelo)
 
@@ -282,7 +280,7 @@ class EliminarConfiguracionPersonal:
         usuario_id = _usuario_del_actor(ctx)
         organizacion_id = ctx.organizacion_id
         if organizacion_id is None:
-            raise ConfiguracionInvalidaError("El usuario no pertenece a ninguna organizacion")
+            raise ConfiguracionInvalidaError("The user does not belong to any organization")
 
         await self.configuracion.eliminar_la_personal()
 

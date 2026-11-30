@@ -141,10 +141,7 @@ class BaseDeDatosFalsa:
             self.configuraciones = [
                 fila
                 for fila in self.configuraciones
-                if not (
-                    fila["ambito"] == "usuario"
-                    and fila.get("usuario_id") == USUARIO_ID
-                )
+                if not (fila["ambito"] == "usuario" and fila.get("usuario_id") == USUARIO_ID)
             ]
             return httpx.Response(204)
         if ruta.endswith("/configuracion_motor"):

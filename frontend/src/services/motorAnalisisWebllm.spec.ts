@@ -128,7 +128,7 @@ describe('crearMotorAnalisisWebllm', () => {
       ESQUEMA,
       0.1,
       100,
-    )).rejects.toThrow('JSON invalido (finish_reason=length; tokens_salida=100/100; caracteres=11)')
+    )).rejects.toThrow('Invalid JSON (finish_reason=length; tokens_salida=100/100; caracteres=11)')
     cerrar()
   })
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -75,6 +75,14 @@ class RegistroDocumentoCommand:
     total_paginas: int
     tamano_bytes: int
     tipo_mime: str
+    servicio: str
+    version_servicio: str
+    nombre_evaluacion: str
+    owner_defecto_nombre: str
+    owner_defecto_email: str
+    fecha_reporte: str | None = None
+    fecha_vencimiento: str | None = None
+    pentest_origen_id: UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -111,16 +119,39 @@ class RegistrarDocumento:
         ctx.exige(PERMISO_ANALIZAR)
         if cmd.tamano_bytes > self.maximo_bytes:
             raise TamanoArchivoExcedidoError(
-                f"El archivo supera el limite de {self.maximo_bytes // (1024 * 1024)} MB",
+                f"The file exceeds the {self.maximo_bytes // (1024 * 1024)} MB limit",
             )
         if cmd.tamano_bytes <= 0:
-            raise ValidacionError("El tamano del archivo debe ser mayor que cero")
+            raise ValidacionError("File size must be greater than zero")
         if cmd.tipo_mime != "application/pdf":
             raise TipoArchivoNoAdmitidoError()
         if re.fullmatch(r"[0-9a-fA-F]{64}", cmd.hash_sha256) is None:
-            raise ValidacionError("El hash SHA-256 debe tener 64 caracteres hexadecimales")
+            raise ValidacionError("The SHA-256 hash must contain 64 hexadecimal characters")
         if cmd.total_paginas < 1:
-            raise ValidacionError("El PDF debe contener al menos una pagina")
+            raise ValidacionError("The PDF must contain at least one page")
+        campos = {
+            "Service": cmd.servicio,
+            "Service version": cmd.version_servicio,
+            "Report name": cmd.nombre_evaluacion,
+            "Owner name": cmd.owner_defecto_nombre,
+            "Owner email": cmd.owner_defecto_email,
+        }
+        for etiqueta, valor in campos.items():
+            if not valor.strip():
+                raise ValidacionError(f"{etiqueta} is required")
+            if len(valor.strip()) > 255:
+                raise ValidacionError(f"{etiqueta} cannot exceed 255 characters")
+        if re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", cmd.owner_defecto_email.strip()) is None:
+            raise ValidacionError("Owner email must be a valid email address")
+        for etiqueta, fecha_texto in (
+            ("Report date", cmd.fecha_reporte),
+            ("Expiration date", cmd.fecha_vencimiento),
+        ):
+            if fecha_texto is not None:
+                try:
+                    date.fromisoformat(fecha_texto)
+                except ValueError as error:
+                    raise ValidacionError(f"{etiqueta} must use YYYY-MM-DD format") from error
         usuario_id = _requerir_uuid(ctx.usuario_id)
         organizacion_id = _requerir_uuid(ctx.organizacion_id)
         existente = await self.documentos.buscar_duplicado(usuario_id, cmd.hash_sha256.lower())
@@ -137,6 +168,16 @@ class RegistrarDocumento:
             hash_sha256=cmd.hash_sha256.lower(),
             total_paginas=cmd.total_paginas,
             tamano_bytes=cmd.tamano_bytes,
+            servicio=cmd.servicio.strip(),
+            version_servicio=cmd.version_servicio.strip(),
+            nombre_evaluacion=cmd.nombre_evaluacion.strip(),
+            owner_defecto_nombre=cmd.owner_defecto_nombre.strip(),
+            owner_defecto_email=cmd.owner_defecto_email.strip().lower(),
+            fecha_reporte=(date.fromisoformat(cmd.fecha_reporte) if cmd.fecha_reporte else None),
+            fecha_vencimiento=(
+                date.fromisoformat(cmd.fecha_vencimiento) if cmd.fecha_vencimiento else None
+            ),
+            pentest_origen_id=cmd.pentest_origen_id,
         )
         try:
             await self.documentos.crear(documento)
@@ -178,7 +219,7 @@ class ConfirmarArchivoDocumento:
         usuario_id = _requerir_uuid(ctx.usuario_id)
         documento = await self.documentos.obtener(usuario_id, documento_id)
         if documento is None:
-            raise NoEncontradoError("El documento no existe")
+            raise NoEncontradoError("The document does not exist")
         if documento.ruta_archivo is not None:
             # Ya esta archivado: se devuelve el estado actual, sin escribir de
             # nuevo y sin repetir el evento de auditoria (CA-10: el reintento
@@ -192,9 +233,9 @@ class ConfirmarArchivoDocumento:
         ruta = _ruta(documento)
         tamano_real, tipo_real = await self.archivos.metadatos(ruta)
         if tamano_real != documento.tamano_bytes:
-            raise ConflictoError("El tamano del archivo no coincide con el registro")
+            raise ConflictoError("The file size does not match the record")
         if tipo_real != "application/pdf":
-            raise ConflictoError("El tipo MIME del archivo no es application/pdf")
+            raise ConflictoError("The file MIME type is not application/pdf")
 
         await self.documentos.confirmar_archivo(
             usuario_id,
@@ -210,9 +251,9 @@ class ConfirmarArchivoDocumento:
         # uso reportaria un archivado que no ocurrio.
         confirmado = await self.documentos.obtener(usuario_id, documento_id)
         if confirmado is None:
-            raise NoEncontradoError("El documento ya no existe")
+            raise NoEncontradoError("The document no longer exists")
         if confirmado.ruta_archivo != ruta:
-            raise ConflictoError("El archivo no pudo quedar archivado")
+            raise ConflictoError("The file could not be archived")
 
         await self.auditoria.registrar(
             EventoAuditoria(
@@ -246,7 +287,7 @@ class DescargarArchivoDocumento:
             documento_id,
         )
         if documento is None or documento.ruta_archivo is None:
-            raise NoEncontradoError("Este documento no tiene archivo archivado")
+            raise NoEncontradoError("This document has no archived file")
         url = await self.archivos.url_descarga(documento.ruta_archivo, URL_DESCARGA_TTL)
         await self.auditoria.registrar(
             EventoAuditoria(
@@ -276,7 +317,7 @@ class EliminarDocumento:
         usuario_id = _requerir_uuid(ctx.usuario_id)
         documento = await self.documentos.obtener_visible(documento_id)
         if documento is None:
-            raise NoEncontradoError("El documento no existe")
+            raise NoEncontradoError("The document does not exist")
 
         # El permiso `documentos.borrar` tambien se concede al analista, pero
         # solo el dueno puede borrar con ese rol. `usuarios.gestionar` identifica
@@ -284,7 +325,7 @@ class EliminarDocumento:
         if documento.usuario_id != usuario_id and not ctx.permisos.permite(
             PERMISO_ADMINISTRAR_USUARIOS
         ):
-            raise ProhibidoError("Solo el dueno o un administrador puede eliminar el documento")
+            raise ProhibidoError("Only the owner or an administrator can delete this document")
 
         if documento.ruta_archivo is not None:
             try:
@@ -292,7 +333,7 @@ class EliminarDocumento:
             except ErrorDominio as error:
                 await self._registrar_fallo(ctx, documento_id, error.mensaje)
                 raise ErrorInesperado(
-                    "No se pudo eliminar el documento y su archivo",
+                    "Could not delete the document and its file",
                     detalle=error.mensaje,
                 ) from error
 
@@ -343,12 +384,12 @@ async def _eliminar_archivo_verificado(archivos: ArchivoPrivado, ruta: str) -> N
         except ServicioNoDisponibleError as error:
             if intento == REINTENTOS_BORRADO - 1:
                 raise ErrorInesperado(
-                    "No se pudo eliminar el archivo del almacenamiento",
+                    "Could not delete the file from storage",
                     detalle=error.mensaje,
                 ) from error
         except ErrorDominio as error:
             raise ErrorInesperado(
-                "No se pudo eliminar el archivo del almacenamiento",
+                "Could not delete the file from storage",
                 detalle=error.mensaje,
             ) from error
     try:
@@ -357,10 +398,10 @@ async def _eliminar_archivo_verificado(archivos: ArchivoPrivado, ruta: str) -> N
         return
     except ErrorDominio as error:
         raise ErrorInesperado(
-            "No se pudo verificar la eliminacion del archivo",
+            "Could not verify file deletion",
             detalle=error.mensaje,
         ) from error
-    raise ErrorInesperado("Storage informa que el archivo sigue existiendo")
+    raise ErrorInesperado("Storage reports that the file still exists")
 
 
 @dataclass(frozen=True)
@@ -435,11 +476,9 @@ class RegistrarAnalisis:
 
         documento = await self.documentos.obtener(usuario_id, cmd.documento_id)
         if documento is None:
-            raise NoEncontradoError("El documento no existe")
+            raise NoEncontradoError("The document does not exist")
         if documento.total_paginas < 1:
-            raise BloquesAnalisisInvalidosError(
-                "$documento: el documento no tiene paginas que analizar"
-            )
+            raise BloquesAnalisisInvalidosError("$document: the document has no pages to analyze")
 
         # Solo se admite una version activa y visible. Las plantillas propias
         # tienen prioridad; la del sistema se ofrece unicamente si la
@@ -457,7 +496,7 @@ class RegistrarAnalisis:
         )
         if plantilla is None or not plantilla.activa:
             raise PlantillaNoActivaError(
-                "La plantilla seleccionada no existe, no esta activa o no es visible"
+                "The selected template does not exist, is inactive, or is not visible"
             )
 
         # El troceado y el modelo salen de la configuracion efectiva.
@@ -557,9 +596,7 @@ class RegistrarAnalisis:
                 return modelo
         if catalogo:
             return catalogo[0]
-        raise ConfiguracionInvalidaError(
-            "El catalogo de modelos esta vacio: no hay ningun modelo que aplicar"
-        )
+        raise ConfiguracionInvalidaError("The model catalog is empty: there is no model to use")
 
 
 def _comparacion(
@@ -651,6 +688,14 @@ class DocumentoListadoDTO:
     tiene_archivo: bool
     creado_en: datetime | None
     trabajo: TrabajoDTO | None = None
+    servicio: str | None = None
+    version_servicio: str | None = None
+    nombre_evaluacion: str | None = None
+    owner_defecto_nombre: str | None = None
+    owner_defecto_email: str | None = None
+    fecha_reporte: date | None = None
+    fecha_vencimiento: date | None = None
+    pentest_origen_id: UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -700,6 +745,14 @@ class DocumentoDetalleDTO:
     tiene_archivo: bool
     creado_en: datetime | None
     trabajo: TrabajoDTO | None = None
+    servicio: str | None = None
+    version_servicio: str | None = None
+    nombre_evaluacion: str | None = None
+    owner_defecto_nombre: str | None = None
+    owner_defecto_email: str | None = None
+    fecha_reporte: date | None = None
+    fecha_vencimiento: date | None = None
+    pentest_origen_id: UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -813,6 +866,14 @@ class ListarDocumentos:
                     tiene_archivo=documento.ruta_archivo is not None,
                     creado_en=documento.creado_en,
                     trabajo=trabajo,
+                    servicio=documento.servicio,
+                    version_servicio=documento.version_servicio,
+                    nombre_evaluacion=documento.nombre_evaluacion,
+                    owner_defecto_nombre=documento.owner_defecto_nombre,
+                    owner_defecto_email=documento.owner_defecto_email,
+                    fecha_reporte=documento.fecha_reporte,
+                    fecha_vencimiento=documento.fecha_vencimiento,
+                    pentest_origen_id=documento.pentest_origen_id,
                 )
             )
         return PaginaDocumentosDTO(
@@ -840,7 +901,7 @@ class ObtenerDetalleDocumento:
         if documento is None:
             # 404 tambien cuando el documento es de otra organizacion: la
             # respuesta no confirma que ese identificador exista (SP-02).
-            raise NoEncontradoError("El documento no existe")
+            raise NoEncontradoError("The document does not exist")
         ultimo = await self.trabajos.ultimo_trabajo(documento_id)
         trabajo = (
             TrabajoDTO(
@@ -862,6 +923,14 @@ class ObtenerDetalleDocumento:
             tiene_archivo=documento.ruta_archivo is not None,
             creado_en=documento.creado_en,
             trabajo=trabajo,
+            servicio=documento.servicio,
+            version_servicio=documento.version_servicio,
+            nombre_evaluacion=documento.nombre_evaluacion,
+            owner_defecto_nombre=documento.owner_defecto_nombre,
+            owner_defecto_email=documento.owner_defecto_email,
+            fecha_reporte=documento.fecha_reporte,
+            fecha_vencimiento=documento.fecha_vencimiento,
+            pentest_origen_id=documento.pentest_origen_id,
         )
 
 
@@ -880,12 +949,12 @@ class ObtenerAnalisisDocumento:
         ctx.exige(PERMISO_VER)
         documento = await self.documentos.obtener_visible(documento_id)
         if documento is None:
-            raise NoEncontradoError("El documento no existe")
+            raise NoEncontradoError("The document does not exist")
         guardado = await self.analisis.obtener(documento_id)
         if guardado is None:
             # El documento todavia no tiene analisis: 404, nunca un analisis
             # vacio (SP-11 y SP-12).
-            raise NoEncontradoError("El documento todavia no tiene analisis")
+            raise NoEncontradoError("The document has no analysis yet")
         return AnalisisDocumentoDTO(
             documento_id=guardado.documento_id,
             total_bloques=guardado.total_bloques,
@@ -920,7 +989,7 @@ class ObtenerBloquesDocumento:
         ctx.exige(PERMISO_VER)
         documento = await self.documentos.obtener_visible(documento_id)
         if documento is None:
-            raise NoEncontradoError("El documento no existe")
+            raise NoEncontradoError("The document does not exist")
         pagina_ajustada = max(1, pagina)
         tamano_ajustado = min(max(1, tamano), MAXIMO_BLOQUES_POR_CONSULTA)
         resultado = await self.bloques.listar(

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Configuracion del motor IA (HU-04).
+ * Engine configuration IA (HU-04).
  *
  * La pantalla es `/motor` y la protege `configuracion.ver`: el permiso se
  * comprueba en el caso de uso del backend, aqui solo decide que rutas se ven
@@ -11,7 +11,7 @@
  * 1. **Muestra la configuracion efectiva**: el modelo que esta en vigor, los
  *    parametros con los que se analiza y **de donde** sale cada valor
  *    (CA-01).
- * 2. **Deja cambiar el modelo** de una lista, y avisa cuando el modelo
+ * 2. **Deja cambiar el modelo** de a list, y avisa cuando el modelo
  *    elegido no cabe en el equipo (CA-07, SP-03).
  * 3. **Muestra el tamano de bloque derivado** y el motivo por el que sale
  *    asi. El tamano **no se escribe**: se calcula (CA-02).
@@ -84,9 +84,9 @@ onMounted(() => {
 
 /** Los ambitos que se pueden editar. */
 const opcionesDeAmbito = computed(() => {
-  const opciones = [{ valor: 'usuario', texto: 'Mi configuracion' }]
+  const opciones = [{ valor: 'usuario', texto: 'My configuration' }]
   if (permisos.tiene('configuracion.editar')) {
-    opciones.push({ valor: 'organizacion', texto: 'La de la organizacion' })
+    opciones.push({ valor: 'organizacion', texto: 'Organization policy' })
   }
   return opciones
 })
@@ -108,7 +108,7 @@ const opcionesDeModelo = computed(() =>
       valor: unModelo.clave,
       texto:
         unModelo.vram_estimada_mb > TAMANO_MAXIMO_MODELO_MB
-          ? `${unModelo.nombre} (supera el limite de ${TAMANO_MAXIMO_MODELO_MB} MB)`
+          ? `${unModelo.nombre} (exceeds the ${TAMANO_MAXIMO_MODELO_MB} MB limit)`
           : unModelo.nombre,
     })),
 )
@@ -181,7 +181,7 @@ function elegirModelo(nuevo: string): void {
   const elegido = motor.modelos.find((unModelo) => unModelo.clave === nuevo)
   if (elegido !== undefined && elegido.vram_estimada_mb > TAMANO_MAXIMO_MODELO_MB) {
     aviso.value = {
-      texto: `El modelo supera el limite de descarga de ${TAMANO_MAXIMO_MODELO_MB} MB. Elija uno mas pequeno.`,
+      texto: `The model exceeds the ${TAMANO_MAXIMO_MODELO_MB} MB download limit. Choose a smaller model.`,
       tono: 'error',
     }
     return
@@ -286,17 +286,17 @@ function formatoTemperatura(valor: number): string {
     <header class="flex items-start justify-between gap-4 border-b border-borde pb-4">
       <div>
         <h1 class="text-xl font-semibold text-texto">
-          Configuracion del motor
+          Engine configuration
         </h1>
         <p class="mt-1 text-sm text-texto-3">
-          El modelo con el que se analiza y los parametros que usa.
+          The model used for analysis and the parameters it uses.
         </p>
       </div>
 
       <div class="flex items-end gap-2">
         <CampoSeleccion
           id="ambito"
-          etiqueta="Ambito de la configuracion"
+          etiqueta="Configuration scope"
           ocultar-etiqueta
           :model-value="ambito"
           :opciones="opcionesDeAmbito"
@@ -310,7 +310,7 @@ function formatoTemperatura(valor: number): string {
           :deshabilitado="!puedeGuardar"
           @click="guardar"
         >
-          Guardar
+          Save
         </Boton>
       </div>
     </header>
@@ -336,11 +336,11 @@ function formatoTemperatura(valor: number): string {
     <template v-if="motor.cargados">
       <Panel
         class="mt-6"
-        titulo="Modelo del motor"
+        titulo="Engine model"
       >
         <CampoSeleccion
           id="modelo"
-          etiqueta="Modelo"
+          etiqueta="Model"
           :model-value="modelo"
           :opciones="opcionesDeModelo"
           :deshabilitado="guardando"
@@ -358,21 +358,21 @@ function formatoTemperatura(valor: number): string {
           v-if="modeloPensador"
           class="mt-3"
           tono="alerta"
-          mensaje="Modo thinking: este modelo genera tokens de razonamiento que consumen ventana y ralentizan la extraccion. Para extraccion estructurada se recomiendan Phi-4 mini y Llama 3.2 3B."
+          mensaje="Thinking mode: this model generates reasoning tokens that consume window and slow the extraction. For structured extraction, Phi-4 mini and Llama 3.2 3B are recommended."
         />
 
         <AvisoEnLinea
           v-if="modeloNoDisponible"
           class="mt-3"
           tono="error"
-          mensaje="El modelo guardado ya no esta en el catalogo. La configuracion sigue siendo valida para leer, pero no se puede volver a guardar con el."
+          mensaje="The saved model is no longer in the catalog. The configuration is still valid to read, but it can no longer be saved with it."
         />
 
         <AvisoEnLinea
           v-if="modeloSuperaLimite"
           class="mt-3"
           tono="error"
-          :mensaje="`El modelo guardado supera el limite de descarga de ${TAMANO_MAXIMO_MODELO_MB} MB. Elija uno mas pequeno para guardar otra configuracion.`"
+          :mensaje="`The saved model exceeds the ${TAMANO_MAXIMO_MODELO_MB} MB download limit. Choose a smaller one to save another configuration.`"
         />
 
         <AvisoEnLinea
@@ -387,9 +387,8 @@ function formatoTemperatura(valor: number): string {
           class="mt-3 border-t border-borde pt-3"
         >
           <p class="text-sm text-texto-2">
-            Para este equipo, el modelo mas grande que cabe es
-            {{ sugerencia.nombre }} ({{ sugerencia.vram_estimada_mb }} MB de VRAM
-            estimada).
+            For this device, the largest model that fits is
+            {{ sugerencia.nombre }} ({{ sugerencia.vram_estimada_mb }} MB estimated VRAM).
           </p>
           <Boton
             id="usar-sugerido"
@@ -397,7 +396,7 @@ function formatoTemperatura(valor: number): string {
             class="mt-1"
             @click="elegirModelo(sugerencia.clave)"
           >
-            Usar este modelo
+            Use this model
           </Boton>
         </div>
 
@@ -411,7 +410,7 @@ function formatoTemperatura(valor: number): string {
 
       <Panel
         class="mt-4"
-        titulo="Modelo en este equipo"
+        titulo="Model on this device"
       >
         <ModeloEnElEquipo
           :modelo="modeloActual"
@@ -423,59 +422,59 @@ function formatoTemperatura(valor: number): string {
           v-if="modeloActual === null"
           class="text-sm text-texto-2"
         >
-          No hay ningun modelo disponible para preparar en este equipo. Elija
-          un modelo del catalogo.
+          No model is available to prepare on this device. Choose a model from
+          the catalog.
         </p>
       </Panel>
 
       <Panel
         class="mt-4"
-        titulo="Parametros"
+        titulo="Parameters"
       >
         <div class="grid gap-4 lg:grid-cols-3">
           <Deslizador
             id="ventana-contexto"
             v-model="ventana"
-            etiqueta="Ventana de contexto"
+            etiqueta="Context window"
             :min="2048"
             :max="maximoVentana"
             :paso="128"
             :formato-valor="formatoTokens"
             :deshabilitado="guardando"
-            ayuda="Es la ventana del modelo. Bajarla hace el bloque mas pequeno."
+            ayuda="It is the model's window. Lowering it makes the block smaller."
           />
 
           <Deslizador
             id="solapamiento"
             v-model="solapamiento"
-            etiqueta="Solapamiento entre bloques"
+            etiqueta="Overlap between blocks"
             :min="0"
             :max="maximoSolapamiento"
             :paso="1"
             :formato-valor="formatoPaginas"
             :deshabilitado="guardando"
-            ayuda="Paginas que se repiten entre un bloque y el siguiente. Con cero, un dato que cae justo en el corte se puede perder."
+            ayuda="Pages that repeat between one block and the next. With zero, a datum that falls exactly on the cut can be lost."
           />
 
           <Deslizador
             id="temperatura"
             v-model="temperatura"
-            etiqueta="Temperatura"
+            etiqueta="Temperature"
             :min="0"
             :max="1"
             :paso="0.05"
             :formato-valor="formatoTemperatura"
             :deshabilitado="guardando"
-            ayuda="Baja para analisis de riesgos: el modelo extrae, no inventa."
+            ayuda="Low for risk analysis: the model extracts, it does not invent."
           />
         </div>
 
         <div class="mt-4 border-t border-borde pt-3">
           <p class="text-sm font-semibold text-texto-2">
-            Tamano de bloque
+            Block size
           </p>
           <p class="font-mono text-sm tabular-nums text-texto">
-            {{ paginas }} {{ paginas === 1 ? 'pagina por bloque' : 'paginas por bloque' }}
+            {{ paginas }} {{ paginas === 1 ? 'page per block' : 'pages per block' }}
           </p>
           <p class="mt-1 text-xs text-texto-3">
             {{ motivo }}
@@ -489,7 +488,7 @@ function formatoTemperatura(valor: number): string {
             :deshabilitado="guardando || ambito !== 'usuario'"
             @click="confirmandoBorrado = true"
           >
-            Borrar mi configuracion
+            Remove my configuration
           </Boton>
         </div>
       </Panel>
@@ -497,13 +496,13 @@ function formatoTemperatura(valor: number): string {
 
     <Dialogo
       :abierto="confirmandoGuardado"
-      titulo="Cambiar la configuracion del equipo"
+      titulo="Change the device configuration"
       @cerrar="confirmandoGuardado = false"
     >
       <p class="text-sm text-texto-2">
-        Este cambio afecta a todas las personas de la organizacion: sus
-        analisis usaran estos valores. Quien tenga su propia configuracion
-        personal seguira usando la suya.
+        This change affects everyone in the organization: their analyses will
+        use these values. People with a personal configuration will continue to
+        use their own.
       </p>
 
       <template #acciones>
@@ -511,7 +510,7 @@ function formatoTemperatura(valor: number): string {
           variante="secundario"
           @click="confirmandoGuardado = false"
         >
-          Cancelar
+          Cancel
         </Boton>
         <Boton
           id="confirmar-guardado"
@@ -519,20 +518,19 @@ function formatoTemperatura(valor: number): string {
           :deshabilitado="guardando"
           @click="ejecutarGuardado"
         >
-          Guardar para la organizacion
+          Save for the organization
         </Boton>
       </template>
     </Dialogo>
 
     <Dialogo
       :abierto="confirmandoBorrado"
-      titulo="Borrar la configuracion personal"
+      titulo="Remove the personal configuration"
       @cerrar="confirmandoBorrado = false"
     >
       <p class="text-sm text-texto-2">
-        Se borra la configuracion guardada por esta persona. Si la organizacion
-        tiene una, esa vuelve a aplicarse; si no, se aplican los valores por
-        defecto del sistema.
+        This removes the personal configuration. If the organization has one,
+        it will apply again; otherwise, the system defaults will be used.
       </p>
 
       <template #acciones>
@@ -540,14 +538,14 @@ function formatoTemperatura(valor: number): string {
           variante="secundario"
           @click="confirmandoBorrado = false"
         >
-          Cancelar
+          Cancel
         </Boton>
         <Boton
           id="confirmar-borrado"
           variante="peligro"
           @click="borrarPersonal"
         >
-          Borrar
+          Remove
         </Boton>
       </template>
     </Dialogo>

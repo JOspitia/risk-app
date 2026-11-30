@@ -72,7 +72,7 @@ async def listar_usuarios(
     usuarios = await caso.ejecutar(ctx)
     return Respuesta.ok(
         data=[UsuarioResource.from_model(usuario) for usuario in usuarios],
-        mensaje="Usuarios consultados",
+        mensaje="Users retrieved",
     )
 
 
@@ -102,7 +102,7 @@ async def crear_usuario(
     )
     return Respuesta.ok(
         data=UsuarioResource.from_model(usuario),
-        mensaje="Usuario creado. Se le envio la credencial por correo.",
+        mensaje="User created. Credentials were sent by email.",
     )
 
 
@@ -119,7 +119,7 @@ async def obtener_miembro(
     respuesta es 404.
     """
     perfil = await caso.ejecutar(usuario_id, ctx)
-    return Respuesta.ok(data=PerfilResource.from_model(perfil), mensaje="Perfil consultado")
+    return Respuesta.ok(data=PerfilResource.from_model(perfil), mensaje="Profile retrieved")
 
 
 @router.patch("/{usuario_id}", response_model=Respuesta[UsuarioResource])
@@ -144,7 +144,7 @@ async def modificar_usuario(
         ),
         ctx=ctx,
     )
-    return Respuesta.ok(data=UsuarioResource.from_model(usuario), mensaje="Usuario modificado")
+    return Respuesta.ok(data=UsuarioResource.from_model(usuario), mensaje="User updated")
 
 
 @router.post("/{usuario_id}/credencial", response_model=Respuesta[UsuarioResource])
@@ -166,5 +166,5 @@ async def reenviar_credencial(
     )
     return Respuesta.ok(
         data=UsuarioResource.from_model(usuario),
-        mensaje="Credencial reenviada",
+        mensaje="Credentials resent",
     )

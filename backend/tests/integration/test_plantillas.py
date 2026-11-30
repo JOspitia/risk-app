@@ -222,7 +222,7 @@ def test_plantilla_del_sistema_no_se_puede_editar(
         "plantillas_extraccion",
         {
             "organizacion_id": "is.null",
-            "nombre": "eq.Generica v1",
+            "nombre": "eq.Generic v1",
             "select": "id",
         },
     )[0]
@@ -268,7 +268,7 @@ def test_lista_incluye_plantilla_semilla_activa(
     semilla = next(
         plantilla
         for plantilla in respuesta.json()["data"]
-        if plantilla["nombre"] == "Generica v1" and plantilla["es_del_sistema"]
+        if plantilla["nombre"] == "Generic v1" and plantilla["es_del_sistema"]
     )
     assert semilla["version"] == 1
     assert semilla["activa"] is True

@@ -35,21 +35,21 @@ type Propiedad = {
 const propiedades: Propiedad[] = [
   {
     icono: 'equipo',
-    titulo: 'El analisis ocurre en su equipo',
+    titulo: 'Analysis runs on your device',
     detalle:
-      'La limpieza del texto y el modelo que lo interpreta se ejecutan en el navegador. El documento no se procesa en ningun servidor.',
+      'Text processing and the model run in your browser. The document is not processed on a server.',
   },
   {
     icono: 'tercero',
-    titulo: 'Sin APIs de terceros',
+    titulo: 'No third-party APIs',
     detalle:
-      'Ni el archivo original ni su texto salen a ningun servicio externo. No hay envio a OpenAI, Anthropic ni Gemini.',
+      'Neither the original file nor its text is sent to an external service. No data is sent to OpenAI, Anthropic, or Gemini.',
   },
   {
     icono: 'archivo',
-    titulo: 'Archivo en almacenamiento privado',
+    titulo: 'File stored privately',
     detalle:
-      'El PDF se guarda en un almacen bajo control del proyecto, con acceso por permisos y borrado a peticion.',
+      'The PDF is stored in project-controlled storage, protected by permissions and deleted on request.',
   },
 ]
 </script>
@@ -64,7 +64,7 @@ const propiedades: Propiedad[] = [
         id="panel-acceso-titulo"
         class="text-lg font-semibold text-texto"
       >
-        Que pasa con su documento
+        What happens to your document
       </h2>
 
       <ul class="mt-6 flex flex-col gap-5">
@@ -141,7 +141,7 @@ const propiedades: Propiedad[] = [
       una promesa comercial.
     -->
     <p class="mt-auto border-t border-borde pt-4 text-xs text-texto-4">
-      Pensado para equipos que analizan riesgo documental.
+      Built for teams analyzing documents.
     </p>
   </section>
 </template>

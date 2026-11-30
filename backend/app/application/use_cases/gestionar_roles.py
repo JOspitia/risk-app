@@ -119,9 +119,7 @@ class ActualizarRol:
         rol = Rol(
             clave=actual.clave,
             nombre=cmd.nombre if cmd.nombre is not None else actual.nombre,
-            descripcion=(
-                cmd.descripcion if cmd.descripcion is not None else actual.descripcion
-            ),
+            descripcion=(cmd.descripcion if cmd.descripcion is not None else actual.descripcion),
             is_system=actual.is_system,
             permisos=(
                 tuple(sorted(cmd.permisos))

@@ -26,7 +26,7 @@ describe('FormularioUsuario', () => {
     const wrapper = montar()
 
     expect(wrapper.find('input[type="password"]').exists()).toBe(false)
-    expect(wrapper.text()).toContain('La contrasena la genera el sistema')
+    expect(wrapper.text()).toContain('The system generates the password')
   })
 
   it('un campo obligatorio vacio se marca en su campo y no se manda nada', async () => {
@@ -35,12 +35,12 @@ describe('FormularioUsuario', () => {
     await wrapper.find('form').trigger('submit')
     await flushPromises()
 
-    expect(wrapper.find('#nombres-error').text()).toContain('Escribe los nombres')
+    expect(wrapper.find('#nombres-error').text()).toContain('Enter the names')
     expect(wrapper.find('#apellido_1-error').text()).toContain(
-      'Escribe el primer apellido',
+      'Enter the first surname',
     )
-    expect(wrapper.find('#correo-error').text()).toContain('Escribe el correo')
-    expect(wrapper.find('#rol-error').text()).toContain('Elige el rol')
+    expect(wrapper.find('#correo-error').text()).toContain('Enter the email')
+    expect(wrapper.find('#rol-error').text()).toContain('Choose the role')
     expect(wrapper.emitted('crear')).toBeUndefined()
   })
 
@@ -55,7 +55,7 @@ describe('FormularioUsuario', () => {
     await flushPromises()
 
     expect(wrapper.find('#correo-error').text()).toContain(
-      'El correo no tiene un formato valido',
+      'The email is not valid',
     )
     expect(wrapper.emitted('crear')).toBeUndefined()
   })

@@ -290,7 +290,7 @@ POST /api/v1/usuarios
 | SP-10 | El administrador intenta cambiarse su propio rol a uno menor | 422 | 422 |
 | SP-11 | El administrador intenta modificar un usuario de otra organizacion | 403 | 403 |
 | SP-12 | El administrador intenta editar un usuario desactivado | Se permite reactivar, no editar el rol sin reactivarlo | 422 |
-| SP-13 | El usuario intenta entrar con la credencial temporal **antes** de usar el enlace del correo | Supabase responde "Email not confirmed". La UI lo explica en espanol y le dice que revise el correo. La credencial es valida: lo que falta es el enlace | 401 |
+| SP-13 | El usuario intenta entrar con la credencial temporal **antes** de usar el enlace del correo | Supabase responde "Email not confirmed". La UI lo explica en ingles y le dice que revise el correo. La credencial es valida: lo que falta es el enlace | 401 |
 | SP-14 | El correo ya existe en `auth.users` | 409. El administrador reenvia la credencial al usuario existente en vez de crear un duplicado | 409 |
 
 **SP-08 es el caso importante.** El orden correcto es: crear la cuenta, y si el correo falla,

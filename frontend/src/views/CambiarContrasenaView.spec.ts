@@ -37,7 +37,7 @@ describe('CambiarContrasenaView', () => {
     tienda.cambiarContrasena.mockReset()
   })
 
-  it('no cambia la credencial si las dos contrasenas no coinciden', async () => {
+  it('no cambia la credencial si las dos contrasenas do not match', async () => {
     tienda.cambiarContrasena.mockResolvedValue({ ok: true, aviso: null })
     const { wrapper } = await montarVista()
 
@@ -47,7 +47,7 @@ describe('CambiarContrasenaView', () => {
     await flushPromises()
 
     expect(tienda.cambiarContrasena).not.toHaveBeenCalled()
-    expect(wrapper.text()).toContain('no coinciden')
+    expect(wrapper.text()).toContain('do not match')
   })
 
   it('cambia la credencial y sigue a la pantalla principal', async () => {

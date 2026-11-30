@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 import AvisoEnLinea from '@/components/AvisoEnLinea.vue'
+import { cliente, errorDeLaRespuesta } from '@/api/cliente'
 import Boton from '@/components/Boton.vue'
-import Panel from '@/components/Panel.vue'
+import Dialogo from '@/components/Dialogo.vue'
 import {
   crearDocumento,
   ErrorDocumentoDuplicado,
@@ -14,6 +15,7 @@ import {
 import type { MetadatosPdf } from '@/services/cargaDocumento'
 
 const router = useRouter()
+const route = useRoute()
 const entrada = ref<HTMLInputElement | null>(null)
 const archivo = ref<File | null>(null)
 const metadatos = ref<MetadatosPdf | null>(null)
@@ -25,6 +27,17 @@ const ocupado = ref(false)
 const archivado = ref(false)
 const error = ref<string | null>(null)
 const mensaje = ref<string | null>(null)
+const pentest = ref({
+  servicio: '',
+  versionServicio: '',
+  nombreEvaluacion: '',
+  ownerDefectoNombre: '',
+  ownerDefectoEmail: '',
+  fechaReporte: '',
+  fechaVencimiento: '',
+  pentestOrigenId: null as string | null,
+})
+const cargandoOrigen = ref(false)
 /** La fase de la operacion en curso, para decir que esta pasando. */
 const fase = ref<'validando' | 'registrando' | 'archivando' | null>(null)
 
@@ -35,7 +48,7 @@ const fase = ref<'validando' | 'registrando' | 'archivando' | null>(null)
  * ruta. Por eso la pantalla lo dice y deja el reintento a la vista (CA-10).
  */
 const REGISTRO_SIN_ARCHIVAR =
-  'El documento quedo registrado, pero su archivo no se pudo archivar. Puedes reintentar la subida: no se creara otro documento.'
+  'The document was registered, but its file could not be archived. You can retry the upload: no other document will be created.'
 
 /** El documento esta registrado y su archivo todavia no. */
 const registradoSinArchivar = computed(
@@ -45,12 +58,12 @@ const registradoSinArchivar = computed(
 const mensajeDeOcupacion = computed(() => {
   switch (fase.value) {
     case 'registrando':
-      return 'Registrando el documento…'
+      return 'Registering the document…'
     case 'archivando':
-      return 'Subiendo el PDF directamente al almacenamiento privado…'
+      return 'Uploading the PDF directly to private storage…'
     case 'validando':
     default:
-      return 'Validando el PDF en el navegador…'
+      return 'Validating the PDF in the browser…'
   }
 })
 
@@ -58,6 +71,54 @@ const tamanoLegible = computed(() => {
   if (!metadatos.value) return ''
   return `${(metadatos.value.tamanoBytes / (1024 * 1024)).toFixed(2)} MB`
 })
+
+const metadatosCompletos = computed(() =>
+  pentest.value.servicio.trim() !== ''
+  && pentest.value.versionServicio.trim() !== ''
+  && pentest.value.nombreEvaluacion.trim() !== ''
+  && pentest.value.ownerDefectoNombre.trim() !== ''
+  && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(pentest.value.ownerDefectoEmail.trim()),
+)
+
+function siguienteVersion(version: string): string {
+  const partes = version.split('.')
+  const ultimo = partes.at(-1) ?? ''
+  if (!/^\d+$/.test(ultimo)) return version
+  partes[partes.length - 1] = String(Number(ultimo) + 1)
+  return partes.join('.')
+}
+
+onMounted(() => {
+  const origen = typeof route.query.clonar === 'string' ? route.query.clonar : null
+  if (origen) void cargarPentestOrigen(origen)
+})
+
+async function cargarPentestOrigen(origen: string): Promise<void> {
+  cargandoOrigen.value = true
+  try {
+    const respuesta = await cliente.GET('/api/v1/documentos/{documento_id}', {
+      params: { path: { documento_id: origen } },
+    })
+    if (!respuesta.response.ok) throw errorDeLaRespuesta(respuesta.error, respuesta.response.status)
+    const datos = respuesta.data?.data
+    if (!datos) throw new Error('The source report could not be loaded.')
+    pentest.value = {
+      servicio: datos.servicio ?? '',
+      versionServicio: siguienteVersion(datos.version_servicio ?? ''),
+      nombreEvaluacion: datos.nombre_evaluacion ?? '',
+      ownerDefectoNombre: datos.owner_defecto_nombre ?? '',
+      ownerDefectoEmail: datos.owner_defecto_email ?? '',
+      fechaReporte: '',
+      fechaVencimiento: '',
+      pentestOrigenId: origen,
+    }
+    mensaje.value = 'A new report was started from the selected pentest. Findings are not copied.'
+  } catch (fallo) {
+    error.value = fallo instanceof Error ? fallo.message : 'The source report could not be loaded.'
+  } finally {
+    cargandoOrigen.value = false
+  }
+}
 
 async function seleccionar(evento: Event): Promise<void> {
   const seleccionado = (evento.target as HTMLInputElement).files?.[0] ?? null
@@ -76,7 +137,7 @@ async function seleccionar(evento: Event): Promise<void> {
   try {
     metadatos.value = await validarYLeerPdf(seleccionado)
   } catch (fallo) {
-    error.value = fallo instanceof Error ? fallo.message : 'No se pudo validar el archivo.'
+    error.value = fallo instanceof Error ? fallo.message : 'The file could not be validated.'
     archivo.value = null
   } finally {
     ocupado.value = false
@@ -97,7 +158,11 @@ async function archivar(): Promise<void> {
       // vuelve a subir el archivo a la misma ruta: no crea otro documento
       // (CA-10).
       fase.value = 'registrando'
-      const registro = await crearDocumento(metadatos.value)
+      const registro = await crearDocumento(metadatos.value, {
+        ...pentest.value,
+        fechaReporte: pentest.value.fechaReporte || null,
+        fechaVencimiento: pentest.value.fechaVencimiento || null,
+      })
       documentoId.value = registro.documentoId
       rutaArchivo.value = registro.ruta
     }
@@ -105,9 +170,10 @@ async function archivar(): Promise<void> {
     fase.value = 'archivando'
     await subirYConfirmarArchivo(documentoId.value, rutaArchivo.value, archivo.value)
     archivado.value = true
-    mensaje.value = 'El PDF quedo archivado de forma privada.'
+    mensaje.value = 'The PDF was archived privately.'
+    await router.push({ name: 'documento-analisis', params: { id: documentoId.value } })
   } catch (fallo) {
-    error.value = fallo instanceof Error ? fallo.message : 'No se pudo archivar el PDF.'
+    error.value = fallo instanceof Error ? fallo.message : 'The PDF could not be archived.'
     // El hash repetido no es un callejon: la persona puede seguir con el
     // documento que ya existe (SP-03).
     if (fallo instanceof ErrorDocumentoDuplicado) {
@@ -130,26 +196,82 @@ async function continuarConElDocumentoExistente(): Promise<void> {
 </script>
 
 <template>
-  <div class="space-y-6">
-    <header class="border-b border-borde pb-4">
-      <h1 class="text-xl font-semibold text-texto">
-        Cargar documento
-      </h1>
-      <p class="mt-1 text-sm text-texto-3">
-        El PDF se valida en este navegador y se sube directamente al almacenamiento privado.
+  <Dialogo
+    :abierto="true"
+    titulo="New pentest / Upload report"
+    ancho="amplio"
+    @cerrar="router.push({ name: 'documentos' })"
+  >
+    <div class="space-y-4">
+      <p class="text-sm text-texto-3">
+        Add report details, then extract findings locally in this browser.
       </p>
-    </header>
-
-    <Panel titulo="Seleccionar un PDF">
       <div class="space-y-4">
+        <div class="grid gap-4 sm:grid-cols-2">
+          <label class="space-y-1 text-sm text-texto"><span>Service *</span><input
+            v-model="pentest.servicio"
+            class="w-full border border-borde-control bg-superficie-2 p-2"
+            placeholder="E.g. 360 Risk Control"
+            maxlength="255"
+            required
+          ></label>
+          <label class="space-y-1 text-sm text-texto"><span>Service version *</span><input
+            v-model="pentest.versionServicio"
+            class="w-full border border-borde-control bg-superficie-2 p-2"
+            placeholder="E.g. 1.1 or 2.0"
+            maxlength="100"
+            required
+          ></label>
+          <label class="space-y-1 text-sm text-texto"><span>Pentest / report name *</span><input
+            v-model="pentest.nombreEvaluacion"
+            class="w-full border border-borde-control bg-superficie-2 p-2"
+            placeholder="E.g. Pentest September 2026"
+            maxlength="255"
+            required
+          ></label>
+          <label class="space-y-1 text-sm text-texto"><span>Primary vulnerability owner *</span><input
+            v-model="pentest.ownerDefectoNombre"
+            class="w-full border border-borde-control bg-superficie-2 p-2"
+            placeholder="Owner name"
+            maxlength="255"
+            required
+          ></label>
+          <label class="space-y-1 text-sm text-texto"><span>Owner email *</span><input
+            v-model="pentest.ownerDefectoEmail"
+            class="w-full border border-borde-control bg-superficie-2 p-2"
+            type="email"
+            placeholder="name@example.com"
+            maxlength="255"
+            required
+          ></label>
+          <label class="space-y-1 text-sm text-texto"><span>Report date</span><input
+            v-model="pentest.fechaReporte"
+            class="w-full border border-borde-control bg-superficie-2 p-2"
+            type="date"
+          ></label>
+          <label class="space-y-1 text-sm text-texto"><span>Expiration date</span><input
+            v-model="pentest.fechaVencimiento"
+            class="w-full border border-borde-control bg-superficie-2 p-2"
+            type="date"
+          ></label>
+        </div>
+        <div
+          class="border border-borde bg-superficie-2 p-3 text-sm text-texto-2"
+          role="note"
+        >
+          The owner is assigned as the initial owner of findings from this report and can be changed for each vulnerability. Analysis runs locally on this device; the PDF is archived in private storage.
+        </div>
         <p class="text-sm text-texto-2">
-          Solo se aceptan archivos PDF digitales de hasta 50 MB. El contenido no pasa por la API.
+          Only digital PDF files up to 50 MB are accepted. The PDF content is never sent to the API.
+        </p>
+        <p class="text-sm text-texto-2">
+          The PDF is validated in this browser and uploaded directly to private storage.
         </p>
         <label
           class="block text-sm font-medium text-texto"
           for="archivo-pdf"
         >
-          Archivo PDF
+          PDF file
         </label>
         <input
           id="archivo-pdf"
@@ -165,7 +287,7 @@ async function continuarConElDocumentoExistente(): Promise<void> {
           id="ayuda-archivo"
           class="text-xs text-texto-3"
         >
-          Se verifica la firma PDF, se calcula SHA-256 y se cuentan las páginas en el navegador.
+          The PDF signature is verified, SHA-256 is computed and the pages are counted in the browser.
         </p>
 
         <AvisoEnLinea
@@ -189,7 +311,7 @@ async function continuarConElDocumentoExistente(): Promise<void> {
           variante="secundario"
           @click="continuarConElDocumentoExistente"
         >
-          Continuar con el documento existente
+          Continue with the existing document
         </Boton>
 
         <dl
@@ -198,7 +320,7 @@ async function continuarConElDocumentoExistente(): Promise<void> {
         >
           <div>
             <dt class="text-texto-3">
-              Nombre
+              File name
             </dt>
             <dd class="break-all text-texto">
               {{ metadatos.nombre }}
@@ -206,7 +328,7 @@ async function continuarConElDocumentoExistente(): Promise<void> {
           </div>
           <div>
             <dt class="text-texto-3">
-              Tamaño
+              Size
             </dt>
             <dd class="text-texto">
               {{ tamanoLegible }}
@@ -214,7 +336,7 @@ async function continuarConElDocumentoExistente(): Promise<void> {
           </div>
           <div>
             <dt class="text-texto-3">
-              Páginas
+              Pages
             </dt>
             <dd class="text-texto">
               {{ metadatos.paginas }}
@@ -238,27 +360,19 @@ async function continuarConElDocumentoExistente(): Promise<void> {
           <Boton
             id="archivar-pdf"
             variante="primario"
-            :deshabilitado="!metadatos || ocupado || archivado"
+            :deshabilitado="!metadatos || !metadatosCompletos || ocupado || archivado || cargandoOrigen"
             @click="archivar"
           >
-            {{ archivado ? 'Archivado' : documentoId ? 'Reintentar subida' : 'Archivar PDF' }}
-          </Boton>
-          <Boton
-            v-if="archivado && documentoId !== null"
-            variante="secundario"
-            :deshabilitado="ocupado"
-            @click="router.push({ name: 'documento-analisis', params: { id: documentoId } })"
-          >
-            Analizar documento
+            {{ archivado ? 'Processing…' : documentoId ? 'Retry upload' : 'Save and extract findings' }}
           </Boton>
           <Boton
             :deshabilitado="ocupado"
             @click="router.push({ name: 'documentos' })"
           >
-            Cancelar
+            Cancel
           </Boton>
         </div>
       </div>
-    </Panel>
-  </div>
+    </div>
+  </Dialogo>
 </template>

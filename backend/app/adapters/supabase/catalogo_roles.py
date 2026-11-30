@@ -118,9 +118,7 @@ def _a_rol(fila: dict[str, Any], matriz: list[dict[str, Any]]) -> Rol:
         descripcion=_texto_opcional(fila.get("descripcion")),
         is_system=bool(fila["is_system"]),
         permisos=tuple(
-            str(permiso["permiso"])
-            for permiso in matriz
-            if str(permiso["rol"]) == clave
+            str(permiso["permiso"]) for permiso in matriz if str(permiso["rol"]) == clave
         ),
     )
 

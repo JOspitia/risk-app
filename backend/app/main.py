@@ -26,6 +26,7 @@ from app.adapters.http.routers.documentos import router as router_documentos
 from app.adapters.http.routers.permisos import router as router_permisos
 from app.adapters.http.routers.plantillas import router as router_plantillas
 from app.adapters.http.routers.reanalisis import router as router_reanalisis
+from app.adapters.http.routers.riesgos import router as router_riesgos
 from app.adapters.http.routers.roles import router as router_roles
 from app.adapters.http.routers.trabajos import router as router_trabajos
 from app.adapters.http.routers.usuarios import router as router_usuarios
@@ -119,6 +120,7 @@ def crear_app(
     app.include_router(router_reanalisis)
     app.include_router(router_plantillas)
     app.include_router(router_trabajos)
+    app.include_router(router_riesgos)
 
     return app
 

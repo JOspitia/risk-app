@@ -505,6 +505,179 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/riesgos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listar Riesgos */
+        get: operations["listar_riesgos_api_v1_riesgos_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/riesgos/aceptaciones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Aceptaciones */
+        get: operations["aceptaciones_api_v1_riesgos_aceptaciones_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/riesgos/pentest/{documento_id}/respuestas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listar Respuestas Pentest */
+        get: operations["listar_respuestas_pentest_api_v1_riesgos_pentest__documento_id__respuestas_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/riesgos/reportes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Generar Informe Riesgos */
+        get: operations["generar_informe_riesgos_api_v1_riesgos_reportes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/riesgos/resumen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resumen Riesgos */
+        get: operations["resumen_riesgos_api_v1_riesgos_resumen_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/riesgos/seguimientos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Seguimientos Pendientes */
+        get: operations["seguimientos_pendientes_api_v1_riesgos_seguimientos_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/riesgos/seguimientos/pentest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listar Seguimientos Pentest */
+        get: operations["listar_seguimientos_pentest_api_v1_riesgos_seguimientos_pentest_get"];
+        put?: never;
+        /** Registrar Seguimiento Pentest */
+        post: operations["registrar_seguimiento_pentest_api_v1_riesgos_seguimientos_pentest_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/riesgos/{riesgo_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Obtener Riesgo */
+        get: operations["obtener_riesgo_api_v1_riesgos__riesgo_id__get"];
+        /** Actualizar Riesgo */
+        put: operations["actualizar_riesgo_api_v1_riesgos__riesgo_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/riesgos/{riesgo_id}/respuestas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listar Respuestas Riesgo */
+        get: operations["listar_respuestas_riesgo_api_v1_riesgos__riesgo_id__respuestas_get"];
+        put?: never;
+        /** Registrar Respuesta Riesgo */
+        post: operations["registrar_respuesta_riesgo_api_v1_riesgos__riesgo_id__respuestas_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/riesgos/{riesgo_id}/seguimientos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Registrar Seguimiento */
+        post: operations["registrar_seguimiento_api_v1_riesgos__riesgo_id__seguimientos_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/roles": {
         parameters: {
             query?: never;
@@ -899,7 +1072,7 @@ export interface components {
             /** Resumenes */
             resumenes: components["schemas"]["ResumenBloqueResource"][];
             /** Riesgos */
-            riesgos: components["schemas"]["RiesgoResource"][];
+            riesgos: components["schemas"]["app__adapters__http__schemas__documentos__RiesgoResource"][];
             /** Total Bloques */
             total_bloques: number;
         };
@@ -959,7 +1132,7 @@ export interface components {
          */
         BloqueResource: {
             /** Datos */
-            datos: components["schemas"]["RiesgoResource"][];
+            datos: components["schemas"]["app__adapters__http__schemas__documentos__RiesgoResource"][];
             /** Indice */
             indice: number;
             /** Paginas */
@@ -1234,13 +1407,29 @@ export interface components {
             error_mensaje?: string | null;
             /** Estado */
             estado: string;
+            /** Fecha Reporte */
+            fecha_reporte?: string | null;
+            /** Fecha Vencimiento */
+            fecha_vencimiento?: string | null;
             /** Nombre Archivo */
             nombre_archivo: string;
+            /** Nombre Evaluacion */
+            nombre_evaluacion?: string | null;
+            /** Owner Defecto Email */
+            owner_defecto_email?: string | null;
+            /** Owner Defecto Nombre */
+            owner_defecto_nombre?: string | null;
+            /** Pentest Origen Id */
+            pentest_origen_id?: string | null;
+            /** Servicio */
+            servicio?: string | null;
             /** Tiene Archivo */
             tiene_archivo: boolean;
             /** Total Paginas */
             total_paginas: number;
             trabajo?: components["schemas"]["app__adapters__http__schemas__documentos__TrabajoResource"] | null;
+            /** Version Servicio */
+            version_servicio?: string | null;
         };
         /**
          * DocumentoListadoResource
@@ -1261,13 +1450,29 @@ export interface components {
             error_mensaje?: string | null;
             /** Estado */
             estado: string;
+            /** Fecha Reporte */
+            fecha_reporte?: string | null;
+            /** Fecha Vencimiento */
+            fecha_vencimiento?: string | null;
             /** Nombre Archivo */
             nombre_archivo: string;
+            /** Nombre Evaluacion */
+            nombre_evaluacion?: string | null;
+            /** Owner Defecto Email */
+            owner_defecto_email?: string | null;
+            /** Owner Defecto Nombre */
+            owner_defecto_nombre?: string | null;
+            /** Pentest Origen Id */
+            pentest_origen_id?: string | null;
+            /** Servicio */
+            servicio?: string | null;
             /** Tiene Archivo */
             tiene_archivo: boolean;
             /** Total Paginas */
             total_paginas: number;
             trabajo?: components["schemas"]["app__adapters__http__schemas__documentos__TrabajoResource"] | null;
+            /** Version Servicio */
+            version_servicio?: string | null;
         };
         /** DocumentoRegistradoResource */
         DocumentoRegistradoResource: {
@@ -1357,6 +1562,23 @@ export interface components {
             /** Paginas */
             paginas?: number[];
         };
+        /** GestionRiesgoRequest */
+        GestionRiesgoRequest: {
+            /** Decision */
+            decision?: string | null;
+            /** Decision Fecha */
+            decision_fecha?: string | null;
+            /** Estado */
+            estado: string;
+            /** Fecha Objetivo */
+            fecha_objetivo?: string | null;
+            /** Nota Historial */
+            nota_historial?: string | null;
+            /** Notas */
+            notas?: string | null;
+            /** Responsable */
+            responsable?: string | null;
+        };
         /**
          * GuardarConfiguracionMotorRequest
          * @description Guardar la configuracion del motor.
@@ -1414,6 +1636,29 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HistorialRiesgoResource */
+        HistorialRiesgoResource: {
+            /**
+             * Creado En
+             * Format: date-time
+             */
+            creado_en: string;
+            /** Estado Anterior */
+            estado_anterior: string | null;
+            /** Estado Nuevo */
+            estado_nuevo: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Nota */
+            nota: string | null;
+            /** Tipo */
+            tipo: string;
+            /** Usuario Id */
+            usuario_id: string | null;
         };
         /**
          * ModeloMotorResource
@@ -1732,10 +1977,24 @@ export interface components {
          * @description Metadatos calculados por el navegador; no recibe el PDF.
          */
         RegistrarDocumentoRequest: {
+            /** Fecha Reporte */
+            fecha_reporte?: string | null;
+            /** Fecha Vencimiento */
+            fecha_vencimiento?: string | null;
             /** Hash Sha256 */
             hash_sha256: string;
             /** Nombre Archivo */
             nombre_archivo: string;
+            /** Nombre Evaluacion */
+            nombre_evaluacion: string;
+            /** Owner Defecto Email */
+            owner_defecto_email: string;
+            /** Owner Defecto Nombre */
+            owner_defecto_nombre: string;
+            /** Pentest Origen Id */
+            pentest_origen_id?: string | null;
+            /** Servicio */
+            servicio: string;
             /** Tamano Bytes */
             tamano_bytes: number;
             /**
@@ -1745,6 +2004,17 @@ export interface components {
             tipo_mime: string;
             /** Total Paginas */
             total_paginas: number;
+            /** Version Servicio */
+            version_servicio: string;
+        };
+        /** RegistrarRespuestaRiesgoRequest */
+        RegistrarRespuestaRiesgoRequest: {
+            /** Nombre Archivo */
+            nombre_archivo: string;
+            /** Ruta Archivo */
+            ruta_archivo: string;
+            /** Tamano Bytes */
+            tamano_bytes: number;
         };
         /** ReportarTrabajoRequest */
         ReportarTrabajoRequest: {
@@ -1810,6 +2080,78 @@ export interface components {
             total: number;
             /** Totalpages */
             totalPages: number;
+        };
+        /** RespuestaPaginada[list[RiesgoResource]] */
+        RespuestaPaginada_list_RiesgoResource__: {
+            /** Data */
+            data?: components["schemas"]["app__adapters__http__schemas__riesgos__RiesgoResource"][] | null;
+            /** Errors */
+            errors?: components["schemas"]["DetalleError"][] | null;
+            /** Hasnext */
+            hasNext: boolean;
+            /** Hasprevious */
+            hasPrevious: boolean;
+            /** Message */
+            message: string;
+            /** Page */
+            page: number;
+            /** Size */
+            size: number;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+            /** Total */
+            total: number;
+            /** Totalpages */
+            totalPages: number;
+        };
+        /** RespuestaPentestResource */
+        RespuestaPentestResource: {
+            /** Clave */
+            clave: string;
+            /**
+             * Creado En
+             * Format: date-time
+             */
+            creado_en: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Nombre Archivo */
+            nombre_archivo: string;
+            /**
+             * Riesgo Id
+             * Format: uuid
+             */
+            riesgo_id: string;
+            /** Ruta Archivo */
+            ruta_archivo: string;
+            /** Tamano Bytes */
+            tamano_bytes: number;
+            /** Titulo */
+            titulo: string;
+        };
+        /** RespuestaRiesgoResource */
+        RespuestaRiesgoResource: {
+            /**
+             * Creado En
+             * Format: date-time
+             */
+            creado_en: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Nombre Archivo */
+            nombre_archivo: string;
+            /** Ruta Archivo */
+            ruta_archivo: string;
+            /** Tamano Bytes */
+            tamano_bytes: number;
         };
         /** Respuesta[AnalisisRegistradoResource] */
         Respuesta_AnalisisRegistradoResource_: {
@@ -1967,6 +2309,18 @@ export interface components {
             /** Timestamp */
             timestamp: string;
         };
+        /** Respuesta[HistorialRiesgoResource] */
+        Respuesta_HistorialRiesgoResource_: {
+            data?: components["schemas"]["HistorialRiesgoResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["DetalleError"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
         /** Respuesta[NoneType] */
         Respuesta_NoneType_: {
             /** Data */
@@ -2052,9 +2406,57 @@ export interface components {
             /** Timestamp */
             timestamp: string;
         };
+        /** Respuesta[ResumenRiesgosResource] */
+        Respuesta_ResumenRiesgosResource_: {
+            data?: components["schemas"]["ResumenRiesgosResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["DetalleError"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** Respuesta[RiesgoDetalleResource] */
+        Respuesta_RiesgoDetalleResource_: {
+            data?: components["schemas"]["RiesgoDetalleResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["DetalleError"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** Respuesta[RiesgoResource] */
+        Respuesta_RiesgoResource_: {
+            data?: components["schemas"]["app__adapters__http__schemas__riesgos__RiesgoResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["DetalleError"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
         /** Respuesta[RolResource] */
         Respuesta_RolResource_: {
             data?: components["schemas"]["RolResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["DetalleError"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** Respuesta[SeguimientoPentestResource] */
+        Respuesta_SeguimientoPentestResource_: {
+            data?: components["schemas"]["SeguimientoPentestResource"] | null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
             /** Message */
@@ -2079,6 +2481,21 @@ export interface components {
         /** Respuesta[UsuarioResource] */
         Respuesta_UsuarioResource_: {
             data?: components["schemas"]["UsuarioResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["DetalleError"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** Respuesta[dict[str, UUID]] */
+        Respuesta_dict_str__UUID__: {
+            /** Data */
+            data?: {
+                [key: string]: string;
+            } | null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
             /** Message */
@@ -2157,6 +2574,58 @@ export interface components {
             /** Timestamp */
             timestamp: string;
         };
+        /** Respuesta[list[RespuestaPentestResource]] */
+        Respuesta_list_RespuestaPentestResource__: {
+            /** Data */
+            data?: components["schemas"]["RespuestaPentestResource"][] | null;
+            /** Errors */
+            errors?: components["schemas"]["DetalleError"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** Respuesta[list[RespuestaRiesgoResource]] */
+        Respuesta_list_RespuestaRiesgoResource__: {
+            /** Data */
+            data?: components["schemas"]["RespuestaRiesgoResource"][] | null;
+            /** Errors */
+            errors?: components["schemas"]["DetalleError"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** Respuesta[list[RiesgoResource]] */
+        Respuesta_list_RiesgoResource__: {
+            /** Data */
+            data?: components["schemas"]["app__adapters__http__schemas__riesgos__RiesgoResource"][] | null;
+            /** Errors */
+            errors?: components["schemas"]["DetalleError"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** Respuesta[list[SeguimientoPentestListadoResource]] */
+        Respuesta_list_SeguimientoPentestListadoResource__: {
+            /** Data */
+            data?: components["schemas"]["SeguimientoPentestListadoResource"][] | null;
+            /** Errors */
+            errors?: components["schemas"]["DetalleError"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
         /** Respuesta[list[TrabajoResource]] */
         Respuesta_list_TrabajoResource__: {
             /** Data */
@@ -2195,6 +2664,51 @@ export interface components {
             /** Resumen */
             resumen: string;
         };
+        /** ResumenPentestResource */
+        ResumenPentestResource: {
+            /**
+             * Documento Id
+             * Format: uuid
+             */
+            documento_id: string;
+            /** Documento Nombre */
+            documento_nombre: string;
+            /** Fecha Vencimiento */
+            fecha_vencimiento: string | null;
+            /** Nombre Evaluacion */
+            nombre_evaluacion: string;
+            /** Owner */
+            owner: string | null;
+            /** Por Estado */
+            por_estado: {
+                [key: string]: number;
+            };
+            /** Servicio */
+            servicio: string | null;
+            /** Total Vulnerabilidades */
+            total_vulnerabilidades: number;
+            /** Version Servicio */
+            version_servicio: string | null;
+        };
+        /** ResumenRiesgosResource */
+        ResumenRiesgosResource: {
+            /** Abiertos */
+            abiertos: number;
+            /** Aceptaciones Vigentes */
+            aceptaciones_vigentes: number;
+            /** Por Estado */
+            por_estado: {
+                [key: string]: number;
+            };
+            /** Por Pentest */
+            por_pentest: components["schemas"]["ResumenPentestResource"][];
+            /** Requieren Atencion */
+            requieren_atencion: components["schemas"]["app__adapters__http__schemas__riesgos__RiesgoResource"][];
+            /** Seguimientos Pendientes */
+            seguimientos_pendientes: number;
+            /** Vencidos */
+            vencidos: number;
+        };
         /**
          * RiesgoComparadoResource
          * @description Un riesgo de la comparacion.
@@ -2206,6 +2720,12 @@ export interface components {
             datos_cambiaron: boolean;
             /** Titulo */
             titulo: string;
+        };
+        /** RiesgoDetalleResource */
+        RiesgoDetalleResource: {
+            /** Historial */
+            historial: components["schemas"]["HistorialRiesgoResource"][];
+            riesgo: components["schemas"]["app__adapters__http__schemas__riesgos__RiesgoResource"];
         };
         /**
          * RiesgoRequest
@@ -2242,25 +2762,6 @@ export interface components {
             titulo: string;
         };
         /**
-         * RiesgoResource
-         * @description Forma publica de un riesgo; descarta cualquier columna interna.
-         */
-        RiesgoResource: {
-            /** Clave */
-            clave: string;
-            /** Confianza */
-            confianza: string;
-            /** Datos */
-            datos?: {
-                [key: string]: unknown;
-            };
-            /** Descripcion */
-            descripcion: string;
-            evidencia?: components["schemas"]["EvidenciaResource"];
-            /** Titulo */
-            titulo: string;
-        };
-        /**
          * RolResource
          * @description Un rol del catalogo, con los permisos que tiene concedidos.
          */
@@ -2278,6 +2779,71 @@ export interface components {
             nombre: string;
             /** Permisos */
             permisos: string[];
+        };
+        /** SeguimientoPentestListadoResource */
+        SeguimientoPentestListadoResource: {
+            /** Correo Estado */
+            correo_estado: string;
+            /**
+             * Creado En
+             * Format: date-time
+             */
+            creado_en: string;
+            /** Destinatarios */
+            destinatarios: string[];
+            /**
+             * Documento Id
+             * Format: uuid
+             */
+            documento_id: string;
+            /** Documento Nombre */
+            documento_nombre: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Nombre Evaluacion */
+            nombre_evaluacion: string | null;
+            /** Nota */
+            nota: string;
+            /** Servicio */
+            servicio: string | null;
+            /** Usuario Id */
+            usuario_id: string | null;
+            /** Version Servicio */
+            version_servicio: string | null;
+            /** Vulnerabilidades */
+            vulnerabilidades: components["schemas"]["VulnerabilidadSeguimientoResource"][];
+        };
+        /** SeguimientoPentestRequest */
+        SeguimientoPentestRequest: {
+            /** Destinatarios */
+            destinatarios?: string[];
+            /**
+             * Documento Id
+             * Format: uuid
+             */
+            documento_id: string;
+            /** Nota */
+            nota: string;
+            /** Riesgo Ids */
+            riesgo_ids: string[];
+        };
+        /** SeguimientoPentestResource */
+        SeguimientoPentestResource: {
+            /** Correo Estado */
+            correo_estado: string;
+            /**
+             * Seguimiento Id
+             * Format: uuid
+             */
+            seguimiento_id: string;
+        };
+        /** SeguimientoRequest */
+        SeguimientoRequest: {
+            /** Nota */
+            nota: string;
         };
         /**
          * UsuarioResource
@@ -2338,6 +2904,37 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /** VulnerabilidadSeguimientoResource */
+        VulnerabilidadSeguimientoResource: {
+            /** Clave */
+            clave: string;
+            /**
+             * Riesgo Id
+             * Format: uuid
+             */
+            riesgo_id: string;
+            /** Titulo */
+            titulo: string;
+        };
+        /**
+         * RiesgoResource
+         * @description Forma publica de un riesgo; descarta cualquier columna interna.
+         */
+        app__adapters__http__schemas__documentos__RiesgoResource: {
+            /** Clave */
+            clave: string;
+            /** Confianza */
+            confianza?: string | null;
+            /** Datos */
+            datos?: {
+                [key: string]: unknown;
+            };
+            /** Descripcion */
+            descripcion: string;
+            evidencia?: components["schemas"]["EvidenciaResource"];
+            /** Titulo */
+            titulo: string;
+        };
         /**
          * TrabajoResource
          * @description El ultimo trabajo del documento: su avance.
@@ -2353,6 +2950,77 @@ export interface components {
             paso_actual?: string | null;
             /** Progreso */
             progreso: number;
+        };
+        /** RiesgoResource */
+        app__adapters__http__schemas__riesgos__RiesgoResource: {
+            /**
+             * Actualizado En
+             * Format: date-time
+             */
+            actualizado_en: string;
+            /** Analisis Id */
+            analisis_id: string | null;
+            /** Clave */
+            clave: string;
+            /** Confianza */
+            confianza: string | null;
+            /**
+             * Creado En
+             * Format: date-time
+             */
+            creado_en: string;
+            /** Datos */
+            datos: {
+                [key: string]: unknown;
+            };
+            /** Decision */
+            decision: string | null;
+            /** Decision Fecha */
+            decision_fecha: string | null;
+            /** Descripcion */
+            descripcion: string | null;
+            /** Detectado En Analisis */
+            detectado_en_analisis: boolean;
+            /**
+             * Documento Id
+             * Format: uuid
+             */
+            documento_id: string;
+            /** Documento Nombre */
+            documento_nombre: string;
+            /** Estado */
+            estado: string;
+            /** Evidencia */
+            evidencia: {
+                [key: string]: unknown;
+            } | null;
+            /** Fecha Objetivo */
+            fecha_objetivo: string | null;
+            /** Fecha Vencimiento Pentest */
+            fecha_vencimiento_pentest?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Nombre Evaluacion */
+            nombre_evaluacion?: string | null;
+            /** Notas */
+            notas: string | null;
+            /** Owner Defecto Email */
+            owner_defecto_email?: string | null;
+            /** Owner Defecto Nombre */
+            owner_defecto_nombre?: string | null;
+            /** Responsable */
+            responsable: string | null;
+            /** Servicio */
+            servicio?: string | null;
+            /** Titulo */
+            titulo: string;
+            /** Vencido */
+            vencido: boolean;
+            /** Version Servicio */
+            version_servicio?: string | null;
         };
         /** TrabajoResource */
         app__adapters__http__schemas__trabajos__TrabajoResource: {
@@ -3189,6 +3857,395 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Respuesta_PlantillaResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listar_riesgos_api_v1_riesgos_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+                busqueda?: string | null;
+                estado?: string | null;
+                servicio?: string | null;
+                version_servicio?: string | null;
+                documento_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespuestaPaginada_list_RiesgoResource__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    aceptaciones_api_v1_riesgos_aceptaciones_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_list_RiesgoResource__"];
+                };
+            };
+        };
+    };
+    listar_respuestas_pentest_api_v1_riesgos_pentest__documento_id__respuestas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documento_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_list_RespuestaPentestResource__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    generar_informe_riesgos_api_v1_riesgos_reportes_get: {
+        parameters: {
+            query?: {
+                tipo?: string;
+                formato?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resumen_riesgos_api_v1_riesgos_resumen_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_ResumenRiesgosResource_"];
+                };
+            };
+        };
+    };
+    seguimientos_pendientes_api_v1_riesgos_seguimientos_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_list_RiesgoResource__"];
+                };
+            };
+        };
+    };
+    listar_seguimientos_pentest_api_v1_riesgos_seguimientos_pentest_get: {
+        parameters: {
+            query?: {
+                documento_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_list_SeguimientoPentestListadoResource__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    registrar_seguimiento_pentest_api_v1_riesgos_seguimientos_pentest_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeguimientoPentestRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_SeguimientoPentestResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    obtener_riesgo_api_v1_riesgos__riesgo_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                riesgo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_RiesgoDetalleResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    actualizar_riesgo_api_v1_riesgos__riesgo_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                riesgo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GestionRiesgoRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_RiesgoResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listar_respuestas_riesgo_api_v1_riesgos__riesgo_id__respuestas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                riesgo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_list_RespuestaRiesgoResource__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    registrar_respuesta_riesgo_api_v1_riesgos__riesgo_id__respuestas_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                riesgo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegistrarRespuestaRiesgoRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_dict_str__UUID__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    registrar_seguimiento_api_v1_riesgos__riesgo_id__seguimientos_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                riesgo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeguimientoRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_HistorialRiesgoResource_"];
                 };
             };
             /** @description Validation Error */

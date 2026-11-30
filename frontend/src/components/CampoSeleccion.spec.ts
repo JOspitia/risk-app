@@ -14,7 +14,7 @@ describe('CampoSeleccion', () => {
       props: {
         etiqueta: 'Rol',
         opciones: OPCIONES,
-        placeholder: 'Elige el rol',
+        placeholder: 'Choose the role',
       },
     })
 
@@ -33,13 +33,13 @@ describe('CampoSeleccion', () => {
       props: {
         etiqueta: 'Rol',
         opciones: OPCIONES,
-        error: 'Elige el rol',
+        error: 'Choose the role',
       },
     })
 
     const campo = wrapper.find('select')
     expect(campo.attributes('aria-invalid')).toBe('true')
     expect(campo.classes()).toContain('border-error')
-    expect(wrapper.text()).toContain('Elige el rol')
+    expect(wrapper.text()).toContain('Choose the role')
   })
 })

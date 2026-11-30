@@ -316,12 +316,13 @@ def usuario_de_prueba(
         admin.limpiar_usuario(usuario_id)
     if organizaciones:
         # La configuracion del motor apunta a la organizacion y no admite
-        # `on delete cascade`: sus filas bloquean el borrado.
-        admin.borrar(
-            "configuracion_motor",
-            {"organizacion_id": f"in.({','.join(organizaciones)})"},
-        )
-        admin.borrar("organizaciones", {"id": f"in.({','.join(organizaciones)})"})
+        # `on delete cascade`: sus filas bloquean el borrado. PostgREST limita
+        # la longitud de URL, asi que la limpieza se pagina en lotes pequenos.
+        for inicio in range(0, len(organizaciones), 40):
+            lote = organizaciones[inicio : inicio + 40]
+            filtro = f"in.({','.join(lote)})"
+            admin.borrar("configuracion_motor", {"organizacion_id": filtro})
+            admin.borrar("organizaciones", {"id": filtro})
 
 
 @pytest.fixture

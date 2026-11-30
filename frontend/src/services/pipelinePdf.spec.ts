@@ -47,7 +47,7 @@ describe('extraerPaginasPdf', () => {
     pdfCon([[]])
 
     await expect(extraerPaginasPdf(ARCHIVO)).rejects.toThrow(
-      'Este documento no tiene texto seleccionable. Necesita un OCR que todavia no esta disponible.',
+      'This document has no selectable text. It needs an OCR that is not available yet.',
     )
   })
 

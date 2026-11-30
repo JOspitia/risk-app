@@ -44,13 +44,9 @@ class ListarUsuarios:
         if not membresias:
             return []
 
-        perfiles = await self.perfiles.listar(
-            [membresia.usuario_id for membresia in membresias]
-        )
+        perfiles = await self.perfiles.listar([membresia.usuario_id for membresia in membresias])
         roles = {membresia.usuario_id: membresia for membresia in membresias}
 
         return [
-            usuario_a_dto(perfil, roles.get(perfil.id))
-            for perfil in perfiles
-            if perfil.id in roles
+            usuario_a_dto(perfil, roles.get(perfil.id)) for perfil in perfiles if perfil.id in roles
         ]

@@ -19,11 +19,11 @@ async function enviar(): Promise<void> {
   aviso.value = null
 
   if (nueva.value.length === 0) {
-    mensaje.value = 'Escribe la contrasena nueva'
+    mensaje.value = 'Enter the new password'
     return
   }
   if (nueva.value !== repeticion.value) {
-    mensaje.value = 'Las contrasenas no coinciden'
+    mensaje.value = 'The passwords do not match'
     return
   }
 
@@ -43,10 +43,10 @@ async function enviar(): Promise<void> {
   <main class="flex min-h-screen items-start justify-center px-6 py-16">
     <div class="w-full max-w-sm">
       <h1 class="text-xl font-semibold text-texto">
-        Cambiar la contrasena
+        Change the password
       </h1>
       <p class="mt-1 text-sm text-texto-3">
-        La credencial es temporal. Elija una contrasena nueva para seguir.
+        The credential is temporary. Choose a new password to continue.
       </p>
 
       <form
@@ -56,7 +56,7 @@ async function enviar(): Promise<void> {
         <CampoTexto
           id="nueva"
           v-model="nueva"
-          etiqueta="Contrasena nueva"
+          etiqueta="New password"
           tipo="password"
           autocomplete="new-password"
           :requerido="true"
@@ -65,7 +65,7 @@ async function enviar(): Promise<void> {
         <CampoTexto
           id="repeticion"
           v-model="repeticion"
-          etiqueta="Repite la contrasena"
+          etiqueta="Repeat the password"
           tipo="password"
           autocomplete="new-password"
           :requerido="true"
@@ -94,7 +94,7 @@ async function enviar(): Promise<void> {
           :deshabilitado="sesion.cargando"
           class="w-full"
         >
-          {{ sesion.cargando ? 'Guardando...' : 'Guardar la contrasena' }}
+          {{ sesion.cargando ? 'Guardando...' : 'Save the password' }}
         </Boton>
       </form>
     </div>

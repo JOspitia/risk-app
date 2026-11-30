@@ -145,23 +145,23 @@ describe('PlantillasView', () => {
     expect(wrapper.text()).toContain('Riesgo creditico v1')
     expect(wrapper.text()).toContain('Generica v1')
     expect(wrapper.text()).toContain('2')
-    expect(wrapper.text()).toContain('Activa')
+    expect(wrapper.text()).toContain('Active')
   })
 
   it('distingue la plantilla del sistema de la de la organizacion', async () => {
     const wrapper = await montar()
 
     // La del sistema lleva su etiqueta; la de la organizacion no.
-    expect(wrapper.text()).toContain('Del sistema')
+    expect(wrapper.text()).toContain('System')
     const filaDelSistema = wrapper
       .findAll('tr')
       .find((fila) => fila.text().includes('Generica v1'))
-    expect(filaDelSistema?.text()).toContain('Del sistema')
+    expect(filaDelSistema?.text()).toContain('System')
 
     const filaDeLaOrganizacion = wrapper
       .findAll('tr')
       .find((fila) => fila.text().includes('Riesgo creditico v1'))
-    expect(filaDeLaOrganizacion?.text()).not.toContain('Del sistema')
+    expect(filaDeLaOrganizacion?.text()).not.toContain('System')
   })
 
   it('no ofrece editar las plantillas del sistema', async () => {
@@ -188,7 +188,7 @@ describe('PlantillasView', () => {
 
     const crear = wrapper.find('a[href="/plantillas/nueva"]')
     expect(crear.exists()).toBe(true)
-    expect(crear.text()).toContain('Crear plantilla')
+    expect(crear.text()).toContain('Create template')
   })
 
   it('sin plantillas se muestra el estado vacio, no un error', async () => {
@@ -196,7 +196,7 @@ describe('PlantillasView', () => {
 
     const wrapper = await montar()
 
-    expect(wrapper.text()).toContain('Todavía no hay plantillas')
+    expect(wrapper.text()).toContain('No templates yet')
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
   })
 

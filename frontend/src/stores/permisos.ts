@@ -54,7 +54,7 @@ export const usePermisosStore = defineStore('permisos', () => {
         error.value =
           fallo instanceof ErrorApi
             ? fallo.detalle
-            : 'No se pudieron consultar los permisos. Revise la conexion e intentelo de nuevo.'
+            : 'The permissions could not be loaded. Check the connection and try again.'
       } finally {
         cargando.value = false
         enCurso = null

@@ -80,16 +80,16 @@ def comparacion_a_dto(comparacion: Comparacion) -> ComparacionAnalisisDTO:
     aviso: str | None = None
     if comparacion.campos_perdidos > 0:
         aviso = (
-            f"El reanálisis detectó {comparacion.campos_perdidos} campos "
-            "obligatorios menos que el análisis anterior"
+            f"Reanalysis detected {comparacion.campos_perdidos} fewer fields "
+            "than the previous analysis"
         )
 
     advertencia: str | None = None
     if comparacion.plantillas_distintas:
         advertencia = (
-            "El reanálisis usó una plantilla distinta: los riesgos se extrajeron "
-            "con criterios distintos, así que un riesgo desaparecido puede ser que "
-            "la plantilla nueva no lo pida"
+            "Templates differ, so vulnerabilities were extracted using different "
+            "criteria and a missing vulnerability may no longer be "
+            "requested by the new template"
         )
 
     return ComparacionAnalisisDTO(

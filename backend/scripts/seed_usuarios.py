@@ -198,8 +198,7 @@ def ejecutar(organizacion: str, contrasena: str) -> list[UsuarioSembrado]:
                 correo=CORREO_ANONIMO,
                 rol=None,
                 que_pasa=(
-                    "Entra, pero la API responde 403 `perfil_inexistente`: no tiene "
-                    "perfil (SP-07)."
+                    "Entra, pero la API responde 403 `perfil_inexistente`: no tiene perfil (SP-07)."
                 ),
             )
         )

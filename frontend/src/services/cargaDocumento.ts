@@ -25,6 +25,17 @@ export type MetadatosPdf = {
   paginas: number
 }
 
+export type MetadatosPentest = {
+  servicio: string
+  versionServicio: string
+  nombreEvaluacion: string
+  ownerDefectoNombre: string
+  ownerDefectoEmail: string
+  fechaReporte: string | null
+  fechaVencimiento: string | null
+  pentestOrigenId: string | null
+}
+
 export class ErrorArchivo extends Error {
   constructor(mensaje: string) {
     super(mensaje)
@@ -51,15 +62,15 @@ export class ErrorDocumentoDuplicado extends Error {
 
 export async function validarYLeerPdf(archivo: File): Promise<MetadatosPdf> {
   if (archivo.size > TAMANO_MAXIMO_BYTES) {
-    throw new ErrorArchivo('El archivo supera el limite de 50 MB.')
+    throw new ErrorArchivo('The file exceeds the 50 MB limit.')
   }
   if (archivo.size === 0) {
-    throw new ErrorArchivo('El archivo esta vacio.')
+    throw new ErrorArchivo('The file is empty.')
   }
 
   const cabecera = new Uint8Array(await archivo.slice(0, 5).arrayBuffer())
   if (new TextDecoder().decode(cabecera) !== '%PDF-') {
-    throw new ErrorArchivo('El archivo no tiene la firma de un PDF valido.')
+    throw new ErrorArchivo('The file does not carry a valid PDF signature.')
   }
 
   const contenido = await archivo.arrayBuffer()
@@ -72,7 +83,7 @@ export async function validarYLeerPdf(archivo: File): Promise<MetadatosPdf> {
   try {
     const pdf = await tarea.promise
     if (pdf.numPages < 1) {
-      throw new ErrorArchivo('El PDF no contiene paginas para analizar.')
+      throw new ErrorArchivo('The PDF has no pages to analyze.')
     }
     return {
       // El nombre va como metadato, nunca como nombre de objeto: se quitan los
@@ -97,13 +108,13 @@ export async function validarYLeerPdf(archivo: File): Promise<MetadatosPdf> {
         ? String(error.name)
         : ''
     if (nombreError === 'PasswordException') {
-      throw new ErrorArchivo('El PDF esta protegido con contrasena y no se puede procesar.')
+      throw new ErrorArchivo('The PDF is password protected and cannot be processed.')
     }
     if (nombreError === 'InvalidPDFException') {
-      throw new ErrorArchivo('El archivo tiene firma PDF, pero su contenido no es valido o esta danado.')
+      throw new ErrorArchivo('The file has a PDF signature, but its content is invalid or damaged.')
     }
     throw new ErrorArchivo(
-      'No se pudo leer el PDF en este navegador. Puede estar danado o el lector de PDF no pudo iniciarse.',
+      'The PDF could not be read in this browser. It may be damaged, or the PDF reader failed to start.',
     )
   } finally {
     await tarea.destroy()
@@ -126,6 +137,7 @@ function documentoExistenteDe(error: unknown): string | null {
 
 export function crearDocumento(
   metadatos: MetadatosPdf,
+  pentest: MetadatosPentest,
 ): Promise<{
   documentoId: string
   ruta: string
@@ -138,6 +150,14 @@ export function crearDocumento(
         total_paginas: metadatos.paginas,
         tamano_bytes: metadatos.tamanoBytes,
         tipo_mime: 'application/pdf',
+        servicio: pentest.servicio,
+        version_servicio: pentest.versionServicio,
+        nombre_evaluacion: pentest.nombreEvaluacion,
+        owner_defecto_nombre: pentest.ownerDefectoNombre,
+        owner_defecto_email: pentest.ownerDefectoEmail,
+        fecha_reporte: pentest.fechaReporte,
+        fecha_vencimiento: pentest.fechaVencimiento,
+        pentest_origen_id: pentest.pentestOrigenId,
       },
     })
     if (!resultado.response.ok) {
@@ -149,7 +169,7 @@ export function crearDocumento(
       throw error
     }
     const data = resultado.data?.data
-    if (data == null) throw new Error('La API no devolvio el documento registrado.')
+    if (data == null) throw new Error('The API did not return the registered document.')
     return {
       documentoId: data.documento_id,
       ruta: data.ruta,
@@ -198,11 +218,11 @@ export async function subirPdfDirectamente(ruta: string, archivo: File): Promise
         const estado = resultado.error.status
         if (estado === 401 || estado === 403) {
           throw new ErrorSubidaRechazada(
-            'El almacenamiento rechazo la carga: el permiso o la politica de Storage no permiten subir este archivo.',
+            'Storage rejected the upload: the permission or the Storage policy does not allow uploading this file.',
           )
         }
         throw new Error(
-          'No se pudo subir el PDF al almacenamiento. Verifica la conexión y reintenta.',
+          'The PDF could not be uploaded to storage. Check the connection and try again.',
         )
       }
       return

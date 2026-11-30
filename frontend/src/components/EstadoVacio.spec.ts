@@ -7,12 +7,12 @@ describe('EstadoVacio', () => {
   it('dice que no hay datos y que se puede hacer', () => {
     const wrapper = mount(EstadoVacio, {
       props: {
-        titulo: 'El catalogo de roles esta vacio',
+        titulo: 'The role catalog is empty',
         texto: 'Todavia no hay roles en esta organizacion.',
       },
     })
 
-    expect(wrapper.text()).toContain('El catalogo de roles esta vacio')
+    expect(wrapper.text()).toContain('The role catalog is empty')
     expect(wrapper.text()).toContain(
       'Todavia no hay roles en esta organizacion.',
     )

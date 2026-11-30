@@ -55,10 +55,10 @@ const permisosDelCatalogo = computed(() => {
   <div>
     <header class="border-b border-borde pb-4">
       <h1 class="text-xl font-semibold text-texto">
-        Roles y permisos
+        Roles and permissions
       </h1>
       <p class="mt-1 text-sm text-texto-3">
-        Los permisos de cada rol del catalogo y los de esta sesion.
+        Review catalog roles, their permissions, and the permissions granted to this session.
       </p>
     </header>
 
@@ -76,11 +76,11 @@ const permisosDelCatalogo = computed(() => {
     <template v-else>
       <Panel
         class="mt-6"
-        titulo="Permisos de esta sesion"
+        titulo="Permissions of this session"
       >
         <p class="text-sm text-texto-3">
-          Rol efectivo:
-          <span class="font-mono text-texto-2">{{ rolActual }}</span>
+          Effective role:
+          <span class="font-mono text-texto-2">{{ catalogo.roles.find((rol) => rol.clave === rolActual)?.nombre ?? rolActual }}</span>
         </p>
 
         <ul
@@ -98,19 +98,19 @@ const permisosDelCatalogo = computed(() => {
 
         <EstadoVacio
           v-else
-          titulo="Esta sesion no tiene permisos concedidos"
-          texto="Un administrador de la organizacion puede concederlos en la matriz de roles."
+          titulo="This session has no granted permissions"
+          texto="An organization administrator can grant them in the role matrix."
         />
       </Panel>
 
       <Panel
         class="mt-6"
-        titulo="Matriz de roles y permisos"
+        titulo="Role and permission matrix"
       >
         <EstadoVacio
           v-if="catalogo.roles.length === 0"
-          titulo="El catalogo de roles esta vacio"
-          texto="Todavia no hay roles en esta organizacion."
+          titulo="The role catalog is empty"
+          texto="There are no roles in this organization yet."
         />
 
         <table
@@ -118,7 +118,7 @@ const permisosDelCatalogo = computed(() => {
           class="w-full border-collapse text-sm"
         >
           <caption class="sr-only">
-            Permisos de cada rol del catalogo
+            Permissions for each catalog role
           </caption>
           <thead>
             <tr>
@@ -127,7 +127,7 @@ const permisosDelCatalogo = computed(() => {
                 class="border-b border-borde bg-superficie-2 px-2 py-1.5 text-left"
               >
                 <span class="text-xs uppercase tracking-wide text-texto-3">
-                  Permiso
+                  Permission
                 </span>
               </th>
               <th
@@ -146,7 +146,7 @@ const permisosDelCatalogo = computed(() => {
                   v-if="rol.clave === rolActual"
                   class="block text-xs text-texto-3"
                 >
-                  (rol actual)
+                  (current role)
                 </span>
               </th>
             </tr>

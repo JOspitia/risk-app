@@ -39,7 +39,7 @@ export type Resultado =
 
 /** El mensaje de una falla que no tiene codigo propio. */
 const MENSAJE_SIN_CODIGO =
-  'No se pudo completar la operacion. Revise la conexion e intentelo de nuevo.'
+  'The operation could not be completed. Check the connection and try again.'
 
 function aResultado(fallo: unknown): Resultado {
   if (fallo instanceof ErrorApi) {
@@ -124,7 +124,7 @@ export const useMotorStore = defineStore('motor', () => {
         error.value =
           fallo instanceof ErrorApi
             ? fallo.detalle
-            : 'No se pudo consultar la configuracion del motor. Revise la conexion e intentelo de nuevo.'
+            : 'The engine configuration could not be loaded. Check the connection and try again.'
       } finally {
         cargando.value = false
         enCurso = null
@@ -156,7 +156,7 @@ export const useMotorStore = defineStore('motor', () => {
       error.value =
         fallo instanceof ErrorApi
           ? fallo.detalle
-          : 'No se pudo consultar la configuracion de la organizacion. Revise la conexion e intentelo de nuevo.'
+          : 'The organization configuration could not be loaded. Check the connection and try again.'
     }
   }
 
@@ -183,7 +183,7 @@ export const useMotorStore = defineStore('motor', () => {
       }
       return {
         ok: true,
-        mensaje: resultado.data?.message ?? 'Configuracion guardada',
+        mensaje: resultado.data?.message ?? 'Configuration saved',
         configuracion: guardada,
       }
     } catch (fallo) {
@@ -206,7 +206,7 @@ export const useMotorStore = defineStore('motor', () => {
       configuracion.value = resultado.data?.data ?? null
       return {
         ok: true,
-        mensaje: resultado.data?.message ?? 'Configuracion personal borrada',
+        mensaje: resultado.data?.message ?? 'Personal configuration removed',
         configuracion: configuracion.value,
       }
     } catch (fallo) {

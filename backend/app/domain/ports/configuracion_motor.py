@@ -21,9 +21,7 @@ from app.domain.entities.configuracion_motor import ConfiguracionMotor
 class ConfiguracionMotorRepository(Protocol):
     """La configuracion del motor, por usuario y por organizacion."""
 
-    async def obtener_por_usuario(
-        self, usuario_id: UUID
-    ) -> ConfiguracionMotor | None: ...
+    async def obtener_por_usuario(self, usuario_id: UUID) -> ConfiguracionMotor | None: ...
 
     async def obtener_por_organizacion(
         self, organizacion_id: UUID

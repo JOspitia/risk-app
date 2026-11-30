@@ -12,7 +12,7 @@
  *    equipo, y la v1 no tiene otro camino (SP-01, DP-11): el aviso dice que
  *    falta, por que y que hacer, y **no se ofrece la descarga**.
  * 2. **Si el modelo ya esta en el equipo.** Si esta, no se descarga nada y la
- *    aplicacion funciona sin conexion (CA-07, CA-11).
+ *    aplicacion funciona without a connection (CA-07, CA-11).
  * 3. **La descarga**, con su dialogo de aceptacion (CA-03) y su progreso
  *    visible (CA-05).
  * 4. **El borrado**, para quien quiera liberar espacio (CA-10).
@@ -176,14 +176,14 @@ async function borrar(): Promise<void> {
       v-if="!compatible"
       class="text-sm text-texto-2"
     >
-      El analisis en el equipo queda bloqueado mientras el navegador no tenga
-      WebGPU. Se puede seguir usando la aplicacion, pero no el analisis local.
+      On-device analysis stays blocked while the browser lacks WebGPU. The rest of the
+      application keeps workinga aplicacion, pero no el analisis local.
       <a
         class="text-enlace hover:underline"
         :href="DOCUMENTACION_WEBGPU"
         target="_blank"
         rel="noreferrer"
-      >Documentacion de WebGPU</a>
+      >WebGPU documentation</a>
     </p>
 
     <template v-else-if="modelo !== null && estado !== null && superaLimite">
@@ -192,7 +192,7 @@ async function borrar(): Promise<void> {
       </p>
       <AvisoEnLinea
         tono="error"
-        :mensaje="`Este modelo supera el limite de descarga de ${TAMANO_MAXIMO_MODELO_MB} MB. Elija uno mas pequeno.`"
+        :mensaje="`This model exceeds the ${TAMANO_MAXIMO_MODELO_MB} MB download limit. Choose a smaller one.`"
       />
     </template>
 
@@ -204,7 +204,7 @@ async function borrar(): Promise<void> {
 
         <InsigniaEstado
           v-if="estado.estado === 'descargado'"
-          texto="Listo"
+          texto="Ready"
           tono="exito"
         />
         <InsigniaEstado
@@ -219,7 +219,7 @@ async function borrar(): Promise<void> {
         />
         <InsigniaEstado
           v-else
-          texto="No descargado"
+          texto="Not downloaded"
           tono="neutro"
         />
       </div>
@@ -227,7 +227,7 @@ async function borrar(): Promise<void> {
       <template v-if="estado.estado === 'descargando'">
         <BarraProgreso
           :porcentaje="porcentaje"
-          :etiqueta="`Descarga de ${modelo.nombre}`"
+          :etiqueta="`Download of ${modelo.nombre}`"
         />
         <p class="text-sm text-texto">
           {{ Math.round(porcentaje) }}% ({{ descargado }} de {{ tamano }})
@@ -241,8 +241,8 @@ async function borrar(): Promise<void> {
         v-else-if="estado.estado === 'descargado'"
         class="text-sm text-texto-2"
       >
-        El modelo esta guardado en este equipo. No habra que descargarlo otra
-        vez, y el analisis funciona sin conexion.
+        The model is stored on this device. You will not have to download it again,
+        and the analysis works without a connection.
       </p>
 
       <p
@@ -257,13 +257,13 @@ async function borrar(): Promise<void> {
         class="text-sm text-texto-2"
       >
         El modelo no esta en este equipo. Descargarlo ocupa {{ tamano }} y se
-        descarga una sola vez.
+        descarga downloaded once.
       </p>
 
       <AvisoEnLinea
         v-if="estado.persistenciaDenegada && estado.estado !== 'descargando'"
         tono="alerta"
-        mensaje="El navegador no confirmó el almacenamiento persistente. El modelo se descargó correctamente; si sigue en la caché, podrás usarlo sin descargarlo de nuevo. El navegador podría eliminarlo si necesita espacio o si borras los datos de este sitio."
+        mensaje="The browser did not confirm persistent storage. The model downloaded correctly; while it stays in the cache you can use it without downloading it again. The browser may delete it if it needs space or if you clear this site's data."
       />
 
       <div class="flex items-center gap-2">
@@ -273,7 +273,7 @@ async function borrar(): Promise<void> {
           variante="fantasma"
           @click="confirmandoBorrado = true"
         >
-          Borrar el modelo
+          Remove the model
         </Boton>
 
         <Boton
@@ -282,7 +282,7 @@ async function borrar(): Promise<void> {
           variante="secundario"
           @click="estado.estado === 'error' ? reintentar() : pedirDescarga()"
         >
-          {{ estado.estado === 'error' ? 'Reintentar' : 'Descargar el modelo' }}
+          {{ estado.estado === 'error' ? 'Retry' : 'Download the model' }}
         </Boton>
       </div>
     </template>
@@ -310,13 +310,12 @@ async function borrar(): Promise<void> {
 
     <Dialogo
       :abierto="confirmandoBorrado"
-      titulo="Borrar el modelo de este equipo"
+      titulo="Remove the model from this device"
       @cerrar="confirmandoBorrado = false"
     >
       <p class="text-sm text-texto-2">
-        Se borran los pesos del modelo de este equipo y se libera el espacio
-        que ocupan. La proxima vez que se use el modelo habra que descargarlo
-        otra vez.
+        The model weights on this device are deleted and the space they use is
+        released. The next time the model is used it has to be downloaded again.
       </p>
 
       <template #acciones>
@@ -331,7 +330,7 @@ async function borrar(): Promise<void> {
           variante="peligro"
           @click="borrar"
         >
-          Borrar el modelo
+          Remove the model
         </Boton>
       </template>
     </Dialogo>

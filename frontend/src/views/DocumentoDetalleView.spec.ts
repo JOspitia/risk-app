@@ -233,7 +233,7 @@ describe('DocumentoDetalleView', () => {
     const wrapper = await montar()
 
     expect(wrapper.text()).toContain('contrato-de-prueba.pdf')
-    expect(wrapper.text()).toContain('Completado')
+    expect(wrapper.text()).toContain('Completed')
     expect(wrapper.text()).toContain('42')
   })
 
@@ -295,7 +295,7 @@ describe('DocumentoDetalleView', () => {
     const wrapper = await montar()
 
     // El estado del documento y su avance.
-    expect(wrapper.text()).toContain('En proceso')
+    expect(wrapper.text()).toContain('In progress')
     expect(wrapper.text()).toContain('Analizando bloque 7 de 34')
     // Y ningun analisis vacio: sin tabla de riesgos ni resumen en blanco.
     expect(wrapper.find('table').exists()).toBe(false)
@@ -424,8 +424,8 @@ describe('DocumentoDetalleView', () => {
     const wrapper = await montar()
     await wrapper.find('#eliminar-documento').trigger('click')
 
-    expect(wrapper.get('[role="dialog"]').text()).toContain('archivo original')
-    expect(wrapper.get('[role="dialog"]').text()).toContain('no se puede deshacer ni recuperar')
+    expect(wrapper.get('[role="dialog"]').text()).toContain('original file')
+    expect(wrapper.get('[role="dialog"]').text()).toContain('cannot be undone')
     expect(cliente.DELETE).not.toHaveBeenCalled()
   })
 

@@ -530,6 +530,7 @@ extrae; tres veces, se vuelve parte del sistema.
 | `CampoAreaTexto` | Campo de varias lineas | Para el esquema de una plantilla |
 | `Boton` | Boton en sus variantes | Ver 10.2 |
 | `BarraHerramientas` | Fila de filtros y acciones sobre una tabla | Encabezado de la tabla o barra superior de la tabla |
+| `Paginacion` | Controles anterior/siguiente y total de paginas | Controles cuadrados de 32 px |
 | `InsigniaEstado` | Etiqueta de estado con punto | **Radio 2 px.** Es el unico elemento con radio pequeno |
 | `BarraProgreso` | Barra de avance | 6 px de alto, radio 2 px en los extremos |
 | `EstadoVacio` | Sin datos todavia | Icono 24 px en `--color-texto-4`, titulo, texto, accion |
@@ -537,14 +538,12 @@ extrae; tres veces, se vuelve parte del sistema.
 | `Dialogo` | Ventana modal | Fondo `--color-superficie`, borde `--color-borde-control`, overlay opaco |
 | `MenuDesplegable` | Menu de acciones de una fila | Fondo `--color-superficie`, borde, sin sombra |
 | `Pestanas` | Navegacion por pestanas | Subrayado de 2 px en la activa. Sin fondo, sin radio |
-| `Paginacion` | Paginacion de la tabla | Botones cuadrados de 28 px, "Pagina X de Y" |
 | `Avatar` | Identidad de una persona | **Circulo.** Foto si la hay, si no iniciales en `--color-superficie-3` |
 | `Interruptor` | Booleano con etiqueta | Carril de 36x20, **perilla circular** |
 | `InterruptorTema` | El interruptor de modo oscuro/claro | Carril de 36x20, perilla circular, etiquetas "Claro" y "Oscuro" a los lados |
 | `Notificacion` | Aviso temporal | Esquina inferior derecha, borde semantico de 1 px |
 | `MigasDePan` | Ruta de navegacion | 12 px en `--color-texto-3`, separador `/` |
 | `Cargando` | Estado de carga de un bloque | Texto "Cargando..." en `--color-texto-3` + barra de 2 px. **Sin esqueleto animado** |
-| `TarjetaCifra` | Una cifra destacada | Fondo `--color-superficie`, borde 1 px, **sin radio** |
 | `ConsolaAnalisis` | Progreso del analisis en vivo | Lista de actividades, barra de progreso, marcas de tiempo (HU-08) |
 | `PanelAcceso` | Panel informativo de la pantalla de acceso | Fondo `--color-superficie`, borde derecho 1 px, esquinas rectas. Ver 11.2 |
 | `Icono` | Los SVG del proyecto | `currentColor`, 1.5 px de trazo |
@@ -617,9 +616,9 @@ como hechas.
 | `/login` | Acceso | HU-01 | -- | Hecha |
 | `/cambiar-contrasena` | Cambio de credencial | HU-01 | -- | Hecha |
 | `/` | Inicio | -- | Autenticado | Hecha |
-| `/documentos` | Listado de documentos | HU-09 | `documentos.ver` | Esqueleto |
+| `/documentos` | Historial agrupado de servicios, versiones y reportes | HU-09 / HU-13 | `documentos.ver` | Hecha: agrupa reportes por servicio/version y ofrece detalle, hallazgos, reanalisis y clonacion |
 | `/documentos/:id` | Detalle y resultado del analisis | HU-09 | `documentos.ver` | Esqueleto |
-| `/documentos/nuevo` | Carga de un documento | HU-06 | `documentos.analizar` | Hecha |
+| `/documentos/nuevo` | Modal de pentest/reporte, carga PDF y extraccion local | HU-06 / HU-13 | `documentos.analizar` | Hecha: captura metadatos/owner y clona a una nueva version sin copiar hallazgos |
 | `/documentos/:id/analisis` | Seguimiento del analisis en vivo | HU-08 | `documentos.analizar` | Hecha: ejecución, reporte y avance secuencial de la cola local |
 | `/trabajos` | Bandeja y actividades de los analisis | HU-08 | `documentos.ver` | Hecha: consulta reciente, actividades y reintento limitado |
 | `/plantillas` | Listado de plantillas | HU-11 | `plantillas.ver` | Hecha |
@@ -627,10 +626,21 @@ como hechas.
 | `/motor` | Configuracion del motor | HU-04 | `configuracion.ver` | Hecha |
 | `/usuarios` | Administracion de usuarios | HU-03 | `usuarios.gestionar` | Hecha |
 | `/organizacion` | Roles, permisos y miembros | HU-02 | `organizacion.gestionar` | Hecha |
-| `/resumen` | Resumen del portafolio de riesgos | HU-13 | `documentos.ver` | Pendiente |
-| `/riesgos` | Lista de riesgos con busqueda y filtro | HU-13 | `documentos.ver` | Pendiente |
-| `/seguimientos` | Bandeja de seguimiento pendiente | HU-13 | `documentos.ver` | Pendiente |
-| `/aceptaciones` | Aceptaciones de riesgo y su vencimiento | HU-13 | `documentos.ver` | Pendiente |
+| `/resumen` | Resumen de vulnerabilidades | HU-13 | `documentos.ver` | Hecha: indicadores, atencion priorizada, conteo por estado, agrupacion por pentest y descarga general/detallada XLSX/JSON/CSV |
+| `/riesgos` | Pentests agrupados por servicio/version; vulnerabilidades al seleccionar reporte | HU-13 | `documentos.ver` | Hecha: seleccion de pentest, seguimiento multi-vulnerabilidad y carga de multiples respuestas PDF |
+| `/seguimientos` | Seguimientos por pentest, selección de vulnerabilidades y PDFs de respuesta | HU-13 | `documentos.ver` | Hecha: historial de seguimientos y PDFs privados; sin regla de cadencia automatica |
+| `/aceptaciones` | Aceptaciones y sus vencimientos | HU-13 | `documentos.ver` | Hecha: decision y vencimiento |
+
+Las cuatro rutas de HU-13 son pestañas internas de un solo módulo: la barra lateral muestra
+un único enlace **Vulnerabilidades** que abre `/resumen` y permanece activo en `/resumen`, `/riesgos`,
+`/seguimientos` y `/aceptaciones`. Las acciones de gestión se hacen desde el detalle del
+hallazgo; guardar la gestión actualiza sus campos y un seguimiento añade una entrada fechada
+asociada al reporte y a una o varias vulnerabilidades. El puntaje y la severidad se muestran cuando existen, pero no
+priorizan el resumen mientras no haya una rúbrica aprobada.
+
+La interfaz de HU-13 se presenta en inglés por requerimiento del cliente. La internacionalización
+con selector de idioma queda para una HU posterior; hasta entonces, esta sección mantiene sus
+textos en inglés sin agregar un catálogo multidioma.
 
 **Todas las pantallas autenticadas van dentro del shell.** Las dos publicas, no.
 
@@ -730,15 +740,17 @@ Los errores de formulario van **en el campo**, no arriba.
 
 ## 14. Estados vacios, mensajes y textos
 
-`[DECIDIDO]` Los textos visibles de la interfaz estan en **espanol (CO)**, sin tildes en
-los identificadores y con tildes en la prosa visible.
+`[DECIDIDO]` Los textos visibles de la interfaz estan en **ingles (EN)**, por requerimiento
+del cliente, sin tildes en los identificadores y con tildes en la prosa visible. Esto **no**
+cambia el resto: el codigo, los comentarios, los identificadores y la documentacion siguen en
+espanol (ver `AGENTS.md` 2.4).
 
-- **Los mensajes de error son especificos y accionables.** "No se pudo cargar el
-  documento" no dice que hacer. "El archivo supera los 50 MB" si.
+- **Los mensajes de error son especificos y accionables.** "The document could not be loaded"
+  no dice que hacer. "The file exceeds the 50 MB limit" si.
 - **El mensaje de credenciales invalidas es el mismo** para correo inexistente y para
   contrasena incorrecta: ya esta implementado en `stores/sesion.ts` y no se cambia.
 - **Los textos de la interfaz no usan "tu" ni "tu usuario".** Se dirigen a la persona de
-  forma neutra: "Iniciar sesion", "Cerrar sesion", "El documento se esta analizando".
+  forma neutra: "Sign in", "Log out", "The document is being analyzed".
 - **Sin emojis en los textos.**
 
 ---

@@ -599,15 +599,16 @@ cambio de proveedor es un cambio de codigo en los casos de uso.**
 
 ---
 
-## Gate 13 — Ciclo de vida del riesgo (fase 2)
+## Gate 13 — Gestión de vulnerabilidades y pentests (HU-13)
 
-> **Este gate no aplica en la v1.** La v1 entrega el analisis: extrae, consolida y
-> persiste. Este gate verifica la fase siguiente, en la que el resultado **se gestiona**.
+> **Estado mixto.** El ciclo de vida, los reportes XLSX/JSON/CSV, los seguimientos por
+> pentest, el correo base y las respuestas PDF tienen pruebas automatizadas. Las plantillas
+> propias siguen abiertas en PP-27; también queda pendiente limpiar objetos PDF de respuesta
+> al eliminar un reporte y validar visualmente el flujo completo.
 >
-> **Esta aplazado hasta que PP-15 se cierre.** La pregunta "el resultado tiene ciclo de
-> vida o es solo una consulta" es del cliente. Si la respuesta es "es solo una consulta",
-> este gate se elimina. Si es "se gestiona", se convierte en gates nuevos de permisos y
-> seguimiento.
+> PP-15 esta cerrada (ADR-58); PP-24, PP-25 y PP-26 tambien se cerraron (ADR-54 y ADR-59).
+> ADR-62 registra la exportación autenticada y limitada por RLS. Las plantillas editables
+> propias de correo siguen abiertas.
 >
 > El material de este gate viene de dos fuentes:
 > - `docs/ANALISIS-REFERENCIA-VULNERABILITY-TRACKER.md` — el analisis del prototipo de
@@ -616,77 +617,80 @@ cambio de proveedor es un cambio de codigo en los casos de uso.**
 
 ### 13.1 Modelo de datos
 
-- [ ] **PP-15 esta cerrada** y la respuesta esta escrita en `DECISIONES-PENDIENTES.md`
-- [ ] El modelo de datos del riesgo esta decidido: **columnas** en una tabla propia, o
-      **campos dentro del `jsonb` `riesgos`** con validacion
-- [ ] Si es tabla propia, existe **ADR** (cambia el modelo de datos) y la migracion esta
-      aplicada contra una base vacia
-- [ ] El riesgo tiene **estado**, con la lista de estados y las transiciones validas
-- [ ] El riesgo tiene **responsable**, y se sabe si es un correo o un usuario del sistema
-- [ ] El riesgo tiene **fecha objetivo**, y se sabe si es obligatoria
-- [ ] La **decision de aceptacion** tiene su tipo (aceptacion / excepcion) y su **fecha de
-      vencimiento**
-- [ ] El **historial** es append-only: se anota, no se edita ni se borra
-- [ ] El historial referencia el riesgo por su `clave` estable
+- [x] **PP-15 esta cerrada** — respuesta y fecha en `DECISIONES-PENDIENTES.md`; ADR-58
+- [x] Modelo decidido: tablas `riesgos` y `riesgo_historial`, separadas de la evidencia JSON — ADR-58
+- [x] Migracion **031** aplicada desde base vacia — `supabase db reset`, 2026-11-30; tambien hace backfill de analisis vigentes
+- [x] Estado con seis valores definidos — `supabase/migrations/031_gestion_riesgos.sql`; no se inventa una maquina de transiciones
+- [x] Responsable libre como dato humano; no se exige que sea usuario del sistema — columna `text`, HU-13 §5
+- [x] Fecha objetivo opcional — columna nullable y pruebas de riesgo sin fecha
+- [x] Decision `aceptacion`/`excepcion` exige fecha — validacion de caso de uso, RPC y pruebas unitarias/integracion
+- [x] Historial append-only — RLS niega escritura directa; las RPC solo insertan y no hay endpoint de edicion/borrado
+- [x] Historial referencia por `riesgo_id`; la unicidad estable sigue siendo `(documento_id, clave)` — migracion 031
+- [x] Metadatos del reporte en `documentos` y origen de clon en `pentest_origen_id` — migracion 032 y `ADR-54`
+- [x] Owner predeterminado asignado solo al insertar hallazgos; reanalisis conserva los campos humanos — migracion 032
+- [x] Seguimiento pertenece al reporte y asocia multiples vulnerabilidades — migracion 033, RPC y `tests/integration/test_riesgos.py`
+- [x] Multiples respuestas PDF por vulnerabilidad en Storage privado — migracion 035 y `test_respuesta_pdf_privada_se_asocia_a_la_vulnerabilidad`
+- [ ] Al eliminar un reporte también se eliminan los objetos PDF de respuesta asociados — falta integrar el bucket `respuestas` al flujo seguro de borrado de documentos (ADR-57)
 
 ### 13.2 Reglas de negocio
 
 > Cada regla de aqui salio del prototipo de referencia. Copiadas sin entenderlas, fallan
 > en silencio.
 
-- [ ] **Una aceptacion vencida vuelve a requerir seguimiento.** "Aceptada" no es un estado
+- [x] **Una aceptacion vencida vuelve a requerir seguimiento.** "Aceptada" no es un estado
       terminal: es una decision con fecha que hay que renovar
-- [ ] **Cerrar exige el comentario de validacion de cierre.** Sin el, "Cerrada" es un clic
+- [x] **Cerrar exige el comentario de validacion de cierre.** Sin el, "Cerrada" es un clic
       sin consecuencias
-- [ ] **Aceptar exige tipo de decision *y* fecha de vencimiento.** Una aceptacion sin
+- [x] **Aceptar exige tipo de decision *y* fecha de vencimiento.** Una aceptacion sin
       fecha es eternal
-- [ ] **Un riesgo no puede quedar cerrado sin commentario**, y el backend lo rechaza
-- [ ] El **historial es de solo agregado**: no hay endpoint que edite una entrada
-- [ ] La transicion de estados se valida **en el caso de uso**, no solo en el formulario
+- [x] **Un riesgo no puede quedar cerrado sin comentario**, y el backend lo rechaza — pruebas unitarias e integracion
+- [x] El **historial es de solo agregado**: no hay endpoint que edite una entrada — router HU-13 y RLS
+- [x] El conjunto de estados se valida en el caso de uso y la RPC; las transiciones no estan restringidas porque no hay politica decidida
 
 ### 13.3 Contrato e integracion con lo ya construido
 
-- [ ] El **envoltorio del riesgo** del contrato se respeta: `clave`, `titulo`,
+- [x] El **envoltorio del riesgo** del contrato se respeta: `clave`, `titulo`,
       `descripcion`, `evidencia`, `confianza` siguen siendo los mismos
-- [ ] Los **campos de gestion** (estado, responsable, fecha, decision) se anaden **sin
+- [x] Los **campos de gestion** (estado, responsable, fecha, decision) se anaden **sin
       romper** el contrato: van en `datos` o en campos propios, segun la decision del
-      punto 13.1
-- [ ] La `clave` permite **comparar riesgo por riesgo** entre dos analisis del mismo
+      punto 13.1 — campos propios, ADR-58
+- [x] La `clave` permite **comparar riesgo por riesgo** entre dos analisis del mismo
       documento (HU-10 7.6)
-- [ ] Un analisis ya guardado **no se invalida** por el cambio: si la forma se materializa
-      en columnas, hay migracion de los datos existentes
-- [ ] El backend valida el envoltorio **ademas** del contenido: clave unica, paginas de
+- [x] Un analisis ya guardado **no se invalida**: migracion 031 backfill + prueba de sincronizacion/reanalisis
+- [x] El backend valida el envoltorio **ademas** del contenido: clave unica, paginas de
       evidencia dentro del documento y cubiertas por algun bloque, `confianza` de un valor
-      permitido
+      permitido — validacion existente HU-07, ejecutada tambien en `tests/unit`
 
-### 13.4 Exportacion y respaldo
+### 13.4 Exportacion de reportes
 
-> **Aplazado a la fase 2.** Exportar es una operacion de **salida de datos del sistema**,
-> y el resultado del analisis es el activo mas sensible del producto.
+> ADR-62 incorpora descargas autenticadas de reportes generales y detallados. No son
+> respaldos restaurables: son exportaciones de lectura del conjunto visible al usuario.
 
-- [ ] Existe **HU** para la exportacion: que se exporta, quien puede hacerlo, y si queda
-      registrado en la bitacora
-- [ ] La exportacion **no** incluye datos de otros usuarios ni de otras organizaciones
-- [ ] El CSV **escapa las formulas**: toda celda que empieza por `=`, `+`, `-`, `@`, tab o
-      CR lleva un apostrofo delante (la inyeccion de formulas en la hoja de calculo del
-      receptor)
-- [ ] La exportacion dice **que snapshot es**: el estado actual, no una fotografia
-      historica. El prototipo lo dice en la propia interfaz
-- [ ] El respaldo JSON se puede **restaurar** y la restauracion **valida** antes de
-      reemplazar los datos actuales
+- [x] Caso de uso genera reportes generales y detallados, agrupados por reporte — `tests/unit/test_riesgos.py::test_informe_general_agrupa_por_documento_y_detallado_no_expone_clave_interna`
+- [x] La consulta exige permiso y los datos provienen del repositorio con alcance de visibilidad — `test_generar_informe_exige_permiso_antes_de_leer` y adaptador Supabase
+- [x] El DTO detallado omite claves internas/UUID — `test_informe_general_agrupa_por_documento_y_detallado_no_expone_clave_interna`
+- [x] CSV neutraliza prefijos que pueden interpretarse como fórmulas — `test_csv_neutraliza_prefijos_de_formula` y `test_csv_conserva_valores_que_no_son_formula`
+- [x] Router genera XLSX, JSON y CSV — smoke test autenticado local: `GET /api/v1/riesgos/reportes?tipo=general&formato={json,csv,xlsx}` devolvio HTTP 200 en los tres formatos (2026-11-30)
+- [-] El respaldo JSON es restaurable — no es un respaldo; exportación de solo lectura, ADR-62
 
-### 13.5 Correo
+### 13.5 Correo y documentos de respuesta
 
-> **Aplazado a la fase 2.** La "fase de correos" del prototipo es el `mailto:` que se abre
-> al registrar un seguimiento.
+> Los envios y adjuntos ya tienen un primer flujo verificable. Las plantillas reutilizables
+> propias siguen pendientes de concretar y de implementar (PP-27).
 
-- [ ] Existe **HU** para el correo, con el alcance claro
-- [ ] El correo se envia por el **puerto de correo**, no por un `mailto:` del navegador
-- [ ] El cuerpo del correo **no** aparece en los logs
-- [ ] La implementacion de desarrollo escribe el correo en el log, para probar el flujo sin
-      contratar proveedor
-- [ ] El **dato** que dispara el correo (`responsable`) es un campo del riesgo, no una
-      direccion inventada por el sistema
+- [x] El seguimiento se guarda antes del envio y no se pierde si falla el correo — `RegistrarSeguimientoPentest`; persistencia y envio separados
+- [x] El envio admite multiples destinatarios y registra su resultado — `034_estado_correo_seguimientos.sql`; prueba SMTP en `tests/integration/test_riesgos.py`
+- [x] La plantilla base incluye nombre del reporte, vulnerabilidades seleccionadas y datos del owner — adaptador SMTP/caso de uso; prueba de correo de integracion
+- [ ] Las plantillas reutilizables tienen alcance y permisos documentados (PP-27)
+- [x] El correo usa el puerto/adaptador de salida; no se registra el cuerpo — `NotificadorCorreo` y `NotificadorCorreoSMTP`
+- [x] El fallo SMTP deja categoría técnica en logs sin destinatarios ni cuerpo — `tests/unit/test_correo_smtp.py::test_fallo_de_conexion_se_registra_sin_contenido_ni_destinatarios`
+- [x] El SMTP de Docker apunta a Inbucket por `host.docker.internal:54325`; bandeja en `http://127.0.0.1:54324` — envío autenticado local recibido en Mailpit (2026-11-30)
+- [x] Se pueden cargar varios PDF privados por vulnerabilidad y verlos desde `/seguimientos` — bucket `respuestas`, RLS, migracion 035 y vista HU-13
+- [ ] Al eliminar un reporte se limpian sus PDF de respuesta del bucket — sin implementar; no marcar como completa la retencion/eliminacion de adjuntos
+- [x] El owner principal es un dato ingresado en el reporte — formulario en `DocumentoNuevoView.vue`; contrato y validacion de registro
+- [x] Pentests agrupados por servicio/version y selección para consultar vulnerabilidades — `RiesgosView.vue` y pruebas frontend
+- [x] Se puede crear un reporte y clonar como siguiente versión sin copiar vulnerabilidades — endpoints de reportes y pruebas de integración
+- [x] La carga del documento solicita metadatos y asociación al reporte — formulario y pruebas de integración de documentos
 
 ---
 

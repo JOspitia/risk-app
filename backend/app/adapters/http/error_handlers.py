@@ -68,7 +68,7 @@ async def _manejar_validacion(request: Request, exc: Exception) -> JSONResponse:
     detalle = f"Campos invalidos: {', '.join(campos)}" if campos else None
     return JSONResponse(
         status_code=422,
-        content=_envolver_error("La peticion no es valida", CODIGO_VALIDACION, detalle),
+        content=_envolver_error("The request is not valid", CODIGO_VALIDACION, detalle),
     )
 
 
@@ -96,5 +96,5 @@ async def _manejar_inesperado(request: Request, exc: Exception) -> JSONResponse:
     logger.exception("Fallo no controlado en %s %s", request.method, request.url.path)
     return JSONResponse(
         status_code=500,
-        content=_envolver_error("Error inesperado", CODIGO_INESPERADO),
+        content=_envolver_error("Unexpected error", CODIGO_INESPERADO),
     )

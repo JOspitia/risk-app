@@ -54,6 +54,17 @@ const METADATOS = {
   paginas: 2,
 }
 
+const PENTEST = {
+  servicio: 'Example service',
+  versionServicio: '1.0',
+  nombreEvaluacion: 'Example report',
+  ownerDefectoNombre: 'Test Owner',
+  ownerDefectoEmail: 'owner@example.com',
+  fechaReporte: null,
+  fechaVencimiento: null,
+  pentestOrigenId: null,
+}
+
 describe('carga de documentos', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -84,7 +95,7 @@ describe('carga de documentos', () => {
     )
 
     await expect(validarYLeerPdf(archivoSimulado(new TextEncoder().encode('%PDF-test'))))
-      .rejects.toThrow('protegido con contrasena')
+      .rejects.toThrow('password protected')
   })
 
   it('no atribuye errores de lectura o del worker a una contraseña', async () => {
@@ -93,11 +104,11 @@ describe('carga de documentos', () => {
     )
 
     await expect(validarYLeerPdf(archivoSimulado(new TextEncoder().encode('%PDF-test'))))
-      .rejects.toThrow('contenido no es valido o esta danado')
+      .rejects.toThrow('content is invalid or damaged')
 
     getDocument.mockReturnValue(tareaPdfFallida(new Error('Worker failed to load')))
     await expect(validarYLeerPdf(archivoSimulado(new TextEncoder().encode('%PDF-test'))))
-      .rejects.toThrow('lector de PDF no pudo iniciarse')
+      .rejects.toThrow('the PDF reader failed to start')
   })
 
   it('calcula SHA-256 y cuenta paginas con PDF.js en el navegador', async () => {
@@ -140,7 +151,7 @@ describe('carga de documentos', () => {
       tamanoBytes: 10,
       hashSha256: 'a'.repeat(64),
       paginas: 2,
-    })
+    }, PENTEST)
 
     expect(registro.documentoId).toBe('doc-1')
     expect(cliente.POST).toHaveBeenCalledWith('/api/v1/documentos', {
@@ -150,6 +161,14 @@ describe('carga de documentos', () => {
         total_paginas: 2,
         tamano_bytes: 10,
         tipo_mime: 'application/pdf',
+        servicio: 'Example service',
+        version_servicio: '1.0',
+        nombre_evaluacion: 'Example report',
+        owner_defecto_nombre: 'Test Owner',
+        owner_defecto_email: 'owner@example.com',
+        fecha_reporte: null,
+        fecha_vencimiento: null,
+        pentest_origen_id: null,
       },
     })
   })
@@ -176,7 +195,7 @@ describe('carga de documentos', () => {
       codigo: 'documento_duplicado',
     } as never)
 
-    const fallo = await crearDocumento(METADATOS).catch((error: unknown) => error)
+    const fallo = await crearDocumento(METADATOS, PENTEST).catch((error: unknown) => error)
 
     expect(fallo).toBeInstanceOf(ErrorDocumentoDuplicado)
     expect((fallo as ErrorDocumentoDuplicado).documentoExistenteId).toBe('doc-existente')
@@ -216,7 +235,7 @@ describe('carga de documentos', () => {
     const archivo = archivoSimulado(new Uint8Array([1]))
 
     await expect(subirPdfDirectamente('org/user/doc-1.pdf', archivo)).rejects.toThrow(
-      'No se pudo subir el PDF al almacenamiento',
+      'The PDF could not be uploaded to storage',
     )
     expect(upload).toHaveBeenCalledTimes(2)
   })
@@ -234,7 +253,7 @@ describe('carga de documentos', () => {
     expect(fallo).toBeInstanceOf(Error)
     const mensaje = (fallo as Error).message
     // El mensaje es el de permiso, no el de conexion.
-    expect(mensaje).toContain('El almacenamiento rechazo la carga')
+    expect(mensaje).toContain('Storage rejected the upload')
     expect(mensaje).not.toContain('Verifica la conexión y reintenta')
     // Un solo intento: el rechazo no pasa por el reintento automatico.
     expect(upload).toHaveBeenCalledTimes(1)

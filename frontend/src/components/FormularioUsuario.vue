@@ -81,18 +81,18 @@ function validar(): boolean {
   const nuevos: Record<string, string> = {}
 
   if (nombres.value.trim() === '') {
-    nuevos['nombres'] = 'Escribe los nombres'
+    nuevos['nombres'] = 'Enter the names'
   }
   if (apellido_1.value.trim() === '') {
-    nuevos['apellido_1'] = 'Escribe el primer apellido'
+    nuevos['apellido_1'] = 'Enter the first surname'
   }
   if (correo.value.trim() === '') {
-    nuevos['correo'] = 'Escribe el correo'
+    nuevos['correo'] = 'Enter the email'
   } else if (!PATRON_CORREO.test(correo.value.trim())) {
-    nuevos['correo'] = 'El correo no tiene un formato valido'
+    nuevos['correo'] = 'The email is not valid'
   }
   if (rol.value === '') {
-    nuevos['rol'] = 'Elige el rol'
+    nuevos['rol'] = 'Choose the role'
   }
 
   errores.value = nuevos
@@ -128,7 +128,7 @@ function enviar(): void {
       <CampoTexto
         id="nombres"
         v-model="nombres"
-        etiqueta="Nombres"
+        etiqueta="First name(s)"
         autocomplete="off"
         :requerido="true"
         :error="errores['nombres'] ?? null"
@@ -137,7 +137,7 @@ function enviar(): void {
       <CampoTexto
         id="apellido_1"
         v-model="apellido_1"
-        etiqueta="Apellido 1"
+        etiqueta="Last name"
         autocomplete="off"
         :requerido="true"
         :error="errores['apellido_1'] ?? null"
@@ -146,7 +146,7 @@ function enviar(): void {
       <CampoTexto
         id="apellido_2"
         v-model="apellido_2"
-        etiqueta="Apellido 2"
+        etiqueta="Second last name"
         autocomplete="off"
         :error="errores['apellido_2'] ?? null"
       />
@@ -154,7 +154,7 @@ function enviar(): void {
       <CampoTexto
         id="correo"
         v-model="correo"
-        etiqueta="Correo"
+        etiqueta="Email"
         tipo="email"
         autocomplete="off"
         :requerido="true"
@@ -164,9 +164,9 @@ function enviar(): void {
       <CampoSeleccion
         id="rol"
         v-model="rol"
-        etiqueta="Rol"
+        etiqueta="Role"
         :opciones="opciones"
-        placeholder="Elige el rol"
+        placeholder="Choose the role"
         :requerido="true"
         :error="errores['rol'] ?? errorDelRol"
       />
@@ -174,15 +174,15 @@ function enviar(): void {
       <CampoTexto
         id="organizacion"
         :model-value="organizacionId"
-        etiqueta="Organizacion"
-        ayuda="El usuario se crea en la organizacion del administrador."
+        etiqueta="Organization"
+        ayuda="The user is created in the administrator's organization."
         :deshabilitado="true"
       />
     </div>
 
     <p class="text-xs text-texto-3">
-      La contrasena la genera el sistema y se envia al correo de la persona.
-      Nadie mas la ve.
+      The system generates the password and sends it to the person's email.
+      Nobody else sees it.
     </p>
 
     <div class="flex items-center justify-end gap-2">
@@ -191,7 +191,7 @@ function enviar(): void {
         variante="secundario"
         @click="emit('cancelar')"
       >
-        Cancelar
+        Cancel
       </Boton>
 
       <Boton
@@ -200,7 +200,7 @@ function enviar(): void {
         variante="primario"
         :deshabilitado="enviando"
       >
-        {{ enviando ? 'Creando...' : 'Crear usuario' }}
+        {{ enviando ? 'Creating…' : 'Create user' }}
       </Boton>
     </div>
   </form>

@@ -60,7 +60,7 @@ function envelopeUsuario(estado: number, usuario: unknown = USUARIO): Response {
   return envelope(
     {
       success: true,
-      message: 'Usuario creado. Se le envio la credencial por correo.',
+      message: 'User created. Se le envio la credencial por correo.',
       data: usuario,
       errors: null,
       timestamp: '2026-11-28T12:00:00Z',

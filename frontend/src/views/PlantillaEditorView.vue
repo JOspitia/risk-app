@@ -164,7 +164,7 @@ async function cargarPlantilla(): Promise<void> {
     const detalle = await obtenerPlantilla(idPlantilla.value)
     if (detalle === null) {
       error.value =
-        'La API respondió con una plantilla que no se puede mostrar. Revise la conexión e inténtelo de nuevo.'
+        'The API returned a template that cannot be displayed. Check the connection and try again.'
       return
     }
     plantilla.value = detalle
@@ -174,7 +174,7 @@ async function cargarPlantilla(): Promise<void> {
     error.value =
       fallo instanceof Error
         ? fallo.message
-        : 'No se pudo consultar la plantilla. Revise la conexión e inténtelo de nuevo.'
+        : 'The template could not be loaded. Check the connection and try again.'
   } finally {
     cargando.value = false
   }
@@ -246,7 +246,7 @@ async function guardar(): Promise<void> {
     error.value =
       fallo instanceof Error
         ? fallo.message
-        : 'No se pudo guardar la plantilla. Revise la conexión e inténtelo de nuevo.'
+        : 'The template could not be saved. Check the connection and try again.'
   } finally {
     guardando.value = false
   }
@@ -270,7 +270,7 @@ async function activar(version: number): Promise<void> {
     error.value =
       fallo instanceof Error
         ? fallo.message
-        : 'No se pudo activar la versión. Revise la conexión e inténtelo de nuevo.'
+        : 'The version could not be activated. Check the connection and try again.'
   } finally {
     guardando.value = false
   }
@@ -313,7 +313,7 @@ async function confirmarDesactivacion(): Promise<void> {
     error.value =
       fallo instanceof Error
         ? fallo.message
-        : 'No se pudo desactivar la versión. Revise la conexión e inténtelo de nuevo.'
+        : 'The version could not be deactivated. Check the connection and try again.'
   } finally {
     guardando.value = false
   }
@@ -344,7 +344,7 @@ async function confirmarDesactivacion(): Promise<void> {
         :deshabilitado="guardando || cargando || (!esNueva && plantilla === null)"
         @click="guardar"
       >
-        Guardar
+        Save
       </Boton>
     </header>
 
@@ -369,11 +369,11 @@ async function confirmarDesactivacion(): Promise<void> {
     <template v-else-if="esNueva || plantilla !== null">
       <Panel
         class="mt-6"
-        titulo="Definición de la plantilla"
+        titulo="Template definition"
       >
         <!--
-          El nombre solo se escribe al crear. Editando, el nombre identifica
-          la plantilla y no se puede cambiar (S2).
+          The name is entered only when creating a template. When editing, it
+          identifies the template and cannot be changed (S2).
         -->
         <CampoTexto
           v-if="esNueva"
@@ -382,7 +382,7 @@ async function confirmarDesactivacion(): Promise<void> {
           etiqueta="Nombre"
           :error="errorNombre"
           :deshabilitado="guardando"
-          ayuda="Identifica la plantilla dentro de la organización."
+          ayuda="Identifies the template within the organization."
         />
 
         <div
@@ -396,7 +396,7 @@ async function confirmarDesactivacion(): Promise<void> {
             {{ plantilla.nombre }}
           </p>
           <p class="text-xs text-texto-3">
-            El nombre identifica la plantilla y no se puede cambiar.
+            The name identifies the template and cannot be changed.
           </p>
         </div>
 
@@ -404,10 +404,10 @@ async function confirmarDesactivacion(): Promise<void> {
           id="instruccion"
           v-model="instruccion"
           class="mt-4"
-          etiqueta="Instrucción"
+          etiqueta="Instruction"
           :error="errorInstruccion"
           :deshabilitado="guardando"
-          ayuda="Se envía tal cual en el prompt. No se concatena con el documento."
+          ayuda="Sent as is in the prompt. It is not concatenated with the document."
         />
 
         <CampoAreaTexto
@@ -417,15 +417,15 @@ async function confirmarDesactivacion(): Promise<void> {
           etiqueta="Esquema (JSON)"
           :error="errorEsquema"
           :deshabilitado="guardando"
-          ayuda="JSON Schema con el subconjunto que admite el motor: type, properties, required, items, enum y additionalProperties."
-          placeholder="Escriba el esquema en JSON"
+          ayuda="JSON Schema with the subset the engine supports: type, properties, required, items, enum and additionalProperties."
+          placeholder="Write the schema in JSON"
         />
       </Panel>
 
       <Panel
         v-if="!esNueva && plantilla !== null"
         class="mt-4"
-        titulo="Historial de versiones"
+        titulo="Version history"
       >
         <table class="w-full border-collapse text-sm">
           <caption class="sr-only">
@@ -482,7 +482,7 @@ async function confirmarDesactivacion(): Promise<void> {
 
               <td class="px-2 py-1.5">
                 <InsigniaEstado
-                  :texto="version.activa ? 'Activa' : 'Inactiva'"
+                  :texto="version.activa ? 'Active' : 'Inactive'"
                   :tono="version.activa ? 'exito' : 'neutro'"
                 />
               </td>
@@ -519,7 +519,7 @@ async function confirmarDesactivacion(): Promise<void> {
 
     <Dialogo
       :abierto="confirmandoDesactivar"
-      titulo="Desactivar la versión"
+      titulo="Deactivate the version"
       @cerrar="confirmandoDesactivar = false"
     >
       <p class="text-sm text-texto-2">
@@ -533,7 +533,7 @@ async function confirmarDesactivacion(): Promise<void> {
           variante="secundario"
           @click="confirmandoDesactivar = false"
         >
-          Cancelar
+          Cancel
         </Boton>
         <Boton
           id="confirmar-desactivar"

@@ -162,9 +162,7 @@ def _validar_nodo(nodo: Any, ruta: str) -> None:
                 f"la construccion `{clave}` no es soportada{_donde(ruta)}"
             )
         if clave not in CLAVES_ADMITIDAS:
-            raise EsquemaPlantillaInvalidoError(
-                f"la clave `{clave}` no es soportada{_donde(ruta)}"
-            )
+            raise EsquemaPlantillaInvalidoError(f"la clave `{clave}` no es soportada{_donde(ruta)}")
 
     if "type" in nodo:
         _validar_tipos(nodo["type"], ruta)
@@ -181,9 +179,7 @@ def _validar_nodo(nodo: Any, ruta: str) -> None:
             f"el valor de `additionalProperties` tiene que ser `false`{_donde(ruta)}"
         )
     if "description" in nodo and not isinstance(nodo["description"], str):
-        raise EsquemaPlantillaInvalidoError(
-            f"`description` tiene que ser un texto{_donde(ruta)}"
-        )
+        raise EsquemaPlantillaInvalidoError(f"`description` tiene que ser un texto{_donde(ruta)}")
 
 
 def _validar_tipos(valor: Any, ruta: str) -> None:
@@ -198,9 +194,7 @@ def _validar_tipos(valor: Any, ruta: str) -> None:
         )
     for tipo in tipos:
         if not _tipo_admitido(tipo):
-            raise EsquemaPlantillaInvalidoError(
-                f"el tipo `{tipo}` no es soportado{_donde(ruta)}"
-            )
+            raise EsquemaPlantillaInvalidoError(f"el tipo `{tipo}` no es soportado{_donde(ruta)}")
 
 
 def _tipo_admitido(tipo: str) -> bool:

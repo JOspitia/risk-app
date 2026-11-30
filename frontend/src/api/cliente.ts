@@ -51,6 +51,18 @@ export function tokenActual(): string | null {
   return tokenEnCurso
 }
 
+/** Descarga binaria autenticada usando el mismo origen y token que el cliente API. */
+export async function descargarArchivo(ruta: string): Promise<Response> {
+  const baseUrl = import.meta.env.VITE_API_BASE_URL
+  const url = new URL(ruta, baseUrl)
+  const cabeceras = new Headers()
+  const token = tokenEnCurso ?? (await tokenDeSupabase())
+  if (token !== null) cabeceras.set('Authorization', `Bearer ${token}`)
+  const respuesta = await globalThis.fetch(url, { headers: cabeceras })
+  if (respuesta.status === 401) await atenderNoAutenticado()
+  return respuesta
+}
+
 /**
  * Lo que hace la aplicacion cuando el backend responde 401.
  *

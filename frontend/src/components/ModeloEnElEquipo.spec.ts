@@ -38,7 +38,7 @@ const MODELO: ModeloMotor = {
 }
 
 const MOTIVO =
-  'Este navegador no tiene WebGPU, que es lo que el motor necesita para correr en el equipo. Chrome o Edge en un equipo con GPU compatible lo tienen.'
+  'This browser has no WebGPU, which the engine needs to run on this device. Chrome or Edge on a device with a compatible GPU has it.'
 let restaurarCoordinacion: () => void
 
 async function montar(compatible = true, modelo = MODELO) {
@@ -77,19 +77,19 @@ describe('ModeloEnElEquipo', () => {
     const wrapper = await montar(false)
 
     expect(wrapper.text()).toContain('WebGPU')
-    expect(wrapper.text()).toContain('Chrome o Edge')
-    expect(wrapper.text()).toContain('Documentacion de WebGPU')
+    expect(wrapper.text()).toContain('Chrome or Edge')
+    expect(wrapper.text()).toContain('WebGPU documentation')
     expect(wrapper.find('#descargar-modelo').exists()).toBe(false)
   })
 
-  it('sin conexion, el modelo que ya esta en la cache se muestra como listo', async () => {
+  it('without a connection, el modelo que ya esta en la cache se muestra como listo', async () => {
     // CA-11: con el modelo en la cache, el analisis local funciona sin
     // conexion: no hay nada que descargar.
     motor.enCache.add(MODELO.clave)
     const wrapper = await montar()
 
-    expect(wrapper.text()).toContain('Listo')
-    expect(wrapper.text()).toContain('sin conexion')
+    expect(wrapper.text()).toContain('Ready')
+    expect(wrapper.text()).toContain('without a connection')
     expect(wrapper.find('#descargar-modelo').exists()).toBe(false)
     expect(motor.crear).not.toHaveBeenCalled()
   })
@@ -104,7 +104,7 @@ describe('ModeloEnElEquipo', () => {
     await flushPromises()
 
     expect(motor.borrar).toHaveBeenCalledWith(MODELO.clave)
-    expect(wrapper.text()).toContain('No descargado')
+    expect(wrapper.text()).toContain('Not downloaded')
   })
 
   it('un modelo borrado a mano se vuelve a descargar', async () => {
@@ -123,7 +123,7 @@ describe('ModeloEnElEquipo', () => {
       MODELO.clave,
       expect.anything(),
     )
-    expect(wrapper.text()).toContain('Listo')
+    expect(wrapper.text()).toContain('Ready')
   })
 
   it('si el navegador deniega la persistencia, el modelo se descarga igual y se avisa', async () => {
@@ -136,9 +136,9 @@ describe('ModeloEnElEquipo', () => {
     await flushPromises()
 
     expect(motor.crear).toHaveBeenCalled()
-    expect(wrapper.text()).toContain('El navegador no confirmó el almacenamiento persistente')
-    expect(wrapper.text()).toContain('si sigue en la caché, podrás usarlo sin descargarlo de nuevo')
-    expect(wrapper.text()).toContain('podría eliminarlo si necesita espacio')
+    expect(wrapper.text()).toContain('The browser did not confirm persistent storage')
+    expect(wrapper.text()).toContain('while it stays in the cache you can use it without downloading it again')
+    expect(wrapper.text()).toContain('may delete it if it needs space')
     expect(wrapper.text()).not.toContain('habrá que descargarlo otra vez en la próxima sesión')
     almacenamiento.restaurar()
   })
@@ -147,7 +147,7 @@ describe('ModeloEnElEquipo', () => {
     const modeloGrande = { ...MODELO, vram_estimada_mb: 3400 }
     const wrapper = await montar(true, modeloGrande)
 
-    expect(wrapper.text()).toContain('supera el limite de descarga de 3072 MB')
+    expect(wrapper.text()).toContain('exceeds the 3072 MB download limit')
     expect(wrapper.find('#descargar-modelo').exists()).toBe(false)
   })
 })

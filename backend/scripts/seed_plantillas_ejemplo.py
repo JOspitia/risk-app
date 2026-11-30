@@ -1,19 +1,20 @@
-"""Siembra cinco plantillas de ejemplo para probar HU-11.
+"""Seeds five example templates to exercise HU-11.
 
-Las plantillas se crean en la organizacion indicada y no sobrescriben una
-version que ya exista. El contenido se deriva del resumen de hallazgos del
-PDF de ejemplo.
+The templates are created in the given organization and never overwrite a
+version that already exists. The content comes from the findings summary of
+the example PDF.
 
-Para activar una plantilla de ejemplo se debe pasar `--activar`. Esa opcion
-desactiva las plantillas activas de la organizacion y deja activa solo la
-elegida: el cambio afecta los analisis nuevos, nunca los historicos.
+To activate an example template you must pass `--activar`. That option
+deactivates the active templates of the organization and leaves only the
+chosen one active: the change affects the new analyses, never the historical
+ones.
 
-Uso desde `backend/`::
+Usage from `backend/`::
 
     uv run python -m scripts.seed_plantillas_ejemplo --organizacion-id <UUID>
     uv run python -m scripts.seed_plantillas_ejemplo --organizacion-id <UUID> --activar
     uv run python -m scripts.seed_plantillas_ejemplo --organizacion-id <UUID> --activar \\
-      --plantilla-activa "Mitigacion de hallazgos"
+      --plantilla-activa "Finding remediation"
 """
 
 from __future__ import annotations
@@ -28,7 +29,7 @@ import httpx
 from app.config import obtener_config
 
 NAMESPACE_PLANTILLAS_EJEMPLO = UUID("9a4860fa-9c0a-4a3c-a5d3-843be49c2fe1")
-NOMBRE_ACTIVO_POR_DEFECTO = "Informe de vulnerabilidades v1"
+NOMBRE_ACTIVO_POR_DEFECTO = "Vulnerability report v1"
 
 
 @dataclass(frozen=True)
@@ -40,45 +41,45 @@ class PlantillaEjemplo:
 
 PLANTILLAS = (
     PlantillaEjemplo(
-        "Informe de vulnerabilidades v1",
+        "Vulnerability report v1",
         ("codigo", "titulo", "puntaje", "severidad", "descripcion", "recomendacion"),
-        "Resumen de hallazgos con puntuacion, severidad, descripcion y mitigacion.",
+        "Summary of findings with score, severity, description, and mitigation.",
     ),
     PlantillaEjemplo(
-        "Resumen priorizado de vulnerabilidades",
+        "Prioritized vulnerability summary",
         ("codigo", "titulo", "puntaje", "severidad"),
-        "Identificacion y priorizacion de hallazgos mediante su puntaje y severidad reportados.",
+        "Identify and prioritize findings using their reported score and severity.",
     ),
     PlantillaEjemplo(
-        "Recomendaciones de mitigacion",
+        "Mitigation recommendations",
         ("codigo", "titulo", "descripcion", "recomendacion"),
-        "Descripcion del hallazgo y recomendacion de mitigacion indicada en el documento.",
+        "Finding description and mitigation recommendation stated in the document.",
     ),
     PlantillaEjemplo(
-        "Descripcion y severidad de hallazgos",
+        "Finding description and severity",
         ("codigo", "titulo", "severidad", "descripcion"),
-        "Resumen del impacto y severidad tal como aparecen en la fuente.",
+        "Summary of impact and severity as stated in the source.",
     ),
     PlantillaEjemplo(
-        "Puntaje y mitigacion de hallazgos",
+        "Finding score and mitigation",
         ("codigo", "titulo", "puntaje", "recomendacion"),
-        "Puntaje reportado y medida de mitigacion asociada al hallazgo.",
+        "Reported score and mitigation measure associated with the finding.",
     ),
 )
 
 DESCRIPCIONES_CAMPOS = {
-    "codigo": "Identificador del hallazgo tal como aparece en el documento.",
-    "titulo": "Titulo del hallazgo.",
-    "puntaje": "Puntaje reportado para el hallazgo; no calcular ni inferir.",
-    "severidad": "Severidad reportada; no inferirla del puntaje.",
-    "descripcion": "Descripcion del hallazgo indicada en la fuente.",
-    "recomendacion": "Recomendacion o mitigacion indicada en la fuente.",
+    "codigo": "Finding identifier as shown in the document.",
+    "titulo": "Finding title.",
+    "puntaje": "Reported finding score; do not calculate or infer.",
+    "severidad": "Reported severity; do not infer it from the score.",
+    "descripcion": "Finding description stated in the source.",
+    "recomendacion": "Recommendation or mitigation stated in the source.",
 }
 
 INSTRUCCION = (
-    "Extrae un objeto por cada hallazgo de seguridad encontrado. Conserva los valores "
-    "tal como aparecen en el documento; no infieras severidad ni puntajes, no completes "
-    "datos ausentes y no inventes recomendaciones. Si un campo no aparece, usa null."
+    "Extract one object for each security finding. Preserve values exactly as they appear "
+    "in the document; do not infer severity or scores, fill missing data, or invent "
+    "recommendations. Use null when a field is absent."
 )
 
 
@@ -132,15 +133,15 @@ def ejecutar(
             headers=cabeceras,
             params=filtros,
         )
-        _comprobar(respuesta, "No se pudo consultar la organizacion")
+        _comprobar(respuesta, "Could not retrieve the organization")
         organizaciones = respuesta.json()
         if len(organizaciones) != 1:
             identificador = (
                 str(organizacion_id) if organizacion_id is not None else repr(organizacion)
             )
             raise RuntimeError(
-                f"Se esperaba una organizacion con identificador/nombre {identificador}; "
-                f"se encontraron {len(organizaciones)}. No se escribieron plantillas."
+                f"Expected one organization with identifier/name {identificador}; "
+                f"found {len(organizaciones)}. No templates were written."
             )
         organizacion_id = str(organizaciones[0]["id"])
 
@@ -155,7 +156,7 @@ def ejecutar(
                 headers=cabeceras,
                 params={"select": "id", "id": f"eq.{plantilla_id}"},
             )
-            _comprobar(existente, f"No se pudo comprobar {ejemplo.nombre}")
+            _comprobar(existente, f"Could not check {ejemplo.nombre}")
             if existente.json():
                 continue
 
@@ -173,26 +174,26 @@ def ejecutar(
                 headers={**cabeceras, "Prefer": "return=minimal"},
                 json=fila,
             )
-            _comprobar(insertada, f"No se pudo sembrar {ejemplo.nombre}")
+            _comprobar(insertada, f"Could not seed {ejemplo.nombre}")
             creadas.append(ejemplo.nombre)
 
         if activar:
             if nombre_activo not in ids:
-                raise ValueError(f"La plantilla activa debe ser una de: {', '.join(ids)}")
+                raise ValueError(f"The active template must be one of: {', '.join(ids)}")
             desactivadas = cliente.patch(
                 f"{url}/rest/v1/plantillas_extraccion",
                 headers={**cabeceras, "Prefer": "return=minimal"},
                 params={"organizacion_id": f"eq.{organizacion_id}", "activa": "eq.true"},
                 json={"activa": False},
             )
-            _comprobar(desactivadas, "No se pudieron desactivar las plantillas anteriores")
+            _comprobar(desactivadas, "Could not deactivate the previous templates")
             activada = cliente.patch(
                 f"{url}/rest/v1/plantillas_extraccion",
                 headers={**cabeceras, "Prefer": "return=minimal"},
                 params={"id": f"eq.{ids[nombre_activo]}"},
                 json={"activa": True},
             )
-            _comprobar(activada, "No se pudo activar la plantilla de ejemplo")
+            _comprobar(activada, "Could not activate the example template")
 
     return creadas
 
@@ -202,18 +203,18 @@ def main() -> int:
     grupo_organizacion = parser.add_mutually_exclusive_group(required=True)
     grupo_organizacion.add_argument(
         "--organizacion",
-        help="Nombre exacto y unico de la organizacion",
+        help="Exact, unique organization name",
     )
     grupo_organizacion.add_argument("--organizacion-id", type=UUID, help="UUID de la organizacion")
     parser.add_argument(
         "--activar",
         action="store_true",
-        help="Deja activa solo la plantilla de ejemplo elegida para analisis nuevos",
+        help="Activate only the selected example template for new analyses",
     )
     parser.add_argument(
         "--plantilla-activa",
         default=NOMBRE_ACTIVO_POR_DEFECTO,
-        help=f"Nombre a activar (por defecto: {NOMBRE_ACTIVO_POR_DEFECTO})",
+        help=f"Template to activate (default: {NOMBRE_ACTIVO_POR_DEFECTO})",
     )
     argumentos = parser.parse_args()
     try:
@@ -227,11 +228,11 @@ def main() -> int:
         print(f"Error: {error}", file=sys.stderr)
         return 1
 
-    print(f"Plantillas nuevas: {len(creadas)}")
+    print(f"New templates: {len(creadas)}")
     for nombre in creadas:
         print(f"- {nombre}")
     if argumentos.activar:
-        print(f"Plantilla activa para analisis nuevos: {argumentos.plantilla_activa}")
+        print(f"Template active for new analyses: {argumentos.plantilla_activa}")
     return 0
 
 

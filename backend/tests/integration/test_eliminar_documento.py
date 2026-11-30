@@ -20,6 +20,11 @@ def _registrar(cliente: TestClient, usuario: UsuarioDePrueba, hash_archivo: str)
             "total_paginas": 1,
             "tamano_bytes": 14,
             "tipo_mime": "application/pdf",
+            "servicio": "Example service",
+            "version_servicio": "1.0",
+            "nombre_evaluacion": "Example report",
+            "owner_defecto_nombre": "Test Owner",
+            "owner_defecto_email": "owner@example.com",
         },
         headers={"Authorization": f"Bearer {usuario.token}"},
     )
@@ -138,7 +143,7 @@ def test_elimina_archivo_dependientes_y_conserva_tombstone_y_auditoria(
             )
         )
     )
-    assert "archivo" in borrado.json()["message"].lower()
+    assert "file" in borrado.json()["message"].lower()
     fila = admin.filas("documentos", {"id": f"eq.{documento_id}", "select": "*"})[0]
     assert fila["eliminado_en"] is not None
     assert fila["ruta_archivo"] is None

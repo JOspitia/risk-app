@@ -1,0 +1,394 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { cliente, errorDeLaRespuesta } from '@/api/cliente'
+import AvisoEnLinea from '@/components/AvisoEnLinea.vue'
+import Boton from '@/components/Boton.vue'
+import Cargando from '@/components/Cargando.vue'
+import CampoAreaTexto from '@/components/CampoAreaTexto.vue'
+import CampoTexto from '@/components/CampoTexto.vue'
+import PortafolioListaRiesgos from '@/components/PortafolioListaRiesgos.vue'
+import {
+  listarSeguimientos,
+  listarSeguimientosPentest,
+  registrarSeguimientoPentest,
+} from '@/services/riesgos'
+import type { SeguimientoPentest } from '@/services/riesgos'
+import { abrirRespuestaRiesgo, listarRespuestasPentest } from '@/services/respuestasRiesgo'
+import type { RespuestaPentest } from '@/services/respuestasRiesgo'
+
+type Pentest = {
+  documento_id: string
+  nombre_archivo: string
+  servicio?: string | null
+  version_servicio?: string | null
+  nombre_evaluacion?: string | null
+  fecha_vencimiento?: string | null
+}
+
+type GrupoPentests = { servicio: string; versiones: { version: string; reportes: Pentest[] }[] }
+
+const pentests = ref<Pentest[]>([])
+const cargando = ref(true)
+const error = ref('')
+const seguimientos = ref<SeguimientoPentest[]>([])
+const respuestasPorPentest = ref<Record<string, RespuestaPentest[]>>({})
+const pentestExpandido = ref<string | null>(null)
+const borradorSeguimiento = ref<{
+  documentoId: string
+  riesgoIds: string[]
+  asunto: string
+  nota: string
+  destinatarios: string
+} | null>(null)
+const guardandoSeguimiento = ref(false)
+const mensaje = ref('')
+const tonoMensaje = ref<'error' | 'exito'>('exito')
+const pentestsAgrupados = computed<GrupoPentests[]>(() => {
+  const servicios = new Map<string, Map<string, Pentest[]>>()
+  for (const pentest of pentests.value) {
+    const servicio = pentest.servicio || 'Service not specified'
+    const version = pentest.version_servicio || 'Version not specified'
+    const versiones = servicios.get(servicio) ?? new Map<string, Pentest[]>()
+    const reportes = versiones.get(version) ?? []
+    reportes.push(pentest)
+    versiones.set(version, reportes)
+    servicios.set(servicio, versiones)
+  }
+  return [...servicios.entries()].map(([servicio, versiones]) => ({
+    servicio,
+    versiones: [...versiones.entries()].map(([version, reportes]) => ({ version, reportes })),
+  }))
+})
+
+const seguimientosAgrupados = computed(() => {
+  const grupos = new Map<string, { seguimiento: SeguimientoPentest; elementos: SeguimientoPentest[] }>()
+  for (const seguimiento of seguimientos.value) {
+    const grupo = grupos.get(seguimiento.documento_id) ?? { seguimiento, elementos: [] }
+    grupo.elementos.push(seguimiento)
+    grupos.set(seguimiento.documento_id, grupo)
+  }
+  return [...grupos.values()]
+})
+
+onMounted(async () => {
+  try {
+    const respuesta = await cliente.GET('/api/v1/documentos', {
+      params: { query: { page: 1, size: 100 } },
+    })
+    if (!respuesta.response.ok) {
+      throw errorDeLaRespuesta(respuesta.error, respuesta.response.status)
+    }
+    const pendientes = await listarSeguimientos()
+    const documentosPendientes = new Set(pendientes.map((riesgo) => riesgo.documento_id))
+    pentests.value = (respuesta.data?.data?.documentos ?? []).filter((documento) =>
+      documentosPendientes.has(documento.documento_id),
+    )
+    seguimientos.value = await listarSeguimientosPentest()
+  } catch (fallo) {
+    error.value = fallo instanceof Error ? fallo.message : 'Could not load pentests.'
+  } finally {
+    cargando.value = false
+  }
+})
+
+async function cargarRespuestas(documentoId: string): Promise<void> {
+  if (pentestExpandido.value === documentoId) {
+    pentestExpandido.value = null
+    return
+  }
+  pentestExpandido.value = documentoId
+  try {
+    respuestasPorPentest.value[documentoId] = await listarRespuestasPentest(documentoId)
+  } catch (fallo) {
+    error.value = fallo instanceof Error ? fallo.message : 'Could not load response PDFs.'
+  }
+}
+
+async function verRespuesta(ruta: string): Promise<void> {
+  try {
+    const url = await abrirRespuestaRiesgo(ruta)
+    window.open(url, '_blank', 'noopener,noreferrer')
+  } catch (fallo) {
+    error.value = fallo instanceof Error ? fallo.message : 'Could not open the response PDF.'
+  }
+}
+
+function prepararSeguimiento(seguimiento: SeguimientoPentest): void {
+  const nombre = seguimiento.nombre_evaluacion || seguimiento.documento_nombre
+  borradorSeguimiento.value = {
+    documentoId: seguimiento.documento_id,
+    riesgoIds: seguimiento.vulnerabilidades.map((vulnerabilidad) => vulnerabilidad.riesgo_id),
+    asunto: `Follow-up - ${nombre}`,
+    nota: seguimiento.nota,
+    destinatarios: seguimiento.destinatarios.join(', '),
+  }
+}
+
+function estadoCorreo(estado: string): string {
+  if (estado === 'enviado') return 'Email sent'
+  if (estado === 'error') return 'Email delivery failed'
+  return 'Email not sent'
+}
+
+async function guardarSeguimiento(enviarCorreo: boolean): Promise<void> {
+  const borrador = borradorSeguimiento.value
+  if (!borrador) return
+  guardandoSeguimiento.value = true
+  error.value = ''
+  mensaje.value = ''
+  try {
+    const correoEstado = await registrarSeguimientoPentest(
+      borrador.documentoId,
+      borrador.riesgoIds,
+      borrador.nota,
+      enviarCorreo
+        ? borrador.destinatarios.split(/[;,\n]/).map((valor) => valor.trim()).filter(Boolean)
+        : [],
+    )
+    mensaje.value = correoEstado === 'error'
+      ? 'Follow-up saved, but email delivery failed. Check the API logs for the SMTP failure category.'
+      : correoEstado === 'enviado'
+        ? 'Follow-up saved and email sent.'
+        : 'Follow-up saved without sending an email.'
+    tonoMensaje.value = correoEstado === 'error' ? 'error' : 'exito'
+    borradorSeguimiento.value = null
+    seguimientos.value = await listarSeguimientosPentest()
+  } catch (fallo) {
+    error.value = fallo instanceof Error ? fallo.message : 'Could not save the follow-up.'
+  } finally {
+    guardandoSeguimiento.value = false
+  }
+}
+</script>
+
+<template>
+  <div class="space-y-6">
+    <header class="border-b border-borde pb-4">
+      <h1 class="text-xl font-semibold text-texto">
+        Pending follow-ups
+      </h1>
+      <p class="mt-1 text-sm text-texto-3">
+        Review pentests and record follow-ups for one or more vulnerabilities.
+      </p>
+    </header>
+    <nav
+      class="flex flex-wrap gap-4 border-b border-borde text-sm"
+      aria-label="Vulnerability sections"
+    >
+      <RouterLink
+        to="/resumen"
+        class="pb-2 text-enlace"
+      >Summary</RouterLink>
+      <RouterLink
+        to="/riesgos"
+        class="pb-2 text-enlace"
+      >All vulnerabilities</RouterLink>
+      <RouterLink
+        to="/seguimientos"
+        class="border-b-2 border-primario pb-2 text-texto"
+        aria-current="page"
+      >Follow-ups</RouterLink>
+      <RouterLink
+        to="/aceptaciones"
+        class="pb-2 text-enlace"
+      >Acceptances</RouterLink>
+    </nav>
+    <AvisoEnLinea
+      v-if="error"
+      :mensaje="error"
+      tono="error"
+    />
+    <AvisoEnLinea
+      v-if="mensaje"
+      :mensaje="mensaje"
+      :tono="tonoMensaje"
+    />
+    <Cargando v-else-if="cargando" />
+    <section
+      v-else
+      class="space-y-3"
+    >
+      <h2 class="text-lg font-semibold text-texto">
+        Pentests
+      </h2>
+      <p
+        v-if="pentests.length === 0"
+        class="text-sm text-texto-3"
+      >
+        No pentests have been uploaded yet.
+      </p>
+      <section
+        v-for="servicio in pentestsAgrupados"
+        :key="servicio.servicio"
+        class="space-y-3"
+      >
+        <h3 class="font-semibold text-texto">
+          {{ servicio.servicio }}
+        </h3>
+        <div
+          v-for="version in servicio.versiones"
+          :key="version.version"
+          class="space-y-2 border-l-2 border-borde pl-4"
+        >
+          <h4 class="text-sm font-medium text-texto-2">
+            Version {{ version.version }}
+          </h4>
+          <article
+            v-for="pentest in version.reportes"
+            :key="pentest.documento_id"
+            class="flex flex-wrap items-center justify-between gap-3 border border-borde bg-superficie p-4"
+          >
+            <div>
+              <p class="font-semibold text-texto">
+                {{ pentest.nombre_evaluacion || pentest.nombre_archivo }}
+              </p>
+              <p class="text-xs text-texto-3">
+                {{ pentest.fecha_vencimiento ? `Expires ${pentest.fecha_vencimiento}` : 'No expiration date set' }}
+              </p>
+            </div>
+            <RouterLink
+              class="text-enlace underline"
+              :to="{ path: '/riesgos', query: { documento_id: pentest.documento_id } }"
+            >Select vulnerabilities and follow up</RouterLink>
+            <button
+              class="text-enlace underline"
+              type="button"
+              @click="cargarRespuestas(pentest.documento_id)"
+            >
+              {{ pentestExpandido === pentest.documento_id ? 'Hide response PDFs' : 'View response PDFs' }}
+            </button>
+            <ul
+              v-if="pentestExpandido === pentest.documento_id"
+              class="w-full space-y-1 text-sm"
+            >
+              <li
+                v-if="(respuestasPorPentest[pentest.documento_id] ?? []).length === 0"
+                class="text-texto-3"
+              >
+                No response PDFs have been uploaded for this pentest.
+              </li>
+              <li
+                v-for="archivo in respuestasPorPentest[pentest.documento_id]"
+                :key="archivo.id"
+              >
+                <button
+                  class="text-enlace underline"
+                  type="button"
+                  @click="verRespuesta(archivo.ruta_archivo)"
+                >
+                  {{ archivo.clave }} · {{ archivo.titulo }} — {{ archivo.nombre_archivo }} · {{ new Date(archivo.creado_en).toLocaleDateString() }}
+                </button>
+              </li>
+            </ul>
+          </article>
+        </div>
+      </section>
+    </section>
+    <section class="space-y-3">
+      <h2 class="text-lg font-semibold text-texto">
+        Follow-up history
+      </h2>
+      <p
+        v-if="seguimientos.length === 0"
+        class="text-sm text-texto-3"
+      >
+        No follow-ups have been recorded yet.
+      </p>
+      <article
+        v-for="grupo in seguimientosAgrupados"
+        :key="grupo.seguimiento.documento_id"
+        class="space-y-3 border border-borde bg-superficie p-4"
+      >
+        <h3 class="font-semibold text-texto">
+          {{ grupo.seguimiento.servicio || 'Service not specified' }} · {{ grupo.seguimiento.version_servicio || 'Version not specified' }}
+        </h3>
+        <p class="text-sm text-texto-2">
+          {{ grupo.seguimiento.nombre_evaluacion || grupo.seguimiento.documento_nombre }}
+        </p>
+        <article
+          v-for="seguimiento in grupo.elementos"
+          :key="seguimiento.id"
+          class="space-y-2 border-t border-borde pt-3"
+        >
+          <p class="text-xs text-texto-3">
+            {{ seguimiento.creado_en }} · {{ estadoCorreo(seguimiento.correo_estado) }}
+          </p>
+          <ul class="list-inside list-disc text-sm text-texto-2">
+            <li
+              v-for="vulnerabilidad in seguimiento.vulnerabilidades"
+              :key="vulnerabilidad.riesgo_id"
+            >
+              {{ vulnerabilidad.clave }} · {{ vulnerabilidad.titulo }}
+            </li>
+          </ul>
+          <p class="whitespace-pre-wrap text-sm text-texto">
+            {{ seguimiento.nota }}
+          </p>
+          <Boton
+            variante="secundario"
+            :deshabilitado="guardandoSeguimiento"
+            @click="prepararSeguimiento(seguimiento)"
+          >
+            Edit and prepare another follow-up
+          </Boton>
+        </article>
+      </article>
+    </section>
+    <section
+      v-if="borradorSeguimiento"
+      class="space-y-3 border border-borde bg-superficie p-4"
+      aria-labelledby="history-follow-up-draft-title"
+    >
+      <h2
+        id="history-follow-up-draft-title"
+        class="font-semibold text-texto"
+      >
+        Review and edit the follow-up
+      </h2>
+      <p class="text-sm text-texto-3">
+        The existing history entry stays unchanged. This edited message will be saved as a new follow-up.
+      </p>
+      <p class="text-sm font-medium text-texto-2">
+        {{ borradorSeguimiento.asunto }}
+      </p>
+      <CampoAreaTexto
+        v-model="borradorSeguimiento.nota"
+        etiqueta="Follow-up email and saved note"
+        :filas="12"
+      />
+      <CampoTexto
+        v-model="borradorSeguimiento.destinatarios"
+        etiqueta="Email recipients"
+        ayuda="Separate multiple addresses with commas or semicolons."
+      />
+      <div class="flex flex-wrap gap-2">
+        <Boton
+          variante="secundario"
+          :deshabilitado="guardandoSeguimiento || !borradorSeguimiento.nota.trim()"
+          @click="guardarSeguimiento(false)"
+        >
+          Save without sending
+        </Boton>
+        <Boton
+          :deshabilitado="guardandoSeguimiento || !borradorSeguimiento.nota.trim() || !borradorSeguimiento.destinatarios.trim()"
+          @click="guardarSeguimiento(true)"
+        >
+          Save and send email
+        </Boton>
+        <Boton
+          variante="fantasma"
+          :deshabilitado="guardandoSeguimiento"
+          @click="borradorSeguimiento = null"
+        >
+          Cancel
+        </Boton>
+      </div>
+    </section>
+    <section class="space-y-3">
+      <h2 class="text-lg font-semibold text-texto">
+        Pending vulnerabilities
+      </h2>
+      <PortafolioListaRiesgos modo="seguimientos" />
+    </section>
+  </div>
+</template>

@@ -46,6 +46,10 @@ async function montarShell(rutaActual = '/') {
       { path: '/login', name: 'login', component: { template: '<p>login</p>' } },
       { path: '/documentos', name: 'documentos', component: { template: '<p>documentos</p>' } },
       { path: '/trabajos', name: 'trabajos', component: { template: '<p>trabajos</p>' } },
+      { path: '/resumen', name: 'resumen', component: { template: '<p>resumen</p>' } },
+      { path: '/riesgos', name: 'riesgos', component: { template: '<p>riesgos</p>' } },
+      { path: '/seguimientos', name: 'seguimientos', component: { template: '<p>seguimientos</p>' } },
+      { path: '/aceptaciones', name: 'aceptaciones', component: { template: '<p>aceptaciones</p>' } },
       { path: '/motor', name: 'motor-config', component: { template: '<p>motor</p>' } },
       { path: '/plantillas', name: 'plantillas', component: { template: '<p>plantillas</p>' } },
       { path: '/organizacion', name: 'organizacion', component: { template: '<p>organizacion</p>' } },
@@ -90,7 +94,22 @@ describe('AppShell', () => {
   it('muestra seguimiento cuando el permiso de lectura está concedido', async () => {
     permisos.tiene.mockImplementation((permiso: string) => permiso === 'documentos.ver')
     const { wrapper } = await montarShell()
-    expect(wrapper.find('a[href="/trabajos"]').text()).toContain('Seguimiento')
+    expect(wrapper.find('a[href="/trabajos"]').text()).toContain('Analysis jobs')
+  })
+
+  it('agrupa el portafolio bajo un único enlace lateral Riesgos', async () => {
+    permisos.tiene.mockImplementation((permiso: string) => permiso === 'documentos.ver')
+    const { wrapper } = await montarShell('/seguimientos')
+    const lateral = wrapper.get('aside nav')
+    const enlaceRiesgos = lateral.find('a[href="/resumen"]')
+
+    expect(enlaceRiesgos.text()).toContain('Vulnerabilities')
+    expect(enlaceRiesgos.classes()).toContain('border-primario')
+    expect(lateral.findAll('a').filter((enlace) =>
+      ['/resumen', '/riesgos', '/seguimientos', '/aceptaciones'].includes(
+        enlace.attributes('href') ?? '',
+      ),
+    )).toHaveLength(1)
   })
 
   it('oculta los enlaces de administracion si no se tiene el permiso correspondiente', async () => {
@@ -109,7 +128,7 @@ describe('AppShell', () => {
     )
     const { wrapper } = await montarShell()
     expect(wrapper.find('a[href="/motor"]').exists()).toBe(true)
-    expect(wrapper.find('a[href="/plantillas"]').text()).toContain('Plantillas')
+    expect(wrapper.find('a[href="/plantillas"]').text()).toContain('Templates')
     expect(wrapper.find('a[href="/usuarios"]').exists()).toBe(true)
     expect(wrapper.find('a[href="/organizacion"]').exists()).toBe(false)
   })

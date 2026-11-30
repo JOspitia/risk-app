@@ -141,7 +141,11 @@ sus criterios en PASS y sus items del checklist marcados.
   **espanol (CO)**.
 - Los nombres de tablas, columnas y endpoints van en `snake_case` / `kebab-case` segun el
   estandar de la capa.
-- Los textos visibles en la interfaz, en espanol.
+- Los textos visibles en la interfaz, en **ingles (EN)**, por requerimiento del cliente. Esto
+  no cambia el resto del proyecto: el codigo, los comentarios, los identificadores, los
+  mensajes del commit y esta documentacion siguen en espanol. Los **codigos de error de
+  maquina** (`codigo`) tampoco cambian: son el contrato que leen el frontend y las pruebas;
+  lo que se traduce es el mensaje que se ve (`mensaje`, `detalle`).
 
 ### 2.5 Sin abreviaturas impropias
 

@@ -93,7 +93,7 @@ class AbrirReanalisis:
 
         documento = await self.documentos.obtener(usuario_id, documento_id)
         if documento is None:
-            raise NoEncontradoError("El documento no existe")
+            raise NoEncontradoError("The document does not exist")
         if documento.ruta_archivo is None:
             raise DocumentoNoArchivadoError()
 
@@ -101,7 +101,7 @@ class AbrirReanalisis:
         # lee el puerto de reanálisis.
         estado = await self.reanalisis.documento(usuario_id, documento_id)
         if estado is None:
-            raise NoEncontradoError("El documento no existe")
+            raise NoEncontradoError("The document does not exist")
         if estado.estado not in ESTADOS_REANALIZABLES:
             raise DocumentoEnProcesoError()
 
@@ -116,7 +116,7 @@ class AbrirReanalisis:
 
         analisis = await self.reanalisis.analisis_vigente(documento_id)
         if analisis is None:
-            raise ConflictoError("El documento no tiene un análisis anterior que reanalizar")
+            raise ConflictoError("The document has no previous analysis to re-analyze")
         if (
             analisis.plantilla_id == plantilla.id
             and analisis.plantilla_version == plantilla.version
@@ -175,7 +175,7 @@ class ConsultarEstadoReanalisis:
 
         documento = await self.reanalisis.documento(usuario_id, documento_id)
         if documento is None:
-            raise NoEncontradoError("El documento no existe")
+            raise NoEncontradoError("The document does not exist")
 
         plantilla = elegir_plantilla_activa(
             await self.plantillas.listar_activas(),
@@ -237,7 +237,7 @@ class CompararAnalisisDocumento:
 
         documento = await self.reanalisis.documento(usuario_id, documento_id)
         if documento is None:
-            raise NoEncontradoError("El documento no existe")
+            raise NoEncontradoError("The document does not exist")
 
         vigente = await self.reanalisis.analisis_vigente(documento_id)
         if vigente is None:

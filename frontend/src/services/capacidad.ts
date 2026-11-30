@@ -77,7 +77,7 @@ export async function detectarCapacidad(): Promise<CapacidadEquipo> {
       webgpu: false,
       vram_estimada_mb: null,
       motivo:
-        'Este navegador no tiene WebGPU, que es lo que el motor necesita para correr en el equipo. Chrome o Edge en un equipo con GPU compatible lo tienen.',
+        'This browser has no WebGPU, which the engine needs to run on this device. Chrome or Edge on a device with a compatible GPU has it.',
     }
   }
 
@@ -89,7 +89,7 @@ export async function detectarCapacidad(): Promise<CapacidadEquipo> {
       webgpu: false,
       vram_estimada_mb: null,
       motivo:
-        'El navegador no encontro un adaptador de grafica. Revise que la aceleracion por hardware este activada en el equipo.',
+        'The browser found no graphics adapter. Check that hardware acceleration is enabled on this device.',
     }
   }
 
@@ -99,7 +99,7 @@ export async function detectarCapacidad(): Promise<CapacidadEquipo> {
       webgpu: true,
       vram_estimada_mb: null,
       motivo:
-        'El navegador no informa de la memoria del equipo, asi que no se puede calcular que modelo cabe. Elija el modelo a mano.',
+        'The browser does not report the device memory, so it is not possible to calculate which model fits. Choose the model by hand.',
     }
   }
 
@@ -167,7 +167,7 @@ export function advertenciaDeMemoria(
     return null
   }
   return (
-    `Este modelo necesita ${modelo.vram_estimada_mb} MB de VRAM y el equipo ` +
-    `reporta ${vramEstimadaMb} MB. Se puede intentar, pero es probable que falle.`
+    `This model needs ${modelo.vram_estimada_mb} MB of VRAM and the device ` +
+    `reports ${vramEstimadaMb} MB. It can be tried, but it is likely to fail.`
   )
 }

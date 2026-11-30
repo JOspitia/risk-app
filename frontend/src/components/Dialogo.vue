@@ -19,9 +19,12 @@ const props = withDefaults(
     abierto?: boolean
     /** El titulo del dialogo. */
     titulo: string
+    /** El ancho normal sirve para formularios breves; amplio para detalles complejos. */
+    ancho?: 'normal' | 'amplio'
   }>(),
   {
     abierto: false,
+    ancho: 'normal',
   },
 )
 
@@ -67,7 +70,8 @@ onBeforeUnmount(() => {
   >
     <div
       ref="panel"
-      class="mt-12 w-full max-w-lg border border-borde-control bg-superficie"
+      class="mt-12 w-full border border-borde-control bg-superficie"
+      :class="ancho === 'amplio' ? 'max-w-[min(70vw,64rem)] max-md:max-w-full' : 'max-w-lg'"
       role="dialog"
       aria-modal="true"
       :aria-labelledby="idTitulo"
@@ -84,7 +88,7 @@ onBeforeUnmount(() => {
         <button
           type="button"
           class="flex h-8 w-8 items-center justify-center text-texto-3 hover:text-texto"
-          aria-label="Cerrar"
+          aria-label="Close"
           @click="emit('cerrar')"
         >
           <svg

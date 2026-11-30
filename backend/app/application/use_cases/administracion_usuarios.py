@@ -35,7 +35,7 @@ def organizacion_del_actor(ctx: AuditContext) -> UUID:
     no con un opcional.
     """
     if ctx.organizacion_id is None:
-        raise ProhibidoError("El usuario no pertenece a ninguna organizacion")
+        raise ProhibidoError("The user does not belong to any organization")
     return ctx.organizacion_id
 
 
@@ -47,9 +47,7 @@ async def roles_de_administrador(catalogo: CatalogoRolesRepository) -> frozenset
     regla tiene que seguir valiendo.
     """
     roles = await catalogo.listar()
-    return frozenset(
-        rol.clave for rol in roles if PERMISO_GESTIONAR_USUARIOS in rol.permisos
-    )
+    return frozenset(rol.clave for rol in roles if PERMISO_GESTIONAR_USUARIOS in rol.permisos)
 
 
 async def contar_administradores_activos(
@@ -76,7 +74,5 @@ async def contar_administradores_activos(
     if not miembros:
         return 0
 
-    perfiles_de_miembros = await perfiles.listar(
-        [membresia.usuario_id for membresia in miembros]
-    )
+    perfiles_de_miembros = await perfiles.listar([membresia.usuario_id for membresia in miembros])
     return sum(1 for perfil in perfiles_de_miembros if perfil.activo)

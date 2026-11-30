@@ -6,7 +6,7 @@ import { cliente, errorDeLaRespuesta } from '@/api/cliente'
  * Habla con los seis endpoints de la plantilla y **lee la respuesta en la
  * frontera**: el cliente HTTP no es una frontera de confianza. Una respuesta
  * con una forma que no es la esperada no rompe la pantalla: devuelve el valor
- * por defecto (una lista vacia, `null`) y la pantalla sigue viva.
+ * por defecto (a list vacia, `null`) y la pantalla sigue viva.
  *
  * Los endpoints (S12):
  *
@@ -210,7 +210,7 @@ function aDetalle(valor: unknown): PlantillaDetalle | null {
     return null
   }
 
-  // El historial es una lista: si no llega como lista, se queda vacia. Un
+  // El historial es a list: si no llega como lista, se queda vacia. Un
   // historial vacio es un valor por defecto, no una pantalla rota.
   const versiones: VersionPlantilla[] = []
   const lista = valor['versiones']

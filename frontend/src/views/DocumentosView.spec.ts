@@ -157,6 +157,8 @@ describe('DocumentosView', () => {
       history: createMemoryHistory(),
       routes: [
         { path: '/documentos', name: 'documentos', component: { template: '<div />' } },
+        { path: '/riesgos', name: 'riesgos', component: { template: '<div />' } },
+        { path: '/documentos/nuevo', name: 'documento-nuevo', component: { template: '<div />' } },
         {
           path: '/documentos/:id',
           name: 'documento-detalle',
@@ -208,7 +210,7 @@ describe('DocumentosView', () => {
     const wrapper = await montar()
 
     expect(wrapper.text()).toContain('contrato-de-prueba.pdf')
-    expect(wrapper.text()).toContain('Completado')
+    expect(wrapper.text()).toContain('Completed')
     expect(wrapper.text()).toContain('42')
   })
 
@@ -291,7 +293,7 @@ describe('DocumentosView', () => {
       .findAll('option')
       .map((opcion) => opcion.text())
 
-    expect(opciones).not.toContain('Organizacion')
+    expect(opciones).not.toContain('Organization')
   })
 
   it('con el permiso, el ambito de la organizacion se ofrece', async () => {
@@ -304,7 +306,7 @@ describe('DocumentosView', () => {
       .findAll('option')
       .map((opcion) => opcion.text())
 
-    expect(opciones).toContain('Organizacion')
+    expect(opciones).toContain('Organization')
   })
 
   it('sin documentos se muestra el estado vacio, no un error', async () => {
@@ -317,11 +319,11 @@ describe('DocumentosView', () => {
 
     const wrapper = await montar()
 
-    expect(wrapper.text()).toContain('Todavia no hay documentos')
+    expect(wrapper.text()).toContain('No documents yet')
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
   })
 
-  it('una pagina mas alla del total es una lista vacia, no un error', async () => {
+  it('una pagina mas alla del total es a list vacia, no un error', async () => {
     cliente.GET.mockImplementation((ruta: string) => {
       if (ruta === '/api/v1/permisos') return envelopePermisos(permisosEfectivos)
       if (ruta === '/api/v1/plantillas/opciones-filtro') return envelopeOpcionesPlantilla()
@@ -340,7 +342,7 @@ describe('DocumentosView', () => {
     const wrapper = await montar('/documentos?page=5')
 
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
-    expect(wrapper.text()).toContain('No hay documentos en esta pagina')
+    expect(wrapper.text()).toContain('No documents on this page')
   })
 
   it('la paginacion usa los metadatos que devuelve la API', async () => {
@@ -360,7 +362,7 @@ describe('DocumentosView', () => {
 
     const wrapper = await montar()
 
-    expect(wrapper.text()).toContain('Pagina 1 de 3')
+    expect(wrapper.text()).toContain('Page 1 of 3')
     expect(wrapper.text()).toContain('47')
 
     await wrapper.find('#pagina-siguiente').trigger('click')

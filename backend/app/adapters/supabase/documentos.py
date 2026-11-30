@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from ipaddress import ip_address
 from typing import Any
 from uuid import UUID
@@ -33,7 +33,8 @@ TABLA_TRABAJOS = "trabajos"
 COLUMNAS_DOCUMENTO = (
     "id,usuario_id,organizacion_id,nombre_archivo,hash_sha256,total_paginas,"
     "tamano_bytes,ruta_archivo,tipo_mime,archivado_en,estado,error_mensaje,"
-    "creado_en,actualizado_en"
+    "creado_en,actualizado_en,servicio,version_servicio,nombre_evaluacion,"
+    "owner_defecto_nombre,owner_defecto_email,fecha_reporte,fecha_vencimiento,pentest_origen_id"
 )
 COLUMNAS_ANALISIS = (
     "documento_id,total_bloques,resumen_ejecutivo,riesgos,resumenes,plantilla_version"
@@ -81,6 +82,20 @@ class DocumentoRepositorySupabase:
                 "tipo_mime": documento.tipo_mime,
                 "modo_procesamiento": "navegador_local",
                 "estado": "en_proceso",
+                "servicio": documento.servicio,
+                "version_servicio": documento.version_servicio,
+                "nombre_evaluacion": documento.nombre_evaluacion,
+                "owner_defecto_nombre": documento.owner_defecto_nombre,
+                "owner_defecto_email": documento.owner_defecto_email,
+                "fecha_reporte": documento.fecha_reporte.isoformat()
+                if documento.fecha_reporte
+                else None,
+                "fecha_vencimiento": documento.fecha_vencimiento.isoformat()
+                if documento.fecha_vencimiento
+                else None,
+                "pentest_origen_id": str(documento.pentest_origen_id)
+                if documento.pentest_origen_id
+                else None,
             },
         )
 
@@ -408,4 +423,24 @@ def _a_documento(fila: dict[str, Any]) -> Documento:
         error_mensaje=(str(fila["error_mensaje"]) if fila.get("error_mensaje") else None),
         creado_en=_fecha(fila.get("creado_en")),
         actualizado_en=_fecha(fila.get("actualizado_en")),
+        servicio=str(fila["servicio"]) if fila.get("servicio") else None,
+        version_servicio=str(fila["version_servicio"]) if fila.get("version_servicio") else None,
+        nombre_evaluacion=str(fila["nombre_evaluacion"]) if fila.get("nombre_evaluacion") else None,
+        owner_defecto_nombre=str(fila["owner_defecto_nombre"])
+        if fila.get("owner_defecto_nombre")
+        else None,
+        owner_defecto_email=str(fila["owner_defecto_email"])
+        if fila.get("owner_defecto_email")
+        else None,
+        fecha_reporte=(
+            date.fromisoformat(str(fila["fecha_reporte"])) if fila.get("fecha_reporte") else None
+        ),
+        fecha_vencimiento=(
+            date.fromisoformat(str(fila["fecha_vencimiento"]))
+            if fila.get("fecha_vencimiento")
+            else None
+        ),
+        pentest_origen_id=(
+            UUID(str(fila["pentest_origen_id"])) if fila.get("pentest_origen_id") else None
+        ),
     )

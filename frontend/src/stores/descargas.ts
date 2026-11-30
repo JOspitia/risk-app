@@ -64,7 +64,7 @@ function aError(fallo: unknown): { codigo: string; mensaje: string } {
   return {
     codigo: 'desconocido',
     mensaje:
-      'No se pudo preparar el modelo en este equipo. Revise la conexion e intentelo de nuevo.',
+      'The model could not be prepared on this device. Check the connection and try again.',
   }
 }
 

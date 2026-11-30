@@ -11,7 +11,7 @@
  * y no va a saber lo que es un modelo:
  *
  * 1. **Cuanto** se descarga.
- * 2. **Que es una sola vez** y que queda guardado en este equipo.
+ * 2. **Que es downloaded once** y que queda guardado en este equipo.
  * 3. **Que el documento no sale del equipo**.
  *
  * Los textos no usan "tu": se dirigen a la persona de forma neutra (seccion
@@ -78,7 +78,7 @@ const restante = computed(() => formatoTiempoRestante(props.progreso?.segundosRe
 <template>
   <Dialogo
     :abierto="abierto"
-    titulo="Descargar el modelo"
+    titulo="Download the model"
     @cerrar="emit('cerrar')"
   >
     <template v-if="error !== null">
@@ -89,13 +89,13 @@ const restante = computed(() => formatoTiempoRestante(props.progreso?.segundosRe
 
     <template v-else-if="descargando">
       <p class="text-sm text-texto-2">
-        Descargando {{ nombreModelo }}...
+        Downloading {{ nombreModelo }}...
       </p>
 
       <div class="mt-3">
         <BarraProgreso
           :porcentaje="porcentaje"
-          :etiqueta="`Descarga de ${nombreModelo}`"
+          :etiqueta="`Download of ${nombreModelo}`"
         />
       </div>
 
@@ -109,16 +109,16 @@ const restante = computed(() => formatoTiempoRestante(props.progreso?.segundosRe
 
     <template v-else>
       <p class="text-sm text-texto-2">
-        Para analizar en este equipo, el navegador necesita descargar el modelo
+        To analyze on this device, the browser needs to download the model
         {{ nombreModelo }} ({{ tamano }}).
       </p>
       <p class="mt-2 text-sm text-texto-2">
-        Se descarga una sola vez y queda guardado en este equipo. El documento
-        nunca sale de este equipo.
+        It is downloaded once and stays on this device. The document never leaves
+        this device.
       </p>
       <p class="mt-2 text-xs text-texto-3">
-        A una velocidad de {{ VELOCIDAD_ESTIMADA_MB_S }} MB/s, tardara unos
-        {{ minutosEstimados }} minutos.
+        At a speed of {{ VELOCIDAD_ESTIMADA_MB_S }} MB/s, it will take about
+        {{ minutosEstimados }} minutes.
       </p>
     </template>
 
@@ -127,7 +127,7 @@ const restante = computed(() => formatoTiempoRestante(props.progreso?.segundosRe
         variante="secundario"
         @click="emit('cerrar')"
       >
-        {{ descargando ? 'Cerrar' : 'Cancelar' }}
+        {{ descargando ? 'Close' : 'Cancel' }}
       </Boton>
 
       <Boton
@@ -136,7 +136,7 @@ const restante = computed(() => formatoTiempoRestante(props.progreso?.segundosRe
         variante="primario"
         @click="emit('reintentar')"
       >
-        Reintentar
+        Retry
       </Boton>
 
       <Boton
@@ -145,7 +145,7 @@ const restante = computed(() => formatoTiempoRestante(props.progreso?.segundosRe
         variante="primario"
         @click="emit('descargar')"
       >
-        Descargar el modelo
+        Download the model
       </Boton>
     </template>
   </Dialogo>

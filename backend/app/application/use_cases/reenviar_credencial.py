@@ -63,12 +63,12 @@ class ReenviarCredencial:
         membresia = await self.membresias.buscar(organizacion_id, cmd.usuario_id)
         if membresia is None:
             if await self.administrador.existe(cmd.usuario_id):
-                raise ProhibidoError("El usuario pertenece a otra organizacion")
-            raise NoEncontradoError("El usuario no existe en esta organizacion")
+                raise ProhibidoError("The user belongs to another organization")
+            raise NoEncontradoError("The user does not exist in this organization")
 
         perfil = await self.perfiles.obtener(cmd.usuario_id)
         if perfil is None:
-            raise NoEncontradoError("El usuario no existe en esta organizacion")
+            raise NoEncontradoError("The user does not exist in this organization")
 
         # La credencial nueva invalida la anterior (EC-06).
         contrasena_temporal = generar_contrasena_temporal()

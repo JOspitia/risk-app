@@ -32,6 +32,20 @@ def test_el_dto_del_riesgo_descarta_campos_internos() -> None:
     assert "ruta_archivo" not in respuesta
 
 
+def test_confianza_ausente_no_invalida_hallazgos_transcritos_manualmente() -> None:
+    riesgo = RiesgoResource.model_validate(
+        {
+            "clave": "C.1",
+            "titulo": "Broken authorization",
+            "descripcion": "A synthetic finding.",
+            "datos": {"codigo": "C.1"},
+            "evidencia": {"paginas": [4], "cita": "Source quote"},
+            "confianza": None,
+        },
+    )
+    assert riesgo.confianza is None
+
+
 def test_un_documento_sin_organizacion_se_mapea_como_personal() -> None:
     documento = _a_documento(
         {

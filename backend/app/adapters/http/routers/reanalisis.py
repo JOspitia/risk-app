@@ -59,7 +59,7 @@ async def abrir_reanalisis(
     resultado = await caso.ejecutar(documento_id, ctx)
     return Respuesta.ok(
         ReanalisisResource.desde_dto(resultado),
-        mensaje="Reanálisis solicitado",
+        mensaje="Reanalysis requested",
     )
 
 
@@ -81,7 +81,7 @@ async def consultar_estado_reanalisis(
     resultado = await caso.ejecutar(documento_id, ctx)
     return Respuesta.ok(
         EstadoReanalisisResource.desde_dto(resultado),
-        mensaje="Estado del reanálisis consultado",
+        mensaje="Reanalysis status retrieved",
     )
 
 
@@ -104,12 +104,12 @@ async def comparar_analisis(
     if resultado is None:
         return Respuesta[ComparacionResource](
             success=True,
-            message="El documento no tiene un análisis anterior con el cual comparar",
+            message="The document has no previous analysis to compare with",
             data=None,
             errors=None,
             timestamp=marca_de_tiempo(),
         )
     return Respuesta.ok(
         ComparacionResource.desde_dto(resultado),
-        mensaje="Comparación consultada",
+        mensaje="Comparison retrieved",
     )

@@ -149,7 +149,7 @@ describe('UsuariosView', () => {
       envelope(
         {
           success: true,
-          message: 'Usuario creado. Se le envio la credencial por correo.',
+          message: 'User created. Se le envio la credencial por correo.',
           data: USUARIO,
           errors: null,
           timestamp: '2026-11-28T12:00:00Z',
@@ -160,7 +160,7 @@ describe('UsuariosView', () => {
       envelope(
         {
           success: true,
-          message: 'Usuario modificado',
+          message: 'User updated',
           data: {
             ...USUARIO,
             rol: (cuerpo['rol'] as string | undefined) ?? USUARIO.rol,
@@ -237,8 +237,8 @@ describe('UsuariosView', () => {
 
     expect(wrapper.text()).toContain('Luis Ramirez Osorio')
     expect(wrapper.text()).toContain('luis@ejemplo.com')
-    expect(wrapper.text()).toContain('Activo')
-    expect(wrapper.text()).toContain('Cambio pendiente')
+    expect(wrapper.text()).toContain('Active')
+    expect(wrapper.text()).toContain('Change required')
     const selector = wrapper.find(`#rol-${USUARIO.id}`)
       .element as HTMLSelectElement
     expect(selector.value).toBe('analista')
@@ -249,7 +249,7 @@ describe('UsuariosView', () => {
 
     const wrapper = await montar()
 
-    expect(wrapper.text()).toContain('Todavia no hay usuarios en la organizacion')
+    expect(wrapper.text()).toContain('There are no users in the organization yet')
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
   })
 
@@ -324,13 +324,13 @@ describe('UsuariosView', () => {
     await flushPromises()
 
     expect(cuerpos[0]).toEqual({ activo: false })
-    expect(wrapper.text()).toContain('Inactivo')
+    expect(wrapper.text()).toContain('Inactive')
 
     await wrapper.find(`#reactivar-${USUARIO.id}`).trigger('click')
     await flushPromises()
 
     expect(cuerpos[1]).toEqual({ activo: true })
-    expect(wrapper.text()).toContain('Activo')
+    expect(wrapper.text()).toContain('Active')
   })
 
   it('no se puede desactivar al ultimo administrador y el motivo se muestra', async () => {

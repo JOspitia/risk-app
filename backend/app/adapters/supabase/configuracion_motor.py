@@ -40,9 +40,7 @@ class ConfiguracionMotorRepositorySupabase:
     def __init__(self, cliente: ClienteDatos) -> None:
         self._cliente = cliente
 
-    async def obtener_por_usuario(
-        self, usuario_id: UUID
-    ) -> ConfiguracionMotor | None:
+    async def obtener_por_usuario(self, usuario_id: UUID) -> ConfiguracionMotor | None:
         """La configuracion personal del actor, o `None` si no tiene."""
         filas = await self._cliente.seleccionar(
             TABLA_CONFIGURACION_MOTOR,
@@ -58,9 +56,7 @@ class ConfiguracionMotorRepositorySupabase:
             return None
         return _a_configuracion(filas[0])
 
-    async def obtener_por_organizacion(
-        self, organizacion_id: UUID
-    ) -> ConfiguracionMotor | None:
+    async def obtener_por_organizacion(self, organizacion_id: UUID) -> ConfiguracionMotor | None:
         """La configuracion de la organizacion, o `None` si no tiene."""
         filas = await self._cliente.seleccionar(
             TABLA_CONFIGURACION_MOTOR,

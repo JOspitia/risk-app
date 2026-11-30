@@ -60,7 +60,7 @@ async function cargarPlantillas(): Promise<void> {
     error.value =
       fallo instanceof Error
         ? fallo.message
-        : 'No se pudo consultar el listado de plantillas. Revise la conexión e inténtelo de nuevo.'
+        : 'Could not load templates. Check your connection and try again.'
   } finally {
     cargando.value = false
   }
@@ -85,10 +85,10 @@ function sePuedeEditar(plantilla: Plantilla): boolean {
     <header class="flex flex-wrap items-end justify-between gap-4 border-b border-borde pb-4">
       <div>
         <h1 class="text-xl font-semibold text-texto">
-          Plantillas
+          Templates
         </h1>
         <p class="mt-1 text-sm text-texto-3">
-          Los campos que se le piden al modelo y la instrucción de extracción.
+          Fields requested from the model and the extraction instructions.
         </p>
       </div>
 
@@ -102,7 +102,7 @@ function sePuedeEditar(plantilla: Plantilla): boolean {
         :to="`/plantillas/${ID_PLANTILLA_NUEVA}`"
         class="inline-flex h-8 items-center border border-transparent bg-primario px-3 text-sm font-medium text-white hover:bg-primario-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primario"
       >
-        Crear plantilla
+        Create template
       </RouterLink>
     </header>
 
@@ -119,7 +119,7 @@ function sePuedeEditar(plantilla: Plantilla): boolean {
       variante="secundario"
       @click="cargarPlantillas"
     >
-      Reintentar
+      Retry
     </Boton>
 
     <Cargando
@@ -130,12 +130,12 @@ function sePuedeEditar(plantilla: Plantilla): boolean {
     <Panel
       v-else-if="error === null"
       class="mt-6"
-      titulo="Plantillas visibles"
+      titulo="Available templates"
     >
       <EstadoVacio
         v-if="plantillas.length === 0"
-        titulo="Todavía no hay plantillas"
-        texto="No hay ninguna plantilla de extracción en esta organización. Con el permiso de editar puede crear la primera."
+        titulo="No templates yet"
+        texto="There are no extraction templates in this organization. With edit permission, you can create the first one."
       />
 
       <table
@@ -143,7 +143,7 @@ function sePuedeEditar(plantilla: Plantilla): boolean {
         class="w-full border-collapse text-sm"
       >
         <caption class="sr-only">
-          Plantillas visibles, con su origen, su versión y su estado
+          Available templates, their source, version, and status
         </caption>
         <thead>
           <tr>
@@ -152,7 +152,7 @@ function sePuedeEditar(plantilla: Plantilla): boolean {
               class="border-b border-borde bg-superficie-2 px-2 py-1.5 text-left"
             >
               <span class="text-xs uppercase tracking-wide text-texto-3">
-                Plantilla
+                Template
               </span>
             </th>
             <th
@@ -160,7 +160,7 @@ function sePuedeEditar(plantilla: Plantilla): boolean {
               class="border-b border-borde bg-superficie-2 px-2 py-1.5 text-left"
             >
               <span class="text-xs uppercase tracking-wide text-texto-3">
-                Versión
+                Version
               </span>
             </th>
             <th
@@ -168,7 +168,7 @@ function sePuedeEditar(plantilla: Plantilla): boolean {
               class="border-b border-borde bg-superficie-2 px-2 py-1.5 text-left"
             >
               <span class="text-xs uppercase tracking-wide text-texto-3">
-                Estado
+                Status
               </span>
             </th>
             <th
@@ -176,7 +176,7 @@ function sePuedeEditar(plantilla: Plantilla): boolean {
               class="border-b border-borde bg-superficie-2 px-2 py-1.5 text-right"
             >
               <span class="text-xs uppercase tracking-wide text-texto-3">
-                Acciones
+                Actions
               </span>
             </th>
           </tr>
@@ -201,7 +201,7 @@ function sePuedeEditar(plantilla: Plantilla): boolean {
               <InsigniaEstado
                 v-if="plantilla.es_del_sistema"
                 class="ml-2"
-                texto="Del sistema"
+                texto="System"
                 tono="neutro"
               />
             </th>
@@ -212,7 +212,7 @@ function sePuedeEditar(plantilla: Plantilla): boolean {
 
             <td class="px-2 py-1.5">
               <InsigniaEstado
-                :texto="plantilla.activa ? 'Activa' : 'Inactiva'"
+                :texto="plantilla.activa ? 'Active' : 'Inactive'"
                 :tono="plantilla.activa ? 'exito' : 'neutro'"
               />
             </td>
@@ -223,7 +223,7 @@ function sePuedeEditar(plantilla: Plantilla): boolean {
                 :to="`/plantillas/${plantilla.plantilla_id}`"
                 class="text-sm text-enlace hover:text-texto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primario"
               >
-                Editar
+                Edit
               </RouterLink>
             </td>
           </tr>

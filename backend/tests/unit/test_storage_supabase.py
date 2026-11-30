@@ -122,9 +122,7 @@ class TestUrlDeDescarga:
             ),
         )
         url = await adaptador.url_descarga(RUTA, 3600)
-        assert url.startswith(
-            "http://127.0.0.1:54321/storage/v1/object/sign/documentos/x.pdf"
-        )
+        assert url.startswith("http://127.0.0.1:54321/storage/v1/object/sign/documentos/x.pdf")
         assert "host.docker.internal" not in url
 
     async def test_un_objeto_inexistente_es_404_con_el_mensaje_de_sp08(self) -> None:
@@ -133,7 +131,7 @@ class TestUrlDeDescarga:
         with pytest.raises(NoEncontradoError) as excepcion:
             await adaptador.url_descarga(RUTA, 3600)
         assert excepcion.value.status_http == 404
-        assert excepcion.value.mensaje == "Este documento no tiene archivo archivado"
+        assert excepcion.value.mensaje == "This document has no archived file"
 
     async def test_un_token_que_no_alcanza_es_403(self) -> None:
         adaptador = _adaptador(_de_storage(401, "Invalid Compact JWS"))

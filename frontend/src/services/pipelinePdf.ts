@@ -41,7 +41,7 @@ export async function extraerPaginasPdf(archivo: File): Promise<string[]> {
       paginas.push(textoDeLaPagina(contenido))
     }
     if (!paginas.some((pagina) => pagina.trim())) {
-      throw new Error('Este documento no tiene texto seleccionable. Necesita un OCR que todavia no esta disponible.')
+      throw new Error('This document has no selectable text. It needs an OCR that is not available yet.')
     }
     // Las cabeceras y los pies repetidos no son contenido del documento.
     return quitarCabecerasYPies(paginas)

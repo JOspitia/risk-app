@@ -10,7 +10,7 @@ const tienda = vi.hoisted(() => ({
 
 vi.mock('@/stores/sesion', () => ({
   useSesionStore: () => tienda,
-  MENSAJE_CREDENCIALES_INVALIDAS: 'Correo o contrasena incorrectos',
+  MENSAJE_CREDENCIALES_INVALIDAS: 'Wrong email or password',
 }))
 
 import LoginView from '@/views/LoginView.vue'
@@ -51,7 +51,7 @@ describe('LoginView', () => {
   it('muestra el mensaje exacto con credenciales invalidas', async () => {
     tienda.iniciarSesion.mockResolvedValue({
       ok: false,
-      mensaje: 'Correo o contrasena incorrectos',
+      mensaje: 'Wrong email or password',
     })
     const { wrapper } = await montarLogin()
 
@@ -60,13 +60,13 @@ describe('LoginView', () => {
     await wrapper.find('form').trigger('submit')
     await flushPromises()
 
-    expect(wrapper.text()).toContain('Correo o contrasena incorrectos')
+    expect(wrapper.text()).toContain('Wrong email or password')
   })
 
   it('el mensaje es el mismo con un correo inexistente', async () => {
     tienda.iniciarSesion.mockResolvedValue({
       ok: false,
-      mensaje: 'Correo o contrasena incorrectos',
+      mensaje: 'Wrong email or password',
     })
     const { wrapper } = await montarLogin()
 
@@ -75,7 +75,7 @@ describe('LoginView', () => {
     await wrapper.find('form').trigger('submit')
     await flushPromises()
 
-    expect(wrapper.text()).toContain('Correo o contrasena incorrectos')
+    expect(wrapper.text()).toContain('Wrong email or password')
   })
 
   it('navega a la pantalla principal cuando el acceso es correcto', async () => {
@@ -96,7 +96,7 @@ describe('LoginView', () => {
 
     const panel = wrapper.findComponent(PanelAcceso)
     expect(panel.exists()).toBe(true)
-    expect(wrapper.text()).toContain('El analisis ocurre en su equipo')
+    expect(wrapper.text()).toContain('Analysis runs on your device')
   })
 
   it('el panel informativo se oculta en pantalla angosta', async () => {
@@ -112,7 +112,7 @@ describe('LoginView', () => {
   it('el aviso de privacidad va al pie del formulario', async () => {
     const { wrapper } = await montarLogin()
 
-    expect(wrapper.text()).toContain('El analisis ocurre en su equipo.')
-    expect(wrapper.text()).toContain('no salen a APIs de terceros')
+    expect(wrapper.text()).toContain('Analysis runs on your device.')
+    expect(wrapper.text()).toContain('never sent to third-party APIs')
   })
 })

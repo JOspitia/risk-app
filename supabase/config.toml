@@ -25,7 +25,8 @@ api_url = "http://127.0.0.1"
 # En desarrollo el correo se escribe en el log (o se abre en la bandeja local),
 # no se envia. El proveedor de correo real llega mas adelante.
 [local_smtp]
-port = 1025
+port = 54324
+smtp_port = 54325
 
 [storage]
 enabled = true

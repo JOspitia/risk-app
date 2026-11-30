@@ -79,6 +79,14 @@ services:
       # firmadas que devuelve la API se las lleva el navegador, asi que no
       # pueden apuntar a `host.docker.internal` (no resuelve fuera de Docker).
       SUPABASE_URL_PUBLIC: ${SUPABASE_URL_PUBLIC:-http://127.0.0.1:54321}
+      # Mailpit publica SMTP en el host; dentro del contenedor no se debe usar
+      # `localhost`, porque apuntaria al propio contenedor de la API.
+      EMAIL_SMTP_HOST: ${EMAIL_SMTP_HOST:-host.docker.internal}
+      EMAIL_SMTP_PORT: ${EMAIL_SMTP_PORT:-54325}
+      EMAIL_FROM: ${EMAIL_FROM:-risk-app@localhost}
+      EMAIL_SMTP_USUARIO: ${EMAIL_SMTP_USUARIO:-}
+      EMAIL_SMTP_CONTRASENA: ${EMAIL_SMTP_CONTRASENA:-}
+      EMAIL_SMTP_TLS: ${EMAIL_SMTP_TLS:-false}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     extra_hosts:

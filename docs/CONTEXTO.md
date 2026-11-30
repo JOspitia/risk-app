@@ -39,9 +39,12 @@ autorizados puedan consultarlos y compartirlos desde cualquier navegador.
 El dominio de aplicacion es el **analisis de riesgos documental**: el sistema no solo extrae
 datos, los interpreta como riesgos y produce un resumen ejecutivo por documento.
 
-Desde HU-13, el resultado **tambien se gestiona**: un riesgo tiene estado, responsable, fecha
-objetivo y decision, y se le sigue. La extraccion y la gestion son dos fases del mismo
-producto, no dos productos: la segunda trabaja sobre lo que la primera produjo.
+Desde HU-13, el resultado **tambien se gestiona**: cada reporte/pentest agrupa vulnerabilidades
+de un servicio y version; el owner principal se asigna por defecto y puede cambiarse por
+vulnerabilidad. Se registran seguimientos por pentest, correos opcionales y PDFs de respuesta
+asociados a vulnerabilidades. La fecha de vencimiento del pentest se ingresa manualmente, sin
+calculo ni periodicidad automatica. El modelo y las reglas de clonacion/versionado siguen
+pendientes de ADR.
 
 ### 1.1 Que NO es
 
@@ -366,6 +369,10 @@ El modelo de datos completo esta en [ARQUITECTURA.md](ARQUITECTURA.md#5-modelo-d
 | RF-26 | **Gestionar el ciclo de vida de un riesgo extraido**: estado, responsable, fecha objetivo y decision de aceptacion | `[DECIDIDO]` HU-13, PP-15 |
 | RF-27 | **Consultar el portafolio de riesgos**: el resumen, la lista con busqueda y filtro, la bandeja de seguimiento y las aceptaciones | `[DECIDIDO]` HU-13 |
 | RF-28 | **Registrar el seguimiento** de un riesgo en un historial que solo crece | `[DECIDIDO]` HU-13 |
+| RF-29 | **Agrupar vulnerabilidades por reporte/pentest**, organizado por servicio y version, con owner principal y vencimiento manual opcional | `[DECIDIDO]` HU-13, PP-24/25/26; ADR-54. Cada PDF es un reporte y sus hallazgos quedan asociados a su documento |
+| RF-30 | **Registrar seguimientos por pentest**, seleccionando una o varias vulnerabilidades, y permitir su envio opcional por correo | `[DECIDIDO]` HU-13; SMTP y plantilla base implementados. Las plantillas propias siguen abiertas en PP-27 |
+| RF-31 | **Adjuntar multiples PDFs privados de respuesta a una vulnerabilidad** y consultarlos desde seguimientos | `[DECIDIDO]` HU-13, ADR-61; bucket privado, limite de 50 MB y acceso por permisos/RLS |
+| RF-32 | **Generar reportes generales o detallados** de vulnerabilidades en Excel, JSON o CSV | `[DECIDIDO]` HU-13, ADR-62; solo datos visibles para la cuenta, mediante API autenticada y RLS |
 
 ### 7.2 No funcionales
 

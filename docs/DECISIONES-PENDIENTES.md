@@ -34,10 +34,47 @@ afectado.
 | DP-15 | Politica de retencion de los documentos archivados | Medio | **Cerrada** — supuesto por defecto (ADR-22) |
 | DP-16 | Que hacen las sondas de salud y de disponibilidad | Medio | **Cerrada** - dos sondas: supervivencia y disponibilidad |
 | DP-17 | Divergencias entre la HU-01 y otros documentos normativos | Bajo | **Cerrada** — manda el documento mas especifico |
+| PP-24 | Clonacion/versionado de pentest | Alto | **Cerrada** — hereda servicio, owner y nombre; incrementa version numerica final; no copia fechas ni hallazgos |
+| PP-25 | Cardinalidad de reportes y pentests | Alto | **Cerrada** — un PDF corresponde a una version/reporte; clonar crea el siguiente reporte y enlaza su origen |
+| PP-26 | Fecha manual de vencimiento y agrupacion de seguimientos | Medio | **Cerrada** — vencimiento opcional/manual; seguimientos repetibles sin periodicidad calculada |
+| PP-27 | Plantillas de correo reutilizables | Medio | **Abierta** — alcance, permisos y campos editables |
 
 ---
 
 # Cerradas
+
+## PP-24 — Clonacion/versionado — CERRADA
+
+**Decision.** El formulario de clonacion hereda servicio, nombre del reporte y owner
+principal; incrementa el ultimo segmento numerico de la version. Deja en blanco la fecha del
+reporte y el vencimiento para que correspondan al nuevo pentest. Las versiones no numericas
+quedan editables sin incremento automatico. Nunca hereda hallazgos ni archivos PDF.
+
+**Motivo y reflejo.** Los hallazgos pertenecen a la evidencia de un PDF concreto; reutilizarlos
+en otra evaluacion afirmaria que fueron detectados en un documento nuevo. La relacion
+`pentest_origen_id` deja trazabilidad sin mezclar vulnerabilidades. Formulario en
+`frontend/src/views/DocumentoNuevoView.vue`; prueba en `DocumentoNuevoView.spec.ts`.
+
+## PP-25 — Cardinalidad de reportes — CERRADA
+
+**Decision.** Cada PDF cargado es una version/reporte que funciona como unidad de pentest.
+Las vulnerabilidades se asocian a ese reporte mediante `documento_id`; un clonado crea otro
+documento y enlaza el origen. Esta HU no admite multiples PDFs fuente dentro de una misma
+version de pentest.
+
+**Motivo y reflejo.** El cliente definio un PDF nuevo por reporte y que sus vulnerabilidades
+pertenecen a ese reporte. Este modelo conserva la identidad del riesgo dentro del documento
+y evita mezclar evidencia entre PDFs. ADR-53, migracion 032 y filtro por `documento_id`.
+
+## PP-26 — Vencimiento y periodicidad — CERRADA
+
+**Decision.** La fecha de vencimiento es opcional y la ingresa una persona. Guardar un
+seguimiento no crea fechas futuras ni calcula periodicidad; cada seguimiento tiene su propia
+marca temporal de creacion.
+
+**Motivo y reflejo.** Una cadencia automatica no fue solicitada y podria inventar una politica
+de remediacion. `fecha_vencimiento` y `creado_en` conservan por separado la fecha manual del
+reporte y la fecha real del seguimiento. ADR-54.
 
 ## DP-01 — Arquitectura del backend — CERRADA
 
@@ -428,7 +465,7 @@ que son documentos de trabajo y no la fuente de verdad.
 | PP-10 | **Quien puede pedir un reanálisis**: cualquiera con `documentos.analizar` o solo un admin | HU-10 variable `permitir_reanalisis` | Medio. Es una politica del cliente. El interruptor por organizacion ya esta previsto. **Supuesto aplicado en HU-10:** cualquiera con `documentos.analizar`, sin interruptor por organizacion. El permiso se comprueba en el caso de uso, no solo en el router |
 | PP-11 | El **nombre definitivo del campo** que enlaza un analisis del historial con el que lo sustituyo | HU-10 seccion de modelo de datos | Bajo. Es una decision de la migracion. Se documenta `reemplazado_por` como nombre provisional. **Resuelto en HU-10:** el campo es `reemplazado_por` y ya existe en el esquema (migracion 001). La HU-10 deja de marcarlo como provisional |
 | PP-12 | La **duracion de la URL firmada** de descarga | HU-09 variable `duracion_url_firmada` | Bajo. Se asume 1 hora. Confirmar con el cliente |
-| PP-13 | Los **campos de riesgo concretos** que se extraen | HU-07 seccion 4, HU-10 comparacion de hallazgos, `docs/ANALISIS-REFERENCIA-VULNERABILITY-TRACKER.md` §4, `docs/CONTRATO-RESULTADO-ANALISIS.md` | **Alto.** Depende del cliente. Sin esto la plantilla de extraccion sigue siendo generica y la demo no muestra el valor real. **El analisis del prototipo aporta la forma, no la respuesta**. **Supuesto aplicado en HU-10:** la comparacion cuenta como *campos detectados* las claves distintas de `datos` con valor distinto de `null` en al menos un riesgo (ADR-49). Con la plantilla generica vigente el conteo es cero, y el aviso de "cayo el numero de campos" solo aparecera cuando el cliente defina los campos |
+| PP-13 | Los **campos de riesgo concretos** que se extraen | HU-07 seccion 4, HU-10 comparacion de hallazgos, `docs/ANALISIS-REFERENCIA-VULNERABILITY-TRACKER.md` §4, `docs/CONTRATO-RESULTADO-ANALISIS.md` | **Alto.** Depende del cliente. Sin esto la plantilla de extraccion sigue siendo generica y la demo no muestra el valor real. **El analisis del prototipo aporta la forma, no la respuesta**. **Supuesto aplicado en HU-10:** la comparacion cuenta como *campos detectados* las claves distintas de `datos` con valor distinto de `null` en al menos un riesgo (ADR-49). Con la plantilla generica vigente el conteo es cero, y el aviso de "cayo el numero de campos" solo aparecera cuando el cliente defina los campos. El PDF sintético aporta un ejemplo provisional de campos (pagina 3), no una plantilla ni una rubrica aprobadas |
 | PP-16 | **Que permiso exige cada operacion del catalogo de roles**: hoy la escritura pide `usuarios.gestionar` y la lectura `organizacion.gestionar` | HU-02 (alcance, seccion 2; criterio CA-09) | Bajo. **Supuesto aplicado:** el de escritura es `usuarios.gestionar` (el permiso de administracion que ya existe en la matriz) y el de lectura es `organizacion.gestionar`, que es el que nombra la HU-02 seccion 7.3. Si el cliente quiere un solo permiso para las dos, se cambia en un caso de uso |
 | PP-17 | **El administrador de una organizacion puede escribir el perfil de un usuario de otra** | HU-02 (implementacion, migracion 015), HU-03 (implementacion) | Medio. La **lectura** ya queda aislada por organizacion (migracion 015). La **escritura**: la HU-03 escribe el perfil y la membresia **con el JWT del actor**, y el caso de uso comprueba la pertenencia antes de escribir, asi que la API no toca a nadie de otra organizacion. Lo que sigue abierto es la **politica** `perfiles_actualizacion`: sigue dejando que quien tenga `usuarios.gestionar` escriba cualquier perfil por PostgREST, y en eso hay que decidir 404 o 403 (ver PP-18) |
 | PP-18 | **403 o 404 para un usuario de otra organizacion**: la lectura responde 404 (ADR-30) y la escritura 403 (HU-03 SP-11) | HU-03 (implementacion, seccion 11.2) | Medio. Hoy conviven los dos: el 403 dice "existe, pero no es tuyo" y el 404 no confirma nada. **Pregunta para el cliente:** ¿se unifica en 404 (la politica de no confirmar existencia) o se unifica en 403 (la distincion que quiere la HU-03)? |
@@ -520,6 +557,14 @@ Por eso la pregunta que queda para el cliente no es "que campos", sino **dos**:
 numeros inventados con apariencia de clasificacion. Y la rubrica tiene que venir del
 cliente, porque la severidad de un riesgo es una politica, no un hecho del documento.
 
+#### Servicio y version del reporte — supuesto anterior supersedido
+
+El cliente aclaro que los metadatos de servicio/version se ingresan en el formulario de carga,
+no se infieren por vulnerabilidad. Cada PDF cargado representa una evaluacion/reporte y tiene
+servicio, version, nombre, owner principal y fecha de vencimiento manual; la fecha oficial del
+reporte es opcional. No se calcula el vencimiento ni una recurrencia mensual. La definicion de
+persistencia y de clonado/versionado se registra en PP-24 y PP-25 abajo.
+
 ### PP-15 — Si el resultado del analisis se gestiona despues
 
 > **Cerrada (2026-11-29):** el resultado **tiene ciclo de vida**. Lo decide el cliente y lo
@@ -530,52 +575,48 @@ cliente, porque la severidad de un riesgo es una politica, no un hecho del docum
 > produjo. El analisis sigue siendo la evidencia y no se toca.
 >
 > Lo que **queda fuera** de esa decision, y sigue en fase 2: la exportacion a CSV y el
-> respaldo JSON, y el borrador de correo al responsable. La exportacion cruza la frontera de
-> privacidad y necesita su propia HU.
+> respaldo JSON. Seguimientos por pentest, envio SMTP y PDFs de respuesta se implementan en
+> las migraciones 033–035. Las plantillas editables propias quedan abiertas en PP-27.
 
-**Que se decide.** Hoy `analisis_documentos` guarda un resultado que se consulta. El
-prototipo de referencia tiene algo mas: el hallazgo **se gestiona**. Tiene estado
-(Abierta, En remediacion, Pendiente de retest, Pendiente de validacion, Aceptada,
-Cerrada), responsable, fecha objetivo, decision de aceptacion con vencimiento, y un
-historial de seguimiento que solo crece.
+### PP-24 — Clonacion de un pentest — CERRADA
 
-**Por que importa.** El prototipo escribe una regla que no es obvia: **una aceptacion
-de riesgo vencida vuelve a requerir seguimiento**. Es decir, "Aceptada" no es un estado
-terminal, sino una decision con fecha que hay que renovar.
+**Decision.** Se heredan servicio, nombre de reporte y owner; la version incrementa su ultimo
+segmento numerico. La fecha del reporte y el vencimiento se dejan vacios para que el usuario
+los ingrese para la nueva version. Los formatos no numericos quedan editables y no se
+incrementan automaticamente. No se copian hallazgos ni archivos.
 
-**Lo que NO se decide aqui.** Si Risk-app es un sistema de *consulta de analisis* o un
-sistema de *gestion de riesgos*. Son productos distintos:
+**Reflejo.** `pentest_origen_id` conserva el origen; la nueva carga genera hallazgos ligados
+al nuevo documento. ADR-54 y `DocumentoNuevoView.vue`.
 
-- Si es solo consulta, el prototipo aporta poco mas que la forma de los campos, y
-  PP-15 se cierra con "no".
-- Si es gestion, cambian el modelo de datos (`analisis_documentos` gana estado,
-  responsable, fecha y decision), los casos de uso, los permisos y la interfaz. Eso
-  **exige ADR** y al menos una HU nueva.
+### PP-25 — Relacion entre reporte PDF y pentest — CERRADA
 
-**Lo que hay que preguntarle al cliente.** Si el resultado de un analisis va a seguir
-vivo despues de la entrega — quien responde, con que fecha, y si se acepta o se cierra
-— o si el documento es un informe de una vez y lo que importa es el resultado.
+**Decision.** Cada PDF representa un reporte/version de pentest. Sus vulnerabilidades se
+relacionan mediante `riesgos.documento_id`; clonar crea otro documento y registra el origen.
+Esta HU no permite multiples PDFs fuente dentro de una misma version.
 
-**Supuesto mientras no se cierre:** **consulta**. El alcance de la v1 es el pipeline y
-su resultado, y ampliarlo sin que el cliente lo pida seria construir un producto
-distinto por cuenta propia.
+**Motivo.** El cliente indicó que un PDF nuevo es un reporte y sus hallazgos pertenecen a ese
+reporte. No se introduce una tabla duplicada de pentests ni una asociacion muchos-a-muchos.
+ADR-54 y migracion 032.
 
-### Lo que ya esta preparado para las dos
+### PP-26 — Seguimientos seleccionados y fecha de vencimiento — CERRADA
 
-El **contrato del resultado** (`docs/CONTRATO-RESULTADO-ANALISIS.md`) fija la forma de
-cada riesgo: un envoltorio nuestro (`clave`, `titulo`, `descripcion`, `evidencia`,
-`confianza`) y un contenido de la plantilla (`datos`).
+**Decision.** La fecha de vencimiento del reporte es opcional y manual. Un seguimiento puede
+incluir una o varias vulnerabilidades del pentest y se puede repetir sin limite; no se calcula
+una fecha de seguimiento futura ni una cadencia mensual. `creado_en` registra cuándo se guardó.
 
-Eso no responde ni PP-13 ni PP-15, pero las deja mas faciles:
+**Reflejo.** Campos `fecha_vencimiento`, `seguimientos_pentest` y
+`seguimiento_pentest_riesgos`; ADR-61 y migraciones 033–035.
 
-- **PP-13** solo decide que va **dentro de `datos`**. El envoltorio no depende de eso.
-- **PP-15** solo decide que campos de gestion se anaden. La `clave` y la `evidencia` ya
-  estan para sostenerlos.
+### PP-27 — Plantillas propias de correo — ABIERTA
 
-Lo que **no** se hizo: tocar el modelo de datos. `riesgos` sigue siendo un `jsonb`, y la
-forma se documenta como contrato en vez de como columna. Si PP-15 se cierra con "si",
-ahi se decide si el contrato se materializa en columnas o se queda en el `jsonb` con
-validacion.
+**Que se decide.** El cliente pide una plantilla base y posibilidad de crear plantillas
+reutilizables; falta definir quién las crea/edita, su alcance (usuario u organización), y si
+se personalizan asunto y cuerpo o solo el cuerpo.
+
+**Implementado parcialmente.** Existe una plantilla base generada al enviar. Sigue abierto
+si las plantillas personalizadas pertenecen a una persona o a una organizacion, quién puede
+administrarlas y qué partes (asunto/cuerpo) son editables. El permiso actual es
+`riesgos.editar`; no se usara como contrato de administracion de plantillas sin definirlo.
 
 ### PP-16 — Que permiso exige cada operacion del catalogo de roles
 

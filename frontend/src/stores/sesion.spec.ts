@@ -171,10 +171,10 @@ describe('store de sesion', () => {
     expect(conClaveMala.ok).toBe(false)
     expect(conCorreoInexistente.ok).toBe(false)
     expect(conClaveMala.ok === false && conClaveMala.mensaje).toBe(
-      'Correo o contrasena incorrectos',
+      'Wrong email or password',
     )
     expect(conCorreoInexistente.ok === false && conCorreoInexistente.mensaje).toBe(
-      'Correo o contrasena incorrectos',
+      'Wrong email or password',
     )
   })
 
@@ -200,10 +200,10 @@ describe('store de sesion', () => {
 
     expect(resultado.ok).toBe(false)
     expect(resultado.ok === false && resultado.mensaje).not.toBe(
-      'Correo o contrasena incorrectos',
+      'Wrong email or password',
     )
     expect(resultado.ok === false && resultado.mensaje).toContain(
-      'Revise el correo',
+      'Check the received email',
     )
   })
 

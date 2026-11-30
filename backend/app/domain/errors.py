@@ -26,7 +26,7 @@ class ErrorDominio(Exception):  # noqa: N818 - el nombre lo fija `SKILL.md` 1.10
 
     codigo: str = "error_dominio"
     status_http: int = 500
-    mensaje: str = "Error inesperado"
+    mensaje: str = "Unexpected error"
 
     def __init__(self, mensaje: str | None = None) -> None:
         self.mensaje = mensaje or self.mensaje
@@ -38,7 +38,7 @@ class ValidacionError(ErrorDominio):
 
     codigo = "validacion"
     status_http = 400
-    mensaje = "La peticion no es valida"
+    mensaje = "The request is not valid"
 
 
 class NoAutenticadoError(ErrorDominio):
@@ -46,7 +46,7 @@ class NoAutenticadoError(ErrorDominio):
 
     codigo = "no_autenticado"
     status_http = 401
-    mensaje = "No autenticado"
+    mensaje = "Not authenticated"
 
 
 class ProhibidoError(ErrorDominio):
@@ -54,7 +54,7 @@ class ProhibidoError(ErrorDominio):
 
     codigo = "prohibido"
     status_http = 403
-    mensaje = "Operacion no permitida"
+    mensaje = "Operation not allowed"
 
 
 class PerfilInexistenteError(ErrorDominio):
@@ -66,7 +66,7 @@ class PerfilInexistenteError(ErrorDominio):
 
     codigo = "perfil_inexistente"
     status_http = 403
-    mensaje = "El usuario autenticado no tiene perfil"
+    mensaje = "The authenticated user has no profile"
 
 
 class NoEncontradoError(ErrorDominio):
@@ -74,7 +74,7 @@ class NoEncontradoError(ErrorDominio):
 
     codigo = "no_encontrado"
     status_http = 404
-    mensaje = "Recurso no encontrado"
+    mensaje = "Resource not found"
 
 
 class ConflictoError(ErrorDominio):
@@ -82,14 +82,14 @@ class ConflictoError(ErrorDominio):
 
     codigo = "conflicto"
     status_http = 409
-    mensaje = "La operacion entra en conflicto con el estado actual"
+    mensaje = "The operation conflicts with the current state"
 
 
 class DocumentoDuplicadoError(ConflictoError):
     """El usuario ya registro un documento vivo con el mismo hash."""
 
     codigo = "documento_duplicado"
-    mensaje = "Ya existe un documento con el mismo contenido"
+    mensaje = "A document with the same content already exists"
 
     def __init__(self, documento_existente_id: str) -> None:
         super().__init__(self.mensaje)
@@ -101,7 +101,7 @@ class TamanoArchivoExcedidoError(ErrorDominio):
 
     codigo = "tamano_archivo_excedido"
     status_http = 413
-    mensaje = "El archivo supera el limite de 50 MB"
+    mensaje = "The file exceeds the 50 MB limit"
 
 
 class TipoArchivoNoAdmitidoError(ErrorDominio):
@@ -109,7 +109,7 @@ class TipoArchivoNoAdmitidoError(ErrorDominio):
 
     codigo = "tipo_archivo_no_admitido"
     status_http = 415
-    mensaje = "Solo se permite archivar archivos PDF"
+    mensaje = "Only PDF files can be archived"
 
 
 class RolDeSistemaError(ErrorDominio):
@@ -126,11 +126,11 @@ class RolDeSistemaError(ErrorDominio):
 
     codigo = "rol_de_sistema"
     status_http = 422
-    mensaje = "El rol es del sistema y no se puede modificar"
+    mensaje = "The role belongs to the system and cannot be modified"
 
     def __init__(self, mensaje: str | None = None, clave: str | None = None) -> None:
         if mensaje is None and clave is not None:
-            mensaje = f"El rol '{clave}' es del sistema y no se puede modificar"
+            mensaje = f"The role '{clave}' belongs to the system and cannot be modified"
         super().__init__(mensaje)
         self.clave = clave
 
@@ -140,11 +140,11 @@ class RolDuplicadoError(ErrorDominio):
 
     codigo = "rol_duplicado"
     status_http = 409
-    mensaje = "El rol ya existe"
+    mensaje = "The role already exists"
 
     def __init__(self, mensaje: str | None = None, clave: str | None = None) -> None:
         if mensaje is None and clave is not None:
-            mensaje = f"El rol '{clave}' ya existe"
+            mensaje = f"The role '{clave}' already exists"
         super().__init__(mensaje)
         self.clave = clave
 
@@ -160,7 +160,7 @@ class OperacionInvalidaError(ErrorDominio):
 
     codigo = "operacion_invalida"
     status_http = 422
-    mensaje = "La operacion no es valida en el estado actual"
+    mensaje = "The operation is not valid in the current state"
 
 
 class RolDesconocidoError(OperacionInvalidaError):
@@ -170,11 +170,11 @@ class RolDesconocidoError(OperacionInvalidaError):
     """
 
     codigo = "rol_desconocido"
-    mensaje = "El rol no existe en el catalogo"
+    mensaje = "The role does not exist in the catalog"
 
     def __init__(self, mensaje: str | None = None, clave: str | None = None) -> None:
         if mensaje is None and clave is not None:
-            mensaje = f"El rol '{clave}' no existe en el catalogo"
+            mensaje = f"The role '{clave}' does not exist in the catalog"
         super().__init__(mensaje)
         self.clave = clave
 
@@ -187,7 +187,7 @@ class UltimoAdministradorError(OperacionInvalidaError):
     """
 
     codigo = "ultimo_administrador"
-    mensaje = "La organizacion no puede quedar sin un administrador activo"
+    mensaje = "The organization cannot be left without an active administrator"
 
 
 class CambioDeRolPropioError(OperacionInvalidaError):
@@ -199,14 +199,14 @@ class CambioDeRolPropioError(OperacionInvalidaError):
     """
 
     codigo = "cambio_de_rol_propio"
-    mensaje = "Un administrador no puede cambiarse a si mismo un rol con menos permisos"
+    mensaje = "An administrator cannot change their own role to one with fewer permissions"
 
 
 class UsuarioDesactivadoError(OperacionInvalidaError):
     """Un usuario desactivado no se edita sin reactivarlo (SP-12)."""
 
     codigo = "usuario_desactivado"
-    mensaje = "El usuario esta desactivado: reactivalo antes de cambiar su rol"
+    mensaje = "The user is deactivated: reactivate them before changing their role"
 
 
 class CorreoDuplicadoError(ConflictoError):
@@ -219,7 +219,7 @@ class CorreoDuplicadoError(ConflictoError):
 
     codigo = "correo_duplicado"
     status_http = 409
-    mensaje = "Ya existe un usuario con ese correo"
+    mensaje = "A user with that email already exists"
 
 
 class NotificacionFallidaError(ErrorDominio):
@@ -239,7 +239,7 @@ class NotificacionFallidaError(ErrorDominio):
 
 
 class ConfiguracionInvalidaError(OperacionInvalidaError):
-    """La configuracion del motor no es valida.
+    """The engine configuration is not valid.
 
     Es 422: la peticion esta bien formada, pero los **valores** no describen
     una configuracion posible. Todos los errores de la configuracion del
@@ -248,7 +248,7 @@ class ConfiguracionInvalidaError(OperacionInvalidaError):
     """
 
     codigo = "configuracion_invalida"
-    mensaje = "La configuracion del motor no es valida"
+    mensaje = "The engine configuration is not valid"
 
 
 class ModeloDesconocidoError(ConfiguracionInvalidaError):
@@ -261,11 +261,11 @@ class ModeloDesconocidoError(ConfiguracionInvalidaError):
     """
 
     codigo = "modelo_desconocido"
-    mensaje = "El modelo no existe en el catalogo"
+    mensaje = "The model does not exist in the catalog"
 
     def __init__(self, mensaje: str | None = None, clave: str | None = None) -> None:
         if mensaje is None and clave is not None:
-            mensaje = f"El modelo '{clave}' no existe en el catalogo"
+            mensaje = f"The model '{clave}' does not exist in the catalog"
         super().__init__(mensaje)
         self.clave = clave
 
@@ -279,11 +279,11 @@ class ModoEjecucionInvalidoError(ConfiguracionInvalidaError):
     """
 
     codigo = "modo_ejecucion_invalido"
-    mensaje = "El modo de ejecucion no es valido"
+    mensaje = "The execution mode is not valid"
 
     def __init__(self, mensaje: str | None = None, valor: str | None = None) -> None:
         if mensaje is None and valor is not None:
-            mensaje = f"El modo de ejecucion '{valor}' no existe en esta version"
+            mensaje = f"The execution mode '{valor}' does not exist in this version"
         super().__init__(mensaje)
         self.valor = valor
 
@@ -292,18 +292,18 @@ class TemperaturaFueraDeRangoError(ConfiguracionInvalidaError):
     """La temperatura esta fuera del rango permitido (SP-04)."""
 
     codigo = "temperatura_fuera_de_rango"
-    mensaje = "La temperatura esta fuera de rango"
+    mensaje = "The temperature is out of range"
 
 
 class VentanaDeContextoInvalidaError(ConfiguracionInvalidaError):
-    """La ventana de contexto no es compatible con el modelo (SP-06, EC-02).
+    """The context window is not compatible with the model (SP-06, EC-02).
 
     La ventana **pertenece al modelo**: no se le puede pedir a un modelo de
     4K una ventana de 200.000 tokens.
     """
 
     codigo = "ventana_de_contexto_invalida"
-    mensaje = "La ventana de contexto no es compatible con el modelo"
+    mensaje = "The context window is not compatible with the model"
 
 
 class SolapamientoInvalidoError(ConfiguracionInvalidaError):
@@ -314,11 +314,11 @@ class SolapamientoInvalidoError(ConfiguracionInvalidaError):
     """
 
     codigo = "solapamiento_invalido"
-    mensaje = "El solapamiento no es valido para el tamano de bloque derivado"
+    mensaje = "The overlap is not valid for the derived block size"
 
 
 class AnalisisInvalidoError(OperacionInvalidaError):
-    """El resultado del analisis no cumple el contrato.
+    """The analysis result does not meet the contract.
 
     Es 422 y no 400: la peticion esta bien formada, pero **lo que trae**
     no es un analisis valido. Se rechaza el conjunto entero: no queda ni un
@@ -326,7 +326,7 @@ class AnalisisInvalidoError(OperacionInvalidaError):
     """
 
     codigo = "analisis_invalido"
-    mensaje = "El resultado del analisis no cumple el contrato"
+    mensaje = "The analysis result does not meet the contract"
 
 
 class EsquemaAnalisisInvalidoError(AnalisisInvalidoError):
@@ -337,25 +337,25 @@ class EsquemaAnalisisInvalidoError(AnalisisInvalidoError):
     """
 
     codigo = "esquema_analisis_invalido"
-    mensaje = "El resultado no cumple el esquema de la plantilla activa"
+    mensaje = "The result does not meet the active template schema"
 
 
 class BloquesAnalisisInvalidosError(AnalisisInvalidoError):
-    """Los bloques no coinciden con el troceado esperado (SP-06 y SP-07).
+    """The blocks do not match the expected chunking (SP-06 y SP-07).
 
     O sobran, o faltan, o sus rangos de pagina no son los que produce la
     funcion de chunking del dominio.
     """
 
     codigo = "bloques_analisis_invalidos"
-    mensaje = "Los bloques no coinciden con el troceado esperado"
+    mensaje = "The blocks do not match the expected chunking"
 
 
 class RiesgoAnalisisInvalidoError(AnalisisInvalidoError):
     """El riesgo no cumple el envoltorio del contrato (CA-13, SP-11 a SP-13)."""
 
     codigo = "riesgo_analisis_invalido"
-    mensaje = "El riesgo no cumple el contrato del resultado"
+    mensaje = "The risk does not meet the result contract"
 
 
 class PlantillaNoActivaError(AnalisisInvalidoError):
@@ -366,7 +366,7 @@ class PlantillaNoActivaError(AnalisisInvalidoError):
     """
 
     codigo = "plantilla_no_activa"
-    mensaje = "La plantilla no es la activa de la organizacion"
+    mensaje = "The template is not the active one of the organization"
 
 
 class PlantillaActivaInexistenteError(NoEncontradoError):
@@ -377,7 +377,7 @@ class PlantillaActivaInexistenteError(NoEncontradoError):
     """
 
     codigo = "plantilla_activa_inexistente"
-    mensaje = "La organizacion no tiene una plantilla activa"
+    mensaje = "The organization has no active template"
 
 
 class PlantillaSinVersionActivaError(OperacionInvalidaError):
@@ -394,11 +394,11 @@ class PlantillaSinVersionActivaError(OperacionInvalidaError):
     """
 
     codigo = "plantilla_sin_version_activa"
-    mensaje = "La plantilla no tiene ninguna version activa"
+    mensaje = "The template has no active version"
 
 
 class PlantillaDuplicadaError(ConflictoError):
-    """Ya existe una plantilla con ese nombre en la organizacion (SP-09).
+    """A template with that name already exists in the organization (SP-09).
 
     La identidad de una plantilla es el par **(organizacion, nombre)**: dos
     plantillas de la misma organizacion no pueden llamarse igual. La del
@@ -406,13 +406,11 @@ class PlantillaDuplicadaError(ConflictoError):
     """
 
     codigo = "plantilla_duplicada"
-    mensaje = "Ya existe una plantilla con ese nombre en la organizacion"
+    mensaje = "A template with that name already exists in the organization"
 
     def __init__(self, nombre: str | None = None) -> None:
         if nombre is not None:
-            self.mensaje = (
-                f"Ya existe una plantilla con el nombre '{nombre}' en la organizacion"
-            )
+            self.mensaje = f"Ya existe una plantilla con el nombre '{nombre}' en la organizacion"
         super().__init__(self.mensaje)
 
 
@@ -430,7 +428,7 @@ class EsquemaPlantillaInvalidoError(OperacionInvalidaError):
     """
 
     codigo = "esquema_plantilla_invalido"
-    mensaje = "El esquema de la plantilla no es valido"
+    mensaje = "The template schema is not valid"
 
     def __init__(self, detalle: str) -> None:
         super().__init__(detalle)
@@ -438,7 +436,7 @@ class EsquemaPlantillaInvalidoError(OperacionInvalidaError):
 
 
 class InstruccionPlantillaInvalidaError(OperacionInvalidaError):
-    """La instruccion de la plantilla es demasiado larga (SP-05).
+    """The template instruction is too long (SP-05).
 
     Es 422: la peticion esta bien formada, pero el valor no describe una
     instruccion posible. La instruccion viaja en cada prompt, asi que su
@@ -446,7 +444,7 @@ class InstruccionPlantillaInvalidaError(OperacionInvalidaError):
     """
 
     codigo = "instruccion_plantilla_invalida"
-    mensaje = "La instruccion de la plantilla es demasiado larga"
+    mensaje = "The template instruction is too long"
 
     def __init__(self, detalle: str | None = None) -> None:
         super().__init__(detalle)
@@ -454,7 +452,7 @@ class InstruccionPlantillaInvalidaError(OperacionInvalidaError):
 
 
 class VentanaDeContextoInsuficienteError(ConfiguracionInvalidaError):
-    """La ventana de contexto no permite ni una pagina por bloque (EC-05).
+    """The context window does not allow even one page per block (EC-05).
 
     Es un error de **configuracion**, no del documento: con una ventana
     demasiado corta el troceador no puede avanzar, y el sintoma es un
@@ -462,7 +460,7 @@ class VentanaDeContextoInsuficienteError(ConfiguracionInvalidaError):
     """
 
     codigo = "ventana_de_contexto_insuficiente"
-    mensaje = "La ventana de contexto no permite ni una pagina por bloque"
+    mensaje = "The context window does not allow even one page per block"
 
 
 class ServicioNoDisponibleError(ErrorDominio):
@@ -476,7 +474,7 @@ class ServicioNoDisponibleError(ErrorDominio):
 
     codigo = "no_disponible"
     status_http = 503
-    mensaje = "El servicio no esta disponible"
+    mensaje = "The service is not available"
 
 
 class ErrorInesperado(ErrorDominio):
@@ -488,7 +486,7 @@ class ErrorInesperado(ErrorDominio):
 
     codigo = "error_inesperado"
     status_http = 500
-    mensaje = "Error inesperado"
+    mensaje = "Unexpected error"
 
     def __init__(self, mensaje: str | None = None, detalle: str | None = None) -> None:
         super().__init__(mensaje)
@@ -500,7 +498,7 @@ class SesionNoRevocableError(ErrorDominio):
 
     codigo = "sesion_no_revocable"
     status_http = 403
-    mensaje = "La sesion no pertenece al usuario autenticado"
+    mensaje = "The session does not belong to the authenticated user"
 
 
 class DocumentoNoArchivadoError(ConflictoError):
@@ -516,7 +514,7 @@ class DocumentoNoArchivadoError(ConflictoError):
 
     codigo = "documento_no_archivado"
     status_http = 409
-    mensaje = "El documento no está archivado: hay que volver a subir el archivo para reanalizarlo"
+    mensaje = "The document is not archived: the file has to be uploaded again to re-analyze it"
 
 
 class PlantillaSinCambioError(ConflictoError):
@@ -528,7 +526,7 @@ class PlantillaSinCambioError(ConflictoError):
 
     codigo = "plantilla_sin_cambio"
     status_http = 409
-    mensaje = "La plantilla no cambió desde el análisis anterior: no hay nada que actualizar"
+    mensaje = "The template did not change since the previous analysis: there is nothing to update"
 
 
 class DocumentoEnProcesoError(ConflictoError):
@@ -540,7 +538,7 @@ class DocumentoEnProcesoError(ConflictoError):
 
     codigo = "documento_en_proceso"
     status_http = 409
-    mensaje = "El documento se está analizando: no se puede reanalizar ahora"
+    mensaje = "The document is being analyzed: it cannot be re-analyzed right now"
 
 
 class ComparacionEntreDocumentosError(OperacionInvalidaError):
@@ -555,4 +553,4 @@ class ComparacionEntreDocumentosError(OperacionInvalidaError):
 
     codigo = "comparacion_entre_documentos"
     status_http = 422
-    mensaje = "No se puede comparar el análisis de dos documentos distintos"
+    mensaje = "The analysis of two different documents cannot be compared"

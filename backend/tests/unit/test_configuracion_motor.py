@@ -268,9 +268,7 @@ class TestElAmbitoDeOrganizacion:
     ) -> None:
         """CA-05 y SP-01: sin `configuracion.editar` es 403 y nada se toca."""
         base_de_datos.permisos = [
-            permiso
-            for permiso in base_de_datos.permisos
-            if permiso != "configuracion.editar"
+            permiso for permiso in base_de_datos.permisos if permiso != "configuracion.editar"
         ]
         base_de_datos.configuraciones = [
             _fila(ambito="usuario", modelo=MODELO_LIGERO, usuario_id=USUARIO_ID)
@@ -439,10 +437,7 @@ class TestLaGuardadaYLaAuditoria:
         assert evento["usuario_id"] == USUARIO_ID
         assert evento["organizacion_id"] == ORGANIZACION_ID
         assert evento["detalles"]["ambito"] == "organizacion"
-        cambios = {
-            cambio["parametro"]: cambio
-            for cambio in evento["detalles"]["parametros"]
-        }
+        cambios = {cambio["parametro"]: cambio for cambio in evento["detalles"]["parametros"]}
         assert cambios["modelo"]["valor_anterior"] == MODELO_FUERTE
         assert cambios["modelo"]["valor_nuevo"] == MODELO_LIGERO
 

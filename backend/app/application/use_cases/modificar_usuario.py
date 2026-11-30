@@ -87,7 +87,7 @@ class ModificarUsuario:
             await self._responder_por_usuario_invisible(cmd.usuario_id)
         perfil = await self.perfiles.obtener(cmd.usuario_id)
         if perfil is None:
-            raise NoEncontradoError("El usuario no existe en esta organizacion")
+            raise NoEncontradoError("The user does not exist in this organization")
 
         # 2. La organizacion la determina el actor, no el cuerpo.
         if cmd.organizacion_id is not None and cmd.organizacion_id != organizacion_id:
@@ -110,7 +110,7 @@ class ModificarUsuario:
         if rol_nuevo is not None and cmd.usuario_id == ctx.usuario_id:
             await self._verificar_rol_propio(membresia.rol, rol_nuevo.permisos)
 
-        # 6. La organizacion no puede quedar sin un administrador activo.
+        # 6. The organization cannot be left without an active administrator.
         if cmd.activo is False and perfil.activo:
             await self._verificar_administradores_restantes(organizacion_id, membresia)
 
@@ -156,8 +156,8 @@ class ModificarUsuario:
         organizacion.
         """
         if await self.administrador.existe(usuario_id):
-            raise ProhibidoError("El usuario pertenece a otra organizacion")
-        raise NoEncontradoError("El usuario no existe en esta organizacion")
+            raise ProhibidoError("The user belongs to another organization")
+        raise NoEncontradoError("The user does not exist in this organization")
 
     async def _verificar_rol_propio(
         self,
@@ -180,7 +180,7 @@ class ModificarUsuario:
         organizacion_id: UUID,
         membresia: Membresia,
     ) -> None:
-        """La organizacion no puede quedar sin un administrador activo.
+        """The organization cannot be left without an active administrator.
 
         Un administrador desactivado no administra nada, asi que no cuenta
         (SP-09).

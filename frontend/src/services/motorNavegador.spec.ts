@@ -105,7 +105,7 @@ describe('motorNavegador', () => {
     restaurarCoordinacion()
   })
 
-  it('rechaza un modelo que supera el limite de 3072 MB antes de cargar WebLLM', async () => {
+  it('rechaza un modelo que exceeds the 3072 MB limit antes de cargar WebLLM', async () => {
     await expect(
       descargarModelo(MODELO, {
         bytesTotales: 3400 * 1024 * 1024,

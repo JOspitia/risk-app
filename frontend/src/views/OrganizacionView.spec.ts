@@ -38,14 +38,14 @@ import OrganizacionView from '@/views/OrganizacionView.vue'
 const ROLES: Rol[] = [
   {
     clave: 'admin',
-    nombre: 'Administrador',
+    nombre: 'Administrator',
     descripcion: 'Administra la organizacion',
     is_system: true,
     permisos: ['documentos.ver', 'organizacion.gestionar'],
   },
   {
     clave: 'analista',
-    nombre: 'Analista de Riesgos',
+    nombre: 'Risk Analyst',
     descripcion: 'Analiza documentos',
     is_system: true,
     permisos: ['documentos.ver'],
@@ -72,8 +72,8 @@ describe('OrganizacionView', () => {
   it('muestra los roles del catalogo con los permisos de cada uno', () => {
     const wrapper = montar()
 
-    expect(wrapper.text()).toContain('Administrador')
-    expect(wrapper.text()).toContain('Analista de Riesgos')
+    expect(wrapper.text()).toContain('Administrator')
+    expect(wrapper.text()).toContain('Risk Analyst')
     expect(wrapper.text()).toContain('documentos.ver')
     expect(wrapper.text()).toContain('organizacion.gestionar')
   })
@@ -81,8 +81,8 @@ describe('OrganizacionView', () => {
   it('marca el rol de esta sesion y lista sus permisos', () => {
     const wrapper = montar()
 
-    expect(wrapper.text()).toContain('rol actual')
-    expect(wrapper.text()).toContain('Permisos de esta sesion')
+    expect(wrapper.text()).toContain('Effective role:')
+    expect(wrapper.text()).toContain('Permissions of this session')
   })
 
   it('el catalogo vacio se muestra como estado vacio, no como un error', () => {
@@ -91,7 +91,7 @@ describe('OrganizacionView', () => {
 
     const wrapper = montar()
 
-    expect(wrapper.text()).toContain('El catalogo de roles esta vacio')
+    expect(wrapper.text()).toContain('The role catalog is empty')
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
   })
 

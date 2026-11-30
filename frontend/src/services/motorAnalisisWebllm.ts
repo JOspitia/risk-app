@@ -74,7 +74,7 @@ export async function crearMotorAnalisisWebllm(modeloId: string): Promise<{
             temporizador = setTimeout(() => {
               cerrar()
               rechazar(new ErrorTiempoAgotado(
-                'El bloque supero el limite de 2 minutos y se cancelo. El motor se cerro y el analisis se detuvo en este bloque.',
+                'The block exceeded the 2 minute limit and was cancelled. The engine closed and the analysis stopped at this block.',
               ))
             }, 120_000)
           }),
@@ -83,7 +83,7 @@ export async function crearMotorAnalisisWebllm(modeloId: string): Promise<{
         })
         const eleccion = respuesta.choices?.[0]
         const contenido = eleccion?.message?.content
-        if (!contenido) throw new Error('El motor no devolvio contenido.')
+        if (!contenido) throw new Error('The engine returned no content.')
         const json = contenido.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '')
         try {
           return JSON.parse(json) as unknown
@@ -95,7 +95,7 @@ export async function crearMotorAnalisisWebllm(modeloId: string): Promise<{
             ? `tokens_salida=${tokensSalida}/${maxTokens}; `
             : `max_tokens=${maxTokens}; `
           throw new Error(
-            `JSON invalido (finish_reason=${motivo}; ${detalleTokens}caracteres=${json.length}).`,
+            `Invalid JSON (finish_reason=${motivo}; ${detalleTokens}caracteres=${json.length}).`,
           )
         }
       },
