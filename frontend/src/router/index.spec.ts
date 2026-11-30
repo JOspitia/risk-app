@@ -76,6 +76,17 @@ describe('guard de navegacion', () => {
     expect(router.currentRoute.value.name).toBe('documentos')
   })
 
+  it('registra la ruta separada de reportes con permiso de lectura', async () => {
+    tienda.autenticado = true
+    permisos.tiene.mockImplementation((permiso: string) => permiso === 'documentos.ver')
+    const router = crearRouter(createMemoryHistory())
+
+    await router.push('/reportes')
+
+    expect(router.currentRoute.value.name).toBe('reportes-riesgo')
+    expect(permisos.tiene).toHaveBeenCalledWith('documentos.ver')
+  })
+
   it('manda al cambio de credencial cuando el backend lo pide', async () => {
     tienda.autenticado = true
     tienda.debeCambiarContrasena = true
