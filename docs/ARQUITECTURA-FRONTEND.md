@@ -103,6 +103,7 @@ Lo que **si** va redondeado, y **solo** esto:
 | Avatar de persona | Completo (circulo) | El circulo es la convencion universal de "esta es una persona". Un cuadrado con iniciales se lee como un documento |
 | Perilla del interruptor | Completo (circulo) | Un interruptor con perilla cuadrada no se reconoce como interruptor |
 | Punto de estado (6 px) | Completo (circulo) | Es un punto. Un punto cuadrado es un artefacto |
+| Nodo de la linea de tiempo (8 px) | Completo (circulo) | Distingue cada evento de la linea vertical sin agregar un icono decorativo |
 | Insignia de estado (badge) | 2 px | Distingue la etiqueta del resto de la celda. Sin radio, un badge se confunde con una celda mas de la tabla |
 | Barra de progreso (extremos) | 2 px | Comunica "barra". Un extremo cortado en seco se lee como un bloque de color |
 
@@ -509,6 +510,10 @@ shell.
 >
 > Las pantallas publicas (acceso, cambio de credencial) **si** declaran su `<main>`: no
 > viven dentro del shell y no tienen padding heredado.
+>
+> En rutas autenticadas, el shell queda fijado al viewport y el `<main>` es el unico
+> contenedor de desplazamiento vertical. El documento no debe crecer cuando una vista
+> interna expande contenido.
 
 ---
 
@@ -529,6 +534,7 @@ extrae; tres veces, se vuelve parte del sistema.
 | `CampoSeleccion` | Lista desplegable | Mismo esqueleto que `CampoTexto` |
 | `CampoAreaTexto` | Campo de varias lineas | Para el esquema de una plantilla |
 | `Boton` | Boton en sus variantes | Ver 10.2 |
+| `EnlaceBoton` | Enlace de navegacion con aspecto de boton; mantiene la semantica de enlace | Comparte variantes visuales con `Boton` |
 | `BarraHerramientas` | Fila de filtros y acciones sobre una tabla | Encabezado de la tabla o barra superior de la tabla |
 | `Paginacion` | Controles anterior/siguiente y total de paginas | Controles cuadrados de 32 px |
 | `InsigniaEstado` | Etiqueta de estado con punto | **Radio 2 px.** Es el unico elemento con radio pequeno |
@@ -616,7 +622,7 @@ como hechas.
 | `/login` | Acceso | HU-01 | -- | Hecha |
 | `/cambiar-contrasena` | Cambio de credencial | HU-01 | -- | Hecha |
 | `/` | Inicio | -- | Autenticado | Hecha |
-| `/documentos` | Historial agrupado de servicios, versiones y reportes | HU-09 / HU-13 | `documentos.ver` | Hecha: agrupa reportes por servicio/version y ofrece detalle, hallazgos, reanalisis y clonacion |
+| `/documentos` | Historial agrupado de servicios, versiones y reportes | HU-09 / HU-13 | `documentos.ver` | Agrupa reportes por servicio/version; `View PDF` abre una vista previa en un dialogo sin iniciar la descarga |
 | `/documentos/:id` | Detalle y resultado del analisis | HU-09 | `documentos.ver` | Esqueleto |
 | `/documentos/nuevo` | Modal de pentest/reporte, carga PDF y extraccion local | HU-06 / HU-13 | `documentos.analizar` | Hecha: captura metadatos/owner y clona a una nueva version sin copiar hallazgos |
 | `/documentos/:id/analisis` | Seguimiento del analisis en vivo | HU-08 | `documentos.analizar` | Hecha: ejecución, reporte y avance secuencial de la cola local |
@@ -626,17 +632,43 @@ como hechas.
 | `/motor` | Configuracion del motor | HU-04 | `configuracion.ver` | Hecha |
 | `/usuarios` | Administracion de usuarios | HU-03 | `usuarios.gestionar` | Hecha |
 | `/organizacion` | Roles, permisos y miembros | HU-02 | `organizacion.gestionar` | Hecha |
-| `/resumen` | Resumen de vulnerabilidades | HU-13 | `documentos.ver` | Hecha: indicadores, atencion priorizada, conteo por estado, agrupacion por pentest y descarga general/detallada XLSX/JSON/CSV |
-| `/riesgos` | Pentests agrupados por servicio/version; vulnerabilidades al seleccionar reporte | HU-13 | `documentos.ver` | Hecha: seleccion de pentest, seguimiento multi-vulnerabilidad y carga de respuestas PDF al pentest o a cada vulnerabilidad |
-| `/seguimientos` | Seguimientos por pentest, selección de vulnerabilidades y PDFs de respuesta | HU-13 | `documentos.ver` | Hecha: historial de seguimientos y PDFs privados; sin regla de cadencia automatica |
-| `/aceptaciones` | Aceptaciones y sus vencimientos | HU-13 | `documentos.ver` | Hecha: decision y vencimiento |
+| `/resumen` | Indicadores, bandeja de atencion y desglose de portafolio | HU-13 | `documentos.ver` | Desglose visible primero, indicadores despues y bandeja accionable al final; pentests agrupados por servicio/version, sin disclosure adicional. Cada hallazgo abre su reporte y detalle directamente; sin exportaciones en el resumen (ADR-72) |
+| `/riesgos` | Pentests y vulnerabilidades | HU-13 | `documentos.ver` | Pentests agrupados por servicio/version; cada reporte expande sus hallazgos en linea por fecha objetivo. Se conserva el acceso a gestion completa y los enlaces directos al detalle (ADR-72) |
+| `/seguimientos` | Seguimientos por pentest y respuestas | HU-13 | `documentos.ver` | Pentests pendientes e historial visibles; gestión de vulnerabilidades en `/riesgos` para evitar una tabla duplicada (ADR-69) |
+| `/aceptaciones` | Aceptaciones y sus vencimientos | HU-13 | `documentos.ver` | Tabla compacta con estado, responsable, vencimiento y botones para consultar o cargar archivos PDF asociados (ADR-69) |
+| `/reportes` | Exportacion general o detallada de vulnerabilidades | HU-13 | `documentos.ver` | Seccion dedicada para elegir alcance y formato y descargar informes (ADR-72) |
 
-Las cuatro rutas de HU-13 son pestañas internas de un solo módulo: la barra lateral muestra
+Las rutas de consulta de HU-13 son pestañas internas de un solo módulo: la barra lateral muestra
 un único enlace **Vulnerabilidades** que abre `/resumen` y permanece activo en `/resumen`, `/riesgos`,
-`/seguimientos` y `/aceptaciones`. Las acciones de gestión se hacen desde el detalle del
+`/seguimientos`, `/aceptaciones` y `/reportes`. Las acciones de gestión se hacen desde el detalle del
 hallazgo; guardar la gestión actualiza sus campos y un seguimiento añade una entrada fechada
-asociada al reporte y a una o varias vulnerabilidades. El puntaje y la severidad se muestran cuando existen, pero no
-priorizan el resumen mientras no haya una rúbrica aprobada.
+asociada al reporte y a una o varias vulnerabilidades. El historial es una linea de tiempo
+informativa e inmutable: los cambios de estado muestran estado anterior → nuevo, nombre del
+actor y fecha. El puntaje y la severidad se muestran cuando existen, pero no priorizan el
+resumen mientras no haya una rubrica aprobada. En “Needs attention”, el color comunica
+vencimiento (rojo para vencido/hoy/proximos 7 dias; ambar hasta 30 dias), junto con fecha y
+cuenta regresiva; los elementos sin fecha quedan al final. La exportacion vive en una ruta
+independiente `/reportes`, fuera del resumen y de la bandeja de atencion.
+
+En `/resumen`, el orden de lectura es desglose del portafolio, indicadores rapidos y luego
+la bandeja accionable. En `/riesgos`, cada pentest puede expandirse en linea y presenta sus
+vulnerabilidades por vencimiento; el acceso al detalle conserva `documento_id` y `riesgo_id`.
+En `/seguimientos`, el historial usa una linea de tiempo: cada entrada separa fecha y estado
+del correo, vulnerabilidades seleccionadas y nota guardada, manteniendo la accion de crear un
+nuevo seguimiento desde el registro original.
+
+El historial del detalle de riesgo permanece vertical para conservar el orden de lectura en
+pantallas angostas y con muchas entradas. Los cambios de gestion del mismo guardado se
+agrupan visualmente usando actor, instante y nota existentes; filtros por tipo y un limite
+inicial de cinco grupos evitan que el historial domine el dialogo. No se muestran diffs de
+asignacion o decision porque esos valores anterior/nuevo no forman parte del registro actual.
+
+**Presentacion para gerencia (ADR-69).** La simplificacion es visual, no por rol: primero se
+muestran indicadores, pendientes, estado, responsable y vencimientos. Los procesos principales
+(cambio de estado, registro de seguimientos y carga/consulta de PDFs) no deben quedar detras de
+disclosures; el detalle completo de cada vulnerabilidad sigue en su dialogo. Solo exportaciones,
+desgloses y filtros secundarios pueden plegarse. No se elimina informacion ni se usa
+score/severidad como prioridad.
 
 La interfaz de HU-13 se presenta en inglés por requerimiento del cliente. La internacionalización
 con selector de idioma queda para una HU posterior; hasta entonces, esta sección mantiene sus

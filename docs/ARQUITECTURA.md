@@ -643,6 +643,7 @@ create table riesgo_historial (
   id              uuid primary key default gen_random_uuid(),
   riesgo_id       uuid not null references riesgos(id) on delete cascade,
   usuario_id      uuid references auth.users(id) on delete set null,
+  usuario_nombre  text, -- captura inmutable del nombre visible al momento del evento
   tipo            text not null,
   nota            text,
   estado_anterior text,
@@ -1053,13 +1054,13 @@ que la misma aplicacion tenga organizaciones con politicas distintas sin tocar c
 
 | Permiso | admin | analista | auditor |
 |---|:---:|:---:|:---:|
-| `documentos.ver` | si | si (los propios y los compartidos) | si (lectura) |
+| `documentos.ver` | si | si (toda la organizacion) | si (lectura) |
 | `documentos.analizar` | si | si | no |
 | `documentos.borrar` | si | los propios | no |
 | `documentos.compartir` | si | si | no |
-| `archivos.descargar` | si | el propio | si (lectura) |
+| `archivos.descargar` | si | toda la organizacion | si (lectura) |
 | `archivos.eliminar` | si | el propio | no |
-| `analisis.ver_todos` | si | **no** (por defecto) | si (lectura) |
+| `analisis.ver_todos` | si | si (toda la organizacion) | si (lectura) |
 | `plantillas.ver` | si | si | si (lectura) |
 | `plantillas.editar` | si | no | no |
 | `configuracion.ver` | si | si | si (lectura) |
@@ -1068,10 +1069,11 @@ que la misma aplicacion tenga organizaciones con politicas distintas sin tocar c
 | `organizacion.gestionar` | si | no | no |
 | `auditoria.ver` | si | no | si (lectura) |
 
-`[PROPUESTO]` El `analista` **no** recibe `analisis.ver_todos` por defecto: ve lo propio y lo
-que se le comparte de forma explicita. El permiso existe como fila, asi que una
-organizacion que quiera que su equipo se vea todo simplemente lo concede en la matriz, sin
-cambiar codigo.
+`[DECIDIDO]` Por solicitud confirmada en reunion, el `analista` recibe `analisis.ver_todos`
+y `archivos.descargar`: puede consultar y descargar documentos y resultados de su
+organizacion. El listado abre en el ambito organizacional y conserva el filtro `My documents`.
+La organizacion se sigue aislando por RLS y pertenencia; estos permisos no habilitan acceso
+entre organizaciones ni conceden escritura sobre documentos ajenos.
 
 **Reglas de aplicacion:**
 
@@ -2117,7 +2119,7 @@ es un archivo nuevo, no un proyecto nuevo**.
 | ADR-14 | Seguimiento del trabajo en la tabla `trabajos`, con latido para detectar trabajos abandonados | 2026-11-27 | Aceptada | El analisis es largo: hace falta progreso, duracion y bitacora. La cola no es del servidor, pero el estado si es del servidor |
 | ADR-15 | El resultado es un JSON de resumenes por bloque + resumen ejecutivo, entregado por DTO | 2026-11-27 | Aceptada | Es el artefacto que consume la UI hoy y que sera el indice del RAG a futuro |
 | ADR-16 | El modelo por defecto se puede cambiar desde el panel de configuracion del motor | 2026-11-27 | Aceptada | Un panel con selector de modelo y de parametros, con deteccion automatica de la capacidad del equipo como sugerencia |
-| ADR-17 | La visibilidad la determina el permiso, no una regla fija de "propio" o "de la organizacion" | 2026-11-27 | Aceptada | La matriz en datos permite que cada organizacion aplique su propia politica sin cambiar codigo. El `analista` ve lo propio por defecto |
+| ADR-17 | La visibilidad la determina el permiso, no una regla fija de "propio" o "de la organizacion" | 2026-11-27 | Aceptada, actualizada por ADR-67 | La matriz en datos permite controlar la politica. ADR-67 fija que analista y auditor ven y descargan todo el portafolio de su organizacion; el aislamiento entre organizaciones permanece en RLS |
 | ADR-18 | Alta de usuarios desde la app, con contrasena autogenerada enviada por correo y confirmacion posterior | 2026-11-27 | Aceptada | Requisito explicito del usuario. Exige un puerto de correo y la excepcion acotada de `service_role` ya documentada |
 | ADR-19 | Sin modo hospedado en la v1 | 2026-11-27 | Aceptada | El usuario objetivo es personal administrativo: no va a instalar un LLM ni a tener una GPU. Consecuencia: la v1 no necesita GPU, ni worker, ni cola en el servidor |
 | ADR-20 | Los documentos se archivan en Supabase Storage, en un bucket privado, subidos directo desde el navegador | 2026-11-27 | Aceptada | Vercel no puede persistir archivos (sistema de archivos de solo lectura, `/tmp` efimero) y su cuerpo de peticion llega a 4.5 MB. Supabase Storage ya esta en el stack, comparte el JWT y el RLS, y hace que el paso a S3 o SFTP del cliente sea un adaptador mas |
@@ -2167,6 +2169,12 @@ es un archivo nuevo, no un proyecto nuevo**.
 | ADR-63 | DeepSeek es un motor temporal, opt-in y solo para pruebas locales | 2026-11-30 | Aceptada | A solicitud explicita del usuario, se agrega `deepseek-chat` para validar el pipeline con datos sinteticos o no confidenciales. El usuario reconoce que la inferencia envia texto extraido a DeepSeek; la interfaz advierte y exige confirmacion al guardar la configuracion. La API key solo se configura en el backend (`DEEPSEEK_API_KEY`), nunca como `VITE_*`; el proxy exige sesion y `documentos.analizar`, no registra el prompt y reenvia solo solicitudes de inferencia. DeepSeek no es default y su catalogo incluye `estado`: al cambiarlo a `inactivo` no se ofrece ni se permite guardar. No habilitar en produccion ni usar documentos reales/confidenciales. |
 | ADR-64 | Los metadatos del pentest se pueden editar sin cambiar la gestion individual de vulnerabilidades | 2026-11-30 | Aceptada | Se agrega `PUT /api/v1/riesgos/pentest/{documento_id}` protegido por `riesgos.editar`. Actualiza metadatos del documento (servicio, version, nombre, owner y fechas) usando el JWT del actor y RLS. Cambiar el owner principal no reasigna vulnerabilidades existentes, porque cada responsable individual es una decisión de gestión independiente. |
 | ADR-65 | Las respuestas PDF pueden asociarse directamente al pentest o a una vulnerabilidad | 2026-11-30 | Aceptada | Se conserva `respuestas_riesgo` y su flujo existente; se añade `respuestas_pentest`, endpoints y una carpeta de Storage distinta por documento. Ambas asociaciones admiten múltiples archivos y aplican el mismo límite, permiso `riesgos.editar`, visibilidad heredada del documento y acceso privado. No se exige que una respuesta general se vincule a un seguimiento específico. Migración 038. |
+| ADR-67 | Analistas y auditores pueden consultar y descargar los documentos de su organizacion | 2026-11-30 | Aceptada | Confirmado en reunion y por el usuario: un analisis cargado por un administrador debe ser visible para el analista. Se conceden `analisis.ver_todos` y `archivos.descargar` al rol `analista`, se mantiene la frontera RLS por organizacion y se abre el listado en ese ambito. No se otorgan permisos de escritura sobre documentos ajenos. Migracion 039. |
+| ADR-68 | Los mensajes visibles del analisis y seguimiento se presentan en ingles | 2026-11-30 | Aceptada | En respuesta a la inconsistencia reportada en la demo, se traducen el estado de inferencia y las etapas de seguimiento, y el registro de cierre pasa a escribir en ingles. La migracion 040 actualiza tambien actividades ya persistidas. |
+| ADR-69 | Las vistas de gestion priorizan el estado y dejan las acciones principales accesibles sin disclosures | 2026-11-30 | Aceptada | A solicitud del usuario tras la demostracion, reducir la carga visual para cualquier rol, sin eliminar datos ni acciones ni anadir clics innecesarios a los flujos principales. Estado, responsables, vencimientos y acciones de gestion quedan a la vista; solo exportaciones, desgloses y filtros secundarios pueden plegarse. No se muestra score/severidad en las tablas porque la escala no esta aprobada para priorizar. |
+| ADR-70 | El historial conserva el nombre visible del actor y se presenta como una linea de tiempo de solo lectura | 2026-11-30 | Aceptada | El UUID no explica quien hizo el cambio y una etiqueta como "Status change" no comunica la transicion. `usuario_nombre` se captura al insertar y queda como instantanea append-only, evitando ampliar la lectura de perfiles a todos los miembros de la organizacion y conservando la identidad visible aunque luego cambie o se elimine el perfil. La interfaz presenta estado anterior → nuevo, actor, fecha y nota; no habilita edicion del historial. Migracion 041. |
+| ADR-71 | El resumen resalta la urgencia por vencimiento y muestra la severidad solo como dato informado | 2026-11-30 | Aceptada | La bandeja se ordena por vencimiento (vencidas primero, fecha mas cercana despues y sin fecha al final), pero las filas sin fecha no explican urgencia. Se destaca con color y cuenta regresiva la fecha objetivo: rojo para vencido/hoy/7 dias, ambar hasta 30 dias y neutro para plazos mas lejanos. La severidad extraida se puede mostrar como fue reportada, pero no ordena ni colorea prioridad hasta que el cliente apruebe su rubrica (PP-13). Los reportes se agrupan en una seccion plegable independiente del panel de atencion. |
+| ADR-72 | Los reportes tienen una ruta propia y los hallazgos de atencion abren directamente su detalle | 2026-11-30 | Aceptada | La exportacion en el resumen distrae de la bandeja de trabajo y plegarla agrega un clic sin aportar al flujo. Se mueve a `/reportes`, enlazada desde la navegacion del modulo. El enlace de un hallazgo incluye `documento_id` y `riesgo_id`; `/riesgos` abre el pentest correcto y el detalle de esa vulnerabilidad, evitando buscarla manualmente. No cambia el contrato de API ni los permisos: sigue siendo `documentos.ver` y el detalle se consulta bajo RLS. |
 
 ### 10.1 Como se registra una decision nueva
 

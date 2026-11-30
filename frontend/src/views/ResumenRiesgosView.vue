@@ -1,25 +1,44 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import Boton from '@/components/Boton.vue'
-import CampoSeleccion from '@/components/CampoSeleccion.vue'
 import Cargando from '@/components/Cargando.vue'
 import Panel from '@/components/Panel.vue'
 import TarjetaCifra from '@/components/TarjetaCifra.vue'
 import { obtenerResumenRiesgos } from '@/services/riesgos'
 import type { ResumenRiesgos } from '@/services/riesgos'
-import { descargarInformeRiesgos } from '@/services/informeRiesgos'
-import type { FormatoInformeRiesgos, TipoInformeRiesgos } from '@/services/informeRiesgos'
 
 const resumen = ref<ResumenRiesgos | null>(null)
 const cargando = ref(true)
 const error = ref('')
 const router = useRouter()
-const tipoInforme = ref<TipoInformeRiesgos>('general')
-const formatoInforme = ref<FormatoInformeRiesgos>('xlsx')
-const descargandoInforme = ref(false)
-const errorInforme = ref('')
+type PentestResumen = ResumenRiesgos['por_pentest'][number]
+
+const pentestsAgrupados = computed(() => {
+  const servicios = new Map<string, {
+    servicio: string
+    versiones: Map<string, PentestResumen[]>
+  }>()
+
+  for (const pentest of resumen.value?.por_pentest ?? []) {
+    const nombreServicio = pentest.servicio || 'Service not specified'
+    const nombreVersion = pentest.version_servicio || 'Version not specified'
+    let grupoServicio = servicios.get(nombreServicio)
+    if (!grupoServicio) {
+      grupoServicio = { servicio: nombreServicio, versiones: new Map() }
+      servicios.set(nombreServicio, grupoServicio)
+    }
+    const reportes = grupoServicio.versiones.get(nombreVersion) ?? []
+    reportes.push(pentest)
+    grupoServicio.versiones.set(nombreVersion, reportes)
+  }
+
+  return [...servicios.values()].map((servicio) => ({
+    servicio: servicio.servicio,
+    versiones: [...servicio.versiones.entries()].map(([version, reportes]) => ({ version, reportes })),
+  }))
+})
 
 onMounted(async () => {
   try {
@@ -47,22 +66,51 @@ function estadoVisible(valor: string): string {
   return etiquetas[valor] ?? valor
 }
 
-function codigoVisible(datos: Record<string, unknown>, clave: string): string {
-  if (typeof datos['codigo'] === 'string') return datos['codigo']
-  return /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(clave) ? 'Finding' : clave
+function contextoVencimiento(riesgo: ResumenRiesgos['requieren_atencion'][number]): {
+  texto: string
+  clase: string
+} {
+  if (!riesgo.fecha_objetivo) {
+    return { texto: 'Follow-up required · No target date', clase: 'text-texto-3' }
+  }
+
+  const [year, month, day] = riesgo.fecha_objetivo.split('-').map(Number)
+  const fechaObjetivo = Date.UTC(year ?? 0, (month ?? 1) - 1, day ?? 1)
+  const hoy = new Date()
+  const hoyUtc = Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth(), hoy.getUTCDate())
+  const dias = Math.round((fechaObjetivo - hoyUtc) / 86_400_000)
+  const fechaVisible = new Intl.DateTimeFormat('en-US', {
+    dateStyle: 'medium',
+    timeZone: 'UTC',
+  }).format(new Date(fechaObjetivo))
+
+  if (riesgo.vencido) {
+    return { texto: `Overdue by ${Math.abs(dias)} days · ${fechaVisible}`, clase: 'text-error-texto' }
+  }
+  if (dias === 0) {
+    return { texto: `Due today · ${fechaVisible}`, clase: 'text-error-texto' }
+  }
+  if (dias <= 7) {
+    return { texto: `Due in ${dias} days · ${fechaVisible}`, clase: 'text-error-texto' }
+  }
+  if (dias <= 30) {
+    return { texto: `Due in ${dias} days · ${fechaVisible}`, clase: 'text-alerta-texto' }
+  }
+  return { texto: `Due in ${dias} days · ${fechaVisible}`, clase: 'text-texto-2' }
 }
 
-async function descargarInforme(): Promise<void> {
-  descargandoInforme.value = true
-  errorInforme.value = ''
-  try {
-    await descargarInformeRiesgos(tipoInforme.value, formatoInforme.value)
-  } catch (fallo) {
-    errorInforme.value = fallo instanceof Error ? fallo.message : 'Could not generate the vulnerability report.'
-  } finally {
-    descargandoInforme.value = false
-  }
+function severidadVisible(datos: Record<string, unknown>): string | null {
+  const valor = datos['severity'] ?? datos['severidad']
+  return typeof valor === 'string' && valor.trim() ? valor.trim() : null
 }
+
+function bordeVencimiento(riesgo: ResumenRiesgos['requieren_atencion'][number]): string {
+  const clase = contextoVencimiento(riesgo).clase
+  if (clase === 'text-error-texto') return 'border-error'
+  if (clase === 'text-alerta-texto') return 'border-alerta'
+  return 'border-borde'
+}
+
 </script>
 
 <template>
@@ -104,6 +152,10 @@ async function descargarInforme(): Promise<void> {
         to="/aceptaciones"
         class="pb-2 text-enlace"
       >Acceptances</RouterLink>
+      <RouterLink
+        to="/reportes"
+        class="pb-2 text-enlace"
+      >Reports</RouterLink>
     </nav>
     <p
       v-if="error"
@@ -114,43 +166,110 @@ async function descargarInforme(): Promise<void> {
     </p>
     <Cargando v-if="cargando" />
     <template v-else-if="resumen">
-      <Panel titulo="Vulnerability reports">
-        <div class="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-          <CampoSeleccion
-            v-model="tipoInforme"
-            etiqueta="Report detail"
-            :opciones="[
-              { valor: 'general', texto: 'General · grouped by pentest' },
-              { valor: 'detallado', texto: 'Detailed · one row per vulnerability' },
-            ]"
-          />
-          <CampoSeleccion
-            v-model="formatoInforme"
-            etiqueta="File format"
-            :opciones="[
-              { valor: 'xlsx', texto: 'Excel (.xlsx)' },
-              { valor: 'json', texto: 'JSON (.json)' },
-              { valor: 'csv', texto: 'CSV (.csv)' },
-            ]"
-          />
-          <Boton
-            :deshabilitado="descargandoInforme"
-            @click="descargarInforme"
+      <section
+        class="space-y-3"
+        aria-labelledby="portfolio-breakdown-title"
+      >
+        <header class="border-b border-borde pb-2">
+          <h2
+            id="portfolio-breakdown-title"
+            class="text-lg font-semibold text-texto"
           >
-            {{ descargandoInforme ? 'Generating report…' : 'Download report' }}
-          </Boton>
+            Portfolio breakdown
+          </h2>
+          <p class="mt-1 text-sm text-texto-3">
+            Vulnerability status and pentests by service and version.
+          </p>
+        </header>
+        <div class="grid gap-4 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
+          <Panel titulo="Vulnerability status">
+            <ul class="divide-y divide-borde">
+              <li
+                v-for="(cantidad, estado) in resumen.por_estado"
+                :key="estado"
+                class="flex items-center justify-between gap-3 py-2"
+              >
+                <button
+                  class="text-sm text-enlace hover:underline"
+                  type="button"
+                  @click="irARiesgos(String(estado))"
+                >
+                  {{ estadoVisible(String(estado)) }}
+                </button>
+                <span class="font-mono text-sm tabular-nums text-texto">{{ cantidad }}</span>
+              </li>
+            </ul>
+          </Panel>
+          <section
+            class="border border-borde bg-superficie p-4"
+            aria-labelledby="pentest-breakdown-title"
+          >
+            <h3
+              id="pentest-breakdown-title"
+              class="mb-2 text-sm font-semibold text-texto"
+            >
+              Pentests by service and version
+            </h3>
+            <p
+              v-if="pentestsAgrupados.length === 0"
+              class="text-sm text-texto-3"
+            >
+              No pentests with vulnerabilities are available.
+            </p>
+            <ul
+              v-else
+              class="divide-y divide-borde"
+            >
+              <li
+                v-for="servicio in pentestsAgrupados"
+                :key="servicio.servicio"
+                class="space-y-2 py-3 first:pt-1 last:pb-1"
+              >
+                <h4 class="font-semibold text-texto">
+                  {{ servicio.servicio }}
+                </h4>
+                <section
+                  v-for="version in servicio.versiones"
+                  :key="version.version"
+                  class="space-y-2 border-l-2 border-borde pl-3"
+                >
+                  <h5 class="text-sm font-medium text-texto-2">
+                    Version {{ version.version }}
+                  </h5>
+                  <article
+                    v-for="pentest in version.reportes"
+                    :key="pentest.documento_id"
+                    class="border border-borde bg-superficie p-3"
+                  >
+                    <RouterLink
+                      class="font-medium text-enlace hover:underline"
+                      :to="{ path: '/riesgos', query: { documento_id: pentest.documento_id } }"
+                    >
+                      {{ pentest.nombre_evaluacion }}
+                    </RouterLink>
+                    <p class="mt-1 text-sm text-texto-2">
+                      {{ pentest.total_vulnerabilidades }} vulnerabilities · Owner: {{ pentest.owner || 'Unassigned' }}
+                    </p>
+                    <p class="mt-1 text-xs text-texto-3">
+                      {{ pentest.fecha_vencimiento ? `Expires ${pentest.fecha_vencimiento}` : 'No expiration date set' }}
+                    </p>
+                    <ul class="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs sm:grid-cols-3">
+                      <li
+                        v-for="(cantidad, estado) in pentest.por_estado"
+                        :key="estado"
+                        class="flex justify-between gap-2 text-texto-3"
+                      >
+                        <span>{{ estadoVisible(estado) }}</span>
+                        <span class="font-mono tabular-nums text-texto">{{ cantidad }}</span>
+                      </li>
+                    </ul>
+                  </article>
+                </section>
+              </li>
+            </ul>
+          </section>
         </div>
-        <p
-          v-if="errorInforme"
-          class="mt-3 text-sm text-error-texto"
-          role="alert"
-        >
-          {{ errorInforme }}
-        </p>
-        <p class="mt-2 text-xs text-texto-3">
-          Reports include only vulnerabilities visible to your account.
-        </p>
-      </Panel>
+      </section>
       <section
         class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"
         aria-label="Current status indicators"
@@ -176,97 +295,56 @@ async function descargarInforme(): Promise<void> {
           descripcion="Decision is still valid"
         />
       </section>
-      <Panel titulo="Pentests by service and version">
+      <Panel titulo="Needs attention">
+        <p class="mb-2 text-xs text-texto-3">
+          Ordered by overdue status and nearest remediation target. Severity is shown as reported and does not determine priority.
+        </p>
         <p
-          v-if="resumen.por_pentest.length === 0"
+          v-if="resumen.requieren_atencion.length === 0"
           class="text-sm text-texto-3"
         >
-          No pentests with vulnerabilities are available.
+          No vulnerabilities need attention.
         </p>
-        <div
+        <ul
           v-else
           class="divide-y divide-borde"
         >
-          <article
-            v-for="pentest in resumen.por_pentest"
-            :key="pentest.documento_id"
-            class="py-3"
+          <li
+            v-for="riesgo in resumen.requieren_atencion"
+            :key="riesgo.id"
+            class="flex items-start justify-between gap-3 border-l-2 py-3 pl-3"
+            :class="bordeVencimiento(riesgo)"
           >
-            <RouterLink
-              class="font-medium text-enlace hover:underline"
-              :to="{ path: '/riesgos', query: { documento_id: pentest.documento_id } }"
-            >{{ pentest.servicio || 'Service not specified' }} · {{ pentest.version_servicio || 'Version not specified' }}</RouterLink>
-            <p class="text-sm text-texto-2">
-              {{ pentest.nombre_evaluacion }} · {{ pentest.total_vulnerabilidades }} vulnerabilities · Owner: {{ pentest.owner || 'Unassigned' }}
-            </p>
-            <p class="text-xs text-texto-3">
-              {{ pentest.fecha_vencimiento ? `Expires ${pentest.fecha_vencimiento}` : 'No expiration date set' }}
-            </p>
-            <ul class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-texto-3">
-              <li
-                v-for="(cantidad, estado) in pentest.por_estado"
-                :key="estado"
+            <div>
+              <RouterLink
+                :to="{ path: '/riesgos', query: { documento_id: riesgo.documento_id, riesgo_id: riesgo.id } }"
+                class="text-sm font-medium text-enlace hover:underline"
               >
-                {{ estadoVisible(estado) }}: {{ cantidad }}
-              </li>
-            </ul>
-          </article>
-        </div>
+                {{ typeof riesgo.datos['codigo'] === 'string' ? riesgo.datos['codigo'] : riesgo.clave }} · {{ riesgo.titulo }}
+              </RouterLink>
+              <p class="mt-1 text-xs text-texto-3">
+                {{ riesgo.documento_nombre }} · {{ estadoVisible(riesgo.estado) }} · {{ riesgo.responsable ?? 'Unassigned' }}
+              </p>
+              <p
+                class="mt-1 text-xs font-semibold"
+                :class="contextoVencimiento(riesgo).clase"
+              >
+                {{ contextoVencimiento(riesgo).texto }}
+              </p>
+              <p
+                v-if="severidadVisible(riesgo.datos)"
+                class="mt-1 text-xs text-texto-3"
+              >
+                Severity as reported: {{ severidadVisible(riesgo.datos) }}
+              </p>
+            </div>
+            <span
+              v-if="riesgo.vencido"
+              class="text-xs font-medium text-error-texto"
+            >Overdue</span>
+          </li>
+        </ul>
       </Panel>
-      <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <Panel titulo="Needs attention">
-          <p
-            v-if="resumen.requieren_atencion.length === 0"
-            class="text-sm text-texto-3"
-          >
-            No vulnerabilities need attention.
-          </p>
-          <ul
-            v-else
-            class="divide-y divide-borde"
-          >
-            <li
-              v-for="riesgo in resumen.requieren_atencion"
-              :key="riesgo.id"
-              class="flex items-start justify-between gap-3 py-3"
-            >
-              <div>
-                <RouterLink
-                  :to="{ path: '/riesgos', query: { busqueda: codigoVisible(riesgo.datos, riesgo.clave) } }"
-                  class="text-sm font-medium text-enlace hover:underline"
-                >
-                  {{ codigoVisible(riesgo.datos, riesgo.clave) }} · {{ riesgo.titulo }}
-                </RouterLink>
-                <p class="mt-1 text-xs text-texto-3">
-                  {{ riesgo.documento_nombre }} · {{ riesgo.responsable ?? 'Unassigned' }}
-                </p>
-              </div>
-              <span
-                v-if="riesgo.vencido"
-                class="text-xs font-medium text-error-texto"
-              >Overdue</span>
-            </li>
-          </ul>
-        </Panel>
-        <Panel titulo="Vulnerability status">
-          <ul class="divide-y divide-borde">
-            <li
-              v-for="(cantidad, estado) in resumen.por_estado"
-              :key="estado"
-              class="flex items-center justify-between py-2"
-            >
-              <button
-                class="text-sm text-enlace hover:underline"
-                type="button"
-                @click="irARiesgos(String(estado))"
-              >
-                {{ estadoVisible(String(estado)) }}
-              </button>
-              <span class="font-mono text-sm tabular-nums text-texto">{{ cantidad }}</span>
-            </li>
-          </ul>
-        </Panel>
-      </div>
     </template>
     <p
       v-else

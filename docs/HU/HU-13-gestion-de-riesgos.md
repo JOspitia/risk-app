@@ -69,8 +69,9 @@ Lo que **no** trae, y por que, esta en la seccion 2.
 | 12 | `/seguimientos` lista pentests pendientes y permite seleccionar vulnerabilidades y revisar sus documentos de respuesta |
 | 13 | La bandeja de aceptaciones, con su fecha de vencimiento |
 | 14 | Crear un pentest nuevo o clonar otro como version siguiente (`n+1`) |
-| 15 | Descargar reportes generales o detallados en Excel, JSON o CSV, limitados a vulnerabilidades visibles para la cuenta |
+| 15 | Descargar reportes generales o detallados desde `/reportes`, en Excel, JSON o CSV, limitados a vulnerabilidades visibles para la cuenta |
 | 16 | Editar los metadatos del pentest seleccionado, incluido el owner y las fechas |
+| 17 | Adjuntar y consultar PDF privados de soporte a una aceptacion desde `/aceptaciones` |
 
 El puntaje y la severidad se muestran en la lista si la plantilla los extrajo. No determinan
 el orden de atencion ni los indicadores: la escala del PDF sintetico no es una rubrica
@@ -97,7 +98,7 @@ aprobada para priorizar vulnerabilidades reales.
 
 - **HU-07** (el analisis): sin analisis no hay riesgos que gestionar.
 - **HU-09** (la consulta de resultados): las reglas de visibilidad del portafolio son las del
-  listado de documentos (propio por defecto, organizacion con `analisis.ver_todos`).
+  listado de documentos (organizacion por defecto; el filtro propio sigue disponible).
 - **HU-11** (la plantilla): los campos que se extraen los define la plantilla, y esa plantilla
   esta versionada. La gestion no fija los campos extraidos: los muestra.
 
@@ -172,6 +173,9 @@ aprobada para priorizar vulnerabilidades reales.
 8. **El historial es append-only.** Cada cambio de estado, cada seguimiento y cada decision se
    registra y **no se edita ni se borra**. Es una bitacora de decisiones humanas sobre un
    resultado: distinta de `trabajo_actividades`, que es la bitacora del pipeline.
+   En la interfaz se presenta como linea de tiempo informativa, con estados anterior y nuevo,
+   nombre visible del actor, fecha y nota. La severidad extraida puede mostrarse como dato
+   reportado, pero no determina prioridad sin una rubrica aprobada por el cliente (PP-13).
 
 9. **El estado inicial es `abierta`.** Un riesgo recien detectado no se acepta, no se cierra y no
    tiene responsable.
@@ -286,7 +290,7 @@ permiso propio: basta con que el documento se vea.
 1. El usuario entra a `/riesgos`; la lista principal muestra **pentests**, no vulnerabilidades sueltas.
 2. Cada fila identifica reporte, servicio, version, owner, fecha del reporte (opcional) y fecha de vencimiento (ingresada manualmente), respetando el ambito de documentos y permisos.
 3. El usuario puede crear un pentest o iniciar uno a partir de otro; el segundo caso crea la version siguiente sin copiar vulnerabilidades.
-4. Al seleccionar un pentest, la pantalla muestra sus vulnerabilidades y permite abrir su gestion.
+4. Al seleccionar un pentest, la pantalla muestra sus vulnerabilidades y permite abrir su gestion. Los enlaces con `documento_id` y `riesgo_id` abren directamente el pentest y el detalle de una vulnerabilidad (ADR-72).
 5. La acción **Edit pentest details** abre un formulario con servicio, versión, nombre del reporte, nombre y correo del owner, fecha del reporte y vencimiento. El cambio de owner no modifica los responsables que ya se asignaron a cada vulnerabilidad.
 5. El pentest clonado recibe la version siguiente, no arrastra vulnerabilidades y queda listo para asociar un documento nuevo. Los metadatos exactos que se copian se cierran en PP-24.
 
@@ -323,6 +327,7 @@ permiso propio: basta con que el documento se vea.
 1. En `/aceptaciones` estan los riesgos con decision informada.
 2. La pantalla dice, como el prototipo: "Una aceptacion vencida vuelve a requerir seguimiento".
 3. Cada fila muestra la decision y su fecha de vencimiento; la vencida se marca.
+4. Un usuario con permiso de edicion puede adjuntar uno o varios PDF de soporte a la vulnerabilidad aceptada y abrirlos desde la misma fila. Se usa el almacenamiento privado y el mecanismo de respuestas por vulnerabilidad ya definido; adjuntar evidencia no cambia el estado ni la decision.
 
 ### 7.6 Cargar un documento y asociarlo a un pentest
 
@@ -523,6 +528,13 @@ permiso propio: basta con que el documento se vea.
 **Entonces** el servicio, versión, nombre, owner y fechas quedan guardados y se reflejan en el pentest
 **Y** los responsables individuales de las vulnerabilidades existentes no cambian
 **PASS** — el caso de uso valida permiso, campos requeridos y correo; la escritura usa el JWT del actor y RLS. Pruebas unitarias y contrato OpenAPI.
+
+### CA-21: Consultar y adjuntar evidencia de aceptacion
+**Dado** un riesgo aceptado visible para el usuario
+**Cuando** abre `/aceptaciones`
+**Entonces** ve los PDF de soporte asociados con su fecha y puede abrirlos
+**Y** un usuario con `riesgos.editar` puede adjuntar otro PDF sin salir de la bandeja
+**PASS** — `PortafolioListaRiesgos.spec.ts` verifica el PDF, fecha y control de carga en la fila; la carga y lectura usan las rutas privadas existentes por vulnerabilidad y la RLS de la migracion 035.
 
 ---
 
