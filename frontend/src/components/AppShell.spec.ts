@@ -47,6 +47,7 @@ async function montarShell(rutaActual = '/') {
       { path: '/documentos', name: 'documentos', component: { template: '<p>documentos</p>' } },
       { path: '/trabajos', name: 'trabajos', component: { template: '<p>trabajos</p>' } },
       { path: '/motor', name: 'motor-config', component: { template: '<p>motor</p>' } },
+      { path: '/plantillas', name: 'plantillas', component: { template: '<p>plantillas</p>' } },
       { path: '/organizacion', name: 'organizacion', component: { template: '<p>organizacion</p>' } },
       { path: '/usuarios', name: 'usuarios', component: { template: '<p>usuarios</p>' } },
     ],
@@ -96,16 +97,19 @@ describe('AppShell', () => {
     permisos.tiene.mockReturnValue(false)
     const { wrapper } = await montarShell()
     expect(wrapper.find('a[href="/motor"]').exists()).toBe(false)
+    expect(wrapper.find('a[href="/plantillas"]').exists()).toBe(false)
     expect(wrapper.find('a[href="/organizacion"]').exists()).toBe(false)
     expect(wrapper.find('a[href="/usuarios"]').exists()).toBe(false)
   })
 
   it('muestra los enlaces de administracion cuando los permisos estan concedidos', async () => {
     permisos.tiene.mockImplementation(
-      (p: string) => p === 'configuracion.ver' || p === 'usuarios.gestionar',
+      (p: string) =>
+        p === 'configuracion.ver' || p === 'plantillas.ver' || p === 'usuarios.gestionar',
     )
     const { wrapper } = await montarShell()
     expect(wrapper.find('a[href="/motor"]').exists()).toBe(true)
+    expect(wrapper.find('a[href="/plantillas"]').text()).toContain('Plantillas')
     expect(wrapper.find('a[href="/usuarios"]').exists()).toBe(true)
     expect(wrapper.find('a[href="/organizacion"]').exists()).toBe(false)
   })

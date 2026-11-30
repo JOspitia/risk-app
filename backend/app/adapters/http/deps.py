@@ -75,7 +75,16 @@ from app.application.use_cases.listar_usuarios import ListarUsuarios
 from app.application.use_cases.modificar_usuario import ModificarUsuario
 from app.application.use_cases.obtener_miembro import ObtenerMiembro
 from app.application.use_cases.obtener_permisos import ConsultarPermisos
-from app.application.use_cases.plantillas import ConsultarPlantillaActiva
+from app.application.use_cases.plantillas import (
+    ActivarVersionPlantilla,
+    ConsultarPlantillaActiva,
+    CrearPlantilla,
+    DesactivarVersionPlantilla,
+    EditarPlantilla,
+    ListarOpcionesFiltroPlantillas,
+    ListarPlantillas,
+    ObtenerPlantilla,
+)
 from app.application.use_cases.reanalisis import (
     AbrirReanalisis,
     CompararAnalisisDocumento,
@@ -435,6 +444,60 @@ def caso_consultar_plantilla_activa(request: Request) -> ConsultarPlantillaActiv
     """El caso de uso de la plantilla activa de la organizacion."""
     cliente = cliente_datos(request)
     return ConsultarPlantillaActiva(plantillas=PlantillaRepositorySupabase(cliente))
+
+
+def caso_listar_plantillas(request: Request) -> ListarPlantillas:
+    """El caso de uso del listado de plantillas visibles."""
+    cliente = cliente_datos(request)
+    return ListarPlantillas(plantillas=PlantillaRepositorySupabase(cliente))
+
+
+def caso_listar_opciones_filtro_plantillas(request: Request) -> ListarOpcionesFiltroPlantillas:
+    """El caso de uso de versiones disponibles para filtrar documentos."""
+    cliente = cliente_datos(request)
+    return ListarOpcionesFiltroPlantillas(plantillas=PlantillaRepositorySupabase(cliente))
+
+
+def caso_obtener_plantilla(request: Request) -> ObtenerPlantilla:
+    """El caso de uso del detalle de una plantilla."""
+    cliente = cliente_datos(request)
+    return ObtenerPlantilla(plantillas=PlantillaRepositorySupabase(cliente))
+
+
+def caso_crear_plantilla(request: Request) -> CrearPlantilla:
+    """El caso de uso del alta de una plantilla."""
+    cliente = cliente_datos(request)
+    return CrearPlantilla(
+        plantillas=PlantillaRepositorySupabase(cliente),
+        auditoria=AuditoriaRepositorySupabase(cliente),
+    )
+
+
+def caso_editar_plantilla(request: Request) -> EditarPlantilla:
+    """El caso de uso de la edicion de una plantilla."""
+    cliente = cliente_datos(request)
+    return EditarPlantilla(
+        plantillas=PlantillaRepositorySupabase(cliente),
+        auditoria=AuditoriaRepositorySupabase(cliente),
+    )
+
+
+def caso_activar_version_plantilla(request: Request) -> ActivarVersionPlantilla:
+    """El caso de uso de la activacion de una version."""
+    cliente = cliente_datos(request)
+    return ActivarVersionPlantilla(
+        plantillas=PlantillaRepositorySupabase(cliente),
+        auditoria=AuditoriaRepositorySupabase(cliente),
+    )
+
+
+def caso_desactivar_version_plantilla(request: Request) -> DesactivarVersionPlantilla:
+    """El caso de uso de la desactivacion de una version."""
+    cliente = cliente_datos(request)
+    return DesactivarVersionPlantilla(
+        plantillas=PlantillaRepositorySupabase(cliente),
+        auditoria=AuditoriaRepositorySupabase(cliente),
+    )
 
 
 def caso_registrar_analisis(request: Request) -> RegistrarAnalisis:

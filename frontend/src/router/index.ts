@@ -146,6 +146,24 @@ export function crearRouter(
         meta: { permiso: 'configuracion.ver' },
       },
       {
+        // HU-11: el listado de plantillas. Lo ven los tres roles.
+        path: '/plantillas',
+        name: 'plantillas',
+        component: () => import('@/views/PlantillasView.vue'),
+        meta: { permiso: 'plantillas.ver' },
+      },
+      {
+        // HU-11: el editor de plantilla. La creacion es la misma ruta con el
+        // identificador `nueva`.
+        //
+        // `/plantillas` y `/plantillas/:id` no se pisan: el editor tiene un
+        // segmento mas. El orden se deja como el del mapa de pantallas.
+        path: '/plantillas/:id',
+        name: 'plantilla-editar',
+        component: () => import('@/views/PlantillaEditorView.vue'),
+        meta: { permiso: 'plantillas.editar' },
+      },
+      {
         path: '/organizacion',
         name: 'organizacion',
         component: () => import('@/views/OrganizacionView.vue'),

@@ -656,6 +656,38 @@
         "title": "ConfiguracionMotorResource",
         "type": "object"
       },
+      "CrearPlantillaRequest": {
+        "additionalProperties": false,
+        "description": "El cuerpo del alta de una plantilla.\n\n`version`, `activa` y `organizacion_id` se ignoran si el cliente los\nmanda: los asigna el servidor o salen del contexto del actor (CE-01,\nCE-04).\n\nLa `instruccion` tiene un tope grueso aqui y el fino en el dominio: el\nlimite que aplica es `MAX_LONGITUD_INSTRUCCION` (4000), y el backend\nresponde 422 con el codigo `instruccion_plantilla_invalida` (SP-05).",
+        "properties": {
+          "esquema": {
+            "additionalProperties": true,
+            "description": "JSON Schema de los campos que se le piden al modelo",
+            "title": "Esquema",
+            "type": "object"
+          },
+          "instruccion": {
+            "description": "Instruccion de extraccion. El limite que aplica el backend es de 4000 caracteres",
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Instruccion",
+            "type": "string"
+          },
+          "nombre": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Nombre",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nombre",
+          "instruccion",
+          "esquema"
+        ],
+        "title": "CrearPlantillaRequest",
+        "type": "object"
+      },
       "CrearRolRequest": {
         "additionalProperties": false,
         "description": "Alta de un rol del catalogo.",
@@ -977,6 +1009,44 @@
         "title": "DocumentoRegistradoResource",
         "type": "object"
       },
+      "EditarPlantillaRequest": {
+        "additionalProperties": false,
+        "description": "El cuerpo de la edicion de una plantilla.\n\n`nombre` se acepta y **se ignora**: editar crea una version nueva del\nmismo nombre, no una plantilla con otro nombre (HU-11, S2).",
+        "properties": {
+          "esquema": {
+            "additionalProperties": true,
+            "description": "JSON Schema de los campos que se le piden al modelo",
+            "title": "Esquema",
+            "type": "object"
+          },
+          "instruccion": {
+            "description": "Instruccion de extraccion. El limite que aplica el backend es de 4000 caracteres",
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Instruccion",
+            "type": "string"
+          },
+          "nombre": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Se recibe y se IGNORA: la edicion no cambia el nombre",
+            "title": "Nombre"
+          }
+        },
+        "required": [
+          "instruccion",
+          "esquema"
+        ],
+        "title": "EditarPlantillaRequest",
+        "type": "object"
+      },
       "EstadoReanalisisResource": {
         "additionalProperties": false,
         "description": "Si el documento se puede reanalizar, y por que no (CA-04).",
@@ -1286,6 +1356,48 @@
         "title": "ModificarUsuarioRequest",
         "type": "object"
       },
+      "OpcionFiltroPlantillaResource": {
+        "additionalProperties": false,
+        "description": "Version de plantilla asociada a cero o mas analisis visibles.",
+        "properties": {
+          "activa": {
+            "title": "Activa",
+            "type": "boolean"
+          },
+          "analisis": {
+            "description": "Analisis visibles que usaron esta version",
+            "title": "Analisis",
+            "type": "integer"
+          },
+          "es_del_sistema": {
+            "title": "Es Del Sistema",
+            "type": "boolean"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "plantilla_id": {
+            "format": "uuid",
+            "title": "Plantilla Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "plantilla_id",
+          "nombre",
+          "version",
+          "activa",
+          "es_del_sistema",
+          "analisis"
+        ],
+        "title": "OpcionFiltroPlantillaResource",
+        "type": "object"
+      },
       "PaginaDocumentosResource": {
         "description": "Los documentos de la pagina.\n\nLos metadatos de pagina viajan en el envelope, al lado de `data`\n(`SKILL.md` 8): un cliente que recibe solo el array no puede pintar los\ncontroles de paginacion sin una segunda peticion.",
         "properties": {
@@ -1422,6 +1534,177 @@
           "esquema"
         ],
         "title": "PlantillaActivaResource",
+        "type": "object"
+      },
+      "PlantillaDetalleResource": {
+        "additionalProperties": false,
+        "description": "La plantilla con su historial de versiones, de la mas nueva a la mas vieja.",
+        "properties": {
+          "activa": {
+            "title": "Activa",
+            "type": "boolean"
+          },
+          "es_del_sistema": {
+            "title": "Es Del Sistema",
+            "type": "boolean"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "organizacion_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organizacion Id"
+          },
+          "plantilla_id": {
+            "format": "uuid",
+            "title": "Plantilla Id",
+            "type": "string"
+          },
+          "version": {
+            "description": "Version activa o, si no hay activa, la version mas reciente",
+            "title": "Version",
+            "type": "integer"
+          },
+          "versiones": {
+            "items": {
+              "$ref": "#/components/schemas/PlantillaVersionResource"
+            },
+            "title": "Versiones",
+            "type": "array"
+          }
+        },
+        "required": [
+          "plantilla_id",
+          "nombre",
+          "version",
+          "activa",
+          "organizacion_id",
+          "es_del_sistema",
+          "versiones"
+        ],
+        "title": "PlantillaDetalleResource",
+        "type": "object"
+      },
+      "PlantillaResource": {
+        "additionalProperties": false,
+        "description": "La plantilla, como la ve el cliente.\n\n`organizacion_id` nulo es la plantilla del sistema. `es_del_sistema` lo\ndice de forma explicita para que la interfaz no tenga que interpretar el\nnulo (EC-02).",
+        "properties": {
+          "activa": {
+            "description": "True si esta version es la que esta en uso",
+            "title": "Activa",
+            "type": "boolean"
+          },
+          "es_del_sistema": {
+            "title": "Es Del Sistema",
+            "type": "boolean"
+          },
+          "esquema": {
+            "additionalProperties": true,
+            "title": "Esquema",
+            "type": "object"
+          },
+          "instruccion": {
+            "title": "Instruccion",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "organizacion_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Organizacion de la plantilla. Nulo es la del sistema",
+            "title": "Organizacion Id"
+          },
+          "plantilla_id": {
+            "description": "Identificador de la version mostrada",
+            "format": "uuid",
+            "title": "Plantilla Id",
+            "type": "string"
+          },
+          "version": {
+            "description": "Version de la plantilla",
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "plantilla_id",
+          "nombre",
+          "version",
+          "activa",
+          "organizacion_id",
+          "es_del_sistema",
+          "instruccion",
+          "esquema"
+        ],
+        "title": "PlantillaResource",
+        "type": "object"
+      },
+      "PlantillaVersionResource": {
+        "additionalProperties": false,
+        "description": "Una version del historial de una plantilla.\n\n`analisis` es cuantos analisis usaron esa version. Desactivar una\nversion no borra los analisis: siguen consultables y muestran la version\nque usaron (CA-07, S11).",
+        "properties": {
+          "activa": {
+            "title": "Activa",
+            "type": "boolean"
+          },
+          "analisis": {
+            "description": "Analisis que usaron esta version",
+            "title": "Analisis",
+            "type": "integer"
+          },
+          "creado_en": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Creado En"
+          },
+          "esquema": {
+            "additionalProperties": true,
+            "title": "Esquema",
+            "type": "object"
+          },
+          "instruccion": {
+            "title": "Instruccion",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "activa",
+          "instruccion",
+          "esquema",
+          "analisis"
+        ],
+        "title": "PlantillaVersionResource",
         "type": "object"
       },
       "ReanalisisResource": {
@@ -2517,6 +2800,100 @@
         "title": "Respuesta[PlantillaActivaResource]",
         "type": "object"
       },
+      "Respuesta_PlantillaDetalleResource_": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlantillaDetalleResource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DetalleError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "timestamp"
+        ],
+        "title": "Respuesta[PlantillaDetalleResource]",
+        "type": "object"
+      },
+      "Respuesta_PlantillaResource_": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlantillaResource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DetalleError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "timestamp"
+        ],
+        "title": "Respuesta[PlantillaResource]",
+        "type": "object"
+      },
       "Respuesta_ReanalisisResource_": {
         "properties": {
           "data": {
@@ -2863,6 +3240,108 @@
           "timestamp"
         ],
         "title": "Respuesta[list[ModeloMotorResource]]",
+        "type": "object"
+      },
+      "Respuesta_list_OpcionFiltroPlantillaResource__": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/OpcionFiltroPlantillaResource"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DetalleError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "timestamp"
+        ],
+        "title": "Respuesta[list[OpcionFiltroPlantillaResource]]",
+        "type": "object"
+      },
+      "Respuesta_list_PlantillaResource__": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PlantillaResource"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DetalleError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "timestamp"
+        ],
+        "title": "Respuesta[list[PlantillaResource]]",
         "type": "object"
       },
       "Respuesta_list_TrabajoResource__": {
@@ -4212,9 +4691,71 @@
         ]
       }
     },
+    "/api/v1/plantillas": {
+      "get": {
+        "description": "Las plantillas visibles: las de la organizacion y las del sistema.\n\nCada una dice su version, si esta activa y de que organizacion es\n(EC-02).",
+        "operationId": "listar_plantillas_api_v1_plantillas_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Respuesta_list_PlantillaResource__"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Listar Plantillas",
+        "tags": [
+          "plantillas"
+        ]
+      },
+      "post": {
+        "description": "Crea una plantilla: version 1, activa.\n\nEl nombre es unico por organizacion: si ya existe una con ese nombre, la\nrespuesta es 409 (SP-09).",
+        "operationId": "crear_plantilla_api_v1_plantillas_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CrearPlantillaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Respuesta_PlantillaResource_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Crear Plantilla",
+        "tags": [
+          "plantillas"
+        ]
+      }
+    },
     "/api/v1/plantillas/activa": {
       "get": {
-        "description": "La plantilla activa de la organizacion.\n\nEs la que el navegador usa para armar el prompt y el JSON Schema: sin\nella, el cliente no puede inventar el esquema (SP-08).",
+        "description": "La plantilla activa de la organizacion.\n\nEs la que el navegador usa para armar el prompt y el JSON Schema: sin\nella, el cliente no puede inventar el esquema (SP-08).\n\nY 422 cuando la organizacion tiene plantilla pero **ninguna version\nactiva**: la plantilla de la organizacion tapona a la del sistema\n(HU-11, S10).",
         "operationId": "consultar_plantilla_activa_api_v1_plantillas_activa_get",
         "responses": {
           "200": {
@@ -4229,6 +4770,230 @@
           }
         },
         "summary": "Consultar Plantilla Activa",
+        "tags": [
+          "plantillas"
+        ]
+      }
+    },
+    "/api/v1/plantillas/opciones-filtro": {
+      "get": {
+        "description": "Versiones de plantilla visibles, para filtros de documentos e historicos.",
+        "operationId": "listar_opciones_filtro_plantillas_api_v1_plantillas_opciones_filtro_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Respuesta_list_OpcionFiltroPlantillaResource__"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Listar Opciones Filtro Plantillas",
+        "tags": [
+          "plantillas"
+        ]
+      }
+    },
+    "/api/v1/plantillas/{plantilla_id}": {
+      "get": {
+        "description": "El detalle de una plantilla: sus versiones y cuantos analisis uso cada una.\n\nLas versiones van de la mas nueva a la mas vieja (HU-11, 7.1).",
+        "operationId": "obtener_plantilla_api_v1_plantillas__plantilla_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plantilla_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Plantilla Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Respuesta_PlantillaDetalleResource_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Obtener Plantilla",
+        "tags": [
+          "plantillas"
+        ]
+      },
+      "put": {
+        "description": "Edita una plantilla creando una version nueva.\n\nLa version anterior queda **intacta**: los analisis que la usaron siguen\napuntando a ella (CA-01). La plantilla del sistema no se edita desde la\ninterfaz: es 403 (SP-07).",
+        "operationId": "editar_plantilla_api_v1_plantillas__plantilla_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plantilla_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Plantilla Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditarPlantillaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Respuesta_PlantillaResource_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Editar Plantilla",
+        "tags": [
+          "plantillas"
+        ]
+      }
+    },
+    "/api/v1/plantillas/{plantilla_id}/versiones/{version}/activar": {
+      "put": {
+        "description": "Activa una version: desactiva la que estaba activa y activa la elegida.\n\nEs una sola operacion atomica, y el indice unico garantiza que no\nqueden dos activas (CA-03).",
+        "operationId": "activar_version_plantilla_api_v1_plantillas__plantilla_id__versiones__version__activar_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plantilla_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Plantilla Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Respuesta_PlantillaResource_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Activar Version Plantilla",
+        "tags": [
+          "plantillas"
+        ]
+      }
+    },
+    "/api/v1/plantillas/{plantilla_id}/versiones/{version}/desactivar": {
+      "put": {
+        "description": "Desactiva una version.\n\nSe permite dejar la plantilla sin ninguna version activa: los analisis\nnuevos fallan con 422 explicito, no con un error generico (EC-06, SP-12).",
+        "operationId": "desactivar_version_plantilla_api_v1_plantillas__plantilla_id__versiones__version__desactivar_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plantilla_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Plantilla Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Respuesta_PlantillaResource_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Desactivar Version Plantilla",
         "tags": [
           "plantillas"
         ]

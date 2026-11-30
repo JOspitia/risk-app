@@ -351,6 +351,36 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plantillas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar Plantillas
+         * @description Las plantillas visibles: las de la organizacion y las del sistema.
+         *
+         *     Cada una dice su version, si esta activa y de que organizacion es
+         *     (EC-02).
+         */
+        get: operations["listar_plantillas_api_v1_plantillas_get"];
+        put?: never;
+        /**
+         * Crear Plantilla
+         * @description Crea una plantilla: version 1, activa.
+         *
+         *     El nombre es unico por organizacion: si ya existe una con ese nombre, la
+         *     respuesta es 409 (SP-09).
+         */
+        post: operations["crear_plantilla_api_v1_plantillas_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plantillas/activa": {
         parameters: {
             query?: never;
@@ -364,9 +394,109 @@ export interface paths {
          *
          *     Es la que el navegador usa para armar el prompt y el JSON Schema: sin
          *     ella, el cliente no puede inventar el esquema (SP-08).
+         *
+         *     Y 422 cuando la organizacion tiene plantilla pero **ninguna version
+         *     activa**: la plantilla de la organizacion tapona a la del sistema
+         *     (HU-11, S10).
          */
         get: operations["consultar_plantilla_activa_api_v1_plantillas_activa_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plantillas/opciones-filtro": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar Opciones Filtro Plantillas
+         * @description Versiones de plantilla visibles, para filtros de documentos e historicos.
+         */
+        get: operations["listar_opciones_filtro_plantillas_api_v1_plantillas_opciones_filtro_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plantillas/{plantilla_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener Plantilla
+         * @description El detalle de una plantilla: sus versiones y cuantos analisis uso cada una.
+         *
+         *     Las versiones van de la mas nueva a la mas vieja (HU-11, 7.1).
+         */
+        get: operations["obtener_plantilla_api_v1_plantillas__plantilla_id__get"];
+        /**
+         * Editar Plantilla
+         * @description Edita una plantilla creando una version nueva.
+         *
+         *     La version anterior queda **intacta**: los analisis que la usaron siguen
+         *     apuntando a ella (CA-01). La plantilla del sistema no se edita desde la
+         *     interfaz: es 403 (SP-07).
+         */
+        put: operations["editar_plantilla_api_v1_plantillas__plantilla_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plantillas/{plantilla_id}/versiones/{version}/activar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Activar Version Plantilla
+         * @description Activa una version: desactiva la que estaba activa y activa la elegida.
+         *
+         *     Es una sola operacion atomica, y el indice unico garantiza que no
+         *     queden dos activas (CA-03).
+         */
+        put: operations["activar_version_plantilla_api_v1_plantillas__plantilla_id__versiones__version__activar_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plantillas/{plantilla_id}/versiones/{version}/desactivar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Desactivar Version Plantilla
+         * @description Desactiva una version.
+         *
+         *     Se permite dejar la plantilla sin ninguna version activa: los analisis
+         *     nuevos fallan con 422 explicito, no con un error generico (EC-06, SP-12).
+         */
+        put: operations["desactivar_version_plantilla_api_v1_plantillas__plantilla_id__versiones__version__desactivar_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -977,6 +1107,34 @@ export interface components {
             ventana_contexto: number;
         };
         /**
+         * CrearPlantillaRequest
+         * @description El cuerpo del alta de una plantilla.
+         *
+         *     `version`, `activa` y `organizacion_id` se ignoran si el cliente los
+         *     manda: los asigna el servidor o salen del contexto del actor (CE-01,
+         *     CE-04).
+         *
+         *     La `instruccion` tiene un tope grueso aqui y el fino en el dominio: el
+         *     limite que aplica es `MAX_LONGITUD_INSTRUCCION` (4000), y el backend
+         *     responde 422 con el codigo `instruccion_plantilla_invalida` (SP-05).
+         */
+        CrearPlantillaRequest: {
+            /**
+             * Esquema
+             * @description JSON Schema de los campos que se le piden al modelo
+             */
+            esquema: {
+                [key: string]: unknown;
+            };
+            /**
+             * Instruccion
+             * @description Instruccion de extraccion. El limite que aplica el backend es de 4000 caracteres
+             */
+            instruccion: string;
+            /** Nombre */
+            nombre: string;
+        };
+        /**
          * CrearRolRequest
          * @description Alta de un rol del catalogo.
          */
@@ -1119,6 +1277,32 @@ export interface components {
             documento_id: string;
             /** Ruta */
             ruta: string;
+        };
+        /**
+         * EditarPlantillaRequest
+         * @description El cuerpo de la edicion de una plantilla.
+         *
+         *     `nombre` se acepta y **se ignora**: editar crea una version nueva del
+         *     mismo nombre, no una plantilla con otro nombre (HU-11, S2).
+         */
+        EditarPlantillaRequest: {
+            /**
+             * Esquema
+             * @description JSON Schema de los campos que se le piden al modelo
+             */
+            esquema: {
+                [key: string]: unknown;
+            };
+            /**
+             * Instruccion
+             * @description Instruccion de extraccion. El limite que aplica el backend es de 4000 caracteres
+             */
+            instruccion: string;
+            /**
+             * Nombre
+             * @description Se recibe y se IGNORA: la edicion no cambia el nombre
+             */
+            nombre?: string | null;
         };
         /**
          * EstadoReanalisisResource
@@ -1281,6 +1465,30 @@ export interface components {
             rol?: string | null;
         };
         /**
+         * OpcionFiltroPlantillaResource
+         * @description Version de plantilla asociada a cero o mas analisis visibles.
+         */
+        OpcionFiltroPlantillaResource: {
+            /** Activa */
+            activa: boolean;
+            /**
+             * Analisis
+             * @description Analisis visibles que usaron esta version
+             */
+            analisis: number;
+            /** Es Del Sistema */
+            es_del_sistema: boolean;
+            /** Nombre */
+            nombre: string;
+            /**
+             * Plantilla Id
+             * Format: uuid
+             */
+            plantilla_id: string;
+            /** Version */
+            version: number;
+        };
+        /**
          * PaginaDocumentosResource
          * @description Los documentos de la pagina.
          *
@@ -1357,6 +1565,100 @@ export interface components {
              * Format: uuid
              */
             plantilla_id: string;
+            /** Version */
+            version: number;
+        };
+        /**
+         * PlantillaDetalleResource
+         * @description La plantilla con su historial de versiones, de la mas nueva a la mas vieja.
+         */
+        PlantillaDetalleResource: {
+            /** Activa */
+            activa: boolean;
+            /** Es Del Sistema */
+            es_del_sistema: boolean;
+            /** Nombre */
+            nombre: string;
+            /** Organizacion Id */
+            organizacion_id: string | null;
+            /**
+             * Plantilla Id
+             * Format: uuid
+             */
+            plantilla_id: string;
+            /**
+             * Version
+             * @description Version activa o, si no hay activa, la version mas reciente
+             */
+            version: number;
+            /** Versiones */
+            versiones: components["schemas"]["PlantillaVersionResource"][];
+        };
+        /**
+         * PlantillaResource
+         * @description La plantilla, como la ve el cliente.
+         *
+         *     `organizacion_id` nulo es la plantilla del sistema. `es_del_sistema` lo
+         *     dice de forma explicita para que la interfaz no tenga que interpretar el
+         *     nulo (EC-02).
+         */
+        PlantillaResource: {
+            /**
+             * Activa
+             * @description True si esta version es la que esta en uso
+             */
+            activa: boolean;
+            /** Es Del Sistema */
+            es_del_sistema: boolean;
+            /** Esquema */
+            esquema: {
+                [key: string]: unknown;
+            };
+            /** Instruccion */
+            instruccion: string;
+            /** Nombre */
+            nombre: string;
+            /**
+             * Organizacion Id
+             * @description Organizacion de la plantilla. Nulo es la del sistema
+             */
+            organizacion_id: string | null;
+            /**
+             * Plantilla Id
+             * Format: uuid
+             * @description Identificador de la version mostrada
+             */
+            plantilla_id: string;
+            /**
+             * Version
+             * @description Version de la plantilla
+             */
+            version: number;
+        };
+        /**
+         * PlantillaVersionResource
+         * @description Una version del historial de una plantilla.
+         *
+         *     `analisis` es cuantos analisis usaron esa version. Desactivar una
+         *     version no borra los analisis: siguen consultables y muestran la version
+         *     que usaron (CA-07, S11).
+         */
+        PlantillaVersionResource: {
+            /** Activa */
+            activa: boolean;
+            /**
+             * Analisis
+             * @description Analisis que usaron esta version
+             */
+            analisis: number;
+            /** Creado En */
+            creado_en?: string | null;
+            /** Esquema */
+            esquema: {
+                [key: string]: unknown;
+            };
+            /** Instruccion */
+            instruccion: string;
             /** Version */
             version: number;
         };
@@ -1700,6 +2002,30 @@ export interface components {
             /** Timestamp */
             timestamp: string;
         };
+        /** Respuesta[PlantillaDetalleResource] */
+        Respuesta_PlantillaDetalleResource_: {
+            data?: components["schemas"]["PlantillaDetalleResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["DetalleError"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** Respuesta[PlantillaResource] */
+        Respuesta_PlantillaResource_: {
+            data?: components["schemas"]["PlantillaResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["DetalleError"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
         /** Respuesta[ReanalisisResource] */
         Respuesta_ReanalisisResource_: {
             data?: components["schemas"]["ReanalisisResource"] | null;
@@ -1782,6 +2108,32 @@ export interface components {
         Respuesta_list_ModeloMotorResource__: {
             /** Data */
             data?: components["schemas"]["ModeloMotorResource"][] | null;
+            /** Errors */
+            errors?: components["schemas"]["DetalleError"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** Respuesta[list[OpcionFiltroPlantillaResource]] */
+        Respuesta_list_OpcionFiltroPlantillaResource__: {
+            /** Data */
+            data?: components["schemas"]["OpcionFiltroPlantillaResource"][] | null;
+            /** Errors */
+            errors?: components["schemas"]["DetalleError"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** Respuesta[list[PlantillaResource]] */
+        Respuesta_list_PlantillaResource__: {
+            /** Data */
+            data?: components["schemas"]["PlantillaResource"][] | null;
             /** Errors */
             errors?: components["schemas"]["DetalleError"][] | null;
             /** Message */
@@ -2582,6 +2934,59 @@ export interface operations {
             };
         };
     };
+    listar_plantillas_api_v1_plantillas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_list_PlantillaResource__"];
+                };
+            };
+        };
+    };
+    crear_plantilla_api_v1_plantillas_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CrearPlantillaRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_PlantillaResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     consultar_plantilla_activa_api_v1_plantillas_activa_get: {
         parameters: {
             query?: never;
@@ -2598,6 +3003,156 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Respuesta_PlantillaActivaResource_"];
+                };
+            };
+        };
+    };
+    listar_opciones_filtro_plantillas_api_v1_plantillas_opciones_filtro_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_list_OpcionFiltroPlantillaResource__"];
+                };
+            };
+        };
+    };
+    obtener_plantilla_api_v1_plantillas__plantilla_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plantilla_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_PlantillaDetalleResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    editar_plantilla_api_v1_plantillas__plantilla_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plantilla_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditarPlantillaRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_PlantillaResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    activar_version_plantilla_api_v1_plantillas__plantilla_id__versiones__version__activar_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plantilla_id: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_PlantillaResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    desactivar_version_plantilla_api_v1_plantillas__plantilla_id__versiones__version__desactivar_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plantilla_id: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Respuesta_PlantillaResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

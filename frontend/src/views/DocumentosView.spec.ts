@@ -15,6 +15,14 @@ import type { Router } from 'vue-router'
  * vive en la URL (CA-13) y eso solo se comprueba con una URL de verdad.
  */
 const cliente = vi.hoisted(() => ({ GET: vi.fn() }))
+const OPCION_PLANTILLA = {
+  plantilla_id: '9f0c0000-0000-0000-0000-000000000000',
+  nombre: 'Hallazgos de vulnerabilidad',
+  version: 1,
+  activa: true,
+  es_del_sistema: false,
+  analisis: 2,
+}
 
 vi.mock('@/api/cliente', () => {
   class ErrorApi extends Error {
@@ -86,6 +94,20 @@ function envelopeListado(
   }
 }
 
+function envelopeOpcionesPlantilla(): unknown {
+  return {
+    data: {
+      success: true,
+      message: 'Opciones consultadas',
+      data: [OPCION_PLANTILLA],
+      errors: null,
+      timestamp: '2026-11-29T12:00:00Z',
+    },
+    error: undefined,
+    response: new Response(null, { status: 200 }),
+  }
+}
+
 /** El envelope de error: el mismo formato, con `data` nulo. */
 function envelopeError(mensaje: string, codigo: string, estado: number): unknown {
   return {
@@ -126,6 +148,7 @@ describe('DocumentosView', () => {
     cliente.GET.mockReset()
     cliente.GET.mockImplementation((ruta: string) => {
       if (ruta === '/api/v1/permisos') return envelopePermisos(permisosEfectivos)
+      if (ruta === '/api/v1/plantillas/opciones-filtro') return envelopeOpcionesPlantilla()
       if (ruta === '/api/v1/documentos') return envelopeListado([DOCUMENTO])
       return envelopeError('Ruta sin stub', 'desconocido', 500)
     })
@@ -218,8 +241,7 @@ describe('DocumentosView', () => {
   it('el filtro de plantilla se escribe en la URL y se pide a la API', async () => {
     const wrapper = await montar()
 
-    await wrapper.find('#filtro-plantilla').setValue('9f0c0000-0000-0000-0000-000000000000')
-    await wrapper.find('#filtro-plantilla').trigger('change')
+    await wrapper.find('#filtro-plantilla').setValue(OPCION_PLANTILLA.plantilla_id)
     await flushPromises()
 
     expect(router.currentRoute.value.query['filtro_plantilla']).toBe(
@@ -233,6 +255,29 @@ describe('DocumentosView', () => {
           filtro_estado: 'todos',
           filtro_ambito: 'mis_documentos',
           filtro_plantilla: '9f0c0000-0000-0000-0000-000000000000',
+        },
+      },
+    })
+  })
+
+  it('muestra el nombre y la version de la plantilla, no su UUID', async () => {
+    const wrapper = await montar()
+
+    expect(wrapper.find('#filtro-plantilla').text()).toContain('Hallazgos de vulnerabilidad · v1')
+    expect(wrapper.find('#filtro-plantilla').text()).not.toContain(OPCION_PLANTILLA.plantilla_id)
+  })
+
+  it('ignora un filtro de plantilla que no sea un UUID', async () => {
+    await montar('/documentos?filtro_plantilla=12')
+
+    expect(router.currentRoute.value.query['filtro_plantilla']).toBe('12')
+    expect(llamadaAlListado()?.opciones).toEqual({
+      params: {
+        query: {
+          page: 1,
+          size: 20,
+          filtro_estado: 'todos',
+          filtro_ambito: 'mis_documentos',
         },
       },
     })
@@ -265,6 +310,7 @@ describe('DocumentosView', () => {
   it('sin documentos se muestra el estado vacio, no un error', async () => {
     cliente.GET.mockImplementation((ruta: string) => {
       if (ruta === '/api/v1/permisos') return envelopePermisos(permisosEfectivos)
+      if (ruta === '/api/v1/plantillas/opciones-filtro') return envelopeOpcionesPlantilla()
       if (ruta === '/api/v1/documentos') return envelopeListado([])
       return envelopeError('Ruta sin stub', 'desconocido', 500)
     })
@@ -278,6 +324,7 @@ describe('DocumentosView', () => {
   it('una pagina mas alla del total es una lista vacia, no un error', async () => {
     cliente.GET.mockImplementation((ruta: string) => {
       if (ruta === '/api/v1/permisos') return envelopePermisos(permisosEfectivos)
+      if (ruta === '/api/v1/plantillas/opciones-filtro') return envelopeOpcionesPlantilla()
       if (ruta === '/api/v1/documentos') {
         return envelopeListado([], {
           page: 5,

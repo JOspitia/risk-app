@@ -39,6 +39,7 @@ import { cliente, errorDeLaRespuesta } from '@/api/cliente'
 import AvisoEnLinea from '@/components/AvisoEnLinea.vue'
 import BarraProgreso from '@/components/BarraProgreso.vue'
 import Boton from '@/components/Boton.vue'
+import CampoSeleccion from '@/components/CampoSeleccion.vue'
 import DialogoDescargaModelo from '@/components/DialogoDescargaModelo.vue'
 import EstadoVacio from '@/components/EstadoVacio.vue'
 import InsigniaEstado from '@/components/InsigniaEstado.vue'
@@ -63,6 +64,7 @@ import {
   type EstadoReanalisis,
 } from '@/services/reanalisis'
 import { paginasPorBloque } from '@/services/tamanoBloque'
+import { listarPlantillas, type Plantilla } from '@/services/plantillas'
 import { completarDocumentoEnCola, siguienteDocumentoEnCola } from '@/services/colaAnalisis'
 import { useCapacidadStore } from '@/stores/capacidad'
 import { useDescargasStore } from '@/stores/descargas'
@@ -82,6 +84,8 @@ const fase = ref<Fase>('preparando')
 const esReanalisis = computed(() => route.name === 'documento-reanalisis')
 /** La plantilla activa: la instruccion y el esquema del analisis. */
 const plantilla = ref<PlantillaAnalisis | null>(null)
+const plantillasDisponibles = ref<Plantilla[]>([])
+const plantillaSeleccionadaId = ref('')
 /** El mensaje de la ultima falla. Vive en la pantalla: un error no es un toast. */
 const error = ref<string | null>(null)
 /** El tono del aviso: un fallo de envio es una alerta, no un error. */
@@ -228,7 +232,25 @@ async function preparar(): Promise<void> {
       )
     }
     await capacidad.detectar()
-    plantilla.value = await pedirLaPlantilla()
+    const plantillasVisibles = await listarPlantillas()
+    const plantillasOrganizacion = plantillasVisibles.filter((opcion) => !opcion.es_del_sistema)
+    const grupoDisponible = plantillasOrganizacion.length > 0
+      ? plantillasOrganizacion
+      : plantillasVisibles.filter((opcion) => opcion.es_del_sistema)
+    plantillasDisponibles.value = grupoDisponible.filter((opcion) => opcion.activa)
+    if (esReanalisis.value) {
+      plantilla.value = await pedirLaPlantilla()
+      plantillaSeleccionadaId.value = plantilla.value.plantillaId
+    } else {
+      const predeterminada =
+        plantillasDisponibles.value.find((opcion) => opcion.activa && !opcion.es_del_sistema) ??
+        plantillasDisponibles.value.find((opcion) => opcion.activa) ??
+        plantillasDisponibles.value[0]
+      if (predeterminada === undefined) {
+        throw new Error('No hay versiones activas de plantilla disponibles para analizar.')
+      }
+      seleccionarPlantilla(predeterminada.plantilla_id)
+    }
     modeloListo.value = await modeloEnCache(motor.configuracion.modelo)
     if (esReanalisis.value) {
       const estado = await pedirElEstadoDeReanalisis()
@@ -247,6 +269,38 @@ async function preparar(): Promise<void> {
     error.value = mensajeDe(fallo, 'No se pudo preparar el analisis del documento.')
   }
 }
+
+/** La eleccion del analisis es local al documento; no activa la plantilla global. */
+function seleccionarPlantilla(plantillaId: string): void {
+  plantillaSeleccionadaId.value = plantillaId
+  const seleccionada = plantillasDisponibles.value.find(
+    (opcion) => opcion.plantilla_id === plantillaId,
+  )
+  plantilla.value = seleccionada === undefined
+    ? null
+    : {
+        plantillaId: seleccionada.plantilla_id,
+        version: seleccionada.version,
+        instruccion: seleccionada.instruccion,
+        esquema: seleccionada.esquema,
+      }
+}
+
+const textoPlantillaSeleccionada = computed(() => {
+  const seleccionada = plantillasDisponibles.value.find(
+    (opcion) => opcion.plantilla_id === plantilla.value?.plantillaId,
+  )
+  return seleccionada === undefined
+    ? (plantilla.value?.plantillaId ?? 'No hay plantilla seleccionada')
+    : `${seleccionada.nombre} · v${seleccionada.version}`
+})
+
+const opcionesPlantilla = computed(() =>
+  plantillasDisponibles.value.map((opcion) => ({
+    valor: opcion.plantilla_id,
+    texto: `${opcion.nombre} · v${opcion.version}${opcion.activa ? ' · activa' : ''}`,
+  })),
+)
 
 /**
  * El estado del reanálisis: si se puede y por que no.
@@ -757,7 +811,7 @@ const advertenciaDeComparacion = computed(
               Plantilla
             </dt>
             <dd class="break-all text-texto">
-              {{ plantilla?.plantillaId ?? 'No hay plantilla activa' }}
+              {{ textoPlantillaSeleccionada }}
             </dd>
           </div>
           <div>
@@ -777,6 +831,17 @@ const advertenciaDeComparacion = computed(
             </dd>
           </div>
         </dl>
+
+        <CampoSeleccion
+          v-if="!esReanalisis"
+          id="plantilla-analisis"
+          v-model="plantillaSeleccionadaId"
+          etiqueta="Plantilla para este analisis"
+          :opciones="opcionesPlantilla"
+          :deshabilitado="fase !== 'listo' || opcionesPlantilla.length === 0"
+          ayuda="Solo aparecen versiones activas. La eleccion aplica a este analisis y no cambia otras plantillas."
+          @update:model-value="seleccionarPlantilla"
+        />
 
         <div class="flex flex-wrap items-center gap-2">
           <InsigniaEstado

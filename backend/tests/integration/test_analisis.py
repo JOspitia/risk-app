@@ -13,6 +13,7 @@ base persiste. Lo que se comprueba es lo que el contrato exige:
 from __future__ import annotations
 
 from typing import Any
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -226,6 +227,47 @@ def test_un_analisis_valido_se_persiste_completo(
     assert analisis["plantilla_version"] == plantilla["version"]
     assert len(analisis["riesgos"]) == 1
     assert analisis["riesgos"][0]["clave"] == "r-1"
+
+
+def test_se_puede_analizar_con_otra_plantilla_activa_de_la_organizacion(
+    cliente: TestClient,
+    usuario_de_prueba,
+    admin: AdministracionSupabase,
+) -> None:
+    """La seleccion puede ser otra activa, sin cambiarla para toda la organizacion."""
+    usuario = usuario_de_prueba()
+    activa = _plantilla(cliente, usuario)
+    plantilla_id = str(uuid4())
+    admin.insertar(
+        "plantillas_extraccion",
+        {
+            "id": plantilla_id,
+            "organizacion_id": usuario.organizacion_id,
+            "nombre": f"Plantilla de prueba {plantilla_id[:8]}",
+            "version": 1,
+            "instruccion": activa["instruccion"],
+            "esquema": activa["esquema"],
+            "activa": True,
+        },
+    )
+    documento_id = _registrar(cliente, usuario)
+    elegida = {**activa, "plantilla_id": plantilla_id}
+
+    try:
+        respuesta = _enviar(cliente, usuario, documento_id, _analisis(elegida))
+
+        assert respuesta.status_code == 201, respuesta.text
+        guardado = admin.filas(
+            "analisis_documentos",
+            {
+                "documento_id": f"eq.{documento_id}",
+                "select": "plantilla_id,plantilla_version",
+            },
+        )
+        assert guardado == [{"plantilla_id": plantilla_id, "plantilla_version": 1}]
+    finally:
+        admin.borrar("documentos", {"id": f"eq.{documento_id}"})
+        admin.borrar("plantillas_extraccion", {"id": f"eq.{plantilla_id}"})
 
 
 def test_el_resultado_se_persiste_tambien_con_la_forma_de_la_peticion(

@@ -131,6 +131,26 @@ const PLANTILLA = {
   instruccion: 'Extrae los riesgos sin inventar datos.',
   esquema: { type: 'object', properties: { categoria: { type: 'string' } } },
 }
+const PLANTILLA_RESOURCE = {
+  ...PLANTILLA,
+  nombre: 'Informe de vulnerabilidades v1',
+  activa: true,
+  organizacion_id: 'c41a0000-0000-0000-0000-000000000000',
+  es_del_sistema: false,
+}
+const PLANTILLA_ALTERNATIVA = {
+  ...PLANTILLA_RESOURCE,
+  plantilla_id: 'e5f00000-0000-0000-0000-000000000001',
+  nombre: 'Resumen priorizado de vulnerabilidades',
+  activa: true,
+  esquema: { type: 'object', properties: { prioridad: { type: 'string' } } },
+}
+const PLANTILLA_INACTIVA = {
+  ...PLANTILLA_ALTERNATIVA,
+  plantilla_id: 'e5f00000-0000-0000-0000-000000000002',
+  nombre: 'Plantilla inactiva de prueba',
+  activa: false,
+}
 
 const PAGINAS = ['Texto de la pagina uno', 'Texto de la pagina dos']
 
@@ -269,8 +289,11 @@ describe('DocumentoAnalisisView', () => {
     tiendaMotor.modelos = [...MODELOS]
     tiendaMotor.cargar.mockClear()
 
-    // La plantilla la decide el servidor (SP-08).
+    // La API entrega las opciones visibles; el analista escoge una.
     dobles.get.mockImplementation(async (ruta: string) => {
+      if (ruta === '/api/v1/plantillas') {
+        return respuestaOk([PLANTILLA_RESOURCE, PLANTILLA_ALTERNATIVA, PLANTILLA_INACTIVA])
+      }
       if (ruta.includes('/plantillas/activa')) return respuestaOk(PLANTILLA)
       if (ruta.includes('/reanalisis')) {
         return respuestaOk({ se_puede_reanalizar: true, motivo: null })
@@ -325,12 +348,17 @@ describe('DocumentoAnalisisView', () => {
     vi.useRealTimers()
   })
 
-  it('pide la plantilla al entrar y pide el PDF por la URL firmada al analizar', async () => {
+  it('lista plantillas legibles y pide el PDF por URL firmada al analizar', async () => {
     const wrapper = await montar()
 
-    // La plantilla la pide al servidor y la muestra.
-    expect(dobles.get).toHaveBeenCalledWith('/api/v1/plantillas/activa')
-    expect(wrapper.text()).toContain(PLANTILLA.plantilla_id)
+    expect(dobles.get).toHaveBeenCalledWith('/api/v1/plantillas')
+    expect(wrapper.text()).toContain('Informe de vulnerabilidades v1 · v3')
+    expect(wrapper.find('#plantilla-analisis').text()).toContain(
+      'Resumen priorizado de vulnerabilidades · v3',
+    )
+    expect(wrapper.find('#plantilla-analisis').text()).not.toContain(
+      'Plantilla inactiva de prueba',
+    )
 
     await pulsaAnalizar(wrapper)
 
@@ -339,6 +367,35 @@ describe('DocumentoAnalisisView', () => {
       params: { path: { documento_id: DOCUMENTO_ID } },
     })
     expect(urlsDescargadas).toEqual([URL_FIRMADA])
+  })
+
+  it('usa la plantilla elegida para el pipeline y el resultado', async () => {
+    const wrapper = await montar()
+
+    await wrapper.find('#plantilla-analisis').setValue(PLANTILLA_ALTERNATIVA.plantilla_id)
+    dobles.analizarPaginas.mockResolvedValue({
+      ...RESULTADO,
+      plantillaId: PLANTILLA_ALTERNATIVA.plantilla_id,
+      plantillaVersion: PLANTILLA_ALTERNATIVA.version,
+    })
+    await pulsaAnalizar(wrapper)
+
+    const opciones = dobles.analizarPaginas.mock.calls[0]?.[1]
+    expect(opciones?.plantilla).toEqual({
+      plantillaId: PLANTILLA_ALTERNATIVA.plantilla_id,
+      version: PLANTILLA_ALTERNATIVA.version,
+      instruccion: PLANTILLA_ALTERNATIVA.instruccion,
+      esquema: PLANTILLA_ALTERNATIVA.esquema,
+    })
+    const envio = dobles.post.mock.calls.find(
+      ([ruta]) => ruta === '/api/v1/documentos/{documento_id}/analisis',
+    )
+    expect(envio?.[1]).toMatchObject({
+      body: {
+        plantillaId: PLANTILLA_ALTERNATIVA.plantilla_id,
+        plantillaVersion: PLANTILLA_ALTERNATIVA.version,
+      },
+    })
   })
 
   it('procesa los documentos de la cola secuencialmente y crea un trabajo por documento', async () => {
@@ -549,6 +606,9 @@ describe('DocumentoAnalisisView', () => {
 
   it('sin reanálisis posible no abre trabajo, no descarga el PDF y muestra el motivo', async () => {
     dobles.get.mockImplementation(async (ruta: string) => {
+      if (ruta === '/api/v1/plantillas') {
+        return respuestaOk([PLANTILLA_RESOURCE, PLANTILLA_ALTERNATIVA, PLANTILLA_INACTIVA])
+      }
       if (ruta.includes('/plantillas/activa')) return respuestaOk(PLANTILLA)
       if (ruta.includes('/reanalisis')) {
         return respuestaOk({ se_puede_reanalizar: false, motivo: 'plantilla_sin_cambio' })

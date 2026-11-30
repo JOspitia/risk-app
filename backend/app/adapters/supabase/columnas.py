@@ -74,3 +74,10 @@ COLUMNAS_DOCUMENTO_REANALISIS = "id,usuario_id,organizacion_id,estado,ruta_archi
 # analisis vigente y el anterior se leen igual, y `riesgos` es lo que se
 # compara (CA-12).
 COLUMNAS_ANALISIS = "id,documento_id,plantilla_id,plantilla_version,riesgos"
+
+# `plantillas_extraccion`: las columnas de una version de plantilla (HU-11).
+# `activa` se pide porque el listado dice si cada plantilla tiene version
+# activa, y `creado_en` porque el historial ordena por el.
+COLUMNAS_PLANTILLA = (
+    "id,organizacion_id,nombre,version,esquema,instruccion,activa,creado_en"
+)

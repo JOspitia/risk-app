@@ -152,13 +152,17 @@ class DocumentoRepositorySupabase:
         plantilla vive en el analisis. Se pregunta al analisis (con la misma
         RLS) y se filtra por los documentos que salieron de ahi.
         """
-        filas = await self._cliente.seleccionar(
-            TABLA_ANALISIS,
-            "documento_id",
-            {"plantilla_id": f"eq.{plantilla_id}"},
-            limite=1000,
-        )
-        return [UUID(str(fila["documento_id"])) for fila in filas]
+        documentos: dict[UUID, None] = {}
+        for tabla in (TABLA_ANALISIS, "analisis_historial"):
+            filas = await self._cliente.seleccionar(
+                tabla,
+                "documento_id",
+                {"plantilla_id": f"eq.{plantilla_id}"},
+                limite=1000,
+            )
+            for fila in filas:
+                documentos[UUID(str(fila["documento_id"]))] = None
+        return list(documentos)
 
     async def confirmar_archivo(
         self,

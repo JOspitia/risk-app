@@ -85,7 +85,7 @@ Tres cosas resuelven la visibilidad, que es el objetivo declarado del sistema de
 | `duracion_url_firmada` | 3600 s | **1 hora.** `[PROPUESTO]` Confirmar con el cliente |
 | `filtro_estado` | todos | `en_proceso \| completado \| error \| interrumpido` |
 | `filtro_ambito` | `mis_documentos` | `mis_documentos \| organizacion` |
-| `filtro_plantilla` | sin filtro | Filtra por `plantilla_id` |
+| `filtro_plantilla` | sin filtro | UUID de la version seleccionada por nombre y numero de version; incluye analisis vigentes e historicos (ADR-55) |
 | `max_bloques_por_consulta` | 100 | Pagina del detalle por bloques |
 
 ### Filtro por ambito

@@ -99,6 +99,12 @@ class PlantillasEnMemoria:
         self.lecturas += 1
         return self.plantillas
 
+    async def listar_visibles(self) -> list[PlantillaExtraccion]:
+        return self.plantillas
+
+    async def obtener_por_id(self, plantilla_id: UUID) -> PlantillaExtraccion | None:
+        return next((fila for fila in self.plantillas if fila.id == plantilla_id), None)
+
 
 class AnalisisEnMemoria:
     """El puerto de analisis, en memoria. Cuenta lo que se persiste."""
@@ -385,3 +391,43 @@ class TestPlantillaActiva:
         resultado = await caso.ejecutar(_comando(), _contexto("documentos.analizar"))
 
         assert resultado.documento_id == DOCUMENTO_ID
+
+    async def test_se_puede_elegir_otra_plantilla_activa_visible(self) -> None:
+        """Se puede elegir una activa distinta sin cambiarla globalmente."""
+        alternativa = PlantillaExtraccion(
+            id=UUID("a91a0000-0000-4000-8000-000000000006"),
+            organizacion_id=ORGANIZACION_ID,
+            nombre="Ejemplo para pruebas",
+            version=1,
+            instruccion="Extrae los riesgos del documento.",
+            esquema=ESQUEMA,
+            activa=True,
+        )
+        caso, analisis, _plantillas = _caso(plantillas=[_plantilla(), alternativa])
+
+        await caso.ejecutar(
+            _comando(plantilla_id=alternativa.id, plantilla_version=alternativa.version),
+            _contexto("documentos.analizar"),
+        )
+
+        assert analisis.guardados[0].plantilla_id == alternativa.id
+
+    async def test_no_se_puede_elegir_una_plantilla_inactiva(self) -> None:
+        alternativa = PlantillaExtraccion(
+            id=UUID("a91a0000-0000-4000-8000-000000000007"),
+            organizacion_id=ORGANIZACION_ID,
+            nombre="Ejemplo inactivo",
+            version=1,
+            instruccion="Extrae los riesgos del documento.",
+            esquema=ESQUEMA,
+            activa=False,
+        )
+        caso, analisis, _plantillas = _caso(plantillas=[_plantilla(), alternativa])
+
+        with pytest.raises(PlantillaNoActivaError):
+            await caso.ejecutar(
+                _comando(plantilla_id=alternativa.id, plantilla_version=alternativa.version),
+                _contexto("documentos.analizar"),
+            )
+
+        assert analisis.guardados == []
