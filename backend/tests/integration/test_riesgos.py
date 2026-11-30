@@ -124,6 +124,7 @@ def test_gestion_de_riesgo_registra_historial_y_seguimiento(
         "estado",
     }
     assert all(evento["usuario_id"] == usuario.id for evento in historial)
+    assert all(evento["usuario_nombre"] == "Ana Prueba Integracion" for evento in historial)
     assert all(evento["creado_en"] for evento in historial)
 
     riesgo_aceptado_id = _crear_riesgo(admin, usuario, clave="riesgo-aceptado-vencido")

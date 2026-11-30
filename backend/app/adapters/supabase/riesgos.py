@@ -15,7 +15,9 @@ COLUMNAS_RIESGO = (
     "notas,creado_en,actualizado_en,documentos!inner(nombre_archivo,servicio,version_servicio,"
     "nombre_evaluacion,owner_defecto_nombre,owner_defecto_email,fecha_vencimiento)"
 )
-COLUMNAS_HISTORIAL = "id,riesgo_id,usuario_id,tipo,nota,estado_anterior,estado_nuevo,creado_en"
+COLUMNAS_HISTORIAL = (
+    "id,riesgo_id,usuario_id,usuario_nombre,tipo,nota,estado_anterior,estado_nuevo,creado_en"
+)
 COLUMNAS_PENTEST = (
     "id,servicio,version_servicio,nombre_evaluacion,owner_defecto_nombre,"
     "owner_defecto_email,fecha_reporte,fecha_vencimiento"

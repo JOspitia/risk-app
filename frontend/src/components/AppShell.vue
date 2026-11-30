@@ -42,6 +42,7 @@ const seccionPrincipal: ItemNavegacion[] = [
   { nombre: 'Documents', ruta: '/documentos', icono: 'documentos' },
   { nombre: 'Analysis jobs', ruta: '/trabajos', permiso: 'documentos.ver', icono: 'trabajos' },
   { nombre: 'Vulnerabilities', ruta: '/resumen', permiso: 'documentos.ver', icono: 'riesgos' },
+  { nombre: 'Reports', ruta: '/reportes', permiso: 'documentos.ver', icono: 'documentos' },
 ]
 
 const itemsPrincipalesVisibles = computed(() =>
@@ -115,7 +116,7 @@ const rolUsuario = computed(() => {
 </script>
 
 <template>
-  <div class="flex h-screen w-screen flex-col overflow-hidden bg-fondo text-texto-2">
+  <div class="fixed inset-x-0 top-0 flex h-dvh w-full min-w-0 flex-col overflow-hidden bg-fondo text-texto-2">
     <!-- Barra superior 48 px -->
     <header class="flex h-12 shrink-0 items-center justify-between border-b border-borde bg-superficie-2 px-4">
       <div class="flex items-center gap-3">
@@ -155,7 +156,7 @@ const rolUsuario = computed(() => {
     </header>
 
     <!-- Cuerpo principal con lateral + contenido -->
-    <div class="flex flex-1 overflow-hidden">
+    <div class="flex min-h-0 min-w-0 flex-1 overflow-hidden">
       <!-- Barra lateral 232 px -->
       <aside
         class="flex w-[232px] shrink-0 flex-col justify-between border-r border-borde bg-superficie py-3"
@@ -357,7 +358,7 @@ const rolUsuario = computed(() => {
       </aside>
 
       <!-- Área de contenido flexible (padding de 20 px) -->
-      <main class="flex-1 overflow-auto bg-fondo p-5">
+      <main class="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain bg-fondo p-5">
         <slot />
       </main>
     </div>

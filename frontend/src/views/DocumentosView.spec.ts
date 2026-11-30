@@ -258,7 +258,7 @@ describe('DocumentosView', () => {
           page: 1,
           size: 20,
           filtro_estado: 'error',
-          filtro_ambito: 'mis_documentos',
+          filtro_ambito: 'organizacion',
         },
       },
     })
@@ -279,7 +279,7 @@ describe('DocumentosView', () => {
           page: 1,
           size: 20,
           filtro_estado: 'todos',
-          filtro_ambito: 'mis_documentos',
+          filtro_ambito: 'organizacion',
           filtro_plantilla: '9f0c0000-0000-0000-0000-000000000000',
         },
       },
@@ -303,7 +303,7 @@ describe('DocumentosView', () => {
           page: 1,
           size: 20,
           filtro_estado: 'todos',
-          filtro_ambito: 'mis_documentos',
+          filtro_ambito: 'organizacion',
         },
       },
     })

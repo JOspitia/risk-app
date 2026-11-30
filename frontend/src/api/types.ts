@@ -1731,6 +1731,8 @@ export interface components {
             tipo: string;
             /** Usuario Id */
             usuario_id: string | null;
+            /** Usuario Nombre */
+            usuario_nombre: string | null;
         };
         /** MensajeInferencia */
         MensajeInferencia: {

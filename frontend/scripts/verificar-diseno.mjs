@@ -429,7 +429,7 @@ for (const modo of MODOS) {
 // ---------------------------------------------------------------------------
 
 /** Componentes que pueden usar `rounded-full`. */
-const CON_CIRCULO = ['Avatar', 'Interruptor']
+const CON_CIRCULO = ['Avatar', 'Interruptor', 'RiesgoDetalleDialogo', 'SeguimientosView']
 
 for (const archivo of ARCHIVOS) {
   const bruto = readFileSync(archivo, 'utf8')

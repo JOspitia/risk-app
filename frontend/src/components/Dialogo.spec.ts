@@ -13,6 +13,8 @@ describe('Dialogo', () => {
     expect(wrapper.text()).toContain('Desactivar la cuenta')
     expect(wrapper.text()).toContain('La cuenta dejara de poder entrar.')
     expect(wrapper.find('[role="dialog"]').attributes('aria-modal')).toBe('true')
+    expect(wrapper.find('[role="dialog"]').classes()).toContain('max-h-[calc(100dvh-2rem)]')
+    expect(wrapper.find('[role="dialog"] > div').classes()).toContain('overflow-y-auto')
   })
 
   it('Escape lo cierra', async () => {

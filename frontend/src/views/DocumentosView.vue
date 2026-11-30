@@ -102,7 +102,7 @@ const error = ref<string | null>(null)
 /** El filtro por estado. Lo que devuelve el selector. */
 const filtroEstado = ref('todos')
 /** El filtro por ambito. Lo que devuelve el selector. */
-const filtroAmbito = ref('mis_documentos')
+const filtroAmbito = ref('organizacion')
 /** El filtro por plantilla: su identificador. */
 const filtroPlantilla = ref('')
 /** Versiones disponibles: se resuelven desde analisis vigentes e historicos. */
@@ -223,7 +223,7 @@ function leerElFiltroDeLaUrl(): void {
   filtroEstado.value = esEstado(estado) ? estado : 'todos'
 
   const ambito = valorDeLaQuery('filtro_ambito')
-  filtroAmbito.value = esAmbito(ambito) ? ambito : 'mis_documentos'
+  filtroAmbito.value = esAmbito(ambito) ? ambito : 'organizacion'
 
   const plantilla = valorDeLaQuery('filtro_plantilla')
   filtroPlantilla.value = UUID_VALIDO.test(plantilla) ? plantilla : ''
@@ -245,7 +245,7 @@ function estadoParaLaApi(): EstadoFiltro {
 
 /** El ambito validado: el que se manda a la API. */
 function ambitoParaLaApi(): AmbitoFiltro {
-  return esAmbito(filtroAmbito.value) ? filtroAmbito.value : 'mis_documentos'
+  return esAmbito(filtroAmbito.value) ? filtroAmbito.value : 'organizacion'
 }
 
 /**

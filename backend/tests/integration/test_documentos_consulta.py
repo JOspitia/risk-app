@@ -122,7 +122,7 @@ def test_un_documento_personal_sin_organizacion_se_lista(
         },
     )
 
-    respuesta = _listar(cliente, usuario)
+    respuesta = _listar(cliente, usuario, filtro_ambito="mis_documentos")
 
     assert respuesta.status_code == 200, respuesta.text
     assert [

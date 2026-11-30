@@ -558,8 +558,8 @@ describe('DocumentoAnalisisView', () => {
     await vi.advanceTimersByTimeAsync(3000)
     await flushPromises()
 
-    expect(wrapper.text()).toContain('Inferencia en curso: 00:03')
-    expect(wrapper.text()).toContain('sin respuesta del modelo')
+    expect(wrapper.text()).toContain('Inference in progress: 00:03')
+    expect(wrapper.text()).toContain('no response from the model yet')
     expect(wrapper.text()).not.toContain('Extrayendo el texto del PDF, pagina a pagina')
     expect(wrapper.text()).not.toContain('Texto de la pagina uno')
   })
