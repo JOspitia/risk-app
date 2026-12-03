@@ -7,6 +7,7 @@ import SelectField from '@/components/SelectField.vue'
 import TextField from '@/components/TextField.vue'
 import Dialog from '@/components/Dialog.vue'
 import { confidenceLabel } from '@/shared/confidence'
+import { humanizeKey, statusLabel, STATUS_OPTIONS } from '@/shared/labels'
 import type { RiskManagementChanges, RiskDetails } from '@/services/risks'
 
 const props = defineProps<{
@@ -15,11 +16,14 @@ const props = defineProps<{
   editable: boolean
   saving?: boolean
   confirmation?: string
+  /** Whether a follow-up request is in flight. Disables the follow-up action. */
+  followUpSaving?: boolean
 }>()
 
 const emit = defineEmits<{
   close: []
   save: [changes: RiskManagementChanges]
+  followup: [note: string]
 }>()
 
 const status = ref('open')
@@ -29,6 +33,8 @@ const decisionType = ref('')
 const decisionExpiryDate = ref('')
 const managementNotes = ref('')
 const historyNote = ref('')
+const followUpNote = ref('')
+const followUpError = ref('')
 const error = ref('')
 
 /**
@@ -103,14 +109,6 @@ watch(historyFilter, () => {
   showFullHistory.value = false
 })
 
-const statusOptions = [
-  { value: 'open', text: 'Open' },
-  { value: 'in_remediation', text: 'In remediation' },
-  { value: 'pending_retest', text: 'Pending retest' },
-  { value: 'pending_validation', text: 'Pending validation' },
-  { value: 'accepted', text: 'Accepted' },
-  { value: 'closed', text: 'Closed' },
-]
 const decisionOptions = [
   { value: 'acceptance', text: 'Acceptance' },
   { value: 'exception', text: 'Exception' },
@@ -128,6 +126,8 @@ watch(
     decisionExpiryDate.value = risk.decision_at ?? ''
     managementNotes.value = risk.notes ?? ''
     historyNote.value = ''
+    followUpNote.value = ''
+    followUpError.value = ''
     error.value = ''
   },
   { immediate: true },
@@ -154,6 +154,23 @@ function saveChanges(): void {
   })
 }
 
+/**
+ * Records a follow-up as a dated entry in the history of this finding.
+ *
+ * The note is the whole payload, and the API stores it trimmed and refuses an
+ * empty one: the refusal happens here, on the field the person is looking at,
+ * instead of after a request that cannot succeed.
+ */
+function saveFollowUp(): void {
+  followUpError.value = ''
+  const note = followUpNote.value.trim()
+  if (!note) {
+    followUpError.value = 'Enter a follow-up note.'
+    return
+  }
+  emit('followup', note)
+}
+
 function fieldLabel(value: string): string {
   const fieldLabels: Record<string, string> = {
     code: 'Code',
@@ -162,7 +179,9 @@ function fieldLabel(value: string): string {
     recommendation: 'Recommendation',
     service_version: 'Service version',
   }
-  return fieldLabels[value] ?? value.replaceAll('_', ' ')
+  // The extracted fields are customer-defined (PP-13), so an unknown key is
+  // humanized: a stored key is never drawn as a label.
+  return fieldLabels[value] ?? humanizeKey(value)
 }
 
 function visibleCode(fields: Record<string, unknown>, stableKey: string): string {
@@ -178,10 +197,6 @@ function visibleEventType(value: string): string {
     note: 'Note',
   }
   return eventLabels[value] ?? value
-}
-
-function visibleStatus(value: string): string {
-  return statusOptions.find((option) => option.value === value)?.text ?? value
 }
 
 /**
@@ -324,7 +339,7 @@ function evidenceQuote(evidence: Record<string, unknown>): string | null {
               <SelectField
                 v-model="status"
                 label="Status"
-                :options="statusOptions"
+                :options="STATUS_OPTIONS"
               />
               <TextField
                 v-model="owner"
@@ -387,7 +402,7 @@ function evidenceQuote(evidence: Record<string, unknown>): string | null {
             <dt class="text-text-3">
               Status
             </dt><dd class="text-text">
-              {{ visibleStatus(detail.risk.status) }}
+              {{ statusLabel(detail.risk.status) }}
             </dd>
             <dt class="text-text-3">
               Owner
@@ -405,6 +420,36 @@ function evidenceQuote(evidence: Record<string, unknown>): string | null {
               {{ detail.risk.decision ? visibleDecision(detail.risk.decision) : '—' }}
             </dd>
           </dl>
+        </section>
+
+        <section
+          v-if="editable"
+          class="space-y-3 border-t border-border pt-4"
+          aria-labelledby="risk-followup"
+        >
+          <h3
+            id="risk-followup"
+            class="text-sm font-semibold text-text"
+          >
+            Record a follow-up
+          </h3>
+          <p class="text-sm text-text-3">
+            Record what happened without leaving this finding: the follow-up is saved as a dated entry in the history below.
+          </p>
+          <TextAreaField
+            v-model="followUpNote"
+            label="Follow-up note"
+            help="A follow-up is a dated entry in the history of this vulnerability. It is saved as written and is not edited later."
+            :rows="4"
+            :error="followUpError"
+          />
+          <Button
+            variant="secondary"
+            :disabled="followUpSaving ?? false"
+            @click="saveFollowUp"
+          >
+            Save follow-up
+          </Button>
         </section>
 
         <section
@@ -499,14 +544,14 @@ function evidenceQuote(evidence: Record<string, unknown>): string | null {
                       <template v-if="event.type === 'status' && event.previous_status && event.new_status">
                         <span>{{ visibleHistoryChange(event) }}:</span>
                         <span class="border border-control-border bg-surface px-2 py-1">
-                          {{ visibleStatus(event.previous_status) }}
+                          {{ statusLabel(event.previous_status) }}
                         </span>
                         <span
                           aria-hidden="true"
                           class="text-text-3"
                         >→</span>
                         <span class="border border-primary bg-primary-subtle px-2 py-1">
-                          {{ visibleStatus(event.new_status) }}
+                          {{ statusLabel(event.new_status) }}
                         </span>
                       </template>
                       <span v-else>{{ visibleHistoryChange(event) }}</span>
@@ -517,14 +562,14 @@ function evidenceQuote(evidence: Record<string, unknown>): string | null {
                     class="mt-2 flex flex-wrap items-center gap-2 text-sm font-semibold text-text"
                   >
                     <span class="border border-control-border bg-surface px-2 py-1">
-                      {{ visibleStatus(group.events[0].previous_status) }}
+                      {{ statusLabel(group.events[0].previous_status) }}
                     </span>
                     <span
                       aria-hidden="true"
                       class="text-text-3"
                     >→</span>
                     <span class="border border-primary bg-primary-subtle px-2 py-1">
-                      {{ visibleStatus(group.events[0].new_status) }}
+                      {{ statusLabel(group.events[0].new_status) }}
                     </span>
                   </div>
                   <p

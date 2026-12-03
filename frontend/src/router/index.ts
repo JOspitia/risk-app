@@ -107,15 +107,12 @@ export function createAppRouter(
         component: () => import('@/views/DocumentsView.vue'),
       },
       {
+        // The portfolio breakdown is embedded in this screen, so the standalone
+        // `/portfolio-summary` route is retired: no navigation element linked it,
+        // and a second entry to the same content is one more place to look (ADR-79).
         path: '/reports',
         name: 'risk-summary',
         component: () => import('@/views/RiskSummaryView.vue'),
-        meta: { permission: 'documents.view' },
-      },
-      {
-        path: '/portfolio-summary',
-        name: 'risk-portfolio-summary',
-        component: () => import('@/views/RiskPortfolioSummaryView.vue'),
         meta: { permission: 'documents.view' },
       },
       {

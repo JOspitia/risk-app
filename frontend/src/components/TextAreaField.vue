@@ -15,8 +15,8 @@
  * - Help text appears below the field, before the error. Errors are **always
  *   visible** when present, not only after the field loses focus.
  *
- * The multiline height is configurable: the 32 px field is for a single line
- * (section 6), and a JSON Schema does not fit in 32 px. The field cannot be
+ * The multiline height is configurable: the 40 px field is for a single line
+ * (section 6), and a JSON Schema does not fit in 40 px. The field cannot be
  * resized: `resize-none` keeps the layout intact.
  */
 import { computed, useId } from 'vue'

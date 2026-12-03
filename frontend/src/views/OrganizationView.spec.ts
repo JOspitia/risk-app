@@ -67,6 +67,7 @@ describe('OrganizationView', () => {
     catalog.loading = false
     catalog.error = null
     catalog.load.mockClear()
+    session.profile.role = 'admin'
   })
 
   it('displays catalog roles and their permissions', () => {
@@ -84,6 +85,34 @@ describe('OrganizationView', () => {
 
     expect(wrapper.text()).toContain('Effective role:')
     expect(wrapper.text()).toContain('Permissions of this session')
+    // The role is a readable label, never the key the system stores
+    // (section 14 of `docs/FRONTEND-ARCHITECTURE.md`).
+    expect(wrapper.text()).toContain('Administrator')
+    expect(wrapper.text()).not.toContain('admin')
+    // A label is not set in monospace (section 9.1).
+    expect(wrapper.find('.font-mono').exists()).toBe(false)
+  })
+
+  it('labels a role that is not in the catalog instead of showing its key', () => {
+    session.profile.role = 'security_lead'
+
+    const wrapper = mountView()
+
+    expect(wrapper.text()).toContain('Security lead')
+    expect(wrapper.text()).not.toContain('security_lead')
+  })
+
+  it('marks a granted permission with an icon and a text alternative', () => {
+    const wrapper = mountView()
+
+    // The mark is an inline monochrome icon, never a character, and never the
+    // only information: the text alternative carries the meaning (section 8).
+    expect(wrapper.text()).not.toContain('✓')
+    const icon = wrapper.get('svg[aria-hidden="true"]')
+    expect(icon.attributes('stroke')).toBe('currentColor')
+    expect(icon.attributes('stroke-width')).toBe('1.5')
+    expect(wrapper.text()).toContain('Granted')
+    expect(wrapper.text()).toContain('Not granted')
   })
 
   it('shows an empty state when the catalog has no roles', () => {

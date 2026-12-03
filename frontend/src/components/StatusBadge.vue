@@ -10,7 +10,7 @@
  * semantic text color (section 4.4): saturated color blocks are too heavy in
  * dense rows.
  *
- * The dot is a 6 px SVG circle; a square would look like a rendering artifact.
+ * The dot is a 7.5 px SVG circle; a square would look like a rendering artifact.
  */
 import { computed } from 'vue'
 

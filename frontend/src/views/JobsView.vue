@@ -3,12 +3,14 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { apiClient, errorFromResponse } from '@/api/client'
+import InlineNotice from '@/components/InlineNotice.vue'
 import ProgressBar from '@/components/ProgressBar.vue'
 import Button from '@/components/Button.vue'
 import Loading from '@/components/Loading.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import Panel from '@/components/Panel.vue'
+import { humanizeKey, statusLabel } from '@/shared/labels'
 import type { components } from '@/api/types'
 
 type JobApi = components['schemas']['app__adapters__http__schemas__jobs__JobResource']
@@ -111,18 +113,7 @@ async function viewActivities(jobId: string, showLoading = true): Promise<void> 
   }
 }
 
-function statusVisible(status: string): string {
-  const labels: Record<string, string> = {
-    queued: 'Queued',
-    in_progress: 'In progress',
-    completed: 'Completed',
-    error: 'Error',
-    canceled: 'Canceled',
-    interrupted: 'Interrupted',
-  }
-  return labels[status] ?? status
-}
-
+/** The tone of the status badge. */
 function statusTone(status: string): 'success' | 'warning' | 'error' | 'info' | 'neutral' {
   if (status === 'completed') return 'success'
   if (status === 'error' || status === 'interrupted') return 'error'
@@ -135,11 +126,13 @@ function statusTone(status: string): 'success' | 'warning' | 'error' | 'info' | 
  * The current step of the analysis, as it is shown.
  *
  * The browser reports the step as free text, so the label is the reported
- * text. A job that has not started yet has no step.
+ * text. A value that was stored as a key is humanized instead of being drawn
+ * as the system stores it (section 14 of the design spec). A job that has not
+ * started yet has no step.
  */
 function visibleStep(step: string | null): string {
   if (step === null) return 'Waiting to start'
-  return step
+  return humanizeKey(step)
 }
 
 function duration(job: Job): string {
@@ -183,13 +176,17 @@ function retry(job: Job): void {
       </Button>
     </header>
 
-    <p
-      v-if="error"
-      class="border border-error-border bg-error-subtle p-3 text-sm text-error-text"
-      role="alert"
-    >
-      {{ error }}
-    </p>
+    <!--
+      An API error stays on screen until it is resolved or the user navigates
+      away, and it is drawn by the notice component: never as a toast and never
+      with a hand-drawn border (sections 12 and 10 of
+      `docs/FRONTEND-ARCHITECTURE.md`).
+    -->
+    <InlineNotice
+      v-if="error !== null"
+      :message="error"
+      tone="error"
+    />
 
     <Panel title="Recent jobs">
       <Loading v-if="loading" />
@@ -266,8 +263,13 @@ function retry(job: Job): void {
                 {{ formatDate(job.started_at ?? job.created_at) }}
               </td>
               <td class="px-2 py-3">
+                <!--
+                  The status label comes from the shared catalog: a stored key
+                  is never a label (section 14 of
+                  `docs/FRONTEND-ARCHITECTURE.md`).
+                -->
                 <StatusBadge
-                  :text="statusVisible(job.status)"
+                  :text="statusLabel(job.status)"
                   :tone="statusTone(job.status)"
                 />
               </td>
@@ -353,7 +355,12 @@ function retry(job: Job): void {
             :key="activity.report_id"
             class="text-sm text-text-2"
           >
-            {{ activity.message ?? activity.type }}
+            <!--
+              An activity without a message falls back to its type, humanized:
+              the type is a stored key, and a raw key is never a label
+              (section 14 of `docs/FRONTEND-ARCHITECTURE.md`).
+            -->
+            {{ activity.message ?? humanizeKey(activity.type) }}
             <span
               v-if="activity.start_page !== null"
               class="text-xs text-text-3"

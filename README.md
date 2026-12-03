@@ -150,7 +150,6 @@ never enabled silently.
 | Reanalysis | `/documents/:id/reanalysis` | `documents.analyze` | Reanalyze with the current template |
 | Jobs | `/jobs` | `documents.view` | Progress and activity list |
 | Summary | `/reports` | `documents.view` | Attention inbox and portfolio indicators |
-| Portfolio summary | `/portfolio-summary` | `documents.view` | Status breakdown |
 | All vulnerabilities | `/risks` | `documents.view` | Searchable list by pentest |
 | Follow-ups | `/follow-ups` | `documents.view` | Pending follow-up queue |
 | Acceptances | `/acceptances` | `documents.view` | Accepted risks |

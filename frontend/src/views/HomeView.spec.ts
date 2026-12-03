@@ -3,9 +3,8 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
-  loaded: true,
   load: vi.fn(async () => {}),
-  has: vi.fn((permission: string) => ['documents.view', 'documents.analyze'].includes(permission)),
+  has: vi.fn((permission: string) => permission === 'documents.view'),
   getSummary: vi.fn(),
 }))
 
@@ -22,29 +21,21 @@ import HomeView from '@/views/HomeView.vue'
 const summary = {
   open: 2,
   overdue: 1,
-  pending_follow_ups: 0,
-  current_acceptances: 0,
+  pending_follow_ups: 3,
+  current_acceptances: 4,
   by_status: { open: 2, closed: 1 },
-  by_pentest: [{
-    document_id: 'report-1',
-    document_name: 'Assessment.pdf',
-    evaluation_name: 'Quarterly assessment',
-    service: 'Payments',
-    service_version: '2.1',
-    total_vulnerabilities: 3,
-    owner: 'Ana',
-    due_date: null,
-    by_status: { open: 2, closed: 1 },
-  }],
+  by_pentest: [],
   requiring_attention: [{
     id: 'risk-1',
     document_id: 'report-1',
     key: 'R-01',
     title: 'Review exposed service',
     document_name: 'Assessment.pdf',
-    assignee: null,
-    overdue: true,
-    data: {},
+    status: 'open',
+    assignee: 'Ana',
+    target_date: '2099-12-31',
+    overdue: false,
+    data: { code: 'R-01' },
   }],
 }
 
@@ -54,8 +45,6 @@ async function mountHome() {
     routes: [
       { path: '/', name: 'home', component: HomeView },
       { path: '/risks', component: { template: '<p>Risks</p>' } },
-      { path: '/reports', component: { template: '<p>Summary</p>' } },
-      { path: '/documents/new', component: { template: '<p>New report</p>' } },
     ],
   })
   await router.push('/')
@@ -68,46 +57,42 @@ async function mountHome() {
 describe('HomeView', () => {
   beforeEach(() => {
     mocks.load.mockClear()
-    mocks.has.mockImplementation((permission: string) => ['documents.view', 'documents.analyze'].includes(permission))
+    mocks.has.mockImplementation((permission: string) => permission === 'documents.view')
     mocks.getSummary.mockReset().mockResolvedValue(summary)
   })
 
-  it('prioritizes the portfolio breakdown and attention queue over technical diagnostics', async () => {
+  it('answers what requires a decision now: the four indicators and the attention list', async () => {
     const { wrapper } = await mountHome()
 
-    expect(wrapper.text()).toContain('Portfolio by report')
-    expect(wrapper.text()).toContain('Payments · 2.1')
-    expect(wrapper.text()).toContain('Needs attention')
-    expect(wrapper.text()).toContain('Next action')
-    expect(wrapper.text()).not.toContain('Permissions of this session')
-    expect(wrapper.text()).not.toContain('WebGPU')
-    expect(wrapper.text()).not.toContain('Estimated graphics memory')
-    expect(wrapper.text()).not.toContain('Log out')
+    expect(wrapper.find('section[aria-label="Current status indicators"]').exists()).toBe(true)
+    for (const label of ['Open vulnerabilities', 'Overdue', 'Pending follow-ups', 'Active acceptances']) {
+      expect(wrapper.text()).toContain(label)
+    }
+    expect(wrapper.text()).toContain('R-01 · Review exposed service')
+    expect(wrapper.text()).toContain('Assessment.pdf · Open · Ana')
+    expect(wrapper.text()).toContain('Dec 31, 2099')
+    expect(wrapper.text()).toContain('Start remediation')
   })
 
-  it('provides actionable links to a report and a finding', async () => {
+  it('opens the finding detail from the finding and from its next action', async () => {
     const { wrapper } = await mountHome()
 
-    expect(wrapper.find('a[href="/risks?document_id=report-1"]').exists()).toBe(true)
-    expect(wrapper.find('a[href="/risks?document_id=report-1&risk_id=risk-1"]').exists()).toBe(true)
+    const links = wrapper.findAll('a[href="/risks?document_id=report-1&risk_id=risk-1"]')
+    expect(links).toHaveLength(2)
+    expect(links[1]?.text()).toBe('Start remediation')
   })
 
-  it('uses the available attention action to open the risk portfolio', async () => {
-    const { wrapper, router } = await mountHome()
-
-    const action = wrapper.findAll('button').find((button) => button.text() === 'Review attention items')
-    expect(action).toBeDefined()
-    await action!.trigger('click')
-    await flushPromises()
-
-    expect(router.currentRoute.value.path).toBe('/risks')
-  })
-
-  it('offers report creation when the user can analyze', async () => {
+  it('shows no per-status counters, no repeated action panel, and no report creation', async () => {
     const { wrapper } = await mountHome()
 
+    // The per-status counters answered "how many are in each state", not what
+    // the reader has to do; the upload action lives in Documents (ADR-79).
+    expect(wrapper.text()).not.toContain('Open: 2')
+    expect(wrapper.text()).not.toContain('Closed: 1')
+    expect(wrapper.text()).not.toContain('Portfolio by report')
+    expect(wrapper.text()).not.toContain('Next action')
+    expect(wrapper.text()).not.toContain('New report')
     expect(wrapper.find('a[href="/documents/new"]').exists()).toBe(false)
-    expect(wrapper.text()).toContain('New report')
   })
 
   it('does not request or reveal the portfolio without permission', async () => {
@@ -115,7 +100,8 @@ describe('HomeView', () => {
     const { wrapper } = await mountHome()
 
     expect(mocks.getSummary).not.toHaveBeenCalled()
-    expect(wrapper.text()).not.toContain('Payments')
+    expect(wrapper.text()).toContain('Portfolio access is unavailable')
+    expect(wrapper.text()).not.toContain('Assessment.pdf')
     expect(wrapper.text()).not.toContain('documents.view')
   })
 
@@ -124,6 +110,27 @@ describe('HomeView', () => {
     const { wrapper } = await mountHome()
 
     expect(wrapper.text()).toContain('Portfolio unavailable')
-    expect(wrapper.text()).toContain('Retry')
+    const retry = wrapper.findAll('button').find((button) => button.text() === 'Retry')
+    expect(retry).toBeDefined()
+
+    await retry!.trigger('click')
+    await flushPromises()
+
+    expect(mocks.getSummary).toHaveBeenCalledTimes(2)
+    expect(wrapper.text()).toContain('R-01 · Review exposed service')
+  })
+
+  it('says there is no pending work when nothing needs attention', async () => {
+    mocks.getSummary.mockResolvedValue({ ...summary, requiring_attention: [] })
+    const { wrapper } = await mountHome()
+
+    expect(wrapper.text()).toContain('No vulnerabilities need attention.')
+  })
+
+  it('says the summary is unavailable when the API returns nothing', async () => {
+    mocks.getSummary.mockResolvedValue(null)
+    const { wrapper } = await mountHome()
+
+    expect(wrapper.text()).toContain('No portfolio summary available')
   })
 })

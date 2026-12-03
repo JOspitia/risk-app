@@ -3,12 +3,15 @@
  * Panel.
  *
  * Content container: 1-pixel border, `--color-surface` background, and
- * 16-pixel padding. When present, the title uses `--text-lg` at weight 600
+ * 20-pixel padding. When present, the title uses `--text-lg` at weight 600
  * with a bottom border; actions are aligned to the right (section 10 of
  * `docs/FRONTEND-ARCHITECTURE.md`).
  *
  * **Square corners**: a panel contains information, and information containers
  * are not rounded (section 3.2).
+ *
+ * **The content scrolls sideways when it does not fit** (ADR-81): a table keeps
+ * its columns and the panel keeps its title, instead of pushing the page.
  */
 withDefaults(
   defineProps<{
@@ -33,7 +36,11 @@ withDefaults(
       <slot name="actions" />
     </header>
 
-    <div class="p-4">
+    <!--
+      The content scrolls sideways when it does not fit, instead of pushing the
+      page: a table keeps its columns and the panel keeps its title (ADR-81).
+    -->
+    <div class="overflow-x-auto p-4">
       <slot />
     </div>
   </section>

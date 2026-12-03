@@ -39,6 +39,7 @@ import Panel from '@/components/Panel.vue'
 import { enqueueDocument } from '@/services/analysisQueue'
 import type { components } from '@/api/types'
 import { confidenceLabel } from '@/shared/confidence'
+import { humanizeKey, statusLabel } from '@/shared/labels'
 import { evaluateReanalysis, type ReanalysisStatus } from '@/services/reanalysis'
 import { usePermissionsStore } from '@/stores/permissions'
 
@@ -84,10 +85,17 @@ type Analysis = {
   template_version?: number | null
 }
 
-/** A block of the analysis (HU-09, section 6). */
+/**
+ * A block of the analysis (HU-09, section 6).
+ *
+ * The page range of a block is not carried: it says how the pipeline split the
+ * document, which no decision needs (section 2 of
+ * `docs/FRONTEND-ARCHITECTURE.md`, ADR-79). The pages a reader needs are the
+ * evidence pages of each finding. The index identifies the row and is not
+ * drawn either.
+ */
 type Block = {
   index: number
-  pages: string
   summary: string
   data: Record<string, unknown>[]
 }
@@ -337,7 +345,6 @@ async function loadBlocks(): Promise<void> {
     const page = response.data
     blocks.value = (page?.data?.chunks ?? []).map((block) => ({
       index: block.index,
-      pages: block.pages,
       summary: block.summary,
       data: block.data ?? [],
     }))
@@ -505,24 +512,6 @@ async function deleteDocument(): Promise<void> {
   }
 }
 
-/** The label that states the status of a document. */
-function statusLabel(status: string): string {
-  switch (status) {
-    case 'in_progress':
-      return 'In progress'
-    case 'completed':
-      return 'Completed'
-    case 'error':
-      return 'Error'
-    case 'interrupted':
-      return 'Interrupted'
-    case 'queued':
-      return 'Queued'
-    default:
-      return status
-  }
-}
-
 /** The tone of the status badge. */
 function statusTone(
   status: string,
@@ -547,6 +536,50 @@ function confidenceTone(confidence: string): 'success' | 'warning' | 'neutral' {
   if (confidence === 'high') return 'success'
   if (confidence === 'medium') return 'warning'
   return 'neutral'
+}
+
+/**
+ * A field of a reading surface: a readable label and its value.
+ *
+ * The label is the stored key humanized, never the key as the system stores it
+ * (section 14 of `docs/FRONTEND-ARCHITECTURE.md`).
+ */
+type Field = { label: string; text: string }
+
+/**
+ * The readable text of a value in a labeled field list.
+ *
+ * A null or empty value becomes an em dash, because an empty cell says nothing;
+ * a list is joined with commas; a nested record keeps its own labels instead of
+ * being dumped as a payload (section 14, ADR-79).
+ */
+function fieldText(value: unknown): string {
+  if (value === null || value === undefined) return '—'
+  if (Array.isArray(value)) {
+    const items = value.map((item) => fieldText(item)).filter((item) => item !== '—')
+    return items.length === 0 ? '—' : items.join(', ')
+  }
+  if (typeof value === 'object') {
+    const pairs = Object.entries(value as Record<string, unknown>).map(
+      ([key, item]) => `${humanizeKey(key)}: ${fieldText(item)}`,
+    )
+    return pairs.length === 0 ? '—' : pairs.join(', ')
+  }
+  if (typeof value === 'string') return value.trim() === '' ? '—' : value
+  return String(value)
+}
+
+/**
+ * The labeled fields of an extracted record, in the order it declares them.
+ *
+ * The fields are customer-defined (PP-13), so no catalog of names is invented
+ * for them: each key is humanized.
+ */
+function fieldsOf(record: Record<string, unknown>): Field[] {
+  return Object.entries(record).map(([key, value]) => ({
+    label: humanizeKey(key),
+    text: fieldText(value),
+  }))
 }
 
 /** The date of a timestamped value. */
@@ -621,8 +654,12 @@ const resultTitle = computed(() =>
 <template>
   <div class="space-y-6">
     <header class="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-4">
-      <div>
-        <h1 class="text-xl font-semibold text-text">
+      <!--
+        A file name has no spaces: without `min-w-0` and `break-words` the title
+        pushes the header wider than the screen at 360 px (ADR-81).
+      -->
+      <div class="min-w-0">
+        <h1 class="text-xl font-semibold break-words text-text">
           {{ documentDetail?.file_name ?? 'Document' }}
         </h1>
         <p class="mt-1 text-sm text-text-3">
@@ -803,7 +840,7 @@ const resultTitle = computed(() =>
           class="mt-2 text-sm text-text-2"
           role="status"
         >
-          {{ jobProgress.current_step ?? 'Waiting for the next step' }}
+          {{ jobProgress.current_step ? humanizeKey(jobProgress.current_step) : 'Waiting for the next step' }}
         </p>
         <p class="mt-1 text-xs text-text-3">
           {{ statusLabel(jobProgress.status) }} · Duration: {{ formatDuration(jobProgress.duration_ms ?? null) }}
@@ -894,10 +931,26 @@ const resultTitle = computed(() =>
                   <p class="text-text-2">
                     {{ risk.description }}
                   </p>
-                  <pre
+                  <!--
+                    The extracted fields are shown with their labels: a reading
+                    surface does not show a raw payload (section 14, ADR-79).
+                  -->
+                  <dl
                     v-if="Object.keys(risk.data).length > 0"
-                    class="mt-1 whitespace-pre-wrap font-mono text-xs text-text-3"
-                  >{{ JSON.stringify(risk.data, null, 2) }}</pre>
+                    class="mt-1 grid gap-1"
+                  >
+                    <div
+                      v-for="(field, position) in fieldsOf(risk.data)"
+                      :key="position"
+                    >
+                      <dt class="text-xs uppercase tracking-wide text-text-3">
+                        {{ field.label }}
+                      </dt>
+                      <dd class="text-sm text-text-2">
+                        {{ field.text }}
+                      </dd>
+                    </div>
+                  </dl>
                 </td>
                 <td class="px-2 py-1.5 align-top">
                   <StatusBadge
@@ -941,7 +994,7 @@ const resultTitle = computed(() =>
           >
             <table class="w-full border-collapse text-sm">
               <caption class="sr-only">
-                Structured data and summary for each block, with its page range
+                Summary and extracted data for each analysis block
               </caption>
               <thead>
                 <tr>
@@ -950,16 +1003,7 @@ const resultTitle = computed(() =>
                     class="border-b border-border bg-surface-2 px-2 py-1.5 text-left"
                   >
                     <span class="text-xs uppercase tracking-wide text-text-3">
-                      Block
-                    </span>
-                  </th>
-                  <th
-       
-                    scope="col"
-                    class="border-b border-border bg-surface-2 px-2 py-1.5 text-left"
-                  >
-                    <span class="text-xs uppercase tracking-wide text-text-3">
-                      Pages
+                      Summary
                     </span>
                   </th>
                   <th
@@ -967,7 +1011,7 @@ const resultTitle = computed(() =>
                     class="border-b border-border bg-surface-2 px-2 py-1.5 text-left"
                   >
                     <span class="text-xs uppercase tracking-wide text-text-3">
-                      Summary and extracted data
+                      Extracted data
                     </span>
                   </th>
                 </tr>
@@ -978,21 +1022,43 @@ const resultTitle = computed(() =>
                   :key="block.index"
                   class="border-b border-border"
                 >
-                  <th
-                    scope="row"
-                    class="px-2 py-1.5 text-left font-normal font-mono text-xs text-text-2"
-                  >
-                    {{ block.index }}
-                  </th>
-                  <td class="px-2 py-1.5 font-mono text-xs text-text-2">
-                    {{ block.pages }}
+                  <td class="px-2 py-1.5 align-top text-text-2">
+                    {{ block.summary }}
                   </td>
-                  <td class="px-2 py-1.5 text-text-2">
-                    <p>{{ block.summary }}</p>
-                    <pre
-                      v-if="block.data.length > 0"
-                      class="mt-1 whitespace-pre-wrap font-mono text-xs"
-                    >{{ JSON.stringify(block.data, null, 2) }}</pre>
+                  <td class="px-2 py-1.5 align-top text-text-2">
+                    <p
+                      v-if="block.data.length === 0"
+                      class="text-text-3"
+                    >
+                      —
+                    </p>
+                    <!--
+                      One labeled list per extracted record: the fields are
+                      customer-defined (PP-13), so their keys are humanized and
+                      no payload is dumped (section 14, ADR-79).
+                    -->
+                    <div
+                      v-else
+                      class="space-y-2"
+                    >
+                      <dl
+                        v-for="(item, position) in block.data"
+                        :key="position"
+                        class="grid gap-1"
+                      >
+                        <div
+                          v-for="(field, fieldPosition) in fieldsOf(item)"
+                          :key="fieldPosition"
+                        >
+                          <dt class="text-xs uppercase tracking-wide text-text-3">
+                            {{ field.label }}
+                          </dt>
+                          <dd class="text-sm text-text-2">
+                            {{ field.text }}
+                          </dd>
+                        </div>
+                      </dl>
+                    </div>
                   </td>
                 </tr>
               </tbody>

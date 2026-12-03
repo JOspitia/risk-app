@@ -1,4 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
+import type { DOMWrapper, VueWrapper } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 
 import RiskDetailsDialog from '@/components/RiskDetailsDialog.vue'
@@ -57,6 +58,29 @@ const statusEvent: HistoryEvent = {
  */
 function detailWithHistory(history: HistoryEvent[]): RiskDetails {
   return { ...details, history }
+}
+
+/**
+ * The follow-up control, found through its label.
+ *
+ * The field id is generated, so the association between the label and the
+ * control is what identifies it: a missing label fails the test with a message
+ * that says the follow-up action is absent.
+ */
+function followUpField(wrapper: VueWrapper): DOMWrapper<Element> {
+  const label = wrapper.findAll('label').find((item) => item.text() === 'Follow-up note')
+  if (!label) throw new Error('The follow-up note field is missing from the dialog')
+  const fieldId = label.attributes('for')
+  const field = wrapper.findAll('textarea').find((item) => item.attributes('id') === fieldId)
+  if (!field) throw new Error('The follow-up note label has no control')
+  return field
+}
+
+/** The follow-up action, by its visible text. */
+function followUpButton(wrapper: VueWrapper): DOMWrapper<Element> {
+  const button = wrapper.findAll('button').find((item) => item.text() === 'Save follow-up')
+  if (!button) throw new Error('The follow-up action is missing from the dialog')
+  return button
 }
 
 describe('RiskDetailsDialog', () => {
@@ -172,5 +196,116 @@ describe('RiskDetailsDialog', () => {
     await wrapper.get('[aria-label="Filter history"] button:nth-child(2)').trigger('click')
     expect(wrapper.findAll('[aria-labelledby="risk-history"] ol > li')).toHaveLength(5)
     expect(wrapper.text()).toContain('View full history (1 older)')
+  })
+
+  it('offers the follow-up action and says the entry is dated history', () => {
+    const wrapper = mount(RiskDetailsDialog, {
+      props: {
+        open: true,
+        detail: details,
+        editable: true,
+      },
+    })
+
+    expect(followUpField(wrapper).exists()).toBe(true)
+    expect(followUpButton(wrapper).exists()).toBe(true)
+    expect(wrapper.text()).toContain('dated entry in the history')
+  })
+
+  it('refuses a follow-up without a note and emits nothing', async () => {
+    const wrapper = mount(RiskDetailsDialog, {
+      props: {
+        open: true,
+        detail: details,
+        editable: true,
+      },
+    })
+
+    await followUpButton(wrapper).trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Enter a follow-up note.')
+    expect(wrapper.emitted('followup')).toBeUndefined()
+
+    // A note made only of spaces is not a note either.
+    await followUpField(wrapper).setValue('   ')
+    await followUpButton(wrapper).trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Enter a follow-up note.')
+    expect(wrapper.emitted('followup')).toBeUndefined()
+  })
+
+  it('emits the follow-up note as the payload', async () => {
+    const wrapper = mount(RiskDetailsDialog, {
+      props: {
+        open: true,
+        detail: details,
+        editable: true,
+      },
+    })
+
+    await followUpField(wrapper).setValue('  Retest scheduled for Friday  ')
+    await followUpButton(wrapper).trigger('click')
+    await flushPromises()
+
+    expect(wrapper.emitted('followup')).toHaveLength(1)
+    expect(wrapper.emitted('followup')?.[0]?.[0]).toBe('Retest scheduled for Friday')
+    expect(wrapper.text()).not.toContain('Enter a follow-up note.')
+    expect(followUpButton(wrapper).attributes('disabled')).toBeUndefined()
+  })
+
+  it('disables the follow-up action while the request is in flight', () => {
+    const wrapper = mount(RiskDetailsDialog, {
+      props: {
+        open: true,
+        detail: details,
+        editable: true,
+        followUpSaving: true,
+      },
+    })
+
+    expect(followUpButton(wrapper).attributes('disabled')).toBeDefined()
+  })
+
+  it('clears the follow-up note when another finding is opened', async () => {
+    const wrapper = mount(RiskDetailsDialog, {
+      props: {
+        open: true,
+        detail: details,
+        editable: true,
+      },
+    })
+
+    await followUpField(wrapper).setValue('Reviewed the evidence')
+    await wrapper.setProps({ detail: detailWithHistory([statusEvent]) })
+
+    expect((followUpField(wrapper).element as HTMLTextAreaElement).value).toBe('')
+  })
+
+  it('does not offer the follow-up action to a reader without management permission', () => {
+    const wrapper = mount(RiskDetailsDialog, {
+      props: {
+        open: true,
+        detail: details,
+        editable: false,
+      },
+    })
+
+    expect(wrapper.findAll('label').some((label) => label.text() === 'Follow-up note')).toBe(false)
+    expect(wrapper.findAll('button').some((button) => button.text() === 'Save follow-up')).toBe(false)
+  })
+
+  it('labels an extracted field it does not know instead of showing its stored key', () => {
+    const wrapper = mount(RiskDetailsDialog, {
+      props: {
+        open: true,
+        detail: { ...details, risk: { ...details.risk, data: { affected_endpoint: '/api/orders' } } },
+        editable: false,
+      },
+    })
+
+    expect(wrapper.text()).toContain('Affected endpoint')
+    expect(wrapper.text()).not.toContain('affected_endpoint')
   })
 })

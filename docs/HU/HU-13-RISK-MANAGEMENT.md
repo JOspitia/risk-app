@@ -63,7 +63,7 @@ What it **does not** include, and why, is in section 2.
 | 7 | Generate email from a base template with the report name, finding IDs/titles, and pentest/owner details; allow custom templates |
 | 8 | Optionally send the saved follow-up to one or more addresses |
 | 9 | Upload multiple response PDFs and associate them with a pentest or vulnerability; show them with their date in `/follow-ups` |
-| 10 | Portfolio summary |
+| 10 | Portfolio summary, presented as a section of the vulnerability summary (ADR-79 retired its standalone route) |
 | 11 | `/risks` lists pentests; selecting one displays its vulnerabilities |
 | 12 | `/follow-ups` lists pentests requiring follow-up and allows selecting vulnerabilities and reviewing their response documents |
 | 13 | Acceptance inbox, with expiration date |

@@ -149,4 +149,35 @@ describe('FollowUpsView history', () => {
     expect(wrapper.text()).toContain('Password-reset tokens not invalidated after use')
     expect(wrapper.text()).not.toContain('Example follow up')
   })
+
+  it('says what happened and what to do next when the email could not be sent', async () => {
+    doubles.addPentestFollowUp.mockResolvedValue('error')
+    const wrapper = await mountView()
+
+    const retry = wrapper.findAll('button').find((button) => button.text() === 'Edit and retry email')
+    expect(retry).toBeDefined()
+    await retry?.trigger('click')
+    await flushPromises()
+
+    const recipientsLabel = wrapper
+      .findAll('label')
+      .find((label) => label.text() === 'Email recipients')
+    expect(recipientsLabel).toBeDefined()
+    await wrapper.get(`[id="${recipientsLabel?.attributes('for')}"]`).setValue('owner@example.com')
+
+    const send = wrapper.findAll('button').find((button) => button.text() === 'Save and send email')
+    expect(send).toBeDefined()
+    await send?.trigger('click')
+    await flushPromises()
+
+    expect(doubles.addPentestFollowUp).toHaveBeenCalled()
+    // The message states what happened and what the person can do next; it never
+    // asks the reader to inspect the server (ADR-79).
+    const notice = wrapper.get('p[role="alert"]')
+    expect(notice.text()).toBe(
+      'Follow-up saved, but the email could not be sent. It can be retried from the follow-up history.',
+    )
+    expect(notice.text()).not.toContain('API logs')
+    expect(notice.text()).not.toContain('SMTP')
+  })
 })

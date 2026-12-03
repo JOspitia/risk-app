@@ -6,6 +6,7 @@ const doubles = vi.hoisted(() => ({
   updatePentest: vi.fn(),
   listRisks: vi.fn(),
   getRisk: vi.fn(),
+  addPentestFollowUp: vi.fn(),
   listPentestResponseFiles: vi.fn(),
   listRiskResponses: vi.fn(),
   get: vi.fn(),
@@ -19,7 +20,7 @@ vi.mock('@/services/risks', () => ({
   updatePentest: doubles.updatePentest,
   listRisks: doubles.listRisks,
   getRisk: doubles.getRisk,
-  addPentestFollowUp: vi.fn(),
+  addPentestFollowUp: doubles.addPentestFollowUp,
 }))
 vi.mock('@/services/riskResponses', () => ({
   openRiskResponse: vi.fn(),
@@ -203,5 +204,71 @@ describe('RisksView pentest metadata', () => {
     expect(wrapper.text()).toContain('Other service')
     expect(wrapper.text()).not.toContain('Synthetic vulnerability assessment')
     expect(wrapper.text()).not.toContain('No pentests match this search.')
+  })
+
+  it('explains a follow-up email failure without asking the reader to inspect the server', async () => {
+    doubles.get.mockResolvedValue({
+      response: { ok: true },
+      data: { data: { documents: [PENTEST] } },
+    })
+    doubles.listRisks.mockResolvedValue({
+      items: [
+        {
+          id: 'risk-1',
+          key: 'C1',
+          data: { code: 'C1' },
+          title: 'Finding to follow up',
+          status: 'open',
+          assignee: null,
+          target_date: null,
+          overdue: false,
+        },
+      ],
+      page: 1,
+      size: 100,
+      total: 1,
+    })
+    doubles.listPentestResponseFiles.mockResolvedValue([])
+    doubles.listRiskResponses.mockResolvedValue([])
+    doubles.addPentestFollowUp.mockResolvedValue('error')
+
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/risks', component: RisksView },
+        { path: '/reports', component: { template: '<div />' } },
+        { path: '/follow-ups', component: { template: '<div />' } },
+        { path: '/acceptances', component: { template: '<div />' } },
+      ],
+    })
+    await router.push(`/risks?document_id=${DOCUMENTO_ID}`)
+    await router.isReady()
+    const wrapper = mount(RisksView, {
+      global: { plugins: [router], stubs: { RiskPortfolioList: true } },
+    })
+    await flushPromises()
+
+    await wrapper.findAll('input[type="checkbox"]')[0]?.setValue(true)
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'Save follow-up')!
+      .trigger('click')
+    await flushPromises()
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'Save without sending')!
+      .trigger('click')
+    await flushPromises()
+
+    expect(doubles.addPentestFollowUp).toHaveBeenCalledWith(
+      DOCUMENTO_ID,
+      ['risk-1'],
+      expect.any(String),
+      [],
+    )
+    expect(wrapper.text()).toContain('The follow-up was saved, but the email could not be sent.')
+    expect(wrapper.text()).toContain('It can be retried from the follow-up history.')
+    expect(wrapper.text()).not.toContain('API logs')
+    expect(wrapper.text()).not.toContain('SMTP')
   })
 })

@@ -2,7 +2,7 @@
 /**
  * Empty state.
  *
- * A 24 px icon in `--color-text-4`, a title describing what is missing, and
+ * A 30 px icon in `--color-text-4`, a title describing what is missing, and
  * the next available action (section 10 of `docs/FRONTEND-ARCHITECTURE.md`).
  *
  * Text is **left-aligned**: only titles are centered (section 5.2).

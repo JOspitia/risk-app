@@ -178,4 +178,27 @@ describe('RiskPortfolioList', () => {
     expect(api.listRisks).not.toHaveBeenCalled()
     expect(wrapper.find('input').exists()).toBe(false)
   })
+
+  it('records a follow-up from the dialog without leaving the finding', async () => {
+    api.routeQuery = { risk_id: risk.id }
+    api.getRisk.mockResolvedValue({ risk, history: [] })
+    api.addRiskFollowUp.mockResolvedValue({ id: 'history-1' })
+
+    const wrapper = mount(RiskPortfolioList, { props: { mode: 'all' } })
+    await flushPromises()
+
+    const label = wrapper.findAll('label').find((item) => item.text() === 'Follow-up note')
+    expect(label, 'The follow-up note field is missing from the dialog').toBeDefined()
+    await wrapper.get(`#${label?.attributes('for')}`).setValue('Retested on staging.')
+
+    const action = wrapper.findAll('button').find((item) => item.text() === 'Save follow-up')
+    expect(action, 'The follow-up action is missing from the dialog').toBeDefined()
+    await action?.trigger('click')
+    await flushPromises()
+
+    expect(api.addRiskFollowUp).toHaveBeenCalledWith(risk.id, 'Retested on staging.')
+    // The finding is read again, so the new entry appears in its history.
+    expect(api.getRisk).toHaveBeenCalledTimes(2)
+    expect(wrapper.text()).toContain('Follow-up recorded.')
+  })
 })

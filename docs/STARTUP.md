@@ -699,7 +699,14 @@ Frontend variables do **not** belong in the backend: their prefix is `VITE_` (7.
 - The Vercel project `risk-app/risk-app` is connected to `JOspitia/risk-app`, uses `main` as
   its production branch, and has `backend` configured as its root, with external file inclusion.
 - The five required Supabase variables are set in Production; their values are not printed or
-  documented here. `CORS_ORIGINS`, `VITE_API_BASE_URL`, and `EMAIL_FROM` still await final values.
+  documented here. `CORS_ORIGINS` and `VITE_API_BASE_URL` are set to the production origin
+  `https://risk-app-beta.vercel.app`; `EMAIL_FROM` and the SMTP variables still await final values.
+  The domain `risk-app.vercel.app` belongs to a different project and must not be used.
+- Verified on 2026-12-03 against the production alias: the preflight and the request return
+  `Access-Control-Allow-Origin: https://risk-app-beta.vercel.app`, and `/api/v1/auth/me` without a
+  session returns `401`. In production `backend/vercel.json` rewrites `/health` to `index.html`, so it
+  answers `200` with the application shell, not with the API health payload. The remote Supabase
+  history matches the local one through `041`.
 - The native build `npx vercel build --prod` remains unverified: on Windows it failed to
   create symlinks in the CLI cache (`EPERM`).
 - The backend is **stateless**, and its main path **does not open a TCP connection to Postgres**:

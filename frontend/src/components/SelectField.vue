@@ -3,7 +3,7 @@
  * Dropdown list.
  *
  * Implements section 10.1 of `docs/FRONTEND-ARCHITECTURE.md`: **the same
- * structure as `TextField`**, with a label above, a 32 px field, and help
+ * structure as `TextField`**, with a label above, a 40 px field, and help
  * and error messages below.
  *
  * - **Square corners.** This component does not support a radius option.

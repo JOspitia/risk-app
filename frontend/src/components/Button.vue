@@ -4,7 +4,7 @@
  *
  * Implements section 10.2 of `docs/FRONTEND-ARCHITECTURE.md`:
  *
- * - 32 px high, 0 12 px padding, and **square corners**.
+ * - 40 px high, 0 15 px padding, and **square corners**.
  * - Four variants: primary, secondary, ghost, and danger.
  * - **Only one primary button per screen.** If there are two, one is not the
  *   primary action.

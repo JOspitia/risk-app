@@ -45,20 +45,29 @@ const portfolio = {
   ],
 }
 
-async function mountWithRouter(component: unknown) {
+/**
+ * The components use `RouterLink`, so a router is still needed as a plugin. The
+ * routes are the ones the application serves: the standalone `/portfolio-summary`
+ * route is retired (ADR-79) and the components are mounted directly.
+ */
+async function testRouter() {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
       { path: '/reports', component: RiskSummaryView },
-      { path: '/portfolio-summary', component: RiskPortfolioSummaryView },
       { path: '/risks', component: { template: '<div />' } },
       { path: '/follow-ups', component: { template: '<div />' } },
       { path: '/acceptances', component: { template: '<div />' } },
       { path: '/vulnerability/reports', component: { template: '<div />' } },
     ],
   })
-  await router.push('/portfolio-summary')
+  await router.push('/reports')
   await router.isReady()
+  return router
+}
+
+async function mountWithRouter(component: unknown) {
+  const router = await testRouter()
   const wrapper = mount(component as never, { global: { plugins: [router] } })
   await flushPromises()
   return wrapper
@@ -87,14 +96,31 @@ describe('RiskPortfolioSummaryView', () => {
     expect(text.indexOf('Open vulnerabilities')).toBeLessThan(text.indexOf('Needs attention'))
   })
 
-  it('presents the same breakdown on its own screen', async () => {
-    const wrapper = await mountWithRouter(RiskPortfolioSummaryView)
+  it('presents the breakdown from the summary it receives, without loading one', async () => {
+    const router = await testRouter()
+    const wrapper = mount(RiskPortfolioSummaryView, {
+      props: { summary: portfolio },
+      global: { plugins: [router] },
+    })
+    await flushPromises()
 
-    expect(summary).toHaveBeenCalled()
-    expect(wrapper.find('h1').text()).toBe('Portfolio summary')
+    expect(summary).not.toHaveBeenCalled()
+    expect(wrapper.find('h1').exists()).toBe(false)
     expect(wrapper.text()).toContain('Portfolio breakdown')
     expect(wrapper.text()).toContain('Version 1.1')
     expect(wrapper.text()).toContain('Version 1.0')
     expect(wrapper.text()).toContain('Expires 2026-12-12')
+  })
+
+  it('draws nothing when there is no summary, because the screen that owns it decides', async () => {
+    const router = await testRouter()
+    const wrapper = mount(RiskPortfolioSummaryView, {
+      props: { summary: null },
+      global: { plugins: [router] },
+    })
+    await flushPromises()
+
+    expect(summary).not.toHaveBeenCalled()
+    expect(wrapper.text()).not.toContain('Portfolio breakdown')
   })
 })

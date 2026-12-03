@@ -2,7 +2,7 @@
 /**
  * Progress bar.
  *
- * Implements section 10 of `docs/FRONTEND-ARCHITECTURE.md`: 6 px tall, with
+ * Implements section 10 of `docs/FRONTEND-ARCHITECTURE.md`: 7.5 px tall, with
  * 2 px end caps (`rounded-bar`, the only small radius allowed here).
  *
  * - **Keep it inside the panel**, in its place: a bar floating above the
