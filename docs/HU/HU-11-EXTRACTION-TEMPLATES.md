@@ -180,7 +180,7 @@ values (
 
 1. The administrator opens the editor.
 2. They enter the name and the instruction, and capture the fields in a guided form: for each field, the name in `snake_case`, the type (text, number, whole number, yes/no, list of text), what the model should extract, and whether it is required. The form shows the label the reader will see next to the field name, and generates the JSON Schema from the rows.
-3. The form refuses a field name that every finding already carries (`key`, `title`, `description`, `evidence`, `confidence`). The pipeline wraps the schema as the `data` object of a finding, so a repeated name asks the model for something the response already has and the analysis extracts nothing.
+3. The form refuses a field name that every finding already carries (`key`, `title`, `description`, `evidence`, `confidence`). The pipeline wraps the schema as the `data` object of a finding, so a repeated name asks the model for something the response already has and the analysis extracts nothing. The backend applies the same rule for every client (ADR-84), so the advanced mode cannot save it either.
 4. An advanced mode shows the raw JSON for a schema the form cannot represent, such as an `enum` or a nested object. While that mode is open, the JSON is the source of truth; switching back to the guided form is refused, with the reason, when the JSON cannot be read as rows.
 5. The frontend calls `POST /api/v1/templates`.
 6. The use case checks `templates.edit` **in the use case**.
@@ -226,6 +226,7 @@ values (
 | SP-10 | Two admins **edit the same template at the same time** | The second edit creates a version based on the version that existed when it was submitted. The unique active-version index resolves the conflict | 409 |
 | SP-11 | The template **has no active version** | 422 when trying to analyze with it. The pipeline does not choose a version on its own | 422 |
 | SP-12 | The template **in use is deactivated** | Allowed. Analyses in progress use the version they already have in memory; new ones fail with 422 until a version is activated | 200 / 422 |
+| SP-13 | The schema declares a **field the envelope already carries** (`key`, `title`, `description`, `evidence`, `confidence`) at the top level | 422. It says that every finding already carries that field, so the analysis would extract nothing. A nested object may declare its own `title` | 422 |
 
 ---
 
@@ -284,7 +285,11 @@ values (
 **Then** the response is 422
 **And** it names the unsupported construct
 **And** no version is saved
-**PASS** — `backend/tests/integration/test_templates.py::test_schema_error_is_not_saved_and_identifies_construction` verifies 422, identifies `oneOf`, and confirms no row was saved.
+**Given** a schema with a top-level field named `key`, `title`, `description`, `evidence`, or `confidence`
+**When** saving is attempted
+**Then** the response is 422 and says that every finding already carries that field
+**And** no version is saved
+**PASS** — `backend/tests/integration/test_templates.py::test_schema_error_is_not_saved_and_identifies_construction` verifies 422, identifies `oneOf`, and confirms no row was saved; `::test_reserved_field_name_is_not_saved_and_explains_why` verifies the same for a reserved field name; `backend/tests/unit/test_template_schema_validation.py` verifies the five reserved names, a name that only contains one, and that a nested object may declare its own `title`.
 
 ### CA-05: The permission is checked in the use case
 **Given** a user without `templates.edit`
@@ -338,3 +343,9 @@ values (
 - Backend: `tests/unit/test_template_repository.py`, `test_template_http_contract.py`, `test_seed_sample_templates.py`, and `test_historical_template_filter.py` — **12 passed**; `tests/integration/test_templates.py` — **10 passed** against local Supabase. Database not reset.
 - Frontend: `TemplatesView.spec.ts`, `TemplateEditorView.spec.ts`, and `templates.spec.ts` — **32 passed**.
 - Ruff passed for `app/adapters/supabase/templates.py` and `tests/unit/test_template_repository.py`.
+
+### 11.1 Verification after the guided form and the corrected seeder (2026-12-03)
+
+- Frontend: `src/views/TemplateEditorView.spec.ts` — **27 passed**; `src/shared/templateFields.spec.ts` — **43 passed**; full suite `npm run test` — **502 passed in 68 files**; `typecheck` clean; `lint` with 0 errors and 9 warnings; `verify:design` with 154 files reviewed and no violations; `build` succeeded.
+- Backend: `tests/unit/test_seed_sample_templates.py` — **7 passed**; `tests/unit/test_repair_sample_templates.py` — **16 passed**; `tests/unit/test_template_schema_validation.py` — **11 passed**; `tests/integration/test_templates.py` — **11 passed** against local Supabase; full suite `uv run pytest -q` — **449 passed, 158 skipped**; `ruff check .` and `ruff format --check .` clean.
+- `seed_sample_templates.py` was run against **local** Supabase on 2026-12-03, at the user's request, to validate the corrected templates: it created the five examples and activated `Vulnerability report v1`. `repair_sample_templates.py` has not been run against any database; its `--dry-run` reports the same decisions without writing anything.
