@@ -28,6 +28,12 @@ The rejection **names the construct** and **where it occurs**: "construct
 `properties`, `items`, and nested `properties`: a `oneOf` hidden in an object
 field is just as incompatible with the engine.
 
+**A field cannot repeat the envelope.** The schema describes the `data` object
+of a finding, so a top-level field named `key`, `title`, `description`,
+`evidence`, or `confidence` is rejected: the model is asked for something the
+response already carries, returns an empty `data`, and the analysis extracts
+nothing. A nested object may still declare its own `title`.
+
 **This module is pure**: it imports no external infrastructure, reads no
 database, and knows no engine implementation. It only applies the rules.
 """
@@ -104,6 +110,20 @@ MAX_TEMPLATE_FIELDS = 30
 # every prompt, so its length is limited.
 MAX_TEMPLATE_INSTRUCTION_LENGTH = 4000
 
+# Field names the pipeline envelope already carries for every finding.
+#
+# A template schema describes the `data` object of a finding inside the fixed
+# envelope `{summary, risks[{key, title, description, data, evidence,
+# confidence}]}`, so a field with one of these names asks the model for
+# something the response already has: the model returns an empty `data` and the
+# analysis extracts nothing. That is how the first sample seeder failed, and a
+# client-side check alone can be bypassed from the advanced mode or through the
+# API, so the rule lives here.
+#
+# Only the **top level** of the schema is checked: a nested object may
+# legitimately declare its own `title`.
+RESERVED_TEMPLATE_FIELD_NAMES = frozenset({"key", "title", "description", "evidence", "confidence"})
+
 
 def validate_template_schema(schema: Any) -> None:
     """Validate a template schema against the subset supported by the engine.
@@ -125,10 +145,18 @@ def validate_template_schema(schema: Any) -> None:
         )
 
     fields = schema.get("properties")
-    if isinstance(fields, dict) and len(fields) > MAX_TEMPLATE_FIELDS:
-        raise InvalidTemplateSchemaError(
-            f"The schema defines {len(fields)} fields; the maximum is {MAX_TEMPLATE_FIELDS}"
-        )
+    if isinstance(fields, dict):
+        if len(fields) > MAX_TEMPLATE_FIELDS:
+            raise InvalidTemplateSchemaError(
+                f"The schema defines {len(fields)} fields; the maximum is {MAX_TEMPLATE_FIELDS}"
+            )
+        reserved = sorted(name for name in fields if name in RESERVED_TEMPLATE_FIELD_NAMES)
+        if reserved:
+            names = ", ".join(f"`{name}`" for name in reserved)
+            raise InvalidTemplateSchemaError(
+                f"The schema cannot declare {names}: every finding already carries that "
+                "field, so the analysis would extract nothing. Rename the field."
+            )
 
 
 def validate_template_instruction(instruction: Any) -> None:

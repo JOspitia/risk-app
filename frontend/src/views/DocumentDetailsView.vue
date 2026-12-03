@@ -83,6 +83,8 @@ type Analysis = {
   risks: Risk[]
   summaries: Summary[]
   template_version?: number | null
+  template_name?: string | null
+  analyzed_at?: string | null
 }
 
 /**
@@ -263,6 +265,8 @@ async function loadAnalysis(): Promise<void> {
       total_chunks: data.total_chunks,
       ...(data.executive_summary === undefined ? {} : { executive_summary: data.executive_summary }),
       ...(data.template_version === undefined ? {} : { template_version: data.template_version }),
+      ...(data.template_name === undefined ? {} : { template_name: data.template_name }),
+      ...(data.analyzed_at === undefined ? {} : { analyzed_at: data.analyzed_at }),
       risks: risks.flatMap((risk) => {
         const normalized = normalizeRisk(risk)
         return normalized === null ? [] : [normalized]
@@ -599,6 +603,23 @@ function formatDuration(milliseconds: number | null): string {
   return `${minutes}:${remainder}`
 }
 
+/**
+ * The template that produced the analysis, with the version used.
+ *
+ * The version is shown even when that version is no longer active (HU-09,
+ * EC-06), and the name is absent when the template is not visible to the
+ * reader (ADR-83).
+ */
+const templateText = computed(() => {
+  const name = analysis.value?.template_name
+  const version = analysis.value?.template_version
+  const hasName = name !== undefined && name !== null && name !== ''
+  const hasVersion = version !== undefined && version !== null
+  if (!hasName && !hasVersion) return 'Not recorded'
+  if (!hasName) return `Version ${version}`
+  return hasVersion ? `${name} · v${version}` : name
+})
+
 /** Analysis is possible: there is permission and the document is not completed. */
 const canAnalyze = computed(
   () =>
@@ -866,7 +887,46 @@ const resultTitle = computed(() =>
         />
 
         <template v-else>
-          <h2 class="text-base font-semibold text-text">
+          <!--
+            What was analysed, before the findings: a reader who does not know
+            the source cannot judge the result (ADR-83).
+          -->
+          <dl class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <dt class="text-xs uppercase tracking-wide text-text-3">
+                Template
+              </dt>
+              <dd class="mt-1 text-sm text-text-2">
+                {{ templateText }}
+              </dd>
+            </div>
+            <div>
+              <dt class="text-xs uppercase tracking-wide text-text-3">
+                Analysed on
+              </dt>
+              <dd class="mt-1 text-sm text-text-2">
+                {{ formatDate(analysis.analyzed_at ?? null) }}
+              </dd>
+            </div>
+            <div>
+              <dt class="text-xs uppercase tracking-wide text-text-3">
+                Findings
+              </dt>
+              <dd class="mt-1 text-sm text-text-2">
+                {{ analysis.risks.length }}
+              </dd>
+            </div>
+            <div>
+              <dt class="text-xs uppercase tracking-wide text-text-3">
+                Sections reviewed
+              </dt>
+              <dd class="mt-1 text-sm text-text-2">
+                {{ analysis.total_chunks }}
+              </dd>
+            </div>
+          </dl>
+
+          <h2 class="mt-4 text-base font-semibold text-text">
             Executive summary
           </h2>
           <p class="mt-1 text-sm text-text-2">
@@ -874,111 +934,78 @@ const resultTitle = computed(() =>
           </p>
 
           <h2 class="mt-4 text-base font-semibold text-text">
-            Vulnerabilities
+            Findings
           </h2>
 
           <EmptyState
             v-if="analysis.risks.length === 0"
-            title="No vulnerabilities found"
+            title="No findings in this document"
             text="The model found no vulnerabilities in this document. This does not mean that none exist."
           />
 
-          <table
+          <ul
             v-else
-            class="w-full border-collapse text-sm"
+            class="mt-2 grid gap-3"
           >
-            <caption class="sr-only">
-              Vulnerabilities found, with details, confidence, and evidence pages
-            </caption>
-            <thead>
-              <tr>
-                <th
-                  scope="col"
-                  class="border-b border-border bg-surface-2 px-2 py-1.5 text-left"
-                >
-                  <span class="text-xs uppercase tracking-wide text-text-3">
-                    Vulnerability
-                  </span>
-                </th>
-                <th
-                  scope="col"
-                  class="border-b border-border bg-surface-2 px-2 py-1.5 text-left"
-                >
-                  <span class="text-xs uppercase tracking-wide text-text-3">
-                    Confidence
-                  </span>
-                </th>
-                <th
-                  scope="col"
-                  class="border-b border-border bg-surface-2 px-2 py-1.5 text-left"
-                >
-                  <span class="text-xs uppercase tracking-wide text-text-3">
-                    Evidence
-                  </span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="risk in analysis.risks"
-                :key="risk.key"
-                class="border-b border-border"
+            <li
+              v-for="risk in analysis.risks"
+              :key="risk.key"
+              class="border border-border p-3"
+            >
+              <p class="font-semibold text-text">
+                {{ risk.title }}
+              </p>
+              <p class="mt-1 text-sm text-text-2">
+                {{ risk.description }}
+              </p>
+              <!--
+                The extracted fields are shown with their labels: a reading
+                surface does not show a raw payload (section 14, ADR-79).
+              -->
+              <dl
+                v-if="Object.keys(risk.data).length > 0"
+                class="mt-2 grid gap-2 sm:grid-cols-2"
               >
-                <td class="px-2 py-1.5 align-top">
-                  <p class="font-semibold text-text-2">
-                    {{ risk.title }}
-                  </p>
-                  <p class="text-text-2">
-                    {{ risk.description }}
-                  </p>
-                  <!--
-                    The extracted fields are shown with their labels: a reading
-                    surface does not show a raw payload (section 14, ADR-79).
-                  -->
-                  <dl
-                    v-if="Object.keys(risk.data).length > 0"
-                    class="mt-1 grid gap-1"
-                  >
-                    <div
-                      v-for="(field, position) in fieldsOf(risk.data)"
-                      :key="position"
-                    >
-                      <dt class="text-xs uppercase tracking-wide text-text-3">
-                        {{ field.label }}
-                      </dt>
-                      <dd class="text-sm text-text-2">
-                        {{ field.text }}
-                      </dd>
-                    </div>
-                  </dl>
-                </td>
-                <td class="px-2 py-1.5 align-top">
-                  <StatusBadge
-                    v-if="risk.confidence !== ''"
-                    :text="confidenceLabel(risk.confidence)"
-                    :tone="confidenceTone(risk.confidence)"
-                  />
-                </td>
-                <td class="px-2 py-1.5 align-top text-text-2">
-                  Pages {{ risk.evidence.pages.join(', ') }}
-                  <p
-                    v-if="risk.evidence.quote !== ''"
-                    class="mt-1 text-xs text-text-3"
-                  >
-                    {{ risk.evidence.quote }}
-                  </p>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+                <div
+                  v-for="(field, position) in fieldsOf(risk.data)"
+                  :key="position"
+                >
+                  <dt class="text-xs uppercase tracking-wide text-text-3">
+                    {{ field.label }}
+                  </dt>
+                  <dd class="text-sm text-text-2">
+                    {{ field.text }}
+                  </dd>
+                </div>
+              </dl>
+              <p
+                v-if="risk.evidence.pages.length > 0"
+                class="mt-2 text-xs text-text-3"
+              >
+                Found on pages {{ risk.evidence.pages.join(', ') }}
+              </p>
+              <p
+                v-if="risk.evidence.quote !== ''"
+                class="mt-1 text-sm text-text-3"
+              >
+                From the document: {{ risk.evidence.quote }}
+              </p>
+              <StatusBadge
+                v-if="risk.confidence !== ''"
+                class="mt-2"
+                :text="confidenceLabel(risk.confidence)"
+                :tone="confidenceTone(risk.confidence)"
+              />
+            </li>
+          </ul>
 
           <h2 class="mt-4 text-base font-semibold text-text">
-            Block details
+            Sections reviewed
           </h2>
 
           <EmptyState
             v-if="!loadingBlocks && blocksError === null && blocks.length === 0"
-            title="Analysis has no blocks"
+            title="No sections to show"
             text="There is no source data to display for this document."
           />
 
@@ -992,81 +1019,51 @@ const resultTitle = computed(() =>
             v-else-if="blocks.length > 0"
             class="mt-2 max-h-96 overflow-y-auto"
           >
-            <table class="w-full border-collapse text-sm">
-              <caption class="sr-only">
-                Summary and extracted data for each analysis block
-              </caption>
-              <thead>
-                <tr>
-                  <th
-                    scope="col"
-                    class="border-b border-border bg-surface-2 px-2 py-1.5 text-left"
+            <ul class="grid gap-3">
+              <li
+                v-for="block in blocks"
+                :key="block.index"
+                class="border border-border p-3"
+              >
+                <p class="text-sm text-text-2">
+                  {{ block.summary }}
+                </p>
+                <!--
+                  One labeled list per extracted record: the fields are
+                  customer-defined (PP-13), so their keys are humanized and
+                  no payload is dumped (section 14, ADR-79).
+                -->
+                <template v-if="block.data.length > 0">
+                  <dl
+                    v-for="(item, position) in block.data"
+                    :key="position"
+                    class="mt-2 grid gap-2 sm:grid-cols-2"
                   >
-                    <span class="text-xs uppercase tracking-wide text-text-3">
-                      Summary
-                    </span>
-                  </th>
-                  <th
-                    scope="col"
-                    class="border-b border-border bg-surface-2 px-2 py-1.5 text-left"
-                  >
-                    <span class="text-xs uppercase tracking-wide text-text-3">
-                      Extracted data
-                    </span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr
-                  v-for="block in blocks"
-                  :key="block.index"
-                  class="border-b border-border"
-                >
-                  <td class="px-2 py-1.5 align-top text-text-2">
-                    {{ block.summary }}
-                  </td>
-                  <td class="px-2 py-1.5 align-top text-text-2">
-                    <p
-                      v-if="block.data.length === 0"
-                      class="text-text-3"
-                    >
-                      —
-                    </p>
-                    <!--
-                      One labeled list per extracted record: the fields are
-                      customer-defined (PP-13), so their keys are humanized and
-                      no payload is dumped (section 14, ADR-79).
-                    -->
                     <div
-                      v-else
-                      class="space-y-2"
+                      v-for="(field, fieldPosition) in fieldsOf(item)"
+                      :key="fieldPosition"
                     >
-                      <dl
-                        v-for="(item, position) in block.data"
-                        :key="position"
-                        class="grid gap-1"
-                      >
-                        <div
-                          v-for="(field, fieldPosition) in fieldsOf(item)"
-                          :key="fieldPosition"
-                        >
-                          <dt class="text-xs uppercase tracking-wide text-text-3">
-                            {{ field.label }}
-                          </dt>
-                          <dd class="text-sm text-text-2">
-                            {{ field.text }}
-                          </dd>
-                        </div>
-                      </dl>
+                      <dt class="text-xs uppercase tracking-wide text-text-3">
+                        {{ field.label }}
+                      </dt>
+                      <dd class="text-sm text-text-2">
+                        {{ field.text }}
+                      </dd>
                     </div>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+                  </dl>
+                </template>
+                <p
+                  v-else
+                  class="mt-1 text-sm text-text-3"
+                >
+                  No extracted data in this section.
+                </p>
+              </li>
+            </ul>
             <nav
               v-if="totalBlocksPages > 1"
               class="mt-2 flex items-center justify-between"
-              aria-label="Block pagination"
+              aria-label="Sections pagination"
             >
               <Button
                 id="blocks-previous-page"
@@ -1076,7 +1073,7 @@ const resultTitle = computed(() =>
               >
                 Previous
               </Button>
-              <span class="text-xs text-text-3">Page {{ blocksPage }} of {{ totalBlocksPages }} · {{ totalBlocks }} blocks</span>
+              <span class="text-xs text-text-3">Page {{ blocksPage }} of {{ totalBlocksPages }} · {{ totalBlocks }} sections</span>
               <Button
                 id="blocks-next-page"
                 variant="secondary"

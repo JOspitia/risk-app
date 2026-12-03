@@ -4,7 +4,7 @@
 
 - **HU ID:** `HU-11`
 - **Date:** 2026-11-27
-- **Status:** Implemented and audited on 2026-12-02. CA-01–CA-10 were checked against current code and focused tests.
+- **Status:** Implemented and audited on 2026-12-02. CA-01–CA-10 were checked against current code and focused tests. CA-11 was added and verified on 2026-12-03 with the guided field form.
 - **Covers:** RF-11 (view and edit templates without migrating the database)
 - **Related ADRs:** ADR-16 (the permission matrix lives in data), ADR-34 (editing a template creates a new version)
 - **Blocks:** HU-07 (analysis uses a template), HU-10 (reanalysis uses the current template)
@@ -45,12 +45,13 @@ This user story covers:
 | 6 | Validate the schema against the subset of JSON Schema supported by the engine |
 | 7 | See which analyses used each version |
 | 8 | Seed a generic v1 template that works from the first migration |
+| 9 | Capture the fields in a guided form; the JSON Schema is generated from the rows and the raw JSON stays available as an advanced mode |
 
 ### Out of scope
 
 | # | Out of scope | Goes in |
 |---|---|---|
-| 1 | **Visual editor** with drag-and-drop fields | Out of scope. In v1, JSON and the instruction are edited |
+| 1 | **Visual editor** with drag-and-drop fields | Out of scope. The fields are captured in a guided form and the JSON Schema is generated from them; the raw JSON stays available as an advanced mode |
 | 2 | Templates **per document** | Out of scope. The template belongs to the organization |
 | 3 | **Analysis history** by template version | The `document_analyses` table stores `template_version`; the query already exists |
 | 4 | Templates for **hosted mode** | Outside v1 (ADR-19) |
@@ -178,21 +179,23 @@ values (
 ### 7.2 Create a template
 
 1. The administrator opens the editor.
-2. They enter the name, instruction, and schema (JSON).
-3. The frontend calls `POST /api/v1/templates`.
-4. The use case checks `templates.edit` **in the use case**.
-5. The backend validates:
+2. They enter the name and the instruction, and capture the fields in a guided form: for each field, the name in `snake_case`, the type (text, number, whole number, yes/no, list of text), what the model should extract, and whether it is required. The form shows the label the reader will see next to the field name, and generates the JSON Schema from the rows.
+3. The form refuses a field name that every finding already carries (`key`, `title`, `description`, `evidence`, `confidence`). The pipeline wraps the schema as the `data` object of a finding, so a repeated name asks the model for something the response already has and the analysis extracts nothing. The backend applies the same rule for every client (ADR-84), so the advanced mode cannot save it either.
+4. An advanced mode shows the raw JSON for a schema the form cannot represent, such as an `enum` or a nested object. While that mode is open, the JSON is the source of truth; switching back to the guided form is refused, with the reason, when the JSON cannot be read as rows.
+5. The frontend calls `POST /api/v1/templates`.
+6. The use case checks `templates.edit` **in the use case**.
+7. The backend validates:
    - that the schema is valid JSON,
    - that the schema falls within the **subset supported by the engine** (section 6 of
      `SKILL.md`): no `oneOf`, `anyOf`, `allOf`, `if/then/else`, or `patternProperties`,
    - that there are no more than `max_fields_per_template` fields,
    - that the instruction does not exceed `max_instruction_length`.
-6. The template is inserted with `version = 1` and `active = true`.
-7. It responds with 201 and the resource.
+8. The template is inserted with `version = 1` and `active = true`.
+9. It responds with 201 and the resource.
 
 ### 7.3 Edit a template
 
-1. The administrator edits an existing template.
+1. The administrator edits an existing template, in the guided form or in the advanced mode.
 2. The frontend calls `PUT /api/v1/templates/{id}` with the new schema and instruction.
 3. The backend validates it as it does during creation.
 4. In a transaction, the backend **deactivates** the active version and **inserts** the new version with `version = previous + 1` and `active = true`.
@@ -223,6 +226,7 @@ values (
 | SP-10 | Two admins **edit the same template at the same time** | The second edit creates a version based on the version that existed when it was submitted. The unique active-version index resolves the conflict | 409 |
 | SP-11 | The template **has no active version** | 422 when trying to analyze with it. The pipeline does not choose a version on its own | 422 |
 | SP-12 | The template **in use is deactivated** | Allowed. Analyses in progress use the version they already have in memory; new ones fail with 422 until a version is activated | 200 / 422 |
+| SP-13 | The schema declares a **field the envelope already carries** (`key`, `title`, `description`, `evidence`, `confidence`) at the top level | 422. It says that every finding already carries that field, so the analysis would extract nothing. A nested object may declare its own `title` | 422 |
 
 ---
 
@@ -281,7 +285,11 @@ values (
 **Then** the response is 422
 **And** it names the unsupported construct
 **And** no version is saved
-**PASS** — `backend/tests/integration/test_templates.py::test_schema_error_is_not_saved_and_identifies_construction` verifies 422, identifies `oneOf`, and confirms no row was saved.
+**Given** a schema with a top-level field named `key`, `title`, `description`, `evidence`, or `confidence`
+**When** saving is attempted
+**Then** the response is 422 and says that every finding already carries that field
+**And** no version is saved
+**PASS** — `backend/tests/integration/test_templates.py::test_schema_error_is_not_saved_and_identifies_construction` verifies 422, identifies `oneOf`, and confirms no row was saved; `::test_reserved_field_name_is_not_saved_and_explains_why` verifies the same for a reserved field name; `backend/tests/unit/test_template_schema_validation.py` verifies the five reserved names, a name that only contains one, and that a nested object may declare its own `title`.
 
 ### CA-05: The permission is checked in the use case
 **Given** a user without `templates.edit`
@@ -320,8 +328,24 @@ values (
 **Then** the response is 409
 **PASS** — `backend/tests/integration/test_templates.py::test_duplicate_name_in_organization_returns_409` verifies 409 and the `duplicate_template` error code.
 
+### CA-11: The fields are captured without writing JSON
+**Given** an administrator creating or editing a template
+**When** the editor opens
+**Then** the guided form is the default mode, asks for the field name, type, description, and whether the field is required, and sends the schema generated from the rows
+**And** the raw JSON stays available as an advanced mode, where the JSON is the source of truth
+**And** switching back to the guided form is refused, with the reason, when the JSON cannot be read as rows
+**And** a field name that every finding already carries is refused, so a template that cannot be analyzed is not saved
+**And** the limits of the name, the instruction, and the number of fields are shown on the field instead of a 422 after saving
+**PASS** — `frontend/src/views/TemplateEditorView.spec.ts` ("the guided form" and "switching between the two modes") and `frontend/src/shared/templateFields.spec.ts` verify the generated schema, the label shown next to the field name, the five types, the per-row errors, the reserved names, the limits, and the strict mode switch.
+
 ## 11. Focused verification (2026-12-02)
 
 - Backend: `tests/unit/test_template_repository.py`, `test_template_http_contract.py`, `test_seed_sample_templates.py`, and `test_historical_template_filter.py` — **12 passed**; `tests/integration/test_templates.py` — **10 passed** against local Supabase. Database not reset.
 - Frontend: `TemplatesView.spec.ts`, `TemplateEditorView.spec.ts`, and `templates.spec.ts` — **32 passed**.
 - Ruff passed for `app/adapters/supabase/templates.py` and `tests/unit/test_template_repository.py`.
+
+### 11.1 Verification after the guided form and the corrected seeder (2026-12-03)
+
+- Frontend: `src/views/TemplateEditorView.spec.ts` — **27 passed**; `src/shared/templateFields.spec.ts` — **43 passed**; full suite `npm run test` — **502 passed in 68 files**; `typecheck` clean; `lint` with 0 errors and 9 warnings; `verify:design` with 154 files reviewed and no violations; `build` succeeded.
+- Backend: `tests/unit/test_seed_sample_templates.py` — **7 passed**; `tests/unit/test_repair_sample_templates.py` — **16 passed**; `tests/unit/test_template_schema_validation.py` — **11 passed**; `tests/integration/test_templates.py` — **11 passed** against local Supabase; full suite `uv run pytest -q` — **449 passed, 158 skipped**; `ruff check .` and `ruff format --check .` clean.
+- `seed_sample_templates.py` was run against **local** Supabase on 2026-12-03, at the user's request, to validate the corrected templates: it created the five examples and activated `Vulnerability report v1`. `repair_sample_templates.py` has not been run against any database; its `--dry-run` reports the same decisions without writing anything.

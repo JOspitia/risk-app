@@ -85,6 +85,8 @@ const ANALYSIS = {
     { index: 1, pages: '1-20', summary: 'The first chunk describes the contract subject.' },
   ],
   template_version: 3,
+  template_name: 'Vulnerability report v1',
+  analyzed_at: '2026-11-29T12:00:00Z',
 }
 
 /** Successful API response envelope. */
@@ -266,6 +268,35 @@ describe('DocumentDetailsView', () => {
     expect(wrapper.text()).toContain('The system stores keys in plaintext.')
   })
 
+  it('states what was analysed before the findings', async () => {
+    const wrapper = await mountView()
+
+    // The reader knows the source before judging the result (ADR-83).
+    expect(wrapper.text()).toContain('Template')
+    expect(wrapper.text()).toContain('Vulnerability report v1 · v3')
+    expect(wrapper.text()).toContain('Analysed on')
+    expect(wrapper.text()).toContain('2026')
+    expect(wrapper.text()).toContain('Sections reviewed')
+  })
+
+  it('shows the version alone when the template name is not visible', async () => {
+    apiClient.GET.mockImplementation((path: string) => {
+      if (path === '/api/v1/permissions') return envelopePermissions(effectivePermissions)
+      if (path === '/api/v1/documents/{document_id}') return envelopeOk(DOCUMENT)
+      if (path === '/api/v1/documents/{document_id}/analysis') {
+        return envelopeOk({ ...ANALYSIS, template_name: null })
+      }
+      if (path === '/api/v1/documents/{document_id}/chunks') return envelopeBlocks([])
+      return envelopeError('Unstubbed route', 'unknown_error', 500)
+    })
+
+    const wrapper = await mountView()
+
+    // The version used is stated even when the name cannot be resolved (EC-06).
+    expect(wrapper.text()).toContain('Version 3')
+    expect(wrapper.text()).not.toContain('Vulnerability report v1')
+  })
+
   it('shows structured data and the summary for each chunk', async () => {
     const wrapper = await mountView()
 
@@ -336,10 +367,8 @@ describe('DocumentDetailsView', () => {
 
     // The block index and its page range say how the pipeline split the
     // document; a decision does not need them (section 2, ADR-79).
-    const headings = wrapper.findAll('th[scope="col"]').map((cell) => cell.text().trim())
-    expect(headings).not.toContain('Block')
-    expect(headings).not.toContain('Pages')
     expect(wrapper.text()).not.toContain('1-3')
+    expect(wrapper.text()).not.toContain('Block')
   })
 
   it('does not display the bucket path', async () => {
@@ -377,8 +406,8 @@ describe('DocumentDetailsView', () => {
     expect(wrapper.text()).toContain('Analyzing block 7 of 34')
     // The status is a readable label, never the key the system stores.
     expect(wrapper.text()).not.toContain('in_progress')
-    // And no empty analysis: no risk table and no blank summary.
-    expect(wrapper.find('table').exists()).toBe(false)
+    // And no empty analysis: no findings list and no blank summary.
+    expect(wrapper.text()).not.toContain('Findings')
     expect(wrapper.text()).not.toContain('No executive summary')
   })
 

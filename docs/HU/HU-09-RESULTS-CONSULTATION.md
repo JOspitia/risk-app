@@ -4,9 +4,9 @@
 
 - **HU ID:** `HU-09`
 - **Date:** 2026-11-27
-- **Status:** Implemented and audited on 2026-12-02. CA-01–CA-15 were checked against current routes, implementation, and focused tests.
+- **Status:** Implemented and audited on 2026-12-02. CA-01–CA-15 were checked against current routes, implementation, and focused tests. CA-16 was added and verified on 2026-12-03 with the readable results screen (ADR-83).
 - **Covers:** RF-09 (list and view documents and results, with pagination and scope filtering), RF-19 (deliver the result as JSON of block summaries plus the executive summary, mapped by DTO), RF-23 (download the document through a temporary link, only for users with permission), RF-10 (apply the agreed visibility policies)
-- **Related ADRs:** ADR-15 (the result is JSON of block summaries + executive summary, delivered by DTO), ADR-17 (visibility is determined by permission), ADR-20 (the file is in private storage)
+- **Related ADRs:** ADR-15 (the result is JSON of block summaries + executive summary, delivered by DTO), ADR-17 (visibility is determined by permission), ADR-20 (the file is in private storage), ADR-83 (the analysis states the template name and the analysis timestamp)
 - **Blocks:** HU-10 (reanalysis)
 - **Blocked by:** HU-01 (session), HU-02 (permissions), HU-07 (the result exists)
 
@@ -155,8 +155,10 @@ class AnalysisResource(BaseModel):
     total_chunks: int
     executive_summary: str | None
     risks: list[dict]
-    summaries: list[ChunkSummaryResource]
+    summaries: list[BlockSummaryResource]
     template_version: int | None
+    template_name: str | None
+    analyzed_at: datetime | None
 ```
 
 **Not returned:** `user_id`, `sha256_hash`, `file_path`, internal `organization_id`, or
@@ -203,8 +205,14 @@ the private bucket, and although it is useless by itself, it does not need to be
 
 1. The frontend calls `GET /api/v1/documents/{document_id}/analysis`.
 2. The backend builds `AnalysisResource` from the model: executive summary, risks,
-   block summaries, and template version.
-3. The UI displays the executive summary and the list of risk fields.
+   block summaries, template version, template name, and the analysis timestamp (ADR-83).
+3. The UI states **what was analysed** before the findings: the template name and the
+   version used, the date of the analysis, the number of findings, and the number of
+   sections reviewed. The name is absent when the template is not visible to the reader,
+   and the version is stated even when that version is no longer active (EC-06).
+4. The UI displays the executive summary and the findings as readable blocks: title,
+   description, the extracted fields with their labels, the pages where the finding was
+   found, the quote from the document, and the confidence as a readable label.
 
 ### 7.5 View block-by-block details
 
@@ -382,7 +390,21 @@ the private bucket, and although it is useless by itself, it does not need to be
 **Then** the PDF is displayed inline without the `download` parameter
 **PASS** — `frontend/src/views/DocumentsView.spec.ts` verifies the signed PDF opens in an in-app preview without the download parameter; `frontend/src/views/DocumentDetailsView.spec.ts` verifies the same behavior from document details.
 
+### CA-16: The reader is told what was analysed, in plain language
+**Given** an analysis whose template is visible to the reader
+**When** the results screen is opened
+**Then** the screen states the template name and version, the date of the analysis, the number of findings, and the number of sections reviewed, before the findings
+**And** the findings and the sections are presented as readable lists with labelled fields, without a raw payload dump
+**And** the version is still stated when the template name is not visible to the reader
+**PASS** — `frontend/src/views/DocumentDetailsView.spec.ts` verifies "states what was analysed before the findings", "shows the version alone when the template name is not visible", and "shows the extracted fields with labels instead of a raw payload dump"; `backend/tests/unit/test_document_queries.py` verifies `template_name` and `analyzed_at` in the resource and a null name when the template is not visible.
+
 ## 11. Verification evidence
 
 - Backend: `tests/unit/test_document_queries.py`, `tests/unit/test_documents.py`, `tests/integration/test_document_queries.py`, and `tests/integration/test_documents.py` — **42 passed** (19 unit, 23 integration) against local Supabase; database not reset.
-- Frontend: `src/views/DocumentsView.spec.ts` and `src/views/DocumentDetailsView.spec.ts` — **42 passed**.
+- Frontend: `src/views/DocumentsView.spec.ts` and `src/views/DocumentDetailsView.spec.ts` — **48 passed** (20 and 28).
+
+### 11.1 Verification after the readable results screen (2026-12-03)
+
+- Backend: `uv run pytest -q` — **449 passed, 158 skipped**; `uv run pytest tests/integration -q` against local Supabase — **158 passed**; `ruff check .` clean, `mypy app` clean, `lint-imports` with 4 contracts kept.
+- Frontend: `npm run test` — **502 passed in 68 files**; `npm run typecheck` clean; `npm run lint` with 0 errors and 9 warnings; `npm run verify:design` with 154 files reviewed and no violations; `npm run build` succeeded.
+- Documentation verifier: 31 files analyzed, no problems.

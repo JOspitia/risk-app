@@ -176,8 +176,20 @@
         "type": "object"
       },
       "AnalysisResource": {
-        "description": "Analysis data visible to the client: the security boundary.\n\nIt does not expose `user_id`, `sha256`, `file_path`, or the internal\n`organization_id` (HU-09, section 6).",
+        "description": "Analysis data visible to the client: the security boundary.\n\nIt does not expose `user_id`, `sha256`, `file_path`, or the internal\n`organization_id` (HU-09, section 6). `template_id` and `model` are also\nexcluded: `template_name` tells the reader which template was used without\nexposing an internal identifier or technical detail.\n\n`template_name` is `null` when the template is not visible to the actor or\nno longer exists, and `analyzed_at` is `null` when the timestamp is unknown.",
         "properties": {
+          "analyzed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analyzed At"
+          },
           "document_id": {
             "format": "uuid",
             "title": "Document Id",
@@ -207,6 +219,17 @@
             },
             "title": "Summaries",
             "type": "array"
+          },
+          "template_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Name"
           },
           "template_version": {
             "anyOf": [

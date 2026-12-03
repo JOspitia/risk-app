@@ -163,6 +163,45 @@ def test_schema_error_is_not_saved_and_identifies_construction(
     )
 
 
+def test_reserved_field_name_is_not_saved_and_explains_why(
+    client: TestClient,
+    test_user: Callable[..., IntegrationUser],
+    admin: SupabaseAdmin,
+) -> None:
+    """A field the envelope already carries is rejected without persisting the template."""
+    user = test_user(role="admin")
+    name = f"Reserved field {uuid.uuid4().hex[:8]}"
+    response = client.post(
+        ROUTE,
+        headers=_headers(user),
+        json=_payload(
+            name,
+            schema={
+                "type": "object",
+                "properties": {"title": {"type": ["string", "null"]}},
+                "required": [],
+                "additionalProperties": False,
+            },
+        ),
+    )
+
+    assert response.status_code == 422, response.text
+    detail = response.json()["errors"][0]["detail"]
+    assert "`title`" in detail
+    assert "already carries" in detail
+    assert (
+        admin.rows(
+            "extraction_templates",
+            {
+                "organization_id": f"eq.{user.organization_id}",
+                "name": f"eq.{name}",
+                "select": "id",
+            },
+        )
+        == []
+    )
+
+
 def test_user_without_permission_cannot_create_templates(
     client: TestClient,
     test_user: Callable[..., IntegrationUser],

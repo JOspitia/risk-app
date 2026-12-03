@@ -13,7 +13,9 @@ from app.adapters.supabase.columns import (
     DOCUMENT_ANALYSIS_QUERY_COLUMNS,
     DOCUMENT_QUERY_COLUMNS,
     JOB_DOCUMENT_QUERY_COLUMNS,
+    TEMPLATE_NAME_COLUMNS,
 )
+from app.adapters.supabase.templates import TEMPLATES_TABLE
 from app.domain.entities.document import Document
 from app.domain.errors import (
     ConflictError,
@@ -313,6 +315,11 @@ class AnalysisRepositorySupabase:
         can see. If no analysis exists (for example, while processing or after
         an error), return no result and let the use case respond with 404
         (SP-11 and SP-12).
+
+        The template name is resolved with **one** additional read under the
+        actor's JWT, so RLS on `extraction_templates` decides visibility: a
+        template of another organization, or one that no longer exists, yields
+        no row and the name stays `None`.
         """
         rows = await self._client.select(
             ANALYSES_TABLE,
@@ -342,7 +349,29 @@ class AnalysisRepositorySupabase:
             template_version=(
                 int(row["template_version"]) if row.get("template_version") else None
             ),
+            template_name=await self._template_name(row.get("template_id")),
+            analyzed_at=_parse_datetime(row.get("created_at")),
         )
+
+    async def _template_name(self, template_id: Any) -> str | None:
+        """Return the name of the template, or `None` when it cannot be resolved.
+
+        The identifier comes from the analysis row, so it is data, not a
+        parameter supplied by the client. A single batched read covers the one
+        analysis being returned; there is never one query per analysis.
+        """
+        if not template_id:
+            return None
+        rows = await self._client.select(
+            TEMPLATES_TABLE,
+            TEMPLATE_NAME_COLUMNS,
+            {"id": f"eq.{template_id}"},
+            limit=1,
+        )
+        if not rows:
+            return None
+        name = rows[0].get("name")
+        return str(name) if name else None
 
 
 def _chunk_to_sql(chunk: dict[str, Any]) -> dict[str, Any]:

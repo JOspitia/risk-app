@@ -103,6 +103,8 @@ const offlinePackageSaved = ref(false)
 const online = ref(navigator.onLine)
 const availableTemplates = ref<Template[]>([])
 const selectedTemplateId = ref('')
+/** The organization owns templates and none of them is active (ADR-52). */
+const organizationHasInactiveTemplates = ref(false)
 /** Latest error message, displayed in the view rather than a toast. */
 const error = ref<string | null>(null)
 const successMessage = ref<string | null>(null)
@@ -325,19 +327,24 @@ async function prepare(): Promise<void> {
     }
     await capabilities.detect()
     const visibleTemplates = await listTemplates()
-const organizationTemplates = visibleTemplates.filter((option) => !option.isSystemTemplate)
-    const availableGroup = organizationTemplates.length > 0
-      ? organizationTemplates
-      : visibleTemplates.filter((option) => option.isSystemTemplate)
-    availableTemplates.value = availableGroup.filter((option) => option.active)
+    // Every active version is offered, the generic system template included: the
+    // API already returns it (the read policy covers `organization_id is null`)
+    // and an organization that owns templates must not lose the generic one.
+    availableTemplates.value = visibleTemplates.filter((option) => option.active)
+    const organizationTemplates = visibleTemplates.filter((option) => !option.isSystemTemplate)
+    const organizationHasActive = organizationTemplates.some((option) => option.active)
+    // ADR-52: the generic template is a fallback for an organization that has not
+    // defined its own, never a silent substitute for one it has defined. When the
+    // organization owns templates and none is active, the generic version is
+    // selected and the screen says so.
+    organizationHasInactiveTemplates.value = organizationTemplates.length > 0 && !organizationHasActive
     if (isReanalysis.value) {
       template.value = await requestActiveTemplate()
       selectedTemplateId.value = template.value.templateId
     } else {
-      const defaultTemplate =
-        availableTemplates.value.find((option) => option.active && !option.isSystemTemplate) ??
-        availableTemplates.value.find((option) => option.active) ??
-        availableTemplates.value[0]
+      const defaultTemplate = organizationHasActive
+        ? availableTemplates.value.find((option) => !option.isSystemTemplate)
+        : availableTemplates.value[0]
       if (defaultTemplate === undefined) {
         throw new Error('No active template versions are available for analysis.')
       }
@@ -399,7 +406,7 @@ const selectedTemplateText = computed(() => {
 const templateOptions = computed(() =>
   availableTemplates.value.map((option) => ({
     value: option.template_id,
-    text: `${option.name} · v${option.version}${option.active ? ' · active' : ''}`,
+    text: `${option.name} · v${option.version}${option.isSystemTemplate ? ' · generic' : ''}`,
   })),
 )
 
@@ -1104,8 +1111,14 @@ const comparisonWarning = computed(
           label="Template for this analysis"
           :options="templateOptions"
           :disabled="phase !== 'ready' || templateOptions.length === 0 || offlinePackageSaved"
-          help="Only active versions are shown. The selection applies to this analysis and does not change other templates."
+          help="Only active versions are shown, the generic one included. The selection applies to this analysis and does not change other templates."
           @update:model-value="selectTemplate"
+        />
+
+        <InlineNotice
+          v-if="!isReanalysis && organizationHasInactiveTemplates"
+          message="Your organization has no active template version, so this analysis uses the generic template. Activate one of your own templates to analyze with your own fields."
+          tone="warning"
         />
 
         <div class="flex flex-wrap items-center gap-2">

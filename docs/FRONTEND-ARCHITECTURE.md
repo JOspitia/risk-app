@@ -522,7 +522,7 @@ twice; at three uses, it becomes part of the system.
 | `TableColumn` | Table column | Alignment, width, format (text, number, date, badge) |
 | `TextField` | Form field with label, help, and error | See 10.1 |
 | `SelectField` | Dropdown list | Same structure as `TextField` |
-| `TextAreaField` | Multiline field | For a template schema |
+| `TextAreaField` | Multiline field | For a template instruction and for the advanced JSON mode of the template editor |
 | `Button` | Button with variants | See 10.2 |
 | `LinkButton` | Navigation link with a button appearance; keeps link semantics | Shares visual variants with `Button` |
 | `Toolbar` | Row of filters and actions for a table | Table header or toolbar above the table |
@@ -605,12 +605,12 @@ cannot be styled with the tokens, and the design system is the standard.
 | `/change-password` | Credential change | HU-01 | -- | Complete |
 | `/` | Attention inbox (home) | -- | Authenticated | Complete: the four indicators and the attention list with the date, the countdown, the status, the owner, and the next action per item. No per-status counters and no panel that repeats its own button (ADR-79) |
 | `/documents` | History grouped by service, version, and report | HU-09 / HU-13 | `documents.view` | Complete: groups reports by service/version and provides details, findings, reanalysis, and cloning; `View PDF` opens a preview in a dialog without starting the download |
-| `/documents/:id` | Analysis details and results | HU-09 | `documents.view` | Skeleton |
+| `/documents/:id` | Analysis details and results | HU-09 | `documents.view` | Complete: states what was analysed (template and version, date, number of findings, sections reviewed) and then presents the findings and the sections as readable lists with labelled fields; download, preview, deletion, and reanalysis are available |
 | `/documents/new` | Pentest/report modal, PDF upload, and local extraction | HU-06 / HU-13 | `documents.analyze` | Complete: captures metadata/owner and clones to a new version without copying findings |
 | `/documents/:id/analysis` | Live analysis tracking | HU-08 | `documents.analyze` | Complete: execution, reporting, and sequential progress for the local queue |
 | `/jobs` | Analysis job inbox and activities | HU-08 | `documents.view` | Complete: recent jobs, activities, and limited retry |
 | `/templates` | Template list | HU-11 | `templates.view` | Complete |
-| `/templates/:id` | Template editor | HU-11 | `templates.edit` | Complete |
+| `/templates/:id` | Template editor | HU-11 | `templates.edit` | Complete: the fields are captured in a guided form and the JSON Schema is generated from the rows; the raw JSON stays available as an advanced mode, where it is the source of truth |
 | `/model` | Engine configuration | HU-04 | `model_configuration.view` | Complete |
 | `/users` | User administration | HU-03 | `users.manage` | Complete |
 | `/organization` | Roles, permissions, and members | HU-02 | `organization.manage` | Complete |

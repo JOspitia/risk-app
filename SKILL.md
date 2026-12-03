@@ -1624,6 +1624,14 @@ accepting it. A template with `oneOf` is not a runtime error: it is a template t
 be used with constrained generation, and the backend says so when saving it, not when the
 model has already failed.
 
+**A field cannot repeat the envelope.** The schema describes the `data` object of a finding
+inside the fixed envelope `{summary, risks[{key, title, description, data, evidence,
+confidence}]}`, so a **top-level** field named `key`, `title`, `description`, `evidence`,
+or `confidence` is rejected when the template is saved: the model is asked for something
+the response already carries, returns an empty `data`, and the analysis extracts nothing. A
+nested object may declare its own `title`. The guided form of the editor refuses those
+names before calling the API, and the backend refuses them for every client (ADR-84).
+
 **`schema` is serialized, not passed as an object.** WebLLM expects `schema` as a JSON
 **string** (`JSON.stringify(schema)`). Passing it as an object does not fail with a clear
 error: it produces unconstrained generation, and the symptom is invalid JSON in the output,
@@ -1822,11 +1830,13 @@ class AnalysisRiskResource(BaseModel):
 class AnalysisResource(BaseModel):
     """What the client sees of the analysis. The security boundary."""
     document_id: UUID
-    total_blocks: int
+    total_chunks: int
     executive_summary: str | None
     risks: list[AnalysisRiskResource]
     summaries: list[BlockSummaryResource]
     template_version: int | None
+    template_name: str | None
+    analyzed_at: datetime | None
 ```
 
 **The result contract.** The `risks` `jsonb` has a **fixed** shape: `key`, `title`,

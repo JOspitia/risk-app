@@ -240,9 +240,12 @@ backend receives 34, they match.
 
 ### 7.3 Map
 
-1. The frontend lists the active versions of the applicable group and lets the user choose
-   one for this analysis. If the organization has its own templates, it offers those; the
-   system template is offered only when there are no organization templates. The selection
+1. The frontend lists every active visible version and lets the user choose one for this
+   analysis, the generic system template included. The organization's own active version is
+   the default; when the organization has no template, the generic one is the default. When
+   the organization owns templates and none is active, the generic version is selected and
+   the screen says so, because the generic template is a fallback and never a silent
+   substitute for one the organization has defined (ADR-52). The selection
    does not change the active state.
 2. For each inference chunk (the derived chunk or one of its length-based subchunks), in
    order. Map reserves up to 1536 tokens for output and deducts the prompt, schema, and a

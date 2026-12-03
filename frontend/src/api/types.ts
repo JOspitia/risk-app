@@ -1101,9 +1101,16 @@ export interface components {
          * @description Analysis data visible to the client: the security boundary.
          *
          *     It does not expose `user_id`, `sha256`, `file_path`, or the internal
-         *     `organization_id` (HU-09, section 6).
+         *     `organization_id` (HU-09, section 6). `template_id` and `model` are also
+         *     excluded: `template_name` tells the reader which template was used without
+         *     exposing an internal identifier or technical detail.
+         *
+         *     `template_name` is `null` when the template is not visible to the actor or
+         *     no longer exists, and `analyzed_at` is `null` when the timestamp is unknown.
          */
         AnalysisResource: {
+            /** Analyzed At */
+            analyzed_at?: string | null;
             /**
              * Document Id
              * Format: uuid
@@ -1115,6 +1122,8 @@ export interface components {
             risks: components["schemas"]["AnalysisRiskResource"][];
             /** Summaries */
             summaries: components["schemas"]["BlockSummaryResource"][];
+            /** Template Name */
+            template_name?: string | null;
             /** Template Version */
             template_version?: number | null;
             /** Total Chunks */

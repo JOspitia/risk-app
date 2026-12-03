@@ -440,7 +440,12 @@ class AnalysisResource(EnglishApiResource):
     """Analysis data visible to the client: the security boundary.
 
     It does not expose `user_id`, `sha256`, `file_path`, or the internal
-    `organization_id` (HU-09, section 6).
+    `organization_id` (HU-09, section 6). `template_id` and `model` are also
+    excluded: `template_name` tells the reader which template was used without
+    exposing an internal identifier or technical detail.
+
+    `template_name` is `null` when the template is not visible to the actor or
+    no longer exists, and `analyzed_at` is `null` when the timestamp is unknown.
     """
 
     document_id: UUID
@@ -449,6 +454,8 @@ class AnalysisResource(EnglishApiResource):
     risks: list[AnalysisRiskResource]
     summaries: list[BlockSummaryResource]
     template_version: int | None = None
+    template_name: str | None = None
+    analyzed_at: datetime | None = None
 
     @classmethod
     def from_dto(cls, dto: DocumentAnalysisDTO) -> AnalysisResource:
@@ -466,6 +473,8 @@ class AnalysisResource(EnglishApiResource):
                 for summary in dto.summaries
             ],
             template_version=dto.template_version,
+            template_name=dto.template_name,
+            analyzed_at=dto.analyzed_at,
         )
 
 

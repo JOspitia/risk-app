@@ -166,8 +166,15 @@ describe('TemplateEditorView', () => {
     return wrapper
   }
 
+  /** Open the raw JSON, which is where the schema text lives. */
+  async function openAdvanced(wrapper: Awaited<ReturnType<typeof mountView>>) {
+    await wrapper.find('#mode-advanced').trigger('click')
+    await flushPromises()
+  }
+
   it('requests a name, instruction, and schema on creation', async () => {
     const wrapper = await mountView('/templates/new')
+    await openAdvanced(wrapper)
 
     await wrapper.find('#name').setValue('Credit risk v1')
     await wrapper.find('#instruction').setValue('Extract the risk fields.')
@@ -210,13 +217,14 @@ describe('TemplateEditorView', () => {
 
     const wrapper = await mountView(`/templates/${TEMPLATE_ID}`)
 
-    expect(wrapper.find('#instruction').element).toHaveProperty(
-      'value',
-      'Instruction from the latest inactive version.',
-    )
+    // The schema cannot be represented as rows, so the JSON is shown.
     expect(wrapper.find('#schema').element).toHaveProperty(
       'value',
       JSON.stringify({ type: 'object', properties: { code: { type: 'string' } } }, null, 2),
+    )
+    expect(wrapper.find('#instruction').element).toHaveProperty(
+      'value',
+      'Instruction from the latest inactive version.',
     )
     expect(wrapper.text()).toContain('No active version')
   })
@@ -230,6 +238,7 @@ describe('TemplateEditorView', () => {
 
   it('does not call the API for invalid JSON and shows a field error', async () => {
     const wrapper = await mountView('/templates/new')
+    await openAdvanced(wrapper)
 
     await wrapper.find('#name').setValue('Credit risk v1')
     await wrapper.find('#instruction').setValue('Extract the risk fields.')
@@ -254,6 +263,7 @@ describe('TemplateEditorView', () => {
     )
 
     const wrapper = await mountView('/templates/new')
+    await openAdvanced(wrapper)
 
     await wrapper.find('#name').setValue('Credit risk v1')
     await wrapper.find('#instruction').setValue('Extract the risk fields.')
@@ -272,6 +282,7 @@ describe('TemplateEditorView', () => {
     )
 
     const wrapper = await mountView('/templates/new')
+    await openAdvanced(wrapper)
 
     await wrapper.find('#name').setValue('Credit risk v1')
     await wrapper.find('#instruction').setValue('Extract the risk fields.')
@@ -326,5 +337,289 @@ describe('TemplateEditorView', () => {
         params: { path: { template_id: TEMPLATE_ID, version: 2 } },
       },
     )
+  })
+
+  describe('the guided form', () => {
+    it('is the default mode and shows the empty state of the field list', async () => {
+      const wrapper = await mountView('/templates/new')
+
+      expect(wrapper.find('#schema').exists()).toBe(false)
+      expect(wrapper.find('#mode-guided').attributes('aria-pressed')).toBe('true')
+      expect(wrapper.text()).toContain('No fields yet')
+      expect(wrapper.find('#add-first-field').exists()).toBe(true)
+    })
+
+    it('sends the schema generated from the rows', async () => {
+      const wrapper = await mountView('/templates/new')
+
+      await wrapper.find('#name').setValue('Credit risk v1')
+      await wrapper.find('#instruction').setValue('Extract the risk fields.')
+      await wrapper.find('#add-first-field').trigger('click')
+      await wrapper.find('#field-key-0').setValue('amount')
+      await wrapper.find('#field-type-0').setValue('number')
+      await wrapper.find('#field-description-0').setValue('Amount of the operation')
+      await wrapper.find('#field-required-0').setValue(true)
+
+      await wrapper.find('#add-field').trigger('click')
+      await wrapper.find('#field-key-1').setValue('holder_name')
+      await wrapper.find('#field-type-1').setValue('text')
+
+      await wrapper.find('#save-template').trigger('click')
+      await flushPromises()
+
+      expect(apiClient.POST).toHaveBeenCalledWith('/api/v1/templates', {
+        body: {
+          name: 'Credit risk v1',
+          instruction: 'Extract the risk fields.',
+          schema: {
+            type: 'object',
+            properties: {
+              amount: { type: 'number', description: 'Amount of the operation' },
+              holder_name: { type: ['string', 'null'] },
+            },
+            required: ['amount'],
+            additionalProperties: false,
+          },
+        },
+      })
+    })
+
+    it('shows the label the reader will see next to the field name', async () => {
+      const wrapper = await mountView('/templates/new')
+
+      await wrapper.find('#add-first-field').trigger('click')
+      await wrapper.find('#field-key-0').setValue('holder_name')
+
+      expect(wrapper.find('#field-key-0-help').text()).toBe(
+        'Shown to the reader as: Holder name',
+      )
+    })
+
+    it('offers the five types the guided form supports', async () => {
+      const wrapper = await mountView('/templates/new')
+
+      await wrapper.find('#add-first-field').trigger('click')
+
+      const options = wrapper.find('#field-type-0').findAll('option')
+      expect(options.map((option) => option.text())).toEqual([
+        'Text',
+        'Number',
+        'Whole number',
+        'Yes/no',
+        'List of text',
+      ])
+    })
+
+    it('regenerates the JSON when a row is edited', async () => {
+      const wrapper = await mountView('/templates/new')
+
+      await wrapper.find('#add-first-field').trigger('click')
+      await wrapper.find('#field-key-0').setValue('clauses')
+      await wrapper.find('#field-type-0').setValue('text_list')
+
+      await openAdvanced(wrapper)
+
+      expect(JSON.parse((wrapper.find('#schema').element as HTMLTextAreaElement).value)).toEqual({
+        type: 'object',
+        properties: { clauses: { type: ['array', 'null'], items: { type: 'string' } } },
+        required: [],
+        additionalProperties: false,
+      })
+    })
+
+    it('removes a row', async () => {
+      const wrapper = await mountView('/templates/new')
+
+      await wrapper.find('#add-first-field').trigger('click')
+      await wrapper.find('#field-key-0').setValue('amount')
+      await wrapper.find('#add-field').trigger('click')
+      await wrapper.find('#field-key-1').setValue('holder_name')
+      await wrapper.find('#remove-field-0').trigger('click')
+
+      expect(wrapper.find('#field-key-0').element).toHaveProperty('value', 'holder_name')
+      await openAdvanced(wrapper)
+      expect(JSON.parse((wrapper.find('#schema').element as HTMLTextAreaElement).value)).toEqual({
+        type: 'object',
+        properties: { holder_name: { type: ['string', 'null'] } },
+        required: [],
+        additionalProperties: false,
+      })
+    })
+
+    it('shows the error of a row on its field and does not call the API', async () => {
+      const wrapper = await mountView('/templates/new')
+
+      await wrapper.find('#name').setValue('Credit risk v1')
+      await wrapper.find('#instruction').setValue('Extract the risk fields.')
+      await wrapper.find('#add-first-field').trigger('click')
+      await wrapper.find('#add-field').trigger('click')
+      await wrapper.find('#field-key-1').setValue('Holder Name')
+      await wrapper.find('#save-template').trigger('click')
+      await flushPromises()
+
+      expect(apiClient.POST).not.toHaveBeenCalled()
+      // The first row has no name; the second one is not snake_case.
+      expect(wrapper.find('#field-key-0-error').text()).toBe('Enter a field name.')
+      expect(wrapper.find('#field-key-1-error').text()).toContain('lowercase letters')
+      expect(wrapper.find('#field-key-1').attributes('aria-invalid')).toBe('true')
+    })
+
+    it('marks the row that repeats a field name', async () => {
+      const wrapper = await mountView('/templates/new')
+
+      await wrapper.find('#name').setValue('Credit risk v1')
+      await wrapper.find('#instruction').setValue('Extract the risk fields.')
+      await wrapper.find('#add-first-field').trigger('click')
+      await wrapper.find('#field-key-0').setValue('amount')
+      await wrapper.find('#add-field').trigger('click')
+      await wrapper.find('#field-key-1').setValue('amount')
+      await wrapper.find('#save-template').trigger('click')
+      await flushPromises()
+
+      expect(apiClient.POST).not.toHaveBeenCalled()
+      expect(wrapper.find('#field-key-0-error').exists()).toBe(false)
+      expect(wrapper.find('#field-key-1-error').text()).toContain('already used')
+    })
+
+    it('refuses a field name that every finding already carries', async () => {
+      const wrapper = await mountView('/templates/new')
+
+      await wrapper.find('#name').setValue('Credit risk v1')
+      await wrapper.find('#instruction').setValue('Extract the risk fields.')
+      await wrapper.find('#add-first-field').trigger('click')
+      await wrapper.find('#field-key-0').setValue('title')
+      await wrapper.find('#save-template').trigger('click')
+      await flushPromises()
+
+      expect(apiClient.POST).not.toHaveBeenCalled()
+      expect(wrapper.find('#field-key-0-error').text()).toContain('already carries `title`')
+      expect(wrapper.find('#field-key-0').attributes('aria-invalid')).toBe('true')
+    })
+
+    it('reports the field limit on the list instead of adding a row', async () => {
+      const wrapper = await mountView('/templates/new')
+
+      await wrapper.find('#add-first-field').trigger('click')
+      for (let index = 1; index < 30; index += 1) {
+        await wrapper.find('#add-field').trigger('click')
+      }
+      expect(wrapper.findAll('li')).toHaveLength(30)
+
+      await wrapper.find('#add-field').trigger('click')
+
+      expect(wrapper.findAll('li')).toHaveLength(30)
+      expect(wrapper.find('#fields-error').text()).toContain('at most 30 fields')
+    })
+
+    it('shows the limit of the name on its field', async () => {
+      const wrapper = await mountView('/templates/new')
+
+      await wrapper.find('#name').setValue('a'.repeat(121))
+      await wrapper.find('#instruction').setValue('Extract the risk fields.')
+      await wrapper.find('#save-template').trigger('click')
+      await flushPromises()
+
+      expect(apiClient.POST).not.toHaveBeenCalled()
+      expect(wrapper.find('#name-error').text()).toContain('120 characters')
+    })
+
+    it('shows the limit of the instruction on its field', async () => {
+      const wrapper = await mountView('/templates/new')
+
+      await wrapper.find('#name').setValue('Credit risk v1')
+      await wrapper.find('#instruction').setValue('b'.repeat(4001))
+      await wrapper.find('#save-template').trigger('click')
+      await flushPromises()
+
+      expect(apiClient.POST).not.toHaveBeenCalled()
+      expect(wrapper.find('#instruction-error').text()).toContain('4000 characters')
+    })
+
+    it('shows a backend schema error on the field list', async () => {
+      apiClient.POST.mockResolvedValue(
+        envelopeError(
+          'The schema uses oneOf, which the model does not support',
+          'invalid_template_schema',
+          422,
+        ) as never,
+      )
+
+      const wrapper = await mountView('/templates/new')
+
+      await wrapper.find('#name').setValue('Credit risk v1')
+      await wrapper.find('#instruction').setValue('Extract the risk fields.')
+      await wrapper.find('#save-template').trigger('click')
+      await flushPromises()
+
+      expect(wrapper.find('#fields-error').text()).toContain('oneOf')
+    })
+  })
+
+  describe('switching between the two modes', () => {
+    it('keeps the generated JSON when the advanced mode opens', async () => {
+      const wrapper = await mountView('/templates/new')
+
+      await wrapper.find('#add-first-field').trigger('click')
+      await wrapper.find('#field-key-0').setValue('amount')
+      await openAdvanced(wrapper)
+
+      expect(wrapper.find('#schema').element).toHaveProperty(
+        'value',
+        '{\n  "type": "object",\n  "properties": {\n    "amount": {\n      "type": [\n        "string",\n        "null"\n      ]\n    }\n  },\n  "required": [],\n  "additionalProperties": false\n}',
+      )
+    })
+
+    it('parses the JSON back into rows', async () => {
+      const wrapper = await mountView('/templates/new')
+      await openAdvanced(wrapper)
+
+      await wrapper.find('#schema').setValue(
+        JSON.stringify({
+          type: 'object',
+          properties: { holder_name: { type: 'string', description: 'Who holds the risk' } },
+          required: ['holder_name'],
+          additionalProperties: false,
+        }),
+      )
+      await wrapper.find('#mode-guided').trigger('click')
+      await flushPromises()
+
+      expect(wrapper.find('#schema').exists()).toBe(false)
+      expect(wrapper.find('#field-key-0').element).toHaveProperty('value', 'holder_name')
+      expect(wrapper.find('#field-type-0').element).toHaveProperty('value', 'text')
+      expect(wrapper.find('#field-description-0').element).toHaveProperty(
+        'value',
+        'Who holds the risk',
+      )
+      expect((wrapper.find('#field-required-0').element as HTMLInputElement).checked).toBe(true)
+    })
+
+    it('does not switch when the JSON cannot be read as rows', async () => {
+      const wrapper = await mountView('/templates/new')
+      await openAdvanced(wrapper)
+
+      await wrapper.find('#schema').setValue(
+        '{"type":"object","properties":{"amount":{"type":"number","enum":[1]}}}',
+      )
+      await wrapper.find('#mode-guided').trigger('click')
+      await flushPromises()
+
+      // The advanced mode stays open and the reason is on the schema field.
+      expect(wrapper.find('#schema').exists()).toBe(true)
+      expect(wrapper.find('#schema-error').text()).toContain('enum')
+    })
+
+    it('keeps the JSON that was written in advanced mode until a row is edited', async () => {
+      const wrapper = await mountView('/templates/new')
+      await openAdvanced(wrapper)
+
+      const written = '{"type":"object","properties":{"amount":{"type":["number","null"]}},"required":[],"additionalProperties":false}'
+      await wrapper.find('#schema').setValue(written)
+      await wrapper.find('#mode-guided').trigger('click')
+      await flushPromises()
+      await openAdvanced(wrapper)
+
+      expect(wrapper.find('#schema').element).toHaveProperty('value', written)
+    })
   })
 })
