@@ -95,9 +95,7 @@ def _get_matrix_roles(
     }
     response = client.get(url, headers=headers, params={"select": "key", "order": "key"})
     if response.status_code != 200:
-        raise BootstrapError(
-            f"Could not read roles: {response.status_code} {response.text}"
-        )
+        raise BootstrapError(f"Could not read roles: {response.status_code} {response.text}")
     return [str(row["key"]) for row in response.json()]
 
 
@@ -148,9 +146,7 @@ def _ban_user(
         json={"ban_duration": "876000h"},
     )
     if response.status_code not in (200, 204):
-        raise BootstrapError(
-            f"Could not block the account: {response.status_code} {response.text}"
-        )
+        raise BootstrapError(f"Could not block the account: {response.status_code} {response.text}")
 
 
 def run(organization: str, password: str) -> list[SeededUser]:
@@ -166,9 +162,7 @@ def run(organization: str, password: str) -> list[SeededUser]:
 
         for role in _get_matrix_roles(client, base_url, service_role_key):
             email = f"{ROLE_EMAIL_ALIASES.get(role, role)}@{EMAIL_DOMAIN}"
-            user_id, _ = _create_or_update_user(
-                client, base_url, service_role_key, email, password
-            )
+            user_id, _ = _create_or_update_user(client, base_url, service_role_key, email, password)
             _upsert_profile(
                 client,
                 base_url,

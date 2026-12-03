@@ -176,9 +176,7 @@ def _create_or_update_user(
         },
     )
     if response.status_code not in (200, 201):
-        raise BootstrapError(
-            f"Could not create the user: {response.status_code} {response.text}"
-        )
+        raise BootstrapError(f"Could not create the user: {response.status_code} {response.text}")
 
     return response.json()["id"], True
 
@@ -235,9 +233,7 @@ def _upsert_profile(
     if response.status_code in (200, 201, 204):
         return
 
-    raise BootstrapError(
-        f"Could not register the profile: {response.status_code} {response.text}"
-    )
+    raise BootstrapError(f"Could not register the profile: {response.status_code} {response.text}")
 
 
 def _upsert_organization(
@@ -366,9 +362,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description="Create the first Risk-app administrator.",
     )
-    parser.add_argument(
-        "--email", required=True, help="Administrator email."
-    )
+    parser.add_argument("--email", required=True, help="Administrator email.")
     parser.add_argument(
         "--organization",
         required=True,
@@ -392,9 +386,7 @@ def main() -> int:
     parser.add_argument(
         "--password",
         default=None,
-        help=(
-            "Administrator password. If omitted, one is generated and printed at the end."
-        ),
+        help=("Administrator password. If omitted, one is generated and printed at the end."),
     )
     arguments = parser.parse_args()
 

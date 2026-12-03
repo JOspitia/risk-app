@@ -81,13 +81,13 @@ FINDINGS = (
     ),
     Finding(
         "C.3",
-        "Administrative export lacks rolee enforcement",
+        "Administrative export lacks role enforcement",
         7.4,
         "High",
         "An authenticated basic user can request an administrative export function.",
         "Use deny-by-default authorization and require an explicit export-admin permission.",
         6,
-        "The fictional scenario assumes that a basic analyst rolee can invoke the function and "
+        "The fictional scenario assumes that a basic analyst role can invoke the function and "
         "generate a broad report.",
     ),
     Finding(
@@ -107,10 +107,10 @@ FINDINGS = (
         4.8,
         "Moderate",
         "The application process uses the root user inside its container.",
-        "Run as a dedicated non-root user and enforce runtime securityContext controles.",
+        "Run as a dedicated non-root user and enforce runtime securityContext controls.",
         8,
         "The image does not declare a USER instruction, and the sample deployment lacks "
-        "runAsNonRoot and allowPrivilegeEscalation controles.",
+        "runAsNonRoot and allowPrivilegeEscalation controls.",
     ),
     Finding(
         "C.6",
@@ -189,12 +189,18 @@ def _build_chunks(risks: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def _build_summaries(chunks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Build the `document_analyses.summaries` entries.
+
+    The shape is the one the use case persists and the repository reads:
+    `index`, `pages`, `summary`, and `structured_data`. `chunk_index` is the
+    `chunks` table column, not a key of this JSON array.
+    """
     return [
         {
-            "chunk_index": int(block["chunk_index"]),
+            "index": int(block["chunk_index"]),
             "pages": f"{block['start_page']}-{block['end_page']}",
             "summary": str(block["summary"]),
-            "items": block["structured_data"],
+            "structured_data": block["structured_data"],
         }
         for block in chunks
     ]

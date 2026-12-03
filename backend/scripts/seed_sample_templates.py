@@ -42,38 +42,38 @@ class SampleTemplate:
 TEMPLATES = (
     SampleTemplate(
         "Vulnerability report v1",
-        ("codigo", "titulo", "puntaje", "severidad", "descripcion", "recomendacion"),
+        ("code", "title", "score", "severity", "description", "recommendation"),
         "Summary of findings with score, severity, description, and mitigation.",
     ),
     SampleTemplate(
         "Prioritized vulnerability summary",
-        ("codigo", "titulo", "puntaje", "severidad"),
+        ("code", "title", "score", "severity"),
         "Identify and prioritize findings using their reported score and severity.",
     ),
     SampleTemplate(
         "Mitigation recommendations",
-        ("codigo", "titulo", "descripcion", "recomendacion"),
+        ("code", "title", "description", "recommendation"),
         "Finding description and mitigation recommendation stated in the document.",
     ),
     SampleTemplate(
         "Finding description and severity",
-        ("codigo", "titulo", "severidad", "descripcion"),
+        ("code", "title", "severity", "description"),
         "Summary of impact and severity as stated in the source.",
     ),
     SampleTemplate(
         "Finding score and mitigation",
-        ("codigo", "titulo", "puntaje", "recomendacion"),
+        ("code", "title", "score", "recommendation"),
         "Reported score and mitigation measure associated with the finding.",
     ),
 )
 
 FIELD_DESCRIPTIONS = {
-    "codigo": "Finding identifier as shown in the document.",
-    "titulo": "Finding title.",
-    "puntaje": "Reported finding score; do not calculate or infer.",
-    "severidad": "Reported severity; do not infer it from the score.",
-    "descripcion": "Finding description stated in the source.",
-    "recomendacion": "Recommendation or mitigation stated in the source.",
+    "code": "Finding identifier as shown in the document.",
+    "title": "Finding title.",
+    "score": "Reported finding score; do not calculate or infer.",
+    "severity": "Reported severity; do not infer it from the score.",
+    "description": "Finding description stated in the source.",
+    "recommendation": "Recommendation or mitigation stated in the source.",
 }
 
 INSTRUCTION = (
@@ -88,7 +88,7 @@ def _schema(template: SampleTemplate) -> dict[str, object]:
         "type": "object",
         "properties": {
             field: {
-                "type": ["number", "null"] if field == "puntaje" else ["string", "null"],
+                "type": ["number", "null"] if field == "score" else ["string", "null"],
                 "description": FIELD_DESCRIPTIONS[field],
             }
             for field in template.fields
@@ -126,10 +126,10 @@ def run(
         filters = (
             {"select": "id", "id": f"eq.{organization_id}"}
             if organization_id is not None
-            else {"select": "id", "nombre": f"eq.{organization}"}
+            else {"select": "id", "name": f"eq.{organization}"}
         )
         response = client.get(
-            f"{url}/rest/v1/organizaciones",
+            f"{url}/rest/v1/organizations",
             headers=headers,
             params=filters,
         )
@@ -148,7 +148,7 @@ def run(
             template_id = str(uuid5(SAMPLE_TEMPLATE_NAMESPACE, f"{organization_id}:{example.name}"))
             ids[example.name] = template_id
             existing = client.get(
-                f"{url}/rest/v1/plantillas_extraccion",
+                f"{url}/rest/v1/extraction_templates",
                 headers=headers,
                 params={"select": "id", "id": f"eq.{template_id}"},
             )
@@ -158,15 +158,15 @@ def run(
 
             row = {
                 "id": template_id,
-                "organizacion_id": organization_id,
-                "nombre": example.name,
+                "organization_id": organization_id,
+                "name": example.name,
                 "version": 1,
-                "esquema": _schema(example),
-                "instruccion": f"{INSTRUCTION} {example.description}",
-                "activa": False,
+                "schema": _schema(example),
+                "instruction": f"{INSTRUCTION} {example.description}",
+                "active": False,
             }
             inserted = client.post(
-                f"{url}/rest/v1/plantillas_extraccion",
+                f"{url}/rest/v1/extraction_templates",
                 headers={**headers, "Prefer": "return=minimal"},
                 json=row,
             )
@@ -177,17 +177,17 @@ def run(
             if active_template_name not in ids:
                 raise ValueError(f"The active template must be one of: {', '.join(ids)}")
             deactivated = client.patch(
-                f"{url}/rest/v1/plantillas_extraccion",
+                f"{url}/rest/v1/extraction_templates",
                 headers={**headers, "Prefer": "return=minimal"},
-                params={"organizacion_id": f"eq.{organization_id}", "activa": "eq.true"},
-                json={"activa": False},
+                params={"organization_id": f"eq.{organization_id}", "active": "eq.true"},
+                json={"active": False},
             )
             _check_response(deactivated, "Could not deactivate the previous templates")
             activated = client.patch(
-                f"{url}/rest/v1/plantillas_extraccion",
+                f"{url}/rest/v1/extraction_templates",
                 headers={**headers, "Prefer": "return=minimal"},
                 params={"id": f"eq.{ids[active_template_name]}"},
-                json={"activa": True},
+                json={"active": True},
             )
             _check_response(activated, "Could not activate the example template")
 

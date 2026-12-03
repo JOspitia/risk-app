@@ -5,8 +5,8 @@ description = "Risk-app API for private document analysis"
 readme = "../README.md"
 requires-python = ">=3.14,<3.15"
 
-# Versiones fijadas con pin exacto (ADR-27, ADR-28).
-# Un stack que se mueve solo es un stack que se rompe en silencio.
+# Versions pinned exactly (ADR-27, ADR-28).
+# A stack that drifts on its own is a stack that breaks silently.
 dependencies = [
     "fastapi[standard]==0.165.0",
     "pydantic==2.14.4",
@@ -35,15 +35,15 @@ package = false
 [tool.pytest.ini_options]
 minversion = "9.0"
 testpaths = ["tests"]
-# `app` es un paquete de la raiz del backend: sin esto, pytest no lo encuentra.
+# `app` is a package at the backend root: without this, pytest cannot find it.
 pythonpath = ["."]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = "-ra --strict-markers --strict-config"
 markers = [
-    "unit: pruebas de dominio y casos de uso, sin base de datos ni red",
-    "integration: pruebas contra Supabase real (requiere `supabase start`)",
-    "contract: pruebas del envelope y del snapshot de OpenAPI",
+    "unit: domain and use case tests, with no database and no network",
+    "integration: tests against a real Supabase (requires `supabase start`)",
+    "contract: tests of the envelope and of the OpenAPI snapshot",
 ]
 filterwarnings = ["error"]
 
@@ -78,18 +78,18 @@ select = [
     "C4",   # comprehensions
     "DTZ",  # naive datetimes
     "T20",  # prints
-    "SIM",  # simplificacion
+    "SIM",  # simplification
     "PTH",  # pathlib
-    "RUF",  # reglas propias de ruff
+    "RUF",  # ruff-specific rules
 ]
 ignore = [
-    "B008",  # FastAPI usa llamadas en el valor por defecto de Depends
+    "B008",  # FastAPI calls functions in the default value of Depends
 ]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "T20"]
 "app/adapters/http/**" = ["T20"]
-# Los scripts se ejecutan a mano y su unica salida es la consola.
+# The scripts are run by hand and their only output is the console.
 "scripts/**" = ["T20"]
 
 [tool.ruff.lint.isort]
@@ -111,9 +111,9 @@ disallow_untyped_defs = false
 root_package = "app"
 include_external_packages = true
 
-# El dominio no conoce ningun framework ni ninguna capa exterior.
+# The domain knows no framework and no outer layer.
 [[tool.importlinter.contracts]]
-name = "El dominio no depende de nadie"
+name = "The domain depends on nothing"
 type = "forbidden"
 source_modules = ["app.domain"]
 forbidden_modules = [
@@ -128,23 +128,23 @@ forbidden_modules = [
     "jwt",
 ]
 
-# La aplicacion conoce el dominio y los puertos, no los adaptadores.
+# The application knows the domain and the ports, not the adapters.
 [[tool.importlinter.contracts]]
-name = "La aplicacion no conoce los adaptadores"
+name = "The application does not know the adapters"
 type = "forbidden"
 source_modules = ["app.application"]
 forbidden_modules = ["app.adapters", "fastapi"]
 
-# El dominio no importa la aplicacion: la dependencia apunta hacia adentro.
+# The domain does not import the application: the dependency points inward.
 [[tool.importlinter.contracts]]
-name = "El dominio no importa la aplicacion"
+name = "The domain does not import the application"
 type = "forbidden"
 source_modules = ["app.domain"]
 forbidden_modules = ["app.application"]
 
-# Los casos de uso no dependen de la infraestructura.
+# The use cases do not depend on infrastructure.
 [[tool.importlinter.contracts]]
-name = "Los casos de uso no dependen de los adaptadores"
+name = "The use cases do not depend on the adapters"
 type = "forbidden"
 source_modules = ["app.application.use_cases"]
 forbidden_modules = ["app.adapters"]
