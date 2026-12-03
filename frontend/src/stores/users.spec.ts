@@ -1,54 +1,53 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { fijarToken } from '@/api/cliente'
-import { useUsuariosStore } from '@/stores/usuarios'
+import { setToken } from '@/api/client'
+import { useUsersStore } from '@/stores/users'
 
 /**
- * Los usuarios de la organizacion (HU-03).
+ * Organization users (HU-03).
  *
- * Lo que se comprueba aqui es el **contrato con la API**: que se pide lo que
- * corresponde y que la respuesta se traduce al resultado que la vista
- * entiende. Lo que se ve en pantalla se comprueba en la prueba de la vista.
+ * This spec verifies the **API contract** and translates responses into the shape
+ * consumed by the view. View rendering is covered separately.
  */
 
-const USUARIO = {
+const USER = {
   id: 'b21e0000-0000-0000-0000-000000000000',
-  nombres: 'Luis',
-  apellido_1: 'Ramirez',
-  apellido_2: 'Osorio',
+  first_name: 'Luis',
+  last_name: 'Ramirez',
+  second_last_name: 'Osorio',
   display_name: 'Luis Ramirez Osorio',
-  correo: 'luis@ejemplo.com',
-  rol: 'analista',
-  organizacion_id: 'c41a0000-0000-0000-0000-000000000000',
-  debe_cambiar_contrasena: true,
-  activo: true,
+  email: 'luis@ejemplo.com',
+  role: 'analist',
+  organization_id: 'c41a0000-0000-0000-0000-000000000000',
+  must_change_password: true,
+  active: true,
 }
 
-const ORGANIZACION = 'c41a0000-0000-0000-0000-000000000000'
+const ORGANIZATION = 'c41a0000-0000-0000-0000-000000000000'
 
-const DATOS_ALTA = {
-  nombres: 'Luis',
-  apellido_1: 'Ramirez',
-  apellido_2: '',
-  correo: 'luis@ejemplo.com',
-  rol: 'analista',
-  organizacion_id: ORGANIZACION,
+const NEW_USER = {
+  first_name: 'Luis',
+  last_name: 'Ramirez',
+  second_last_name: '',
+  email: 'luis@ejemplo.com',
+  role: 'analist',
+  organization_id: ORGANIZATION,
 }
 
-function envelope(cuerpo: unknown, estado: number): Response {
-  return new Response(JSON.stringify(cuerpo), {
-    status: estado,
+function envelope(body: unknown, status: number): Response {
+  return new Response(JSON.stringify(body), {
+    status,
     headers: { 'Content-Type': 'application/json' },
   })
 }
 
-function envelopeUsuarios(usuarios: unknown[] = [USUARIO]): Response {
+function usersEnvelope(users: unknown[] = [USER]): Response {
   return envelope(
     {
       success: true,
-      message: 'Usuarios consultados',
-      data: usuarios,
+      message: 'Users retrieved',
+      data: users,
       errors: null,
       timestamp: '2026-11-28T12:00:00Z',
     },
@@ -56,176 +55,174 @@ function envelopeUsuarios(usuarios: unknown[] = [USUARIO]): Response {
   )
 }
 
-function envelopeUsuario(estado: number, usuario: unknown = USUARIO): Response {
+function userEnvelope(status: number, user: unknown = USER): Response {
   return envelope(
     {
       success: true,
-      message: 'User created. Se le envio la credencial por correo.',
-      data: usuario,
+      message: 'User created. Credentials were sent by email.',
+      data: user,
       errors: null,
       timestamp: '2026-11-28T12:00:00Z',
     },
-    estado,
+    status,
   )
 }
 
-function envelopeError(mensaje: string, codigo: string, estado: number): Response {
+function errorEnvelope(message: string, code: string, status: number): Response {
   return envelope(
     {
       success: false,
-      message: mensaje,
+      message,
       data: null,
-      errors: [{ codigo: codigo, detalle: mensaje }],
+      errors: [{ codigo: code, detalle: message }],
       timestamp: '2026-11-28T12:00:00Z',
     },
-    estado,
+    status,
   )
 }
 
-describe('store de usuarios', () => {
-  let peticiones: Request[] = []
+describe('user store', () => {
+  let requests: Request[] = []
 
   beforeEach(() => {
     setActivePinia(createPinia())
-    fijarToken('token-de-prueba')
-    peticiones = []
+    setToken('token-de-prueba')
+    requests = []
   })
 
   afterEach(() => {
     vi.unstubAllGlobals()
-    fijarToken(null)
+    setToken(null)
   })
 
-  it('carga los usuarios de la organizacion con su rol y su estado', async () => {
+  it('loads organization users with their role and status', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (peticion: Request) => {
-        peticiones.push(peticion)
-        return envelopeUsuarios()
+      vi.fn(async (request: Request) => {
+        requests.push(request)
+        return usersEnvelope()
       }),
     )
 
-    const usuarios = useUsuariosStore()
-    await usuarios.cargar()
+    const users = useUsersStore()
+    await users.load()
 
-    expect(peticiones[0]?.url).toContain('/api/v1/usuarios')
-    expect(usuarios.usuarios).toHaveLength(1)
-    expect(usuarios.usuarios[0]?.rol).toBe('analista')
-    expect(usuarios.usuarios[0]?.activo).toBe(true)
-    expect(usuarios.cargados).toBe(true)
+    expect(requests[0]?.url).toContain('/api/v1/users')
+    expect(users.users).toHaveLength(1)
+    expect(users.users[0]?.role).toBe('analist')
+    expect(users.users[0]?.active).toBe(true)
+    expect(users.loaded).toBe(true)
   })
 
-  it('el alta se manda sin contrasena y devuelve el usuario creado', async () => {
+  it('creates a user without sending a password and returns the created user', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (peticion: Request) => {
-        peticiones.push(peticion)
-        return envelopeUsuario(201)
+      vi.fn(async (request: Request) => {
+        requests.push(request)
+        return userEnvelope(201)
       }),
     )
 
-    const usuarios = useUsuariosStore()
-    const resultado = await usuarios.crear(DATOS_ALTA)
+    const users = useUsersStore()
+    const result = await users.create(NEW_USER)
 
-    expect(resultado.ok).toBe(true)
-    const cuerpo = await peticiones[0]?.text()
-    expect(cuerpo).not.toContain('contrasena')
-    expect(cuerpo).not.toContain('password')
-    // El segundo apellido vacio viaja como nulo, no como cadena.
-    expect(cuerpo).toContain('"apellido_2":null')
+    expect(result.ok).toBe(true)
+    const body = await requests[0]?.text()
+    expect(body).not.toContain('contrasena')
+    expect(body).not.toContain('password')
+    // An empty second surname is sent as null, not as a string.
+    expect(body).toContain('"second_last_name":null')
   })
 
-  it('el fallo del correo devuelve el codigo y el mensaje: la cuenta si quedo creada', async () => {
+  it('email delivery failure returns its error code while retaining the created account', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () =>
-        envelopeError(
-          'La cuenta del usuario se creo, pero el correo con la credencial no pudo enviarse. Reenvia la credencial al usuario.',
-          'notificacion_fallida',
+        errorEnvelope(
+          'The user account was created, but the credential email could not be sent. Resend the credential to the user.',
+          'notification_failed',
           500,
         ),
       ),
     )
 
-    const usuarios = useUsuariosStore()
-    const resultado = await usuarios.crear(DATOS_ALTA)
+    const users = useUsersStore()
+    const result = await users.create(NEW_USER)
 
-    expect(resultado.ok).toBe(false)
-    expect(resultado.ok === false && resultado.codigo).toBe('notificacion_fallida')
-    expect(resultado.ok === false && resultado.mensaje).toContain(
-      'no pudo enviarse',
-    )
+    expect(result.ok).toBe(false)
+    expect(result.ok === false && result.code).toBe('notification_failed')
+    expect(result.ok === false && result.message).toContain('could not be sent')
   })
 
-  it('el cambio de rol se manda a la API y devuelve el usuario con el rol nuevo', async () => {
+  it('updates a role through the API and returns the updated user', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (peticion: Request) => {
-        peticiones.push(peticion)
-        return envelopeUsuario(200, { ...USUARIO, rol: 'auditor' })
+      vi.fn(async (request: Request) => {
+        requests.push(request)
+        return userEnvelope(200, { ...USER, role: 'auditor' })
       }),
     )
 
-    const usuarios = useUsuariosStore()
-    const resultado = await usuarios.cambiarRol(USUARIO.id, 'auditor')
+    const users = useUsersStore()
+    const result = await users.updateRole(USER.id, 'auditor')
 
-    expect(resultado.ok).toBe(true)
-    expect(peticiones[0]?.method).toBe('PATCH')
-    expect(peticiones[0]?.url).toContain(USUARIO.id)
-    expect(await peticiones[0]?.text()).toContain('"rol":"auditor"')
-    expect(resultado.ok === true && resultado.usuario?.rol).toBe('auditor')
+    expect(result.ok).toBe(true)
+    expect(requests[0]?.method).toBe('PATCH')
+    expect(requests[0]?.url).toContain(USER.id)
+    expect(await requests[0]?.text()).toContain('"role":"auditor"')
+    expect(result.ok === true && result.user?.role).toBe('auditor')
   })
 
-  it('desactivar y reactivar cambian el estado de la cuenta', async () => {
+  it('deactivation and reactivation update account status', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (peticion: Request) => {
-        peticiones.push(peticion)
-        return envelopeUsuario(200, USUARIO)
+      vi.fn(async (request: Request) => {
+        requests.push(request)
+        return userEnvelope(200, USER)
       }),
     )
 
-    const usuarios = useUsuariosStore()
-    await usuarios.cambiarEstado(USUARIO.id, false)
-    await usuarios.cambiarEstado(USUARIO.id, true)
+    const users = useUsersStore()
+    await users.updateStatus(USER.id, false)
+    await users.updateStatus(USER.id, true)
 
-    expect(await peticiones[0]?.text()).toContain('"activo":false')
-    expect(await peticiones[1]?.text()).toContain('"activo":true')
+    expect(await requests[0]?.text()).toContain('"active":false')
+    expect(await requests[1]?.text()).toContain('"active":true')
   })
 
-  it('el reenvio de la credencial se pide para el usuario', async () => {
+  it('resends credentials for the selected user', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (peticion: Request) => {
-        peticiones.push(peticion)
-        return envelopeUsuario(200, USUARIO)
+      vi.fn(async (request: Request) => {
+        requests.push(request)
+        return userEnvelope(200, USER)
       }),
     )
 
-    const usuarios = useUsuariosStore()
-    const resultado = await usuarios.reenviarCredencial(USUARIO.id)
+    const users = useUsersStore()
+    const result = await users.resendCredentials(USER.id)
 
-    expect(resultado.ok).toBe(true)
-    expect(peticiones[0]?.method).toBe('POST')
-    expect(peticiones[0]?.url).toContain(`${USUARIO.id}/credencial`)
+    expect(result.ok).toBe(true)
+    expect(requests[0]?.method).toBe('POST')
+    expect(requests[0]?.url).toContain(`${USER.id}/credentials`)
   })
 
-  it('si la API lo deniega, guarda el mensaje y deja el listado vacio', async () => {
+  it('stores API errors and leaves the list empty when access is denied', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () =>
-        envelopeError(
-          'El permiso usuarios.gestionar es obligatorio',
+        errorEnvelope(
+          "Missing required permission 'users.manage'",
           'prohibido',
           403,
         ),
       ),
     )
 
-    const usuarios = useUsuariosStore()
-    await usuarios.cargar()
+    const users = useUsersStore()
+    await users.load()
 
-    expect(usuarios.error).toBe('El permiso usuarios.gestionar es obligatorio')
-    expect(usuarios.usuarios).toEqual([])
+    expect(users.errorMessage).toBe("Missing required permission 'users.manage'")
+    expect(users.users).toEqual([])
   })
 })

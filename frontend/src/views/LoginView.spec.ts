@@ -3,31 +3,29 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const tienda = vi.hoisted(() => ({
-  cargando: false,
-  iniciarSesion: vi.fn(),
+const sessionMock = vi.hoisted(() => ({loading: false,
+  signIn: vi.fn(),
 }))
 
-vi.mock('@/stores/sesion', () => ({
-  useSesionStore: () => tienda,
-  MENSAJE_CREDENCIALES_INVALIDAS: 'Wrong email or password',
+vi.mock('@/stores/session', () => ({
+  useSessionStore: () => sessionMock,
+  INVALID_CREDENTIALS_MESSAGE: 'Wrong email or password',
 }))
 
 import LoginView from '@/views/LoginView.vue'
-import PanelAcceso from '@/components/PanelAcceso.vue'
+import SignInPanel from '@/components/SignInPanel.vue'
 
-async function montarLogin() {
+async function mountLoginView() {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: '/', name: 'inicio', component: { template: '<p>inicio</p>' } },
+      { path: '/', name: 'home', component: { template: '<p>Home</p>' } },
       { path: '/login', name: 'login', component: LoginView },
     ],
   })
   await router.push('/login')
   await router.isReady()
-  // La vista usa el store del tema (el interruptor de modo), asi que la prueba
-  // necesita Pinia, como la aplicacion real.
+  // The view uses the theme store, so this test needs Pinia as the app does.
   const pinia = createPinia()
   setActivePinia(pinia)
   const wrapper = mount(LoginView, { global: { plugins: [router, pinia] } })
@@ -36,81 +34,81 @@ async function montarLogin() {
 
 describe('LoginView', () => {
   beforeEach(() => {
-    tienda.cargando = false
-    tienda.iniciarSesion.mockReset()
+    sessionMock.loading = false
+    sessionMock.signIn.mockReset()
   })
 
-  it('pide correo y contrasena', async () => {
-    const { wrapper } = await montarLogin()
+  it('requires an email and password', async () => {
+    const { wrapper } = await mountLoginView()
 
-    expect(wrapper.find('#correo').exists()).toBe(true)
-    expect(wrapper.find('#contrasena').exists()).toBe(true)
+    expect(wrapper.find('#email').exists()).toBe(true)
+    expect(wrapper.find('#password').exists()).toBe(true)
     expect(wrapper.find('input[type="password"]').exists()).toBe(true)
   })
 
-  it('muestra el mensaje exacto con credenciales invalidas', async () => {
-    tienda.iniciarSesion.mockResolvedValue({
+  it('shows the exact message for invalid credentials', async () => {
+    sessionMock.signIn.mockResolvedValue({
       ok: false,
-      mensaje: 'Wrong email or password',
+      message: 'Wrong email or password',
     })
-    const { wrapper } = await montarLogin()
+    const { wrapper } = await mountLoginView()
 
-    await wrapper.find('#correo').setValue('ana@ejemplo.com')
-    await wrapper.find('#contrasena').setValue('mala')
+    await wrapper.find('#email').setValue('ana@ejemplo.com')
+    await wrapper.find('#password').setValue('mala')
     await wrapper.find('form').trigger('submit')
     await flushPromises()
 
     expect(wrapper.text()).toContain('Wrong email or password')
   })
 
-  it('el mensaje es el mismo con un correo inexistente', async () => {
-    tienda.iniciarSesion.mockResolvedValue({
+  it('shows the same message for an unknown email', async () => {
+    sessionMock.signIn.mockResolvedValue({
       ok: false,
-      mensaje: 'Wrong email or password',
+      message: 'Wrong email or password',
     })
-    const { wrapper } = await montarLogin()
+    const { wrapper } = await mountLoginView()
 
-    await wrapper.find('#correo').setValue('nadie@ejemplo.com')
-    await wrapper.find('#contrasena').setValue('mala')
+    await wrapper.find('#email').setValue('nadie@ejemplo.com')
+    await wrapper.find('#password').setValue('mala')
     await wrapper.find('form').trigger('submit')
     await flushPromises()
 
     expect(wrapper.text()).toContain('Wrong email or password')
   })
 
-  it('navega a la pantalla principal cuando el acceso es correcto', async () => {
-    tienda.iniciarSesion.mockResolvedValue({ ok: true })
-    const { wrapper, router } = await montarLogin()
+  it('navigates to home after successful sign-in', async () => {
+    sessionMock.signIn.mockResolvedValue({ ok: true })
+    const { wrapper, router } = await mountLoginView()
 
-    await wrapper.find('#correo').setValue('ana@ejemplo.com')
-    await wrapper.find('#contrasena').setValue('la-clave')
+    await wrapper.find('#email').setValue('ana@example.com')
+    await wrapper.find('#password').setValue('test-password')
     await wrapper.find('form').trigger('submit')
     await flushPromises()
 
-    expect(tienda.iniciarSesion).toHaveBeenCalledWith('ana@ejemplo.com', 'la-clave')
-    expect(router.currentRoute.value.name).toBe('inicio')
+    expect(sessionMock.signIn).toHaveBeenCalledWith('ana@example.com', 'test-password')
+    expect(router.currentRoute.value.name).toBe('home')
   })
 
-  it('muestra el panel informativo con las propiedades del analisis', async () => {
-    const { wrapper } = await montarLogin()
+  it('shows the information panel with analysis properties', async () => {
+    const { wrapper } = await mountLoginView()
 
-    const panel = wrapper.findComponent(PanelAcceso)
+    const panel = wrapper.findComponent(SignInPanel)
     expect(panel.exists()).toBe(true)
     expect(wrapper.text()).toContain('Analysis runs on your device')
   })
 
-  it('el panel informativo se oculta en pantalla angosta', async () => {
-    const { wrapper } = await montarLogin()
+  it('hides the information panel on narrow screens', async () => {
+    const { wrapper } = await mountLoginView()
 
-    // El panel va en un contenedor `hidden lg:flex`: en pantalla angosta no
-    // se dibuja, porque no hay ancho para las dos columnas.
-    const contenedor = wrapper.findComponent(PanelAcceso).element.parentElement
-    expect(contenedor?.className).toContain('hidden')
-    expect(contenedor?.className).toContain('lg:flex')
+    // The panel uses a `hidden lg:flex` container because narrow screens
+    // cannot accommodate both columns.
+    const container = wrapper.findComponent(SignInPanel).element.parentElement
+    expect(container?.className).toContain('hidden')
+    expect(container?.className).toContain('lg:flex')
   })
 
-  it('el aviso de privacidad va al pie del formulario', async () => {
-    const { wrapper } = await montarLogin()
+  it('shows the privacy notice below the form', async () => {
+    const { wrapper } = await mountLoginView()
 
     expect(wrapper.text()).toContain('Analysis runs on your device.')
     expect(wrapper.text()).toContain('never sent to third-party APIs')

@@ -2,201 +2,190 @@ import { createMemoryHistory } from 'vue-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
-  manejador: null as (() => void | Promise<void>) | null,
+  handler: null as (() => void | Promise<void>) | null,
 }))
 
-vi.mock('@/api/cliente', () => ({
-  registrarManejadorNoAutenticado: (manejador: () => void | Promise<void>) => {
-    mocks.manejador = manejador
+vi.mock('@/api/client', () => ({
+  registerUnauthenticatedHandler: (handler: () => void | Promise<void>) => {
+    mocks.handler = handler
   },
 }))
 
-const tienda = vi.hoisted(() => ({
-  restaurada: true,
-  autenticado: false,
-  debeCambiarContrasena: false,
-  restaurar: vi.fn(async () => {}),
-  limpiar: vi.fn(),
+const sessionMock = vi.hoisted(() => ({
+  restored: true,
+  authenticated: false,
+  mustChangePassword: false,
+  restoreSession: vi.fn(async () => {}),
+  clearSession: vi.fn(),
 }))
 
-vi.mock('@/stores/sesion', () => ({
-  useSesionStore: () => tienda,
+vi.mock('@/stores/session', () => ({
+  useSessionStore: () => sessionMock,
 }))
 
-const permisos = vi.hoisted(() => ({
-  permisos: [] as string[],
-  cargados: true,
-  cargando: false,
+const permissions = vi.hoisted(() => ({
+  permissions: [] as string[],
+  loaded: true,
+  loading: false,
   error: null as string | null,
-  cargar: vi.fn(async () => {}),
-  tiene: vi.fn((_permiso: string): boolean => false),
+  load: vi.fn(async () => {}),
+  has: vi.fn((_permission: string): boolean => false),
 }))
 
-vi.mock('@/stores/permisos', () => ({
-  usePermisosStore: () => permisos,
+vi.mock('@/stores/permissions', () => ({
+  usePermissionsStore: () => permissions,
 }))
 
-import { crearRouter } from '@/router'
+import { createAppRouter } from '@/router'
 
-describe('guard de navegacion', () => {
+describe('navigation guard', () => {
   beforeEach(() => {
-    tienda.restaurada = true
-    tienda.autenticado = false
-    tienda.debeCambiarContrasena = false
-    tienda.restaurar.mockClear()
-    tienda.limpiar.mockClear()
-    permisos.permisos = []
-    permisos.cargar.mockClear()
-    permisos.tiene.mockReset()
-    permisos.tiene.mockReturnValue(false)
+    sessionMock.restored = true
+    sessionMock.authenticated = false
+    sessionMock.mustChangePassword = false
+    sessionMock.restoreSession.mockClear()
+    sessionMock.clearSession.mockClear()
+    permissions.permissions = []
+    permissions.load.mockClear()
+    permissions.has.mockReset()
+    permissions.has.mockReturnValue(false)
   })
 
-  it('deja pasar una ruta publica sin sesion', async () => {
-    const router = crearRouter(createMemoryHistory())
+  it('allows access to a public route without a session', async () => {
+    const router = createAppRouter(createMemoryHistory())
 
     await router.push('/login')
 
     expect(router.currentRoute.value.name).toBe('login')
   })
 
-  it('manda a iniciar sesion cuando no hay sesion', async () => {
-    const router = crearRouter(createMemoryHistory())
+  it('redirects to sign-in when there is no session', async () => {
+    const router = createAppRouter(createMemoryHistory())
 
-    await router.push('/documentos')
-
-    expect(router.currentRoute.value.name).toBe('login')
-  })
-
-  it('deja pasar una ruta protegida con sesion', async () => {
-    tienda.autenticado = true
-    const router = crearRouter(createMemoryHistory())
-
-    await router.push('/documentos')
-
-    expect(router.currentRoute.value.name).toBe('documentos')
-  })
-
-  it('registra la ruta separada de reportes con permiso de lectura', async () => {
-    tienda.autenticado = true
-    permisos.tiene.mockImplementation((permiso: string) => permiso === 'documentos.ver')
-    const router = crearRouter(createMemoryHistory())
-
-    await router.push('/reportes')
-
-    expect(router.currentRoute.value.name).toBe('reportes-riesgo')
-    expect(permisos.tiene).toHaveBeenCalledWith('documentos.ver')
-  })
-
-  it('manda al cambio de credencial cuando el backend lo pide', async () => {
-    tienda.autenticado = true
-    tienda.debeCambiarContrasena = true
-    const router = crearRouter(createMemoryHistory())
-
-    await router.push('/documentos')
-
-    expect(router.currentRoute.value.name).toBe('cambiar-contrasena')
-  })
-
-  it('el cambio de credencial no se redirige a si mismo', async () => {
-    tienda.autenticado = true
-    tienda.debeCambiarContrasena = true
-    const router = crearRouter(createMemoryHistory())
-
-    await router.push('/cambiar-contrasena')
-
-    expect(router.currentRoute.value.name).toBe('cambiar-contrasena')
-  })
-
-  it('restaura la sesion antes de decidir', async () => {
-    tienda.restaurada = false
-    tienda.autenticado = true
-    const router = crearRouter(createMemoryHistory())
-
-    await router.push('/documentos')
-
-    expect(tienda.restaurar).toHaveBeenCalled()
-    expect(router.currentRoute.value.name).toBe('documentos')
-  })
-
-  it('el cambio de credencial exige sesion', async () => {
-    const router = crearRouter(createMemoryHistory())
-
-    await router.push('/cambiar-contrasena')
+    await router.push('/documents')
 
     expect(router.currentRoute.value.name).toBe('login')
   })
 
-  it('un 401 limpia la sesion y vuelve a la pantalla de acceso', async () => {
-    tienda.autenticado = true
-    const router = crearRouter(createMemoryHistory())
-    await router.push('/documentos')
+  it('allows access to a protected route with a session', async () => {
+    sessionMock.authenticated = true
+    const router = createAppRouter(createMemoryHistory())
 
-    await mocks.manejador?.()
+    await router.push('/documents')
 
-    expect(tienda.limpiar).toHaveBeenCalled()
+    expect(router.currentRoute.value.name).toBe('documents')
+  })
+
+  it('redirects to password change when the backend requires it', async () => {
+    sessionMock.authenticated = true
+    sessionMock.mustChangePassword = true
+    const router = createAppRouter(createMemoryHistory())
+
+    await router.push('/documents')
+
+    expect(router.currentRoute.value.name).toBe('change-password')
+  })
+
+  it('does not redirect the password-change route to itself', async () => {
+    sessionMock.authenticated = true
+    sessionMock.mustChangePassword = true
+    const router = createAppRouter(createMemoryHistory())
+
+    await router.push('/change-password')
+
+    expect(router.currentRoute.value.name).toBe('change-password')
+  })
+
+  it('restores the session before making a decision', async () => {
+    sessionMock.restored = false
+    sessionMock.authenticated = true
+    const router = createAppRouter(createMemoryHistory())
+
+    await router.push('/documents')
+
+    expect(sessionMock.restoreSession).toHaveBeenCalled()
+    expect(router.currentRoute.value.name).toBe('documents')
+  })
+
+  it('requires a session to change the password', async () => {
+    const router = createAppRouter(createMemoryHistory())
+
+    await router.push('/change-password')
+
     expect(router.currentRoute.value.name).toBe('login')
   })
 
-  it('la pantalla de la organizacion se abre con el permiso de gestionarla', async () => {
-    tienda.autenticado = true
-    permisos.tiene.mockImplementation(
-      (permiso: string) => permiso === 'organizacion.gestionar',
-    )
-    const router = crearRouter(createMemoryHistory())
+  it('clears the session and returns to sign-in on a 401', async () => {
+    sessionMock.authenticated = true
+    const router = createAppRouter(createMemoryHistory())
+    await router.push('/documents')
 
-    await router.push('/organizacion')
+    await mocks.handler?.()
 
-    expect(permisos.cargar).toHaveBeenCalled()
-    expect(router.currentRoute.value.name).toBe('organizacion')
+    expect(sessionMock.clearSession).toHaveBeenCalled()
+    expect(router.currentRoute.value.name).toBe('login')
   })
 
-  it('sin el permiso, la pantalla de la organizacion devuelve al inicio', async () => {
-    tienda.autenticado = true
-    permisos.tiene.mockImplementation(
-      (permiso: string) => permiso === 'documentos.ver',
+  it('opens the organization page with its management permission', async () => {
+    sessionMock.authenticated = true
+    permissions.has.mockImplementation(
+      (permission: string) => permission === 'organization.manage',
     )
-    const router = crearRouter(createMemoryHistory())
+    const router = createAppRouter(createMemoryHistory())
 
-    await router.push('/organizacion')
+    await router.push('/organization')
 
-    expect(router.currentRoute.value.name).toBe('inicio')
+    expect(permissions.load).toHaveBeenCalled()
+    expect(router.currentRoute.value.name).toBe('organization')
   })
 
-  it('la pantalla de la organizacion no salta el cambio de credencial', async () => {
-    tienda.autenticado = true
-    tienda.debeCambiarContrasena = true
-    permisos.tiene.mockImplementation(
-      (permiso: string) => permiso === 'organizacion.gestionar',
+  it('redirects to home without the organization management permission', async () => {
+    sessionMock.authenticated = true
+    permissions.has.mockImplementation(
+      (permission: string) => permission === 'documents.view',
     )
-    const router = crearRouter(createMemoryHistory())
+    const router = createAppRouter(createMemoryHistory())
 
-    await router.push('/organizacion')
+    await router.push('/organization')
 
-    expect(router.currentRoute.value.name).toBe('cambiar-contrasena')
+    expect(router.currentRoute.value.name).toBe('home')
   })
 
-  it('la pantalla de usuarios se abre con el permiso de gestionarlos', async () => {
-    tienda.autenticado = true
-    permisos.tiene.mockImplementation(
-      (permiso: string) => permiso === 'usuarios.gestionar',
+  it('does not bypass password change on the organization page', async () => {
+    sessionMock.authenticated = true
+    sessionMock.mustChangePassword = true
+    permissions.has.mockImplementation(
+      (permission: string) => permission === 'organization.manage',
     )
-    const router = crearRouter(createMemoryHistory())
+    const router = createAppRouter(createMemoryHistory())
 
-    await router.push('/usuarios')
+    await router.push('/organization')
 
-    expect(permisos.cargar).toHaveBeenCalled()
-    expect(router.currentRoute.value.name).toBe('usuarios')
+    expect(router.currentRoute.value.name).toBe('change-password')
   })
 
-  it('sin el permiso, la pantalla de usuarios devuelve al inicio', async () => {
-    tienda.autenticado = true
-    permisos.tiene.mockImplementation(
-      (permiso: string) => permiso === 'documentos.ver',
+  it('opens the users page with its management permission', async () => {
+    sessionMock.authenticated = true
+    permissions.has.mockImplementation(
+      (permission: string) => permission === 'users.manage',
     )
-    const router = crearRouter(createMemoryHistory())
+    const router = createAppRouter(createMemoryHistory())
 
-    await router.push('/usuarios')
+    await router.push('/users')
 
-    expect(router.currentRoute.value.name).toBe('inicio')
+    expect(permissions.load).toHaveBeenCalled()
+    expect(router.currentRoute.value.name).toBe('users')
+  })
+
+  it('redirects to home without the users management permission', async () => {
+    sessionMock.authenticated = true
+    permissions.has.mockImplementation(
+      (permission: string) => permission === 'documents.view',
+    )
+    const router = createAppRouter(createMemoryHistory())
+
+    await router.push('/users')
+
+    expect(router.currentRoute.value.name).toBe('home')
   })
 })

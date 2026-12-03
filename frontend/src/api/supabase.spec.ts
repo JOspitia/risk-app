@@ -6,53 +6,53 @@ import { describe, expect, it } from 'vitest'
 import { supabase } from '@/api/supabase'
 
 /**
- * El patron de la llave de servicio se arma por partes a proposito: si el
- * patron apareciera escrito tal cual en este archivo, el mismo escaner lo
- * encontraria en si mismo y la prueba no significaria nada.
+ * The service key pattern is assembled from parts intentionally: if the full
+ * pattern appeared in this file, the scanner would find it here and the test
+ * would not prove anything.
  */
-const PATRON_LLAVE_DE_SERVICIO = new RegExp(['service', 'role'].join('[_-]?'), 'i')
+const SERVICE_KEY_PATTERN = new RegExp(['service', 'role'].join('[_-]?'), 'i')
 
-function archivosDe(directorio: string): string[] {
-  const encontrados: string[] = []
-  for (const entrada of readdirSync(directorio)) {
-    const ruta = join(directorio, entrada)
-    if (statSync(ruta).isDirectory()) {
-      encontrados.push(...archivosDe(ruta))
+function filesIn(directory: string): string[] {
+  const files: string[] = []
+  for (const entry of readdirSync(directory)) {
+    const path = join(directory, entry)
+    if (statSync(path).isDirectory()) {
+      files.push(...filesIn(path))
       continue
     }
-    // Las pruebas no llegan al bundle: no tienen por que pasar por aqui.
-    if (ruta.endsWith('.spec.ts') || ruta.endsWith('.test.ts')) {
+    // Tests are not part of the bundle, so they do not need to pass through here.
+    if (path.endsWith('.spec.ts') || path.endsWith('.test.ts')) {
       continue
     }
-    if (ruta.endsWith('.ts') || ruta.endsWith('.vue')) {
-      encontrados.push(ruta)
+    if (path.endsWith('.ts') || path.endsWith('.vue')) {
+      files.push(path)
     }
   }
-  return encontrados
+  return files
 }
 
-describe('cliente de Supabase', () => {
-  it('se crea con la URL del proyecto y la llave publicable', () => {
+describe('Supabase client', () => {
+  it('is created with the project URL and publishable key', () => {
     expect(supabase).toBeTruthy()
     expect(import.meta.env.VITE_SUPABASE_URL).toMatch(/^https?:\/\//)
     expect(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY).toBeTruthy()
   })
 
-  it('no usa la llave de servicio', () => {
+  it('does not use the service key', () => {
     expect(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY).not.toMatch(
-      PATRON_LLAVE_DE_SERVICIO,
+      SERVICE_KEY_PATTERN,
     )
   })
 
-  it('no hay ninguna llave de servicio en el codigo del navegador', () => {
-    // La llave de servicio salta el RLS: en el navegador es publica. Si alguna
-    // vez se colara en el bundle, esta prueba lo detecta antes del despliegue.
-    // La raiz del frontend es el directorio donde se corre la suite.
-    const raiz = join(process.cwd(), 'src')
-    const ofensores = archivosDe(raiz)
-      .filter((ruta) => PATRON_LLAVE_DE_SERVICIO.test(readFileSync(ruta, 'utf8')))
-      .map((ruta) => ruta.slice(raiz.length))
+  it('does not include the service key anywhere in the browser code', () => {
+    // The service key bypasses RLS and must never be exposed in the browser bundle.
+    // This test catches it before deployment. The frontend root is the working
+    // directory when the test suite runs.
+    const frontendRoot = join(process.cwd(), 'src')
+    const offenders = filesIn(frontendRoot)
+      .filter((path) => SERVICE_KEY_PATTERN.test(readFileSync(path, 'utf8')))
+      .map((path) => path.slice(frontendRoot.length))
 
-    expect(ofensores).toEqual([])
+    expect(offenders).toEqual([])
   })
 })
