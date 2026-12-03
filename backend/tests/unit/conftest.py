@@ -1,14 +1,14 @@
-"""Piezas compartidas por las pruebas unitarias.
+"""Shared fixtures for unit tests.
 
-Ninguna prueba unitaria abre un socket. El cliente HTTP se intercepta con
-`httpx.MockTransport` y el token se firma con la libreria real: lo que se
-prueba es el codigo, no la red.
+No unit test opens a socket. The HTTP client is intercepted with
+`httpx.MockTransport`, and tokens are signed with the real library: tests
+exercise the code, not the network.
 
-La base de datos tambien es falsa, pero **no es un mock del repositorio**: es
-un mock del transporte HTTP. El repositorio, el mapeo de filas y las consultas
-se ejecutan de verdad contra las filas que la base falsa devuelve. Un mock del
-repositorio no detectaria un `select` mal escrito, y esa es exactamente la
-clase de fallo que la capa 5 de `SKILL.md` 13 busca.
+The database is also fake, but this is **not a repository mock**: it is an HTTP
+transport mock. The repository, row mapping, and queries run for real against
+the rows returned by the fake database. A repository mock would not detect a
+malformed `select`, which is exactly the kind of failure that layer 5 of
+`SKILL.md` 13 is meant to catch.
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.config import Config
-from app.main import crear_app
+from app.main import create_app
 
 SECRETO_DE_PRUEBA = "secreto-de-prueba-para-firmar-los-tokens-de-las-pruebas"
 URL_DE_PRUEBA = "https://ejemplo.supabase.co"
@@ -38,158 +38,160 @@ SESSION_ID = "e5f0cc4f-024f-4b97-aae6-3764ccc4c0cd"
 
 PERFIL_DE_PRUEBA: dict[str, Any] = {
     "id": USUARIO_ID,
-    "nombres": "Ana",
-    "apellido_1": "Restrepo",
-    "apellido_2": "Duque",
+    "first_name": "Ana",
+    "last_name": "Restrepo",
+    "second_last_name": "Duque",
     "display_name": "Ana Restrepo Duque",
-    "correo": "ana@ejemplo.co",
-    "rol": "analista",
-    "organizacion_id": ORGANIZACION_ID,
-    "debe_cambiar_contrasena": False,
-    "activo": True,
+    "email": "ana@ejemplo.co",
+    "role": "analista",
+    "organization_id": ORGANIZACION_ID,
+    "must_change_password": False,
+    "active": True,
 }
 
 MEMBRESIA_DE_PRUEBA: dict[str, Any] = {
-    "organizacion_id": ORGANIZACION_ID,
-    "usuario_id": USUARIO_ID,
-    "rol": "analista",
+    "organization_id": ORGANIZACION_ID,
+    "user_id": USUARIO_ID,
+    "role": "analista",
 }
 
-# Los permisos que la base resuelve para el usuario de prueba. Es la matriz
-# del rol `analista` (migracion 003): la base los resuelve con
-# `public.mis_permisos()`, no el codigo.
+# Permissions resolved by the database for the test user. This is the
+# `analista` role matrix (migration 003); `public.get_effective_permissions()`
+# resolves them, not application code.
 PERMISOS_DE_PRUEBA: list[str] = [
-    "documentos.ver",
-    "documentos.analizar",
-    "documentos.borrar",
-    "documentos.compartir",
-    "archivos.descargar",
-    "archivos.eliminar",
-    "plantillas.ver",
-    "configuracion.ver",
-    "configuracion.editar",
+    "documents.view",
+    "documents.analyze",
+    "documents.delete",
+    "documents.share",
+    "files.download",
+    "files.delete",
+    "templates.view",
+    "model_configuration.view",
+    "model_configuration.edit",
+    "risks.manage",
 ]
 
 
 @dataclass
 class BaseDeDatosFalsa:
-    """Las filas que la base de datos devuelve, y lo que se le pidio."""
+    """Rows returned by the database and requests sent to it."""
 
-    perfil: dict[str, Any] | None = field(default_factory=lambda: dict(PERFIL_DE_PRUEBA))
-    membresia: dict[str, Any] | None = field(default_factory=lambda: dict(MEMBRESIA_DE_PRUEBA))
-    # Los permisos efectivos que resuelve la base para el usuario de prueba.
-    permisos: list[str] = field(default_factory=lambda: list(PERMISOS_DE_PRUEBA))
+    profile: dict[str, Any] | None = field(default_factory=lambda: dict(PERFIL_DE_PRUEBA))
+    membership: dict[str, Any] | None = field(default_factory=lambda: dict(MEMBRESIA_DE_PRUEBA))
+    # Effective permissions resolved by the database for the test user.
+    permissions: list[str] = field(default_factory=lambda: list(PERMISOS_DE_PRUEBA))
     sesiones_revocadas: list[dict[str, Any]] = field(default_factory=list)
     revocaciones: list[dict[str, Any]] = field(default_factory=list)
-    auditoria: list[dict[str, Any]] = field(default_factory=list)
+    audit: list[dict[str, Any]] = field(default_factory=list)
     peticiones: list[httpx.Request] = field(default_factory=list)
-    # La vista `public.salud`. `None` simula que la migracion todavia no esta
-    # aplicada: PostgREST responde 404, que es lo que responde de verdad.
-    salud: list[dict[str, Any]] | None = field(
-        default_factory=lambda: [{"roles_cargados": 3, "permisos_cargados": 14}]
+    # The `public.health` view. `None` simulates that the migration has not yet
+    # been applied: PostgREST returns 404, as it does in reality.
+    health_rows: list[dict[str, Any]] | None = field(
+        default_factory=lambda: [{"roles_loaded": 3, "permissions_loaded": 14}]
     )
-    # Los cambios que se le pidieron a `perfiles`.
+    # Updates requested for `perfiles`.
     cambios_de_perfil: list[dict[str, Any]] = field(default_factory=list)
-    # Las filas de `configuracion_motor`: una por ambito, como en la base.
+    # `configuracion_motor` rows: one per scope, as in the database.
     configuraciones: list[dict[str, Any]] = field(default_factory=list)
-    # Los guardados de la configuracion, y los borrados de la personal.
+    # Configuration saves and personal-configuration deletions.
     guardados_de_configuracion: list[dict[str, Any]] = field(default_factory=list)
     eliminaciones_de_configuracion: list[dict[str, Any]] = field(default_factory=list)
-    # Cuando es True, la base no responde: se simula que Supabase no esta.
+    # When True, the database does not respond: simulate Supabase being unavailable.
     caida: bool = False
 
     def manejar(self, request: httpx.Request) -> httpx.Response:
         self.peticiones.append(request)
-        ruta = request.url.path
+        path = request.url.path
 
         if self.caida:
             raise httpx.ConnectError("la base de datos no responde", request=request)
 
-        if ruta.endswith("/perfiles"):
+        if path.endswith("/profiles"):
             if request.method == "PATCH":
                 self.cambios_de_perfil.append(
                     {"filtros": dict(request.url.params), "cuerpo": _cuerpo(request)}
                 )
                 return httpx.Response(204)
-            return _json([self.perfil] if self.perfil else [])
-        if ruta.endswith("/organizaciones_miembros"):
-            return _json([self.membresia] if self.membresia else [])
-        if ruta.endswith("/sesiones_revocadas"):
+            return _json([self.profile] if self.profile else [])
+        if path.endswith("/organization_members"):
+            return _json([self.membership] if self.membership else [])
+        if path.endswith("/revoked_sessions"):
             return _json(self.sesiones_revocadas)
-        if ruta.endswith("/salud"):
-            if self.salud is None:
+        if path.endswith("/health"):
+            if self.health_rows is None:
                 return httpx.Response(
                     404,
                     json={
                         "code": "PGRST205",
-                        "message": "Could not find the table 'public.salud'",
+                        "message": "Could not find the table 'public.health'",
                     },
                 )
-            return _json(self.salud)
-        if ruta.endswith("/rpc/revocar_sesion"):
+            return _json(self.health_rows)
+        if path.endswith("/rpc/revoke_session"):
             self.revocaciones.append(_cuerpo(request))
             return httpx.Response(204)
-        if ruta.endswith("/rpc/mis_permisos"):
-            return _json(self.permisos)
-        if ruta.endswith("/rpc/guardar_configuracion_motor"):
+        if path.endswith("/rpc/my_permissions"):
+            return _json(self.permissions)
+        if path.endswith("/rpc/save_model_configuration"):
             cuerpo = _cuerpo(request)
             self.guardados_de_configuracion.append(cuerpo)
             self._guardar_configuracion(cuerpo)
             return httpx.Response(204)
-        if ruta.endswith("/rpc/eliminar_configuracion_motor"):
+        if path.endswith("/rpc/delete_model_configuration"):
             self.eliminaciones_de_configuracion.append(_cuerpo(request))
             self.configuraciones = [
-                fila
-                for fila in self.configuraciones
-                if not (fila["ambito"] == "usuario" and fila.get("usuario_id") == USUARIO_ID)
+                row
+                for row in self.configuraciones
+                if not (row["scope"] == "user" and row.get("user_id") == USUARIO_ID)
             ]
             return httpx.Response(204)
-        if ruta.endswith("/configuracion_motor"):
+        if path.endswith("/model_configurations"):
             return _json(_filtrar(self.configuraciones, dict(request.url.params)))
-        if ruta.endswith("/auditoria"):
-            self.auditoria.append(_cuerpo(request))
+        if path.endswith("/audit_log"):
+            self.audit.append(_cuerpo(request))
             return httpx.Response(201)
         return httpx.Response(404, json={"code": "PGRST205", "message": "ruta desconocida"})
 
     def _guardar_configuracion(self, cuerpo: dict[str, Any]) -> None:
-        """El `upsert` de la base: una fila por ambito.
+        """Emulate the database `upsert`: one row per scope.
 
-        La fila que ya existe de ese ambito **se actualiza**: nadie puede
-        tener dos configuraciones personales (HU-04, seccion 6).
+        An existing row in that scope is **updated**: no one can have two
+        personal configurations (HU-04, section 6).
         """
-        ambito = str(cuerpo["p_ambito"])
-        columna = "usuario_id" if ambito == "usuario" else "organizacion_id"
-        valor = cuerpo.get(columna)
-        fila = {
-            "usuario_id": cuerpo.get("p_usuario_id"),
-            "organizacion_id": cuerpo.get("p_organizacion_id"),
-            "ambito": ambito,
-            "modelo": cuerpo["p_modelo"],
-            "modo_ejecucion": cuerpo["p_modo_ejecucion"],
-            "tamano_chunk_paginas": cuerpo["p_tamano_chunk_paginas"],
-            "overlap_paginas": cuerpo["p_overlap_paginas"],
-            "ventana_contexto": cuerpo["p_ventana_contexto"],
-            "temperatura": cuerpo["p_temperatura"],
+        ambito = str(cuerpo["p_scope"])
+        columna = "user_id" if ambito == "user" else "organization_id"
+        parametro = "p_user_id" if ambito == "user" else "p_organization_id"
+        valor = cuerpo.get(parametro)
+        row = {
+            "user_id": cuerpo.get("p_user_id"),
+            "organization_id": cuerpo.get("p_organization_id"),
+            "scope": ambito,
+            "model": cuerpo["p_model"],
+            "execution_mode": cuerpo["p_execution_mode"],
+            "chunk_size_pages": cuerpo["p_chunk_size_pages"],
+            "overlap_pages": cuerpo["p_overlap_pages"],
+            "context_window": cuerpo["p_context_window"],
+            "temperature": cuerpo["p_temperature"],
         }
         for indice, existente in enumerate(self.configuraciones):
-            if existente["ambito"] == ambito and existente.get(columna) == valor:
-                self.configuraciones[indice] = fila
+            if existente["scope"] == ambito and existente.get(columna) == valor:
+                self.configuraciones[indice] = row
                 return
-        self.configuraciones.append(fila)
+        self.configuraciones.append(row)
 
 
-def _filtrar(filas: list[dict[str, Any]], params: dict[str, str]) -> list[dict[str, Any]]:
-    """Los filtros de PostgREST que usa el repositorio: `eq.` y `is.null`."""
-    resultado = filas
-    for nombre, valor in params.items():
-        if nombre in {"select", "limit", "order"}:
+def _filtrar(rows: list[dict[str, Any]], params: dict[str, str]) -> list[dict[str, Any]]:
+    """Apply the PostgREST filters used by the repository: `eq.` and `is.null`."""
+    result = rows
+    for name, valor in params.items():
+        if name in {"select", "limit", "order"}:
             continue
         if valor.startswith("eq."):
             esperado = valor[len("eq.") :]
-            resultado = [fila for fila in resultado if str(fila.get(nombre)) == esperado]
+            result = [row for row in result if str(row.get(name)) == esperado]
         elif valor == "is.null":
-            resultado = [fila for fila in resultado if fila.get(nombre) is None]
-    return resultado
+            result = [row for row in result if row.get(name) is None]
+    return result
 
 
 def _json(cuerpo: Any) -> httpx.Response:
@@ -202,10 +204,10 @@ def _cuerpo(request: httpx.Request) -> dict[str, Any]:
 
 @pytest.fixture
 def config_de_prueba() -> Config:
-    """La configuracion del proceso, construida a mano.
+    """Build the process configuration directly.
 
-    `tests/conftest.py` borra las variables del entorno: cada prueba construye
-    su `Config` a mano, como hace `test_salud.py`.
+    `tests/conftest.py` clears environment variables, so each test builds its
+    `Config` directly, as `test_salud.py` does.
     """
     return Config(
         supabase_url=URL_DE_PRUEBA,
@@ -217,18 +219,17 @@ def config_de_prueba() -> Config:
 
 @pytest.fixture
 def secreto_de_prueba() -> str:
-    """El secreto con el que se firman los tokens de prueba.
+    """Return the secret used to sign test tokens.
 
-    PyJWT avisa cuando la clave HMAC es mas corta de 32 bytes, y el
-    `pyproject.toml` convierte los avisos en errores: la clave de prueba es
-    larga a proposito.
+    PyJWT warns when an HMAC key is shorter than 32 bytes, and `pyproject.toml`
+    treats warnings as errors, so the test key is intentionally long.
     """
     return SECRETO_DE_PRUEBA
 
 
 @pytest.fixture
 def token_de_prueba() -> Callable[..., str]:
-    """Firma un token con el secreto de prueba. Los claims se pueden alterar."""
+    """Sign a token with the test secret; claims can be overridden."""
 
     def _crear(**desviaciones: Any) -> str:
         ahora = int(time.time())
@@ -255,11 +256,11 @@ def base_de_datos() -> BaseDeDatosFalsa:
 
 @pytest.fixture
 def cliente(base_de_datos: BaseDeDatosFalsa, config_de_prueba: Config) -> Iterator[TestClient]:
-    """La aplicacion real, con el transporte HTTP interceptado."""
+    """The real application with its HTTP transport intercepted."""
     http = httpx.AsyncClient(
         base_url=f"{URL_DE_PRUEBA}/rest/v1/",
         headers={"apikey": config_de_prueba.supabase_anon_key},
         transport=httpx.MockTransport(base_de_datos.manejar),
     )
-    with TestClient(crear_app(config=config_de_prueba, cliente_http=http)) as cliente_http:
+    with TestClient(create_app(config=config_de_prueba, cliente_http=http)) as cliente_http:
         yield cliente_http

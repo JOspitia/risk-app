@@ -4,11 +4,11 @@ from pathlib import Path
 import pytest
 
 from app.domain.errors import (
-    SolapamientoInvalidoError,
-    ValidacionError,
-    VentanaDeContextoInsuficienteError,
+    InsufficientContextWindowError,
+    InvalidOverlapError,
+    ValidationError,
 )
-from app.domain.services.chunking import rangos_de_paginas
+from app.domain.services.chunking import page_ranges
 
 pytestmark = pytest.mark.unit
 
@@ -18,8 +18,8 @@ CASOS = json.loads(
 
 
 @pytest.mark.parametrize("caso", CASOS, ids=lambda caso: caso["nombre"])
-def test_rangos_coinciden_con_los_casos_dorados(caso: dict[str, object]) -> None:
-    rangos = rangos_de_paginas(
+def test_ranges_match_golden_cases(caso: dict[str, object]) -> None:
+    rangos = page_ranges(
         int(caso["total_paginas"]),
         int(caso["paginas_por_bloque"]),
         int(caso["solapamiento"]),
@@ -28,29 +28,29 @@ def test_rangos_coinciden_con_los_casos_dorados(caso: dict[str, object]) -> None
 
 
 @pytest.mark.parametrize(
-    ("paginas", "bloque", "overlap", "error_esperado"),
+    ("pages", "chunk", "overlap", "expected_error"),
     [
-        (0, 3, 1, ValidacionError),
-        (2, 0, 0, VentanaDeContextoInsuficienteError),
-        (4, 3, 3, SolapamientoInvalidoError),
-        (4, 3, -1, SolapamientoInvalidoError),
+        (0, 3, 1, ValidationError),
+        (2, 0, 0, InsufficientContextWindowError),
+        (4, 3, 3, InvalidOverlapError),
+        (4, 3, -1, InvalidOverlapError),
     ],
 )
-def test_rechaza_configuracion_imposible(
-    paginas: int,
-    bloque: int,
+def test_rejects_impossible_configuration(
+    pages: int,
+    chunk: int,
     overlap: int,
-    error_esperado: type[Exception],
+    expected_error: type[Exception],
 ) -> None:
-    """Cada configuracion imposible tiene su error de dominio (EC-05)."""
-    with pytest.raises(error_esperado):
-        rangos_de_paginas(paginas, bloque, overlap)
+    """Each impossible configuration has its own domain error (EC-05)."""
+    with pytest.raises(expected_error):
+        page_ranges(pages, chunk, overlap)
 
 
-def test_el_error_de_ventana_insuficiente_es_422() -> None:
-    """EC-05: no es un error de formato, es de configuracion."""
-    with pytest.raises(VentanaDeContextoInsuficienteError) as excepcion:
-        rangos_de_paginas(2, 0, 0)
+def test_insufficient_context_window_error_is_422() -> None:
+    """EC-05: this is a configuration error, not a formatting error."""
+    with pytest.raises(InsufficientContextWindowError) as excepcion:
+        page_ranges(2, 0, 0)
 
-    assert excepcion.value.status_http == 422
-    assert excepcion.value.codigo == "ventana_de_contexto_insuficiente"
+    assert excepcion.value.http_status == 422
+    assert excepcion.value.code == "insufficient_context_window"

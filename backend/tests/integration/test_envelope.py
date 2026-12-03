@@ -1,16 +1,16 @@
-"""Capa 7 — Contrato de serializacion, contra Supabase real.
+"""Layer 7 — Serialization contract against real Supabase.
 
-El integrador de frontend se amarra a esto, asi que se prueba **sobre el
-cuerpo real de la respuesta**, no sobre la configuracion (`SKILL.md` 13.7).
+The frontend integration depends on this, so it is tested **against the real
+response body**, not the configuration (`SKILL.md` 13.7).
 
-Lo que se afirma:
+Assertions:
 
-- Las marcas de tiempo son cadenas RFC 3339, no epoch decimal.
-- `new Date(valor)` en JavaScript devuelve el anio correcto.
-- Los booleanos son `true`/`false`, no `0`/`1` ni `"true"`.
-- Los nulos son `null` explicito: ni claves ausentes ni `"null"`.
-- El envelope es el mismo en exito y en error.
-- El envelope de error trae un identificador legible por maquina.
+- Timestamps are RFC 3339 strings, not decimal epochs.
+- `new Date(value)` in JavaScript returns the correct year.
+- Booleans are `true`/`false`, not `0`/`1` or `"true"`.
+- Nulls are explicit `null`: no missing keys or `"null"` strings.
+- The envelope has the same shape for success and error responses.
+- The error envelope includes a machine-readable identifier.
 """
 
 from __future__ import annotations
@@ -22,155 +22,155 @@ from datetime import UTC, datetime
 import pytest
 from fastapi.testclient import TestClient
 
-from .conftest import UsuarioDePrueba
+from .conftest import IntegrationUser
 
 pytestmark = pytest.mark.integration
 
-RUTA_PERFIL = "/api/v1/auth/me"
+PROFILE_ROUTE = "/api/v1/auth/me"
 
 CAMPOS_DEL_ENVELOPE = {"success", "message", "data", "errors", "timestamp"}
 
-# RFC 3339: una fecha, una `T`, una hora y un desfase (`Z` o `+hh:mm`).
+# RFC 3339: a date, a `T`, a time, and an offset (`Z` or `+hh:mm`).
 RFC_3339 = re.compile(
     r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$",
 )
 
 
-class TestMarcasDeTiempo:
-    """La marca de tiempo es una cadena, y del formato que espera JavaScript."""
+class TestTimestamps:
+    """The timestamp is a string in the format expected by JavaScript."""
 
-    def test_la_marca_de_tiempo_es_una_cadena(
+    def test_timestamp_is_a_string(
         self,
-        cliente: TestClient,
-        usuario_de_prueba: Callable[..., UsuarioDePrueba],
+        client: TestClient,
+        test_user: Callable[..., IntegrationUser],
     ) -> None:
-        cuerpo = cliente.get(
-            RUTA_PERFIL,
-            headers={"Authorization": f"Bearer {usuario_de_prueba().token}"},
+        body = client.get(
+            PROFILE_ROUTE,
+            headers={"Authorization": f"Bearer {test_user().token}"},
         ).json()
-        assert isinstance(cuerpo["timestamp"], str)
+        assert isinstance(body["timestamp"], str)
 
-    def test_la_marca_de_tiempo_cumple_rfc_3339(
+    def test_timestamp_matches_rfc_3339(
         self,
-        cliente: TestClient,
-        usuario_de_prueba: Callable[..., UsuarioDePrueba],
+        client: TestClient,
+        test_user: Callable[..., IntegrationUser],
     ) -> None:
-        cuerpo = cliente.get(
-            RUTA_PERFIL,
-            headers={"Authorization": f"Bearer {usuario_de_prueba().token}"},
+        body = client.get(
+            PROFILE_ROUTE,
+            headers={"Authorization": f"Bearer {test_user().token}"},
         ).json()
-        assert RFC_3339.match(cuerpo["timestamp"]), cuerpo["timestamp"]
+        assert RFC_3339.match(body["timestamp"]), body["timestamp"]
 
-    def test_la_marca_de_tiempo_no_es_un_epoch_decimal(
+    def test_timestamp_is_not_a_decimal_epoch(
         self,
-        cliente: TestClient,
-        usuario_de_prueba: Callable[..., UsuarioDePrueba],
+        client: TestClient,
+        test_user: Callable[..., IntegrationUser],
     ) -> None:
-        """Un epoch decimal pasa las pruebas de status y rompe el frontend."""
-        cuerpo = cliente.get(
-            RUTA_PERFIL,
-            headers={"Authorization": f"Bearer {usuario_de_prueba().token}"},
+        """A decimal epoch passes status checks but breaks the frontend."""
+        body = client.get(
+            PROFILE_ROUTE,
+            headers={"Authorization": f"Bearer {test_user().token}"},
         ).json()
-        assert not cuerpo["timestamp"].replace(".", "", 1).isdigit()
+        assert not body["timestamp"].replace(".", "", 1).isdigit()
 
-    def test_la_marca_de_tiempo_parsea_al_ano_correcto(
+    def test_timestamp_parses_to_the_correct_year(
         self,
-        cliente: TestClient,
-        usuario_de_prueba: Callable[..., UsuarioDePrueba],
+        client: TestClient,
+        test_user: Callable[..., IntegrationUser],
     ) -> None:
-        """Lo que hace `new Date(valor)` en JavaScript: el anio, no 1970."""
-        cuerpo = cliente.get(
-            RUTA_PERFIL,
-            headers={"Authorization": f"Bearer {usuario_de_prueba().token}"},
+        """Check the year returned by JavaScript's `new Date(value)`, not 1970."""
+        body = client.get(
+            PROFILE_ROUTE,
+            headers={"Authorization": f"Bearer {test_user().token}"},
         ).json()
-        instante = datetime.fromisoformat(cuerpo["timestamp"].replace("Z", "+00:00"))
+        instante = datetime.fromisoformat(body["timestamp"].replace("Z", "+00:00"))
         assert instante.year == datetime.now(UTC).year
         assert instante.tzinfo is not None
 
-    def test_el_error_tiene_la_misma_forma_de_marca_de_tiempo(self, cliente: TestClient) -> None:
-        cuerpo = cliente.get(RUTA_PERFIL).json()
-        assert RFC_3339.match(cuerpo["timestamp"]), cuerpo["timestamp"]
+    def test_error_uses_the_same_timestamp_format(self, client: TestClient) -> None:
+        body = client.get(PROFILE_ROUTE).json()
+        assert RFC_3339.match(body["timestamp"]), body["timestamp"]
 
 
-class TestFormaDelEnvelope:
-    """El envelope es el mismo en exito y en error."""
+class TestEnvelopeShape:
+    """The envelope has the same shape for success and error responses."""
 
-    def test_el_exito_tiene_los_cinco_campos(
+    def test_success_has_all_five_fields(
         self,
-        cliente: TestClient,
-        usuario_de_prueba: Callable[..., UsuarioDePrueba],
+        client: TestClient,
+        test_user: Callable[..., IntegrationUser],
     ) -> None:
-        cuerpo = cliente.get(
-            RUTA_PERFIL,
-            headers={"Authorization": f"Bearer {usuario_de_prueba().token}"},
+        body = client.get(
+            PROFILE_ROUTE,
+            headers={"Authorization": f"Bearer {test_user().token}"},
         ).json()
-        assert set(cuerpo) == CAMPOS_DEL_ENVELOPE
+        assert set(body) == CAMPOS_DEL_ENVELOPE
 
-    def test_el_error_tiene_los_mismos_cinco_campos(self, cliente: TestClient) -> None:
-        cuerpo = cliente.get(RUTA_PERFIL).json()
-        assert set(cuerpo) == CAMPOS_DEL_ENVELOPE
+    def test_error_has_the_same_five_fields(self, client: TestClient) -> None:
+        body = client.get(PROFILE_ROUTE).json()
+        assert set(body) == CAMPOS_DEL_ENVELOPE
 
-    def test_en_exito_los_errores_son_null(
+    def test_errors_are_null_on_success(
         self,
-        cliente: TestClient,
-        usuario_de_prueba: Callable[..., UsuarioDePrueba],
+        client: TestClient,
+        test_user: Callable[..., IntegrationUser],
     ) -> None:
-        cuerpo = cliente.get(
-            RUTA_PERFIL,
-            headers={"Authorization": f"Bearer {usuario_de_prueba().token}"},
+        body = client.get(
+            PROFILE_ROUTE,
+            headers={"Authorization": f"Bearer {test_user().token}"},
         ).json()
-        assert cuerpo["errors"] is None
-        assert cuerpo["success"] is True
+        assert body["errors"] is None
+        assert body["success"] is True
 
-    def test_en_error_los_datos_son_null(self, cliente: TestClient) -> None:
-        cuerpo = cliente.get(RUTA_PERFIL).json()
-        assert cuerpo["data"] is None
-        assert cuerpo["success"] is False
+    def test_data_is_null_on_error(self, client: TestClient) -> None:
+        body = client.get(PROFILE_ROUTE).json()
+        assert body["data"] is None
+        assert body["success"] is False
 
-    def test_el_error_trae_un_identificador_legible_por_maquina(self, cliente: TestClient) -> None:
-        cuerpo = cliente.get(RUTA_PERFIL).json()
-        assert isinstance(cuerpo["errors"], list)
-        assert cuerpo["errors"][0]["codigo"] == "no_autenticado"
-        assert cuerpo["errors"][0]["detalle"]
+    def test_error_contains_a_machine_readable_identifier(self, client: TestClient) -> None:
+        body = client.get(PROFILE_ROUTE).json()
+        assert isinstance(body["errors"], list)
+        assert body["errors"][0]["codigo"] == "unauthenticated"
+        assert body["errors"][0]["detalle"]
 
 
-class TestTipos:
-    """Booleanos, nulos e identificadores, en el cuerpo real."""
+class TestTypes:
+    """Check booleans, nulls, and identifiers in the real response body."""
 
-    def test_los_booleanos_son_booleanos_json(
+    def test_booleans_are_json_booleans(
         self,
-        cliente: TestClient,
-        usuario_de_prueba: Callable[..., UsuarioDePrueba],
+        client: TestClient,
+        test_user: Callable[..., IntegrationUser],
     ) -> None:
-        cuerpo = cliente.get(
-            RUTA_PERFIL,
-            headers={"Authorization": f"Bearer {usuario_de_prueba().token}"},
+        body = client.get(
+            PROFILE_ROUTE,
+            headers={"Authorization": f"Bearer {test_user().token}"},
         ).json()
-        assert cuerpo["data"]["debe_cambiar_contrasena"] is False
+        assert body["data"]["must_change_password"] is False
 
-    def test_los_nulos_son_nulos_explicitos(
+    def test_nulls_are_explicit(
         self,
-        cliente: TestClient,
-        usuario_de_prueba: Callable[..., UsuarioDePrueba],
+        client: TestClient,
+        test_user: Callable[..., IntegrationUser],
     ) -> None:
-        """`apellido_2` es `null`, no una clave ausente ni el texto `"null"`."""
-        usuario = usuario_de_prueba(apellido_2=None)
-        cuerpo = cliente.get(
-            RUTA_PERFIL,
-            headers={"Authorization": f"Bearer {usuario.token}"},
+        """`second_last_name` is `null`, not a missing key or the string `"null"`."""
+        user = test_user(second_last_name=None)
+        body = client.get(
+            PROFILE_ROUTE,
+            headers={"Authorization": f"Bearer {user.token}"},
         ).json()
-        assert "apellido_2" in cuerpo["data"]
-        assert cuerpo["data"]["apellido_2"] is None
+        assert "second_last_name" in body["data"]
+        assert body["data"]["second_last_name"] is None
 
-    def test_los_identificadores_son_cadenas_sin_perder_presicion(
+    def test_identifiers_are_strings_without_precision_loss(
         self,
-        cliente: TestClient,
-        usuario_de_prueba: Callable[..., UsuarioDePrueba],
+        client: TestClient,
+        test_user: Callable[..., IntegrationUser],
     ) -> None:
-        usuario = usuario_de_prueba()
-        cuerpo = cliente.get(
-            RUTA_PERFIL,
-            headers={"Authorization": f"Bearer {usuario.token}"},
+        user = test_user()
+        body = client.get(
+            PROFILE_ROUTE,
+            headers={"Authorization": f"Bearer {user.token}"},
         ).json()
-        assert isinstance(cuerpo["data"]["id"], str)
-        assert cuerpo["data"]["id"] == usuario.id
+        assert isinstance(body["data"]["id"], str)
+        assert body["data"]["id"] == user.id

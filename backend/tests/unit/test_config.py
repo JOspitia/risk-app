@@ -1,8 +1,8 @@
-"""Pruebas de la configuracion.
+"""Tests for configuration.
 
-La configuracion es la primera linea de codigo del proyecto y la que mas
-fallos silenciosos produce: un valor por defecto utilizable hace que el
-arranque funcione en la maquina del desarrollador y falle en produccion.
+Configuration is the project's first line of code and the source of the most
+silent failures: a usable default can make startup work on a developer's
+machine and fail in production.
 """
 
 from __future__ import annotations
@@ -15,26 +15,26 @@ from app.config import Config
 pytestmark = pytest.mark.unit
 
 
-class TestVariablesObligatorias:
-    """Sin una variable obligatoria, la app no arranca."""
+class TestRequiredVariables:
+    """The application does not start when a required variable is missing."""
 
     @pytest.mark.parametrize(
         "variable",
         ["supabase_url", "supabase_anon_key", "supabase_service_role_key"],
     )
-    def test_falla_si_falta_una_obligatoria(self, variable: str) -> None:
-        datos = {
+    def test_fails_when_required_variable_is_missing(self, variable: str) -> None:
+        data = {
             "supabase_url": "https://ejemplo.supabase.co",
             "supabase_anon_key": "pub",
             "supabase_service_role_key": "srv",
         }
-        datos.pop(variable)
+        data.pop(variable)
 
         with pytest.raises(ValidationError):
-            Config(**datos)
+            Config(**data)
 
-    def test_no_hay_valor_por_defecto_utilizable(self) -> None:
-        """La URL de Supabase no puede tener un default: sin ella no hay proyecto."""
+    def test_has_no_usable_default(self) -> None:
+        """The Supabase URL cannot have a usable default; without it, there is no project."""
         with pytest.raises(ValidationError):
             Config(
                 supabase_anon_key="pub",
@@ -42,16 +42,16 @@ class TestVariablesObligatorias:
             )
 
 
-class TestEmisorDelToken:
-    """El emisor esperado es la URL **publica** del proyecto.
+class TestTokenIssuer:
+    """The expected issuer is the project's **public** URL.
 
-    No siempre es la misma que la de conexion: dentro de un contenedor, el
-    backend se conecta por `host.docker.internal`, pero el token lo emite el
-    navegador contra la URL publica. Si se confundieran, todo token valido
-    se rechazaria por emisor.
+    It is not always the same as the connection URL: inside a container, the
+    backend connects through `host.docker.internal`, but the browser obtains
+    tokens from the public URL. Confusing the two would cause every valid token
+    to be rejected because of its issuer.
     """
 
-    def test_se_deriva_de_la_url_cuando_no_se_fija(self) -> None:
+    def test_is_derived_from_url_when_not_configured(self) -> None:
         config = Config(
             supabase_url="https://ejemplo.supabase.co",
             supabase_anon_key="pub",
@@ -59,8 +59,8 @@ class TestEmisorDelToken:
         )
         assert config.jwt_issuer == "https://ejemplo.supabase.co/auth/v1"
 
-    def test_se_puede_fijar_aparte(self) -> None:
-        """El caso de local con el backend en Docker."""
+    def test_can_be_configured_separately(self) -> None:
+        """The local setup with the backend running in Docker."""
         config = Config(
             supabase_url="http://host.docker.internal:54321",
             supabase_anon_key="pub",
@@ -69,8 +69,8 @@ class TestEmisorDelToken:
         )
         assert config.jwt_issuer == "http://127.0.0.1:54321/auth/v1"
 
-    def test_el_jwks_sigue_derivandose_de_la_url_de_conexion(self) -> None:
-        """Las claves publicas se piden donde el proyecto responde, no donde lo emite."""
+    def test_jwks_remains_derived_from_connection_url(self) -> None:
+        """Public keys are fetched from the project's connection URL, not its issuer URL."""
         config = Config(
             supabase_url="http://host.docker.internal:54321",
             supabase_anon_key="pub",
@@ -82,10 +82,10 @@ class TestEmisorDelToken:
         )
 
 
-class TestOrigenesCors:
-    """CORS con credenciales y `*` es una combinacion que no se permite."""
+class TestCorsOrigins:
+    """CORS with credentials and `*` is a disallowed combination."""
 
-    def test_parte_la_lista_por_comas(self) -> None:
+    def test_splits_comma_separated_list(self) -> None:
         config = Config(
             supabase_url="https://ejemplo.supabase.co",
             supabase_anon_key="pub",
@@ -97,7 +97,7 @@ class TestOrigenesCors:
             "http://127.0.0.1:5173",
         ]
 
-    def test_rechaza_el_comodin(self) -> None:
+    def test_rejects_wildcard(self) -> None:
         with pytest.raises(ValidationError, match="CORS_ORIGINS"):
             Config(
                 supabase_url="https://ejemplo.supabase.co",
@@ -107,10 +107,10 @@ class TestOrigenesCors:
             )
 
 
-class TestUrlsDerivadas:
-    """El emisor del JWT y el JWKS se derivan de la URL del proyecto."""
+class TestDerivedUrls:
+    """The JWT issuer and JWKS URL are derived from the project URL."""
 
-    def test_el_emisor_es_auth_v1(self) -> None:
+    def test_issuer_is_auth_v1(self) -> None:
         config = Config(
             supabase_url="https://ejemplo.supabase.co",
             supabase_anon_key="pub",
@@ -118,7 +118,7 @@ class TestUrlsDerivadas:
         )
         assert config.jwt_issuer == "https://ejemplo.supabase.co/auth/v1"
 
-    def test_el_jwks_se_deriva_cuando_no_se_da(self) -> None:
+    def test_jwks_is_derived_when_not_provided(self) -> None:
         config = Config(
             supabase_url="https://ejemplo.supabase.co",
             supabase_anon_key="pub",
@@ -126,7 +126,7 @@ class TestUrlsDerivadas:
         )
         assert config.jwks_url == ("https://ejemplo.supabase.co/auth/v1/.well-known/jwks.json")
 
-    def test_el_jwks_explicito_manda(self) -> None:
+    def test_explicit_jwks_takes_precedence(self) -> None:
         config = Config(
             supabase_url="https://ejemplo.supabase.co",
             supabase_anon_key="pub",
@@ -135,7 +135,7 @@ class TestUrlsDerivadas:
         )
         assert config.jwks_url == "https://otro.supabase.co/jwks.json"
 
-    def test_la_barra_final_no_se_duplica(self) -> None:
+    def test_trailing_slash_is_not_duplicated(self) -> None:
         config = Config(
             supabase_url="https://ejemplo.supabase.co/",
             supabase_anon_key="pub",

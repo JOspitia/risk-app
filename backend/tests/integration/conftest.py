@@ -1,21 +1,20 @@
-"""Piezas compartidas por las pruebas contra Supabase real.
+"""Shared fixtures for tests against a real Supabase instance.
 
-La capa 4 de `SKILL.md` 13 (ciclo de vida de la sesion) solo tiene valor contra
-la base de datos de verdad: RLS, Auth y las funciones de Postgres no se
-simulan. Un mock de repositorio no detectaria ni un error de politica ni una
-consulta mal escrita.
+Layer 4 of `SKILL.md` 13 (session lifecycle) is meaningful only against the
+real database: RLS, Auth, and Postgres functions are not simulated. A
+repository mock would detect neither a policy error nor a malformed query.
 
-Por eso estas pruebas necesitan el stack local en marcha y las variables del
-entorno. **Las llaves no se escriben en ningun archivo del repositorio**: se
-leen del entorno y se pasan por el comando.
+These tests therefore require the local stack to be running and the environment
+variables to be set. **Keys are never written to repository files**: they are
+read from the environment and passed through the command.
 
-El entorno se captura **al importar este modulo**, antes de que
-`tests/conftest.py` borre las variables para el resto de la suite.
+The environment is captured **when this module is imported**, before
+`tests/conftest.py` clears the variables for the rest of the suite.
 
-Se habla con Supabase por HTTP y no con el SDK: el SDK construye clientes
-internos que no deja cerrar, y el `pyproject.toml` convierte los avisos en
-errores. Ademas, el camino que importa es el del backend: HTTP con el JWT del
-usuario.
+Supabase is accessed over HTTP rather than through the SDK: the SDK creates
+internal clients that it does not let us close, and `pyproject.toml` treats
+warnings as errors. More importantly, the backend path is what matters: HTTP
+requests carrying the user's JWT.
 """
 
 from __future__ import annotations
@@ -32,330 +31,330 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.config import Config
-from app.main import crear_app
+from app.main import create_app
 
-from .smtp_de_prueba import ServidorSmtpDePrueba
+from .test_smtp_server import SMTPTestServer
 
-VARIABLES_DEL_ENTORNO = (
+REQUIRED_ENV_VARS = (
     "SUPABASE_URL",
     "SUPABASE_ANON_KEY",
     "SUPABASE_SERVICE_ROLE_KEY",
     "SUPABASE_JWT_SECRET",
 )
 
-ENTORNO = {variable: os.environ.get(variable) for variable in VARIABLES_DEL_ENTORNO}
+ENVIRONMENT = {variable: os.environ.get(variable) for variable in REQUIRED_ENV_VARS}
 
-CLAVE_DE_PRUEBA = "ClaveSegura123!"
+TEST_PASSWORD = "SecureTest123!"
 
 
 @dataclass
-class UsuarioDePrueba:
-    """Un usuario real de Supabase Auth, con su perfil y su sesion."""
+class IntegrationUser:
+    """A real Supabase Auth user, with a profile and session."""
 
     id: str
-    correo: str
-    organizacion_id: str
+    email: str
+    organization_id: str
     token: str
     session_id: str
 
 
-class AdministracionSupabase:
-    """Operaciones de administracion contra la API de Supabase.
+class SupabaseAdmin:
+    """Administrative operations against the Supabase API.
 
-    La llave de servicio se usa **solo** aqui: para crear y borrar usuarios
-    de prueba. Ninguna peticion de usuario final pasa por este cliente
-    (CA-08).
+    The service key is used **only** here: to create and delete test users.
+    No end-user request goes through this client (CA-08).
     """
 
-    def __init__(self, url: str, llave: str) -> None:
+    def __init__(self, url: str, key: str) -> None:
         self._url = url.rstrip("/")
         self._http = httpx.Client(
             base_url=f"{self._url}/",
-            headers={"apikey": llave, "Authorization": f"Bearer {llave}"},
+            headers={"apikey": key, "Authorization": f"Bearer {key}"},
             timeout=30.0,
         )
 
-    def cerrar(self) -> None:
+    def close(self) -> None:
         self._http.close()
 
-    def crear_usuario(self, correo: str, clave: str, confirmar: bool = True) -> str:
-        respuesta = self._http.post(
+    def create_user(self, email: str, key: str, confirm: bool = True) -> str:
+        response = self._http.post(
             "auth/v1/admin/users",
-            json={"email": correo, "password": clave, "email_confirm": confirmar},
+            json={"email": email, "password": key, "email_confirm": confirm},
         )
-        respuesta.raise_for_status()
-        return str(respuesta.json()["id"])
+        response.raise_for_status()
+        return str(response.json()["id"])
 
-    def bloquear_usuario(self, usuario_id: str, horas: int = 876_000) -> None:
-        respuesta = self._http.put(
-            f"auth/v1/admin/users/{usuario_id}",
-            json={"ban_duration": f"{horas}h"},
+    def ban_user(self, user_id: str, hours: int = 876_000) -> None:
+        response = self._http.put(
+            f"auth/v1/admin/users/{user_id}",
+            json={"ban_duration": f"{hours}h"},
         )
-        respuesta.raise_for_status()
+        response.raise_for_status()
 
-    def eliminar_usuario(self, usuario_id: str) -> None:
-        """Borra el usuario de Auth.
+    def delete_auth_user(self, user_id: str) -> None:
+        """Delete the Auth user.
 
-        GoTrue hace un borrado **logico**: la fila de `auth.users` se queda, y
-        por eso el borrado en cascada de `perfiles` no ocurre. La fila del
-        perfil se borra aparte, en `limpiar_usuario`.
+        GoTrue performs a **soft delete**: the `auth.users` row remains, so the
+        cascade to `profiles` does not happen. The profile row is deleted
+        separately by `clean_user`.
         """
-        respuesta = self._http.delete(f"auth/v1/admin/users/{usuario_id}")
-        if respuesta.status_code != 404:
-            respuesta.raise_for_status()
+        response = self._http.delete(f"auth/v1/admin/users/{user_id}")
+        if response.status_code != 404:
+            response.raise_for_status()
 
-    def limpiar_usuario(self, usuario_id: str) -> None:
-        """Deja la base sin rastros del usuario de prueba.
+    def clean_user(self, user_id: str) -> None:
+        """Remove all traces of the test user from the database.
 
-        El perfil se borra a mano porque el borrado logico de Auth no dispara
-        la cascada, y `perfiles.organizacion_id` no admite `on delete cascade`:
-        mientras el perfil exista, la organizacion no se puede borrar.
+        The profile is deleted manually because Auth's soft delete does not
+        trigger the cascade, and `profiles.organization_id` does not allow
+        `on delete cascade`: the organization cannot be deleted while the
+        profile exists.
 
-        Lo mismo pasa con la bitacora: `auditoria.organizacion_id` no admite
-        `on delete cascade`, asi que las filas del usuario bloquean el borrado
-        de su organizacion.
+        The same applies to the audit log: `audit_log.organization_id` does not
+        allow `on delete cascade`, so the user's rows block deletion of the
+        organization.
         """
-        documentos = self.filas(
-            "documentos",
-            {"usuario_id": f"eq.{usuario_id}", "select": "id,ruta_archivo"},
+        documents = self.rows(
+            "documents",
+            {"user_id": f"eq.{user_id}", "select": "id,file_path"},
         )
-        for documento in documentos:
-            ruta = documento.get("ruta_archivo")
-            if ruta:
-                respuesta = self._http.request(
+        for document in documents:
+            path = document.get("file_path")
+            if path:
+                response = self._http.request(
                     "DELETE",
-                    "storage/v1/object/documentos",
-                    json={"prefixes": [ruta]},
+                    "storage/v1/object/documents",
+                    json={"prefixes": [path]},
                 )
-                if respuesta.status_code != 404:
-                    respuesta.raise_for_status()
-        self.borrar("documentos", {"usuario_id": f"eq.{usuario_id}"})
-        self.borrar("auditoria", {"usuario_id": f"eq.{usuario_id}"})
-        self.borrar("sesiones_revocadas", {"usuario_id": f"eq.{usuario_id}"})
-        self.borrar("configuracion_motor", {"usuario_id": f"eq.{usuario_id}"})
-        self.borrar("perfiles", {"id": f"eq.{usuario_id}"})
-        self.borrar("organizaciones_miembros", {"usuario_id": f"eq.{usuario_id}"})
-        self.eliminar_usuario(usuario_id)
+                if response.status_code != 404:
+                    response.raise_for_status()
+        self.delete("documents", {"user_id": f"eq.{user_id}"})
+        self.delete("audit_log", {"user_id": f"eq.{user_id}"})
+        self.delete("revoked_sessions", {"user_id": f"eq.{user_id}"})
+        self.delete("model_configurations", {"user_id": f"eq.{user_id}"})
+        self.delete("profiles", {"id": f"eq.{user_id}"})
+        self.delete("organization_members", {"user_id": f"eq.{user_id}"})
+        self.delete_auth_user(user_id)
 
-    def insertar(self, tabla: str, fila: dict[str, Any]) -> dict[str, Any]:
-        respuesta = self._http.post(
-            f"rest/v1/{tabla}",
-            json=fila,
+    def insert(self, table: str, row: dict[str, Any]) -> dict[str, Any]:
+        response = self._http.post(
+            f"rest/v1/{table}",
+            json=row,
             headers={"Prefer": "return=representation"},
         )
-        respuesta.raise_for_status()
-        return dict(respuesta.json()[0])
+        response.raise_for_status()
+        return dict(response.json()[0])
 
-    def filas(self, tabla: str, filtros: dict[str, str]) -> list[dict[str, Any]]:
-        respuesta = self._http.get(f"rest/v1/{tabla}", params=filtros)
-        respuesta.raise_for_status()
-        return list(respuesta.json())
+    def rows(self, table: str, filters: dict[str, str]) -> list[dict[str, Any]]:
+        response = self._http.get(f"rest/v1/{table}", params=filters)
+        response.raise_for_status()
+        return list(response.json())
 
-    def borrar(self, tabla: str, filtros: dict[str, str]) -> None:
-        respuesta = self._http.delete(f"rest/v1/{tabla}", params=filtros)
-        respuesta.raise_for_status()
+    def delete(self, table: str, filters: dict[str, str]) -> None:
+        response = self._http.delete(f"rest/v1/{table}", params=filters)
+        response.raise_for_status()
 
-    def actualizar(self, tabla: str, filtros: dict[str, str], cambios: dict[str, Any]) -> None:
-        respuesta = self._http.patch(
-            f"rest/v1/{tabla}",
-            params=filtros,
-            json=cambios,
+    def update(self, table: str, filters: dict[str, str], changes: dict[str, Any]) -> None:
+        response = self._http.patch(
+            f"rest/v1/{table}",
+            params=filters,
+            json=changes,
             headers={"Prefer": "return=representation"},
         )
-        respuesta.raise_for_status()
+        response.raise_for_status()
 
 
-def intentar_iniciar_sesion(
+def attempt_sign_in(
     url: str,
-    llave_anonima: str,
-    correo: str,
-    clave: str = CLAVE_DE_PRUEBA,
+    anon_key: str,
+    email: str,
+    key: str = TEST_PASSWORD,
 ) -> httpx.Response:
-    """El login del SDK de Supabase, tal como lo hace el navegador."""
+    """Sign in through Supabase's SDK endpoint, as the browser does."""
     return httpx.post(
         f"{url.rstrip('/')}/auth/v1/token",
         params={"grant_type": "password"},
-        json={"email": correo, "password": clave},
-        headers={"apikey": llave_anonima},
+        json={"email": email, "password": key},
+        headers={"apikey": anon_key},
         timeout=30.0,
     )
 
 
-def iniciar_sesion(
+def sign_in(
     url: str,
-    llave_anonima: str,
-    correo: str,
-    clave: str = CLAVE_DE_PRUEBA,
+    anon_key: str,
+    email: str,
+    key: str = TEST_PASSWORD,
 ) -> str:
-    """El token de acceso de la sesion."""
-    respuesta = intentar_iniciar_sesion(url, llave_anonima, correo, clave)
-    respuesta.raise_for_status()
-    return str(respuesta.json()["access_token"])
+    """Return the session's access token."""
+    response = attempt_sign_in(url, anon_key, email, key)
+    response.raise_for_status()
+    return str(response.json()["access_token"])
 
 
 @pytest.fixture(scope="session")
-def servidor_smtp() -> Iterator[ServidorSmtpDePrueba]:
-    """El buzon de la sesion: un servidor SMTP minimo, en un puerto libre.
+def smtp_server() -> Iterator[SMTPTestServer]:
+    """The session mailbox: a minimal SMTP server on an available port.
 
-    El adaptador de correo habla SMTP de verdad, con `smtplib`: lo que se
-    comprueba es el mensaje que **llega**, no el que se compuso.
+    The email adapter uses real SMTP through `smtplib`: the test checks the
+    message that **arrives**, not just the one that was composed.
     """
-    servidor = ServidorSmtpDePrueba()
-    yield servidor
-    servidor.cerrar()
+    server = SMTPTestServer()
+    yield server
+    server.close()
 
 
 @pytest.fixture(scope="session")
-def config_local(servidor_smtp: ServidorSmtpDePrueba) -> Config:
-    """La configuracion del stack local.
+def local_config(smtp_server: SMTPTestServer) -> Config:
+    """Configuration for the local stack.
 
-    Sin estas variables las pruebas se **saltan**, no fallan: una suite que
-    falla porque el stack local no esta en marcha ensucia el resultado.
+    Without these variables, tests are **skipped**, not failed: a suite that
+    fails because the local stack is not running produces noisy results.
     """
-    faltantes = [variable for variable, valor in ENTORNO.items() if not valor]
-    if faltantes:
+    missing = [variable for variable, value in ENVIRONMENT.items() if not value]
+    if missing:
         pytest.skip(
-            "Faltan las variables del Supabase local: " + ", ".join(faltantes),
+            "Missing local Supabase environment variables: " + ", ".join(missing),
         )
     return Config(
-        supabase_url=ENTORNO["SUPABASE_URL"] or "",
-        supabase_anon_key=ENTORNO["SUPABASE_ANON_KEY"] or "",
-        supabase_service_role_key=ENTORNO["SUPABASE_SERVICE_ROLE_KEY"] or "",
-        supabase_jwt_secret=ENTORNO["SUPABASE_JWT_SECRET"],
+        supabase_url=ENVIRONMENT["SUPABASE_URL"] or "",
+        supabase_anon_key=ENVIRONMENT["SUPABASE_ANON_KEY"] or "",
+        supabase_service_role_key=ENVIRONMENT["SUPABASE_SERVICE_ROLE_KEY"] or "",
+        supabase_jwt_secret=ENVIRONMENT["SUPABASE_JWT_SECRET"],
         email_smtp_host="127.0.0.1",
-        email_smtp_port=servidor_smtp.puerto,
+        email_smtp_port=smtp_server.port,
     )
 
 
 @pytest.fixture(scope="session")
-def admin(config_local: Config) -> Iterator[AdministracionSupabase]:
-    """El cliente de administracion. Solo crea y borra usuarios de prueba."""
-    cliente = AdministracionSupabase(
-        config_local.supabase_url,
-        config_local.supabase_service_role_key,
+def admin(local_config: Config) -> Iterator[SupabaseAdmin]:
+    """The admin client, used only to create and delete test users."""
+    client = SupabaseAdmin(
+        local_config.supabase_url,
+        local_config.supabase_service_role_key,
     )
-    yield cliente
-    cliente.cerrar()
+    yield client
+    client.close()
 
 
 @pytest.fixture(scope="session")
-def usuario_de_prueba(
-    admin: AdministracionSupabase,
-    config_local: Config,
-) -> Iterator[Callable[..., UsuarioDePrueba]]:
-    """Crea usuarios reales, con perfil y membresia, y los borra al terminar."""
-    usuarios: list[str] = []
-    organizaciones: list[str] = []
+def test_user(
+    admin: SupabaseAdmin,
+    local_config: Config,
+) -> Iterator[Callable[..., IntegrationUser]]:
+    """Create real users with a profile and membership, then delete them."""
+    users: list[str] = []
+    organizations: list[str] = []
 
-    def _crear(
-        nombres: str = "Ana",
-        activo: bool = True,
-        con_perfil: bool = True,
-        con_membresia: bool = True,
-        apellido_2: str | None = "Integracion",
-        rol: str = "analista",
-        organizacion_id: str | None = None,
-    ) -> UsuarioDePrueba:
-        """Un usuario de prueba.
+    def _create(
+        first_name: str = "Ana",
+        active: bool = True,
+        with_profile: bool = True,
+        with_membership: bool = True,
+        second_last_name: str | None = "Integration",
+        role: str = "analyst",
+        organization_id: str | None = None,
+    ) -> IntegrationUser:
+        """Create a test user.
 
-        `organizacion_id` deja al usuario en una organizacion que ya existe:
-        por defecto cada usuario nace en la suya, y hay pruebas que necesitan
-        a dos personas **en el mismo equipo** (ADR-33).
+        `organization_id` places the user in an existing organization. By
+        default, each user gets a new organization; some tests need two people
+        **on the same team** (ADR-33).
         """
-        correo = f"prueba-{uuid.uuid4().hex[:10]}@ejemplo.co"
-        usuario_id = admin.crear_usuario(correo, CLAVE_DE_PRUEBA)
-        usuarios.append(usuario_id)
+        email = f"test-{uuid.uuid4().hex[:10]}@example.test"
+        user_id = admin.create_user(email, TEST_PASSWORD)
+        users.append(user_id)
 
-        if organizacion_id is None:
-            organizacion = admin.insertar(
-                "organizaciones",
-                {"nombre": f"Equipo de {nombres}"},
+        if organization_id is None:
+            organization = admin.insert(
+                "organizations",
+                {"name": f"Team {first_name}"},
             )
-            organizacion_id = str(organizacion["id"])
-            organizaciones.append(organizacion_id)
+            organization_id = str(organization["id"])
+            organizations.append(organization_id)
 
-        if con_perfil:
-            admin.insertar(
-                "perfiles",
+        if with_profile:
+            admin.insert(
+                "profiles",
                 {
-                    "id": usuario_id,
-                    "nombres": nombres,
-                    "apellido_1": "Prueba",
-                    "apellido_2": apellido_2,
-                    "display_name": f"{nombres} Prueba Integracion",
-                    "correo": correo,
-                    "rol": rol,
-                    "organizacion_id": organizacion_id,
-                    "debe_cambiar_contrasena": False,
-                    "activo": activo,
+                    "id": user_id,
+                    "first_name": first_name,
+                    "last_name": "Test",
+                    "second_last_name": second_last_name,
+                    "display_name": f"{first_name} Integration Test",
+                    "email": email,
+                    "role": role,
+                    "organization_id": organization_id,
+                    "must_change_password": False,
+                    "active": active,
                 },
             )
-        if con_membresia:
-            admin.insertar(
-                "organizaciones_miembros",
+        if with_membership:
+            admin.insert(
+                "organization_members",
                 {
-                    "organizacion_id": organizacion_id,
-                    "usuario_id": usuario_id,
-                    "rol": rol,
+                    "organization_id": organization_id,
+                    "user_id": user_id,
+                    "role": role,
                 },
             )
 
-        token = iniciar_sesion(config_local.supabase_url, config_local.supabase_anon_key, correo)
-        claims = claims_de(token)
-        return UsuarioDePrueba(
-            id=usuario_id,
-            correo=correo,
-            organizacion_id=organizacion_id,
+        token = sign_in(local_config.supabase_url, local_config.supabase_anon_key, email)
+        claims = token_claims(token)
+        return IntegrationUser(
+            id=user_id,
+            email=email,
+            organization_id=organization_id,
             token=token,
             session_id=str(claims["session_id"]),
         )
 
-    yield _crear
+    yield _create
 
-    for usuario_id in usuarios:
-        admin.limpiar_usuario(usuario_id)
-    if organizaciones:
-        # La configuracion del motor apunta a la organizacion y no admite
-        # `on delete cascade`: sus filas bloquean el borrado. PostgREST limita
-        # la longitud de URL, asi que la limpieza se pagina en lotes pequenos.
-        for inicio in range(0, len(organizaciones), 40):
-            lote = organizaciones[inicio : inicio + 40]
-            filtro = f"in.({','.join(lote)})"
-            admin.borrar("configuracion_motor", {"organizacion_id": filtro})
-            admin.borrar("organizaciones", {"id": filtro})
+    for user_id in users:
+        admin.clean_user(user_id)
+    if organizations:
+        # Engine configuration belongs to the organization and does not allow
+        # `on delete cascade`, so its rows block deletion. PostgREST limits URL
+        # length, so cleanup is paginated in small batches.
+        for start in range(0, len(organizations), 40):
+            batch = organizations[start : start + 40]
+            filter_expression = f"in.({','.join(batch)})"
+            admin.delete("model_configurations", {"organization_id": filter_expression})
+            admin.delete("organizations", {"id": filter_expression})
 
 
 @pytest.fixture
-def cliente(config_local: Config) -> Iterator[TestClient]:
-    """La aplicacion real, contra el Supabase local."""
-    with TestClient(crear_app(config=config_local)) as cliente_http:
-        yield cliente_http
+def client(local_config: Config) -> Iterator[TestClient]:
+    """The real application, connected to local Supabase."""
+    with TestClient(create_app(config=local_config)) as http_client:
+        yield http_client
 
 
-def claims_de(token: str) -> dict[str, Any]:
-    """Los claims de un token, sin verificar: solo para armar pruebas."""
+def token_claims(token: str) -> dict[str, Any]:
+    """Return a token's unverified claims for building tests."""
     return dict(jwt.decode(token, options={"verify_signature": False}))
 
 
-def actualizar_perfil(
+def update_profile(
     url: str,
-    llave_anonima: str,
+    anon_key: str,
     token: str,
-    usuario_id: str,
-    cambios: dict[str, Any],
+    user_id: str,
+    changes: dict[str, Any],
 ) -> httpx.Response:
-    """Un `UPDATE` a `perfiles` hecho con el JWT del propio usuario.
+    """Update `profiles` using the user's own JWT.
 
-    Es la via que usa el frontend: PostgREST con el token del usuario, no con
-    la llave de servicio. Por eso decide la politica de RLS, y no el codigo de
-    Python.
+    This is the frontend's path: PostgREST with the user's token, not the
+    service key. Therefore RLS, rather than Python code, decides whether the
+    update is allowed.
     """
     return httpx.patch(
-        f"{url.rstrip('/')}/rest/v1/perfiles",
-        params={"id": f"eq.{usuario_id}"},
-        json=cambios,
+        f"{url.rstrip('/')}/rest/v1/profiles",
+        params={"id": f"eq.{user_id}"},
+        json=changes,
         headers={
-            "apikey": llave_anonima,
+            "apikey": anon_key,
             "Authorization": f"Bearer {token}",
             "Content-Type": "application/json",
         },
