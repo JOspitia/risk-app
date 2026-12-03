@@ -1,4 +1,4 @@
-"""Puertos de salida del dominio.
+"""Domain output ports.
 
-Ver `app/domain/ports/repositorios.py` para el detalle de cada contrato.
+See `app/domain/ports/repositorios.py` for details about each contract.
 """

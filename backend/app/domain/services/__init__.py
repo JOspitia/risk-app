@@ -1,1 +1,1 @@
-"""Reglas puras del dominio: troceado, reduccion, validacion de esquema."""
+"""Pure domain rules: chunking, reduction, and schema validation."""
