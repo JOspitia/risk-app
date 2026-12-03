@@ -19,71 +19,72 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.adapters.http.responses import Respuesta
+from app.adapters.http.responses import ApiResponse
 from app.domain.errors import DomainError, DuplicateDocumentError
 
 logger = logging.getLogger(__name__)
 
 # Machine-readable code for errors that are not domain errors.
-CODIGO_VALIDACION = "request_validation_error"
-CODIGO_NO_ENCONTRADO = "not_found"
-CODIGO_METODO_NO_PERMITIDO = "method_not_allowed"
-CODIGO_HTTP = "http_error"
-CODIGO_INESPERADO = "unexpected_error"
+CODE_VALIDATION = "request_validation_error"
+CODE_NOT_FOUND = "not_found"
+CODE_METHOD_NOT_ALLOWED = "method_not_allowed"
+CODE_HTTP = "http_error"
+CODE_UNEXPECTED = "unexpected_error"
 
-def registrar_manejadores(app: FastAPI) -> None:
+
+def register_handlers(app: FastAPI) -> None:
     """Register handlers once, from `main.py`."""
-    app.add_exception_handler(DomainError, _manejar_error_dominio)
-    app.add_exception_handler(RequestValidationError, _manejar_validacion)
-    app.add_exception_handler(StarletteHTTPException, _manejar_http)
-    app.add_exception_handler(Exception, _manejar_inesperado)
+    app.add_exception_handler(DomainError, _handle_domain_error)
+    app.add_exception_handler(RequestValidationError, _handle_validation)
+    app.add_exception_handler(StarletteHTTPException, _handle_http)
+    app.add_exception_handler(Exception, _handle_unexpected)
 
 
-def _envolver_error(message: str, codigo: str, detail: str | None = None) -> dict[str, Any]:
+def _wrap_error(message: str, code: str, detail: str | None = None) -> dict[str, Any]:
     """Build an error envelope with the same shape as a success envelope."""
-    return Respuesta.error(message=message, codigo=codigo, detail=detail).model_dump(mode="json")
+    return ApiResponse.error(message=message, code=code, detail=detail).model_dump(mode="json")
 
 
-async def _manejar_error_dominio(request: Request, exc: Exception) -> JSONResponse:
+async def _handle_domain_error(request: Request, exc: Exception) -> JSONResponse:
     """Map a domain error to its status code and response envelope."""
-    if not isinstance(exc, DomainError):  # pragma: no cover - registro por tipo
+    if not isinstance(exc, DomainError):  # pragma: no cover - registration by type
         raise exc
-    contenido = _envolver_error(exc.message, exc.code)
+    content = _wrap_error(exc.message, exc.code)
     if isinstance(exc, DuplicateDocumentError):
-        contenido["data"] = {"documento_existente_id": str(exc.existing_document_id)}
+        content["data"] = {"existing_document_id": str(exc.existing_document_id)}
     return JSONResponse(
         status_code=exc.http_status,
-        content=contenido,
+        content=content,
     )
 
 
-async def _manejar_validacion(request: Request, exc: Exception) -> JSONResponse:
+async def _handle_validation(request: Request, exc: Exception) -> JSONResponse:
     """Return FastAPI declarative validation errors in the standard envelope."""
-    if not isinstance(exc, RequestValidationError):  # pragma: no cover - registro por tipo
+    if not isinstance(exc, RequestValidationError):  # pragma: no cover - registration by type
         raise exc
-    campos = sorted({str(error.get("loc", [""])[-1]) for error in exc.errors()})
-    detail = f"Invalid fields: {', '.join(campos)}" if campos else None
+    fields = sorted({str(error.get("loc", [""])[-1]) for error in exc.errors()})
+    detail = f"Invalid fields: {', '.join(fields)}" if fields else None
     return JSONResponse(
         status_code=422,
-        content=_envolver_error("The request is not valid", CODIGO_VALIDACION, detail),
+        content=_wrap_error("The request is not valid", CODE_VALIDATION, detail),
     )
 
 
-async def _manejar_http(request: Request, exc: Exception) -> JSONResponse:
+async def _handle_http(request: Request, exc: Exception) -> JSONResponse:
     """Return Starlette HTTP errors (404, 405, ...) in the standard envelope."""
-    if not isinstance(exc, StarletteHTTPException):  # pragma: no cover - registro por tipo
+    if not isinstance(exc, StarletteHTTPException):  # pragma: no cover - registration by type
         raise exc
-    codigo = {
-        404: CODIGO_NO_ENCONTRADO,
-        405: CODIGO_METODO_NO_PERMITIDO,
-    }.get(exc.status_code, CODIGO_HTTP)
+    code = {
+        404: CODE_NOT_FOUND,
+        405: CODE_METHOD_NOT_ALLOWED,
+    }.get(exc.status_code, CODE_HTTP)
     return JSONResponse(
         status_code=exc.status_code,
-        content=_envolver_error(str(exc.detail), codigo),
+        content=_wrap_error(str(exc.detail), code),
     )
 
 
-async def _manejar_inesperado(request: Request, exc: Exception) -> JSONResponse:
+async def _handle_unexpected(request: Request, exc: Exception) -> JSONResponse:
     """Handle a failure that is not a domain error.
 
     Log the original exception for debugging, but do not include it in the
@@ -92,5 +93,5 @@ async def _manejar_inesperado(request: Request, exc: Exception) -> JSONResponse:
     logger.exception("Unhandled failure in %s %s", request.method, request.url.path)
     return JSONResponse(
         status_code=500,
-        content=_envolver_error("Unexpected error", CODIGO_INESPERADO),
+        content=_wrap_error("Unexpected error", CODE_UNEXPECTED),
     )

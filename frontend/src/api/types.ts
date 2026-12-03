@@ -22,7 +22,7 @@ export interface paths {
          *     calls this route to confirm. The backend never sees, verifies, or stores the
          *     password.
          *
-         *     This clears `perfiles.debe_cambiar_contrasena` for the user and records the
+         *     This clears `profiles.must_change_password` for the user and records the
          *     event in the audit log. Without clearing the flag, the user would be asked
          *     to change the credential at every sign-in, even after changing it.
          *
@@ -71,7 +71,7 @@ export interface paths {
          * @description Return the authenticated user's profile.
          *
          *     Return 200 with the profile in the response envelope. Return 401 when no
-         *     valid credential is present and 403 with code `perfil_inexistente` when the
+         *     valid credential is present and 403 with code `profile_not_found` when the
          *     user is authenticated but has no profile.
          */
         get: operations["get_api_v1_auth_me"];
@@ -91,25 +91,25 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Consultar Configuracion Motor
+         * Query Engine Configuration
          * @description Return the effective engine configuration.
          *
-         *     If no configuration is saved, return defaults with `origen_modelo = default`
+         *     If no configuration is saved, return defaults with `model_source = default`
          *     (SP-07). If both exist, personal configuration takes precedence (CA-01).
          */
         get: operations["get_api_v1_configuration_model"];
         /**
-         * Guardar Configuracion Motor
+         * Save Engine Configuration
          * @description Save engine configuration and return the effective values.
          *
          *     Personal scope is the user's preference; organization scope requires
-         *     `configuracion.editar` (SP-01). Chunk size is **derived**: a value sent by
+         *     `configuration.edit` (SP-01). Chunk size is **derived**: a value sent by
          *     the client is ignored (CA-02).
          */
         put: operations["put_api_v1_configuration_model"];
         post?: never;
         /**
-         * Eliminar Configuracion Personal
+         * Delete Personal Configuration
          * @description Delete personal configuration and return the configuration now in effect.
          *
          *     Deletion is **explicit**: the organization configuration applies again, if
@@ -129,7 +129,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Consultar Modelos
+         * Query Models
          * @description Return the available model catalog.
          *
          *     The browser requests and displays it. Models are validated **against this
@@ -153,7 +153,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Listar Documentos
+         * List Documents
          * @description List documents visible to the requester.
          *
          *     Scope is permission-controlled: requesting `organization` without
@@ -161,7 +161,7 @@ export interface paths {
          */
         get: operations["get_api_v1_documents"];
         put?: never;
-        /** Registrar Documento */
+        /** Register Document */
         post: operations["post_api_v1_documents"];
         delete?: never;
         options?: never;
@@ -177,13 +177,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Obtener Documento
+         * Get Document
          * @description Return a document's details, status, and progress.
          */
         get: operations["get_api_v1_documents_by_id"];
         put?: never;
         post?: never;
-        /** Eliminar Documento */
+        /** Delete Document */
         delete: operations["delete_api_v1_documents_by_id"];
         options?: never;
         head?: never;
@@ -198,7 +198,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Obtener Analisis
+         * Get Analysis
          * @description Return the document analysis mapped through its DTO.
          *
          *     If the document has no analysis yet, return 404, never an empty analysis
@@ -207,7 +207,7 @@ export interface paths {
         get: operations["get_api_v1_documents_by_id_analysis"];
         put?: never;
         /**
-         * Registrar Analisis
+         * Register Analysis
          * @description Register the analysis result produced by the browser.
          *
          *     The backend revalidates **everything** against the active template before
@@ -228,7 +228,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Obtener Bloques
+         * Get Blocks
          * @description Return document blocks and the page each item came from.
          */
         get: operations["get_api_v1_documents_by_id_chunks"];
@@ -248,7 +248,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Comparar Analisis
+         * Compare Analyses
          * @description Compare the current analysis with the previous one.
          *
          *     If the document has no previous analysis to compare with, there is
@@ -270,7 +270,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Descargar Archivo */
+        /** Download File */
         get: operations["get_api_v1_documents_by_id_download"];
         put?: never;
         post?: never;
@@ -289,7 +289,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Confirmar Archivo */
+        /** Confirm File */
         post: operations["post_api_v1_documents_by_id_file"];
         delete?: never;
         options?: never;
@@ -305,7 +305,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Consultar Estado Reanalisis
+         * Query Reanalysis Status
          * @description Report whether the document can be reanalyzed, and why not.
          *
          *     The UI checks this endpoint before **offering** the action: if the
@@ -314,7 +314,7 @@ export interface paths {
         get: operations["get_api_v1_documents_by_id_reanalyze"];
         put?: never;
         /**
-         * Abrir Reanalisis
+         * Open Reanalysis
          * @description Request reanalysis of the document with the active template.
          *
          *     The file is not sent: the browser downloads the PDF from the private
@@ -336,7 +336,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Verificar Reintento Documento */
+        /** Verify Document Retry */
         post: operations["post_api_v1_documents_by_id_verify-retry"];
         delete?: never;
         options?: never;
@@ -354,8 +354,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Inferir Con Deepseek
-         * @description Forward one inference request. Requires login and `documentos.analizar`.
+         * Infer With Deepseek
+         * @description Forward one inference request. Requires login and `documents.analyze`.
          */
         post: operations["post_api_v1_inference_deepseek"];
         delete?: never;
@@ -372,12 +372,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Listar Trabajos
+         * List Jobs
          * @description List the user's recent jobs for the progress view.
          */
         get: operations["get_api_v1_jobs"];
         put?: never;
-        /** Abrir Trabajo */
+        /** Open Job */
         post: operations["post_api_v1_jobs"];
         delete?: never;
         options?: never;
@@ -392,7 +392,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Consultar Trabajo */
+        /** Get Job */
         get: operations["get_api_v1_jobs_by_id"];
         put?: never;
         post?: never;
@@ -411,7 +411,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reportar Progreso */
+        /** Report Progress */
         post: operations["post_api_v1_jobs_by_id_progress"];
         delete?: never;
         options?: never;
@@ -662,7 +662,7 @@ export interface paths {
          * Get Role Catalog
          * @description Return the role catalog with the authenticated user's effective permissions.
          *
-         *     Requires `organizacion.gestionar` or `usuarios.gestionar`; without either,
+         *     Requires `organization.manage` or `users.manage`; without either,
          *     the response is 403.
          */
         get: operations["get_api_v1_roles"];
@@ -671,7 +671,7 @@ export interface paths {
          * Create Role
          * @description Create a role in the catalog.
          *
-         *     Requires `usuarios.gestionar`. If the key already exists, the response is
+         *     Requires `users.manage`. If the key already exists, the response is
          *     409 (SP-07). Built-in roles are not created here.
          */
         post: operations["post_api_v1_roles"];
@@ -695,7 +695,7 @@ export interface paths {
          * Delete Role
          * @description Delete a role and its permission matrix.
          *
-         *     Requires `usuarios.gestionar`. A built-in role returns 422 (SP-06); a
+         *     Requires `users.manage`. A built-in role returns 422 (SP-06); a
          *     missing role returns 404.
          */
         delete: operations["delete_api_v1_roles_by_id"];
@@ -705,7 +705,7 @@ export interface paths {
          * Update Role
          * @description Update a role's name, description, or permission matrix.
          *
-         *     Requires `usuarios.gestionar`. A built-in role returns 422 (SP-05); a
+         *     Requires `users.manage`. A built-in role returns 422 (SP-05); a
          *     missing role returns 404.
          */
         patch: operations["patch_api_v1_roles_by_id"];
@@ -719,20 +719,20 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Listar Plantillas
+         * List Templates
          * @description List visible organization and system templates.
          *
-         *     Cada una dice su version, si esta activa y de que organizacion es
-         *     (EC-02).
+         *     Each one states its version, whether it is active, and which organization
+         *     it belongs to (EC-02).
          */
         get: operations["get_api_v1_templates"];
         put?: never;
         /**
-         * Crear Plantilla
+         * Create Template
          * @description Create a template as active version 1.
          *
-         *     El nombre es unico por organizacion: si ya existe una con ese nombre, la
-         *     respuesta es 409 (SP-09).
+         *     The name is unique per organization: if one already exists with that name,
+         *     the response is 409 (SP-09).
          */
         post: operations["post_api_v1_templates"];
         delete?: never;
@@ -749,15 +749,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Consultar Plantilla Activa
+         * Query Active Template
          * @description Return the organization's active template.
          *
-         *     Es la que el navegador usa para armar el prompt y el JSON Schema: sin
-         *     ella, el cliente no puede inventar el esquema (SP-08).
+         *     It is the one the browser uses to build the prompt and the JSON Schema:
+         *     without it, the client cannot invent the schema (SP-08).
          *
-         *     Y 422 cuando la organizacion tiene plantilla pero **ninguna version
-         *     activa**: la plantilla de la organizacion tapona a la del sistema
-         *     (HU-11, S10).
+         *     And 422 when the organization has a template but **no active version**:
+         *     the organization's template blocks the system one (HU-11, S10).
          */
         get: operations["get_api_v1_templates_active"];
         put?: never;
@@ -776,7 +775,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Listar Opciones Filtro Plantillas
+         * List Template Filter Options
          * @description List visible template versions for document and history filters.
          */
         get: operations["get_api_v1_templates_filter-options"];
@@ -796,19 +795,19 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Obtener Plantilla
+         * Get Template
          * @description Return template details, including versions and analysis counts.
          *
-         *     Las versiones van de la mas nueva a la mas vieja (HU-11, 7.1).
+         *     Versions go from newest to oldest (HU-11, 7.1).
          */
         get: operations["get_api_v1_templates_by_id"];
         /**
-         * Editar Plantilla
+         * Edit Template
          * @description Edit a template by creating a new version.
          *
-         *     La version anterior queda **intacta**: los analisis que la usaron siguen
-         *     apuntando a ella (CA-01). La plantilla del sistema no se edita desde la
-         *     interfaz: es 403 (SP-07).
+         *     The previous version stays **intact**: the analyses that used it keep
+         *     pointing to it (CA-01). The system template cannot be edited from the
+         *     interface: it is 403 (SP-07).
          */
         put: operations["put_api_v1_templates_by_id"];
         post?: never;
@@ -827,11 +826,11 @@ export interface paths {
         };
         get?: never;
         /**
-         * Activar Version Plantilla
+         * Activate Template Version
          * @description Activate a version, deactivating the current one.
          *
-         *     Es una sola operacion atomica, y el indice unico garantiza que no
-         *     queden dos activas (CA-03).
+         *     It is a single atomic operation, and the unique index guarantees that two
+         *     versions cannot remain active (CA-03).
          */
         put: operations["put_api_v1_templates_by_id_versions_by_id_activate"];
         post?: never;
@@ -850,11 +849,11 @@ export interface paths {
         };
         get?: never;
         /**
-         * Desactivar Version Plantilla
+         * Deactivate Template Version
          * @description Deactivate a template version.
          *
-         *     Se permite dejar la plantilla sin ninguna version activa: los analisis
-         *     nuevos fallan con 422 explicito, no con un error generico (EC-06, SP-12).
+         *     Leaving the template with no active version is allowed: new analyses fail
+         *     with an explicit 422, not with a generic error (EC-06, SP-12).
          */
         put: operations["put_api_v1_templates_by_id_versions_by_id_deactivate"];
         post?: never;
@@ -875,7 +874,7 @@ export interface paths {
          * List Users
          * @description List organization users with their roles and status.
          *
-         *     Requires `usuarios.gestionar`; without it, the response is 403.
+         *     Requires `users.manage`; without it, the response is 403.
          */
         get: operations["get_api_v1_users"];
         put?: never;
@@ -883,7 +882,7 @@ export interface paths {
          * Create User
          * @description Create a user and email temporary credentials.
          *
-         *     Requires `usuarios.gestionar`. The system generates the password and
+         *     Requires `users.manage`. The system generates the password and
          *     **never returns it** (CA-02). An existing email returns 409; an unknown
          *     role returns 422 without creating the user.
          */
@@ -905,7 +904,7 @@ export interface paths {
          * Get Member Profile
          * @description Return an organization member's profile.
          *
-         *     Requires `usuarios.gestionar`; without it, the response is 403 and no row
+         *     Requires `users.manage`; without it, the response is 403 and no row
          *     is queried. With permission but no visible row (another organization),
          *     the response is 404.
          */
@@ -919,7 +918,7 @@ export interface paths {
          * Update User
          * @description Update a member's role, organization, or active status.
          *
-         *     Requires `usuarios.gestionar`. Omitted fields remain unchanged. An unknown
+         *     Requires `users.manage`. Omitted fields remain unchanged. An unknown
          *     role returns 422, another organization's user returns 403, and deactivating
          *     the last active administrator returns 422.
          */
@@ -1034,16 +1033,30 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** AbrirTrabajoRequest */
-        AbrirTrabajoRequest: {
+        /**
+         * ActiveTemplateResource
+         * @description The template the browser uses to build the prompt and schema.
+         *
+         *     This is the API security boundary: expose only what the client needs, not
+         *     the internal `organization_id` or `name`.
+         */
+        ActiveTemplateResource: {
+            /** Instruction */
+            instruction: string;
+            /** Schema */
+            schema: {
+                [key: string]: unknown;
+            };
             /**
-             * Document Id
+             * Template Id
              * Format: uuid
              */
-            document_id: string;
+            template_id: string;
+            /** Version */
+            version: number;
         };
-        /** ActividadRequest */
-        ActividadRequest: {
+        /** ActivityRequest */
+        ActivityRequest: {
             /** Duration Ms */
             duration_ms?: number | null;
             /** End Page */
@@ -1063,8 +1076,8 @@ export interface components {
              */
             type: "extraction" | "chunk" | "reduce" | "persistence";
         };
-        /** ActividadResource */
-        ActividadResource: {
+        /** ActivityResource */
+        ActivityResource: {
             /**
              * Created At
              * Format: date-time
@@ -1084,32 +1097,13 @@ export interface components {
             type: string;
         };
         /**
-         * AnalisisRegistradoResource
-         * @description Response returned after persisting the analysis.
-         *
-         *     `comparacion` es la comparacion con el analisis anterior (CA-07): es
-         *     `null` cuando el documento no tenia analisis previo.
-         */
-        AnalisisRegistradoResource: {
-            comparacion?: components["schemas"]["ComparacionResource"] | null;
-            /**
-             * Document Id
-             * Format: uuid
-             */
-            document_id: string;
-            /** Executive Summary */
-            executive_summary: string;
-            /** Total Chunks */
-            total_chunks: number;
-        };
-        /**
-         * AnalisisResource
+         * AnalysisResource
          * @description Analysis data visible to the client: the security boundary.
          *
-         *     No sale `usuario_id`, ni `hash_sha256`, ni `ruta_archivo`, ni el
-         *     `organizacion_id` interno (HU-09, seccion 6).
+         *     It does not expose `user_id`, `sha256`, `file_path`, or the internal
+         *     `organization_id` (HU-09, section 6).
          */
-        AnalisisResource: {
+        AnalysisResource: {
             /**
              * Document Id
              * Format: uuid
@@ -1118,16 +1112,681 @@ export interface components {
             /** Executive Summary */
             executive_summary?: string | null;
             /** Risks */
-            risks: components["schemas"]["RiesgoResource"][];
+            risks: components["schemas"]["AnalysisRiskResource"][];
             /** Summaries */
-            summaries: components["schemas"]["ResumenBloqueResource"][];
+            summaries: components["schemas"]["BlockSummaryResource"][];
             /** Template Version */
             template_version?: number | null;
             /** Total Chunks */
             total_chunks: number;
         };
-        /** ArchivoConfirmadoResource */
-        ArchivoConfirmadoResource: {
+        /**
+         * AnalysisRiskResource
+         * @description Public risk representation; excludes all internal columns.
+         *
+         *     The name is distinct from the risk-management `RiskResource` in
+         *     `schemas/risks.py`: two schemas with the same name would be exported with
+         *     module prefixes and the plain name would disappear from the contract.
+         */
+        AnalysisRiskResource: {
+            /** Confidence */
+            confidence?: string | null;
+            /** Data */
+            data?: {
+                [key: string]: unknown;
+            };
+            /** Description */
+            description: string;
+            evidence?: components["schemas"]["EvidenceResource"];
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
+        };
+        /** ApiResponse[ActiveTemplateResource] */
+        ApiResponse_ActiveTemplateResource_: {
+            data?: components["schemas"]["ActiveTemplateResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[AnalysisResource] */
+        ApiResponse_AnalysisResource_: {
+            data?: components["schemas"]["AnalysisResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[AvailabilityResource] */
+        ApiResponse_AvailabilityResource_: {
+            data?: components["schemas"]["AvailabilityResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[ComparisonResource] */
+        ApiResponse_ComparisonResource_: {
+            data?: components["schemas"]["ComparisonResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[ConfirmedFileResource] */
+        ApiResponse_ConfirmedFileResource_: {
+            data?: components["schemas"]["ConfirmedFileResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[DocumentDetailResource] */
+        ApiResponse_DocumentDetailResource_: {
+            data?: components["schemas"]["DocumentDetailResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[DocumentDownloadResource] */
+        ApiResponse_DocumentDownloadResource_: {
+            data?: components["schemas"]["DocumentDownloadResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[EngineConfigurationResource] */
+        ApiResponse_EngineConfigurationResource_: {
+            data?: components["schemas"]["EngineConfigurationResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[JobResource] */
+        ApiResponse_JobResource_: {
+            data?: components["schemas"]["app__adapters__http__schemas__jobs__JobResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[NoneType] */
+        ApiResponse_NoneType_: {
+            /** Data */
+            data?: null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[PasswordChangeConfirmationResource] */
+        ApiResponse_PasswordChangeConfirmationResource_: {
+            data?: components["schemas"]["PasswordChangeConfirmationResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[PentestFollowUpResource] */
+        ApiResponse_PentestFollowUpResource_: {
+            data?: components["schemas"]["PentestFollowUpResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[PentestResource] */
+        ApiResponse_PentestResource_: {
+            data?: components["schemas"]["PentestResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[PermissionsResource] */
+        ApiResponse_PermissionsResource_: {
+            data?: components["schemas"]["PermissionsResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[ProfileResource] */
+        ApiResponse_ProfileResource_: {
+            data?: components["schemas"]["ProfileResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[ReanalysisResource] */
+        ApiResponse_ReanalysisResource_: {
+            data?: components["schemas"]["ReanalysisResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[ReanalysisStatusResource] */
+        ApiResponse_ReanalysisStatusResource_: {
+            data?: components["schemas"]["ReanalysisStatusResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[RegisteredAnalysisResource] */
+        ApiResponse_RegisteredAnalysisResource_: {
+            data?: components["schemas"]["RegisteredAnalysisResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[RegisteredDocumentResource] */
+        ApiResponse_RegisteredDocumentResource_: {
+            data?: components["schemas"]["RegisteredDocumentResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[RiskDetailResource] */
+        ApiResponse_RiskDetailResource_: {
+            data?: components["schemas"]["RiskDetailResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[RiskHistoryResource] */
+        ApiResponse_RiskHistoryResource_: {
+            data?: components["schemas"]["RiskHistoryResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[RiskResource] */
+        ApiResponse_RiskResource_: {
+            data?: components["schemas"]["RiskResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[RiskSummaryResource] */
+        ApiResponse_RiskSummaryResource_: {
+            data?: components["schemas"]["RiskSummaryResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[RoleCatalogResource] */
+        ApiResponse_RoleCatalogResource_: {
+            data?: components["schemas"]["RoleCatalogResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[RoleResource] */
+        ApiResponse_RoleResource_: {
+            data?: components["schemas"]["RoleResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[SessionSignOutResource] */
+        ApiResponse_SessionSignOutResource_: {
+            data?: components["schemas"]["SessionSignOutResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[TemplateDetailResource] */
+        ApiResponse_TemplateDetailResource_: {
+            data?: components["schemas"]["TemplateDetailResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[TemplateResource] */
+        ApiResponse_TemplateResource_: {
+            data?: components["schemas"]["TemplateResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[UserResource] */
+        ApiResponse_UserResource_: {
+            data?: components["schemas"]["UserResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[VerifyRetryResource] */
+        ApiResponse_VerifyRetryResource_: {
+            data?: components["schemas"]["VerifyRetryResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[dict[str, UUID]] */
+        ApiResponse_dict_str__UUID__: {
+            /** Data */
+            data?: {
+                [key: string]: string;
+            } | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[dict[str, Union[str, bool]]] */
+        ApiResponse_dict_str__Union_str__bool___: {
+            /** Data */
+            data?: {
+                [key: string]: string | boolean;
+            } | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[dict[str, str]] */
+        ApiResponse_dict_str__str__: {
+            /** Data */
+            data?: {
+                [key: string]: string;
+            } | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[list[EngineModelResource]] */
+        ApiResponse_list_EngineModelResource__: {
+            /** Data */
+            data?: components["schemas"]["EngineModelResource"][] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[list[JobResource]] */
+        ApiResponse_list_JobResource__: {
+            /** Data */
+            data?: components["schemas"]["app__adapters__http__schemas__jobs__JobResource"][] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[list[PentestFollowUpListResource]] */
+        ApiResponse_list_PentestFollowUpListResource__: {
+            /** Data */
+            data?: components["schemas"]["PentestFollowUpListResource"][] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[list[PentestResponseResource]] */
+        ApiResponse_list_PentestResponseResource__: {
+            /** Data */
+            data?: components["schemas"]["PentestResponseResource"][] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[list[RiskResource]] */
+        ApiResponse_list_RiskResource__: {
+            /** Data */
+            data?: components["schemas"]["RiskResource"][] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[list[RiskResponseResource]] */
+        ApiResponse_list_RiskResponseResource__: {
+            /** Data */
+            data?: components["schemas"]["RiskResponseResource"][] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[list[TemplateFilterOptionResource]] */
+        ApiResponse_list_TemplateFilterOptionResource__: {
+            /** Data */
+            data?: components["schemas"]["TemplateFilterOptionResource"][] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[list[TemplateResource]] */
+        ApiResponse_list_TemplateResource__: {
+            /** Data */
+            data?: components["schemas"]["TemplateResource"][] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[list[UserResource]] */
+        ApiResponse_list_UserResource__: {
+            /** Data */
+            data?: components["schemas"]["UserResource"][] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /**
+         * AvailabilityResource
+         * @description Service availability data exposed to the client.
+         */
+        AvailabilityResource: {
+            /**
+             * Permissions Loaded
+             * @description Number of permissions loaded in the schema
+             */
+            permissions_loaded: number;
+            /**
+             * Roles Loaded
+             * @description Number of roles loaded in the schema
+             */
+            roles_loaded: number;
+            /**
+             * Status
+             * @description `ok` when the service can receive traffic
+             */
+            status: string;
+        };
+        /**
+         * BlockRequest
+         * @description A browser-produced block: its range, summary, and extracted risks.
+         *
+         *     The browser also sends `text`: the text of the block. It is received and
+         *     **discarded**: the server does not store document text, and the text is
+         *     not part of the result (`SKILL.md` 10.5).
+         */
+        BlockRequest: {
+            /**
+             * End Page
+             * @default 0
+             */
+            end_page: number;
+            /**
+             * Index
+             * @default 0
+             */
+            index: number;
+            /** Risks */
+            risks?: components["schemas"]["RiskRequest"][];
+            /**
+             * Start Page
+             * @default 0
+             */
+            start_page: number;
+            /** Structured Data */
+            structured_data?: components["schemas"]["RiskRequest"][] | null;
+            /**
+             * Summary
+             * @default
+             */
+            summary: string;
+            /** Text */
+            text?: string | null;
+        };
+        /**
+         * BlockResource
+         * @description A document block: its range, summary, and data.
+         */
+        BlockResource: {
+            /** Data */
+            data: components["schemas"]["AnalysisRiskResource"][];
+            /** Index */
+            index: number;
+            /** Pages */
+            pages: string;
+            /** Summary */
+            summary: string;
+        };
+        /**
+         * BlockSummaryResource
+         * @description A block summary: its index, page range, and summary text.
+         */
+        BlockSummaryResource: {
+            /** Index */
+            index: number;
+            /** Pages */
+            pages: string;
+            /** Summary */
+            summary: string;
+        };
+        /**
+         * ComparedRiskResource
+         * @description A risk in the comparison.
+         */
+        ComparedRiskResource: {
+            /** Data Changed */
+            data_changed: boolean;
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
+        };
+        /**
+         * ComparisonResource
+         * @description The comparison between the current and previous analyses (CA-12).
+         */
+        ComparisonResource: {
+            /** Current Fields */
+            current_fields: number;
+            /** Different Templates */
+            different_templates: boolean;
+            /** Disappeared */
+            disappeared: components["schemas"]["ComparedRiskResource"][];
+            /** Lost Fields */
+            lost_fields: number;
+            /** New */
+            new: components["schemas"]["ComparedRiskResource"][];
+            /** Notice */
+            notice: string | null;
+            /** Persisting */
+            persisting: components["schemas"]["ComparedRiskResource"][];
+            /** Previous Fields */
+            previous_fields: number;
+            /** Template Warning */
+            template_warning: string | null;
+        };
+        /** ConfirmedFileResource */
+        ConfirmedFileResource: {
             /**
              * Document Id
              * Format: uuid
@@ -1141,95 +1800,218 @@ export interface components {
             size_bytes: number;
         };
         /**
-         * BloqueRequest
-         * @description A browser-produced block: its range, summary, and extracted risks.
+         * CreateRoleRequest
+         * @description Create a role in the catalog.
+         */
+        CreateRoleRequest: {
+            /** Description */
+            description?: string | null;
+            /**
+             * Key
+             * @description Role or permission key
+             */
+            key: string;
+            /** Name */
+            name: string;
+            /**
+             * Permissions
+             * @description Permissions granted to the role; each key must exist in the catalog.
+             */
+            permissions?: string[];
+        };
+        /**
+         * CreateTemplateRequest
+         * @description Request body for creating a template.
          *
-         *     El navegador manda tambien `texto`: el texto del bloque. Se recibe y se
-         *     **descarta**: el servidor no guarda texto del documento, y el texto no
-         *     es parte del resultado (`SKILL.md` 10.5).
+         *     Ignore client-supplied `version`, `active`, and `organization_id`: the
+         *     server assigns them or derives them from the actor's context (CE-01, CE-04).
+         *
+         *     `instruction` has a coarse limit here and a precise limit in the domain:
+         *     `MAX_TEMPLATE_INSTRUCTION_LENGTH` (4000) is enforced, and the backend returns 422
+         *     with code `invalid_template_instruction` (SP-05).
          */
-        BloqueRequest: {
+        CreateTemplateRequest: {
             /**
-             * Endpage
-             * @default 0
+             * Instruction
+             * @description Extraction instruction. The backend enforces a maximum of 4000 characters
              */
-            endPage: number;
+            instruction: string;
+            /** Name */
+            name: string;
             /**
-             * Index
-             * @default 0
+             * Schema
+             * @description JSON Schema for the fields requested from the model
              */
-            index: number;
-            /** Risks */
-            risks?: components["schemas"]["RiesgoRequest"][];
-            /**
-             * Startpage
-             * @default 0
-             */
-            startPage: number;
-            /** Structured Data */
-            structured_data?: components["schemas"]["RiesgoRequest"][] | null;
-            /**
-             * Summary
-             * @default
-             */
-            summary: string;
-            /** Texto */
-            texto?: string | null;
+            schema: {
+                [key: string]: unknown;
+            };
         };
         /**
-         * BloqueResource
-         * @description A document block: its range, summary, and data.
+         * CreateUserRequest
+         * @description Create a user in the administrator's organization.
          */
-        BloqueResource: {
-            /** Data */
-            data: components["schemas"]["RiesgoResource"][];
-            /** Index */
-            index: number;
-            /** Pages */
-            pages: string;
-            /** Summary */
-            summary: string;
+        CreateUserRequest: {
+            /** Email */
+            email: string;
+            /** First Name */
+            first_name: string;
+            /** Last Name */
+            last_name: string;
+            /**
+             * Organization Id
+             * Format: uuid
+             * @description The user's organization; it must match the administrator's organization.
+             */
+            organization_id: string;
+            /** Role */
+            role: string;
+            /** Second Last Name */
+            second_last_name?: string | null;
         };
         /**
-         * BloquesDocumentoResource
+         * DocumentBlocksResource
          * @description Blocks on the page. Metadata is included in the envelope.
          */
-        BloquesDocumentoResource: {
+        DocumentBlocksResource: {
             /** Chunks */
-            chunks: components["schemas"]["BloqueResource"][];
+            chunks: components["schemas"]["BlockResource"][];
         };
         /**
-         * ComparacionResource
-         * @description The comparison between the current and previous analyses (CA-12).
+         * DocumentDetailResource
+         * @description Document details, status, and progress.
          */
-        ComparacionResource: {
-            /** Aviso */
-            aviso: string | null;
-            /** Desaparecidos */
-            desaparecidos: components["schemas"]["RiesgoComparadoResource"][];
-            /** Fields Detected Current */
-            fields_detected_current: number;
-            /** Fields Detected Previous */
-            fields_detected_previous: number;
-            /** Fields Lost */
-            fields_lost: number;
-            /** Nuevos */
-            nuevos: components["schemas"]["RiesgoComparadoResource"][];
-            /** Persisten */
-            persisten: components["schemas"]["RiesgoComparadoResource"][];
-            /** Template Warning */
-            template_warning: string | null;
-            /** Templates Differ */
-            templates_differ: boolean;
+        DocumentDetailResource: {
+            /** Created At */
+            created_at?: string | null;
+            /** Default Owner Email */
+            default_owner_email?: string | null;
+            /** Default Owner Name */
+            default_owner_name?: string | null;
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Due Date */
+            due_date?: string | null;
+            /** Error Message */
+            error_message?: string | null;
+            /** Evaluation Name */
+            evaluation_name?: string | null;
+            /** File Name */
+            file_name: string;
+            /** Has File */
+            has_file: boolean;
+            job?: components["schemas"]["app__adapters__http__schemas__documents__JobResource"] | null;
+            /** Report Date */
+            report_date?: string | null;
+            /** Service */
+            service?: string | null;
+            /** Service Version */
+            service_version?: string | null;
+            /** Source Pentest Id */
+            source_pentest_id?: string | null;
+            /** Status */
+            status: string;
+            /** Total Pages */
+            total_pages: number;
+        };
+        /** DocumentDownloadResource */
+        DocumentDownloadResource: {
+            /** Expires In */
+            expires_in: number;
+            /** Signed Url */
+            signed_url: string;
         };
         /**
-         * ConfiguracionMotorResource
+         * DocumentListResource
+         * @description A document in the listing.
+         *
+         *     `has_file` is exposed instead of `file_path`: the private bucket
+         *     path is not exposed by the API (CA-14).
+         */
+        DocumentListResource: {
+            /** Created At */
+            created_at?: string | null;
+            /** Default Owner Email */
+            default_owner_email?: string | null;
+            /** Default Owner Name */
+            default_owner_name?: string | null;
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Due Date */
+            due_date?: string | null;
+            /** Error Message */
+            error_message?: string | null;
+            /** Evaluation Name */
+            evaluation_name?: string | null;
+            /** File Name */
+            file_name: string;
+            /** Has File */
+            has_file: boolean;
+            job?: components["schemas"]["app__adapters__http__schemas__documents__JobResource"] | null;
+            /** Report Date */
+            report_date?: string | null;
+            /** Service */
+            service?: string | null;
+            /** Service Version */
+            service_version?: string | null;
+            /** Source Pentest Id */
+            source_pentest_id?: string | null;
+            /** Status */
+            status: string;
+            /** Total Pages */
+            total_pages: number;
+        };
+        /**
+         * DocumentPageResource
+         * @description Documents on the page.
+         *
+         *     Page metadata is carried in the envelope alongside `data` (`SKILL.md` 8):
+         *     a client that receives only the array cannot render pagination controls
+         *     without a second request.
+         */
+        DocumentPageResource: {
+            /** Documents */
+            documents: components["schemas"]["DocumentListResource"][];
+        };
+        /**
+         * EditTemplateRequest
+         * @description Request body for editing a template.
+         *
+         *     `name` is accepted and **ignored**: editing creates a new version of
+         *     the same template, not a template with a different name (HU-11, S2).
+         */
+        EditTemplateRequest: {
+            /**
+             * Instruction
+             * @description Extraction instruction. The backend enforces a maximum of 4000 characters
+             */
+            instruction: string;
+            /**
+             * Name
+             * @description Accepted and IGNORED: editing does not change the name
+             */
+            name?: string | null;
+            /**
+             * Schema
+             * @description JSON Schema for the fields requested from the model
+             */
+            schema: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * EngineConfigurationResource
          * @description The effective engine configuration and its source.
          *
-         *     `origen_modelo` identifies the source of each value: `usuario`,
-         *     `organizacion`, or `default` (CA-01, SP-07).
+         *     `model_source` identifies the source of each value: `user`,
+         *     `organization`, or `default` (CA-01, SP-07).
          */
-        ConfiguracionMotorResource: {
+        EngineConfigurationResource: {
             /**
              * Can Use Suggested
              * @description True when the suggested model is still available in the catalog
@@ -1287,235 +2069,6 @@ export interface components {
             temperature: number;
         };
         /**
-         * CrearPlantillaRequest
-         * @description Request body for creating a template.
-         *
-         *     Ignore client-supplied `version`, `activa`, and `organizacion_id`: the
-         *     server assigns them or derives them from the actor's context (CE-01, CE-04).
-         *
-         *     `instruccion` has a coarse limit here and a precise limit in the domain:
-         *     `MAX_TEMPLATE_INSTRUCTION_LENGTH` (4000) is enforced, and the backend returns 422
-         *     with code `instruccion_plantilla_invalida` (SP-05).
-         */
-        CrearPlantillaRequest: {
-            /**
-             * Instruction
-             * @description Extraction instruction. The backend enforces a maximum of 4000 caracteres
-             */
-            instruction: string;
-            /** Name */
-            name: string;
-            /**
-             * Schema
-             * @description JSON Schema for the fields requested from the model
-             */
-            schema: {
-                [key: string]: unknown;
-            };
-        };
-        /**
-         * CreateRoleRequest
-         * @description Create a role in the catalog.
-         */
-        CreateRoleRequest: {
-            /** Description */
-            description?: string | null;
-            /**
-             * Key
-             * @description Role or permission key
-             */
-            key: string;
-            /** Name */
-            name: string;
-            /**
-             * Permissions
-             * @description Permissions granted to the role; each key must exist in the catalog.
-             */
-            permissions?: string[];
-        };
-        /**
-         * CreateUserRequest
-         * @description Create a user in the administrator's organization.
-         */
-        CreateUserRequest: {
-            /** Email */
-            email: string;
-            /** First Name */
-            first_name: string;
-            /** Last Name */
-            last_name: string;
-            /**
-             * Organization Id
-             * Format: uuid
-             * @description The user's organization; it must match the administrator's organization.
-             */
-            organization_id: string;
-            /** Role */
-            role: string;
-            /** Second Last Name */
-            second_last_name?: string | null;
-        };
-        /** DescargaDocumentoResource */
-        DescargaDocumentoResource: {
-            /** Expires In */
-            expires_in: number;
-            /** Signed Url */
-            signed_url: string;
-        };
-        /**
-         * DetalleError
-         * @description An error in the response.
-         *
-         *     `codigo` is the stable identifier used by the client to branch on (for
-         *     example, `no_autenticado`); `detalle` is the explanation for a person.
-         */
-        DetalleError: {
-            /** Codigo */
-            codigo: string;
-            /** Detail */
-            detail: string;
-        };
-        /**
-         * DisponibilidadResource
-         * @description Service availability data exposed to the client.
-         */
-        DisponibilidadResource: {
-            /**
-             * Permissions Loaded
-             * @description Number of permissions loaded in the schema
-             */
-            permissions_loaded: number;
-            /**
-             * Roles Loaded
-             * @description Number of roles loaded in the schema
-             */
-            roles_loaded: number;
-            /**
-             * Status
-             * @description `ok` when the service can receive traffic
-             */
-            status: string;
-        };
-        /**
-         * DocumentoDetalleResource
-         * @description Document details, status, and progress.
-         */
-        DocumentoDetalleResource: {
-            /** Created At */
-            created_at?: string | null;
-            /** Default Owner Email */
-            default_owner_email?: string | null;
-            /** Default Owner Name */
-            default_owner_name?: string | null;
-            /**
-             * Document Id
-             * Format: uuid
-             */
-            document_id: string;
-            /** Due Date */
-            due_date?: string | null;
-            /** Error Message */
-            error_message?: string | null;
-            /** Evaluation Name */
-            evaluation_name?: string | null;
-            /** File Name */
-            file_name: string;
-            /** Has File */
-            has_file: boolean;
-            job?: components["schemas"]["app__adapters__http__schemas__documents__TrabajoResource"] | null;
-            /** Report Date */
-            report_date?: string | null;
-            /** Service */
-            service?: string | null;
-            /** Service Version */
-            service_version?: string | null;
-            /** Source Pentest Id */
-            source_pentest_id?: string | null;
-            /** Status */
-            status: string;
-            /** Total Pages */
-            total_pages: number;
-        };
-        /**
-         * DocumentoListadoResource
-         * @description A document in the listing.
-         *
-         *     `tiene_archivo` is exposed instead of `ruta_archivo`: the private bucket
-         *     path is not exposed by the API (CA-14).
-         */
-        DocumentoListadoResource: {
-            /** Created At */
-            created_at?: string | null;
-            /** Default Owner Email */
-            default_owner_email?: string | null;
-            /** Default Owner Name */
-            default_owner_name?: string | null;
-            /**
-             * Document Id
-             * Format: uuid
-             */
-            document_id: string;
-            /** Due Date */
-            due_date?: string | null;
-            /** Error Message */
-            error_message?: string | null;
-            /** Evaluation Name */
-            evaluation_name?: string | null;
-            /** File Name */
-            file_name: string;
-            /** Has File */
-            has_file: boolean;
-            job?: components["schemas"]["app__adapters__http__schemas__documents__TrabajoResource"] | null;
-            /** Report Date */
-            report_date?: string | null;
-            /** Service */
-            service?: string | null;
-            /** Service Version */
-            service_version?: string | null;
-            /** Source Pentest Id */
-            source_pentest_id?: string | null;
-            /** Status */
-            status: string;
-            /** Total Pages */
-            total_pages: number;
-        };
-        /** DocumentoRegistradoResource */
-        DocumentoRegistradoResource: {
-            /**
-             * Document Id
-             * Format: uuid
-             */
-            document_id: string;
-            /** Path */
-            path: string;
-        };
-        /**
-         * EditarPlantillaRequest
-         * @description Request body for editing a template.
-         *
-         *     `nombre` is accepted and **ignored**: editing creates a new version of
-         *     the same template, not a template with a different name (HU-11, S2).
-         */
-        EditarPlantillaRequest: {
-            /**
-             * Instruction
-             * @description Extraction instruction. The backend enforces a maximum of 4000 caracteres
-             */
-            instruction: string;
-            /**
-             * Name
-             * @description Accepted and IGNORED: editing does not change the name
-             */
-            name?: string | null;
-            /**
-             * Schema
-             * @description JSON Schema for the fields requested from the model
-             */
-            schema: {
-                [key: string]: unknown;
-            };
-        };
-        /**
          * EngineModelResource
          * @description A catalog model with information the browser needs to make a decision.
          */
@@ -1560,36 +2113,26 @@ export interface components {
             thinking_mode: boolean;
         };
         /**
-         * EstadoReanalisisResource
-         * @description Whether the document can be reanalyzed, and why not (CA-04).
+         * ErrorDetail
+         * @description An error in the response.
+         *
+         *     `code` is the stable identifier used by the client to branch on (for
+         *     example, `unauthenticated`); `detail` is the explanation for a person.
          */
-        EstadoReanalisisResource: {
-            /** Active Template Id */
-            active_template_id: string | null;
-            /** Active Template Version */
-            active_template_version: number | null;
-            /** Analysis Template Id */
-            analysis_template_id: string | null;
-            /** Analysis Template Version */
-            analysis_template_version: number | null;
-            /** Can Reanalyze */
-            can_reanalyze: boolean;
-            /**
-             * Document Id
-             * Format: uuid
-             */
-            document_id: string;
-            /** Motivo */
-            motivo: string | null;
+        ErrorDetail: {
+            /** Code */
+            code: string;
+            /** Detail */
+            detail: string;
         };
         /**
-         * EvidenciaRequest
+         * EvidenceRequest
          * @description Location of the risk in the document.
          *
-         *     Sin paginas, el riesgo no es verificable: el usuario no puede
-         *     comprobarlo sin releer el documento entero.
+         *     Without pages, the risk cannot be verified: the user cannot check it
+         *     without rereading the entire document.
          */
-        EvidenciaRequest: {
+        EvidenceRequest: {
             /** Pages */
             pages?: number[];
             /**
@@ -1599,10 +2142,10 @@ export interface components {
             quote: string;
         };
         /**
-         * EvidenciaResource
+         * EvidenceResource
          * @description Public risk evidence, without fields outside the contract.
          */
-        EvidenciaResource: {
+        EvidenceResource: {
             /** Pages */
             pages?: number[];
             /**
@@ -1628,62 +2171,28 @@ export interface components {
             /** Title */
             title: string;
         };
-        /**
-         * GuardarConfiguracionMotorRequest
-         * @description Save engine configuration.
-         *
-         *     `ambito` determines whether to save the personal preference or
-         *     organization policy. **The permission determines whether it is allowed**:
-         *     the client requests a scope and the backend grants or denies it (CE-04, SP-01).
-         *
-         *     `ventana_contexto`, `temperatura`, and `overlap_paginas` are validated in
-         *     the domain, not here. This preserves the specific error codes recognized
-         *     by the UI (`ventana_de_contexto_invalida`, `temperatura_fuera_de_rango`,
-         *     `solapamiento_invalido`) instead of a generic schema-validation code.
-         */
-        GuardarConfiguracionMotorRequest: {
-            /**
-             * Chunk Size Pages
-             * @description Accepted and IGNORED: chunk size is derived from the model's context window (CA-02, CE-01)
-             */
-            chunk_size_pages?: number | null;
-            /**
-             * Context Window
-             * @description Context tokens. If omitted, the model's value is used
-             */
-            context_window?: number | null;
-            /**
-             * Execution Mode
-             * @description Only 'browser_local' exists in v1 (CA-11)
-             * @default browser_local
-             */
-            execution_mode: string;
-            /** Model */
-            model: string;
-            /**
-             * Overlap Pages
-             * @description Overlap pages. Must be less than the derived block size
-             * @default 1
-             */
-            overlap_pages: number;
-            /**
-             * Scope
-             * @description Scope of the configuration to save
-             * @default user
-             * @enum {string}
-             */
-            scope: "user" | "organization";
-            /**
-             * Temperature
-             * @description Generation temperature, from 0 to the configured maximum
-             * @default 0.1
-             */
-            temperature: number;
-        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** InferenceMessage */
+        InferenceMessage: {
+            /** Content */
+            content: string;
+            /** Role */
+            role: string;
+        };
+        /** InferenceRequest */
+        InferenceRequest: {
+            /** Max Tokens */
+            max_tokens: number;
+            /** Messages */
+            messages: components["schemas"]["InferenceMessage"][];
+            /** Model */
+            model: string;
+            /** Temperature */
+            temperature: number;
         };
         /** ManageRiskRequest */
         ManageRiskRequest: {
@@ -1702,48 +2211,86 @@ export interface components {
             /** Target Date */
             target_date?: string | null;
         };
-        /** MensajeInferencia */
-        MensajeInferencia: {
-            /** Content */
-            content: string;
-            /** Role */
-            role: string;
-        };
-        /**
-         * OpcionFiltroPlantillaResource
-         * @description Template version associated with zero or more visible analyses.
-         */
-        OpcionFiltroPlantillaResource: {
-            /** Active */
-            active: boolean;
+        /** OpenJobRequest */
+        OpenJobRequest: {
             /**
-             * Analyses
-             * @description Visible analyses that used this version
-             */
-            analyses: number;
-            /** Is System */
-            is_system: boolean;
-            /** Name */
-            name: string;
-            /**
-             * Template Id
+             * Document Id
              * Format: uuid
              */
-            template_id: string;
-            /** Version */
-            version: number;
+            document_id: string;
         };
-        /**
-         * PaginaDocumentosResource
-         * @description Documents on the page.
-         *
-         *     Page metadata is carried in the envelope alongside `data` (`SKILL.md` 8):
-         *     a client that receives only the array cannot render pagination controls
-         *     without a second request.
-         */
-        PaginaDocumentosResource: {
-            /** Documents */
-            documents: components["schemas"]["DocumentoListadoResource"][];
+        /** PaginatedApiResponse[DocumentBlocksResource] */
+        PaginatedApiResponse_DocumentBlocksResource_: {
+            data?: components["schemas"]["DocumentBlocksResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Hasnext */
+            hasNext: boolean;
+            /** Hasprevious */
+            hasPrevious: boolean;
+            /** Message */
+            message: string;
+            /** Page */
+            page: number;
+            /** Size */
+            size: number;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+            /** Total */
+            total: number;
+            /** Totalpages */
+            totalPages: number;
+        };
+        /** PaginatedApiResponse[DocumentPageResource] */
+        PaginatedApiResponse_DocumentPageResource_: {
+            data?: components["schemas"]["DocumentPageResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Hasnext */
+            hasNext: boolean;
+            /** Hasprevious */
+            hasPrevious: boolean;
+            /** Message */
+            message: string;
+            /** Page */
+            page: number;
+            /** Size */
+            size: number;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+            /** Total */
+            total: number;
+            /** Totalpages */
+            totalPages: number;
+        };
+        /** PaginatedApiResponse[list[RiskResource]] */
+        PaginatedApiResponse_list_RiskResource__: {
+            /** Data */
+            data?: components["schemas"]["RiskResource"][] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Hasnext */
+            hasNext: boolean;
+            /** Hasprevious */
+            hasPrevious: boolean;
+            /** Message */
+            message: string;
+            /** Page */
+            page: number;
+            /** Size */
+            size: number;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+            /** Total */
+            total: number;
+            /** Totalpages */
+            totalPages: number;
         };
         /**
          * PasswordChangeConfirmationResource
@@ -1908,122 +2455,6 @@ export interface components {
             permissions: string[];
         };
         /**
-         * PlantillaActivaResource
-         * @description The template the browser uses to build the prompt and schema.
-         *
-         *     This is the API security boundary: expose only what the client needs, not
-         *     the internal `organizacion_id` or `nombre`.
-         */
-        PlantillaActivaResource: {
-            /** Instruction */
-            instruction: string;
-            /** Schema */
-            schema: {
-                [key: string]: unknown;
-            };
-            /**
-             * Template Id
-             * Format: uuid
-             */
-            template_id: string;
-            /** Version */
-            version: number;
-        };
-        /**
-         * PlantillaDetalleResource
-         * @description A template and its version history, from newest to oldest.
-         */
-        PlantillaDetalleResource: {
-            /** Active */
-            active: boolean;
-            /** Is System */
-            is_system: boolean;
-            /** Name */
-            name: string;
-            /** Organization Id */
-            organization_id: string | null;
-            /**
-             * Template Id
-             * Format: uuid
-             */
-            template_id: string;
-            /**
-             * Version
-             * @description Active version, or the latest version if none is active
-             */
-            version: number;
-            /** Versions */
-            versions: components["schemas"]["PlantillaVersionResource"][];
-        };
-        /**
-         * PlantillaResource
-         * @description A template as seen by the client.
-         *
-         *     A null `organizacion_id` identifies a system template. `es_del_sistema`
-         *     states this explicitly so the interface does not need to interpret null
-         *     (EC-02).
-         */
-        PlantillaResource: {
-            /**
-             * Active
-             * @description True if this version is in use
-             */
-            active: boolean;
-            /** Instruction */
-            instruction: string;
-            /** Is System */
-            is_system: boolean;
-            /** Name */
-            name: string;
-            /**
-             * Organization Id
-             * @description Template organization. Null identifies a system template
-             */
-            organization_id: string | null;
-            /** Schema */
-            schema: {
-                [key: string]: unknown;
-            };
-            /**
-             * Template Id
-             * Format: uuid
-             * @description Identifier of the displayed version
-             */
-            template_id: string;
-            /**
-             * Version
-             * @description Template version
-             */
-            version: number;
-        };
-        /**
-         * PlantillaVersionResource
-         * @description A version in a template's history.
-         *
-         *     `analisis` is the number of analyses that used this version. Deactivating
-         *     a version does not delete analyses: they remain queryable and show which
-         *     version they used (CA-07, S11).
-         */
-        PlantillaVersionResource: {
-            /** Active */
-            active: boolean;
-            /**
-             * Analyses
-             * @description Analyses that used this version
-             */
-            analyses: number;
-            /** Created At */
-            created_at?: string | null;
-            /** Instruction */
-            instruction: string;
-            /** Schema */
-            schema: {
-                [key: string]: unknown;
-            };
-            /** Version */
-            version: number;
-        };
-        /**
          * ProfileResource
          * @description Profile fields visible to the client.
          *
@@ -2062,15 +2493,20 @@ export interface components {
             second_last_name?: string | null;
         };
         /**
-         * ReanalisisResource
+         * ReanalysisResource
          * @description The opened reanalysis: the new job and the template used.
          */
-        ReanalisisResource: {
+        ReanalysisResource: {
             /**
              * Document Id
              * Format: uuid
              */
             document_id: string;
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
             /**
              * Template Id
              * Format: uuid
@@ -2078,47 +2514,56 @@ export interface components {
             template_id: string;
             /** Template Version */
             template_version: number;
-            /**
-             * Trabajo Id
-             * Format: uuid
-             */
-            trabajo_id: string;
-        };
-        /** RegisterRiskResponseRequest */
-        RegisterRiskResponseRequest: {
-            /** File Name */
-            file_name: string;
-            /** File Path */
-            file_path: string;
-            /** Size Bytes */
-            size_bytes: number;
         };
         /**
-         * RegistrarAnalisisRequest
+         * ReanalysisStatusResource
+         * @description Whether the document can be reanalyzed, and why not (CA-04).
+         */
+        ReanalysisStatusResource: {
+            /** Active Template Id */
+            active_template_id: string | null;
+            /** Active Template Version */
+            active_template_version: number | null;
+            /** Analysis Template Id */
+            analysis_template_id: string | null;
+            /** Analysis Template Version */
+            analysis_template_version: number | null;
+            /** Can Reanalyze */
+            can_reanalyze: boolean;
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Reason */
+            reason: string | null;
+        };
+        /**
+         * RegisterAnalysisRequest
          * @description The result of the browser pipeline.
          *
-         *     The browser produces `resumen` and `riesgos` per block; the column has a
-         *     different name (`datos_estructurados`), which `a_bloque` maps.
+         *     The browser produces `summary` and `risks` per block; the column has a
+         *     different name (`structured_data`), which `to_block` maps.
          *
-         *     The block list accepts both names used by the two clients: `bloques` (the
-         *     `ResultadoAnalisis` form) and `resumenes` (the HTTP request form). Both
+         *     The block list accepts both names used by the two clients: `chunks` (the
+         *     `AnalysisResult` form) and `summaries` (the HTTP request form). Both
          *     contain the same data: index, page range, summary, and risks.
          *
-         *     Keys are accepted in camelCase (as produced by the browser) and snake_case
-         *     (as used by the rest of the API).
+         *     The block page range is accepted in camelCase (as produced by the browser)
+         *     and snake_case (as used by the rest of the API).
          */
-        RegistrarAnalisisRequest: {
+        RegisterAnalysisRequest: {
             /** Chunks */
-            chunks?: components["schemas"]["BloqueRequest"][];
+            chunks?: components["schemas"]["BlockRequest"][];
             /**
              * Executive Summary
              * @default
              */
             executive_summary: string;
             /** Risks */
-            risks?: components["schemas"]["RiesgoRequest"][];
+            risks?: components["schemas"]["RiskRequest"][];
             /** Summaries */
-            summaries?: components["schemas"]["BloqueRequest"][];
+            summaries?: components["schemas"]["BlockRequest"][];
             /**
              * Template Id
              * Format: uuid
@@ -2133,10 +2578,10 @@ export interface components {
             total_chunks?: number | null;
         };
         /**
-         * RegistrarDocumentoRequest
+         * RegisterDocumentRequest
          * @description Metadata calculated by the browser; the PDF is not received here.
          */
-        RegistrarDocumentoRequest: {
+        RegisterDocumentRequest: {
             /** Default Owner Email */
             default_owner_email: string;
             /** Default Owner Name */
@@ -2167,10 +2612,48 @@ export interface components {
             /** Total Pages */
             total_pages: number;
         };
-        /** ReportarTrabajoRequest */
-        ReportarTrabajoRequest: {
+        /** RegisterRiskResponseRequest */
+        RegisterRiskResponseRequest: {
+            /** File Name */
+            file_name: string;
+            /** File Path */
+            file_path: string;
+            /** Size Bytes */
+            size_bytes: number;
+        };
+        /**
+         * RegisteredAnalysisResource
+         * @description Response returned after persisting the analysis.
+         *
+         *     `comparison` is the comparison with the previous analysis (CA-07): it is
+         *     `null` when the document had no previous analysis.
+         */
+        RegisteredAnalysisResource: {
+            comparison?: components["schemas"]["ComparisonResource"] | null;
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Executive Summary */
+            executive_summary: string;
+            /** Total Chunks */
+            total_chunks: number;
+        };
+        /** RegisteredDocumentResource */
+        RegisteredDocumentResource: {
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Path */
+            path: string;
+        };
+        /** ReportJobRequest */
+        ReportJobRequest: {
             /** Activities */
-            activities?: components["schemas"]["ActividadRequest"][];
+            activities?: components["schemas"]["ActivityRequest"][];
             /** Current Step */
             current_step?: string | null;
             /** Error Message */
@@ -2183,679 +2666,6 @@ export interface components {
              * @enum {string}
              */
             status: "in_progress" | "error" | "canceled";
-        };
-        /** RespuestaPaginada[BloquesDocumentoResource] */
-        RespuestaPaginada_BloquesDocumentoResource_: {
-            data?: components["schemas"]["BloquesDocumentoResource"] | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Hasnext */
-            hasNext: boolean;
-            /** Hasprevious */
-            hasPrevious: boolean;
-            /** Message */
-            message: string;
-            /** Page */
-            page: number;
-            /** Size */
-            size: number;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-            /** Total */
-            total: number;
-            /** Totalpages */
-            totalPages: number;
-        };
-        /** RespuestaPaginada[PaginaDocumentosResource] */
-        RespuestaPaginada_PaginaDocumentosResource_: {
-            data?: components["schemas"]["PaginaDocumentosResource"] | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Hasnext */
-            hasNext: boolean;
-            /** Hasprevious */
-            hasPrevious: boolean;
-            /** Message */
-            message: string;
-            /** Page */
-            page: number;
-            /** Size */
-            size: number;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-            /** Total */
-            total: number;
-            /** Totalpages */
-            totalPages: number;
-        };
-        /** RespuestaPaginada[list[RiskResource]] */
-        RespuestaPaginada_list_RiskResource__: {
-            /** Data */
-            data?: components["schemas"]["RiskResource"][] | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Hasnext */
-            hasNext: boolean;
-            /** Hasprevious */
-            hasPrevious: boolean;
-            /** Message */
-            message: string;
-            /** Page */
-            page: number;
-            /** Size */
-            size: number;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-            /** Total */
-            total: number;
-            /** Totalpages */
-            totalPages: number;
-        };
-        /** Respuesta[AnalisisRegistradoResource] */
-        Respuesta_AnalisisRegistradoResource_: {
-            data?: components["schemas"]["AnalisisRegistradoResource"] | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** Respuesta[AnalisisResource] */
-        Respuesta_AnalisisResource_: {
-            data?: components["schemas"]["AnalisisResource"] | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** Respuesta[ArchivoConfirmadoResource] */
-        Respuesta_ArchivoConfirmadoResource_: {
-            data?: components["schemas"]["ArchivoConfirmadoResource"] | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** Respuesta[ComparacionResource] */
-        Respuesta_ComparacionResource_: {
-            data?: components["schemas"]["ComparacionResource"] | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** Respuesta[ConfiguracionMotorResource] */
-        Respuesta_ConfiguracionMotorResource_: {
-            data?: components["schemas"]["ConfiguracionMotorResource"] | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** Respuesta[DescargaDocumentoResource] */
-        Respuesta_DescargaDocumentoResource_: {
-            data?: components["schemas"]["DescargaDocumentoResource"] | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** Respuesta[DisponibilidadResource] */
-        Respuesta_DisponibilidadResource_: {
-            data?: components["schemas"]["DisponibilidadResource"] | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** Respuesta[DocumentoDetalleResource] */
-        Respuesta_DocumentoDetalleResource_: {
-            data?: components["schemas"]["DocumentoDetalleResource"] | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** Respuesta[DocumentoRegistradoResource] */
-        Respuesta_DocumentoRegistradoResource_: {
-            data?: components["schemas"]["DocumentoRegistradoResource"] | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** Respuesta[EstadoReanalisisResource] */
-        Respuesta_EstadoReanalisisResource_: {
-            data?: components["schemas"]["EstadoReanalisisResource"] | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** Respuesta[NoneType] */
-        Respuesta_NoneType_: {
-            /** Data */
-            data?: null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** Respuesta[PasswordChangeConfirmationResource] */
-        Respuesta_PasswordChangeConfirmationResource_: {
-            data?: components["schemas"]["PasswordChangeConfirmationResource"] | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** Respuesta[PentestFollowUpResource] */
-        Respuesta_PentestFollowUpResource_: {
-            data?: components["schemas"]["PentestFollowUpResource"] | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** Respuesta[PentestResource] */
-        Respuesta_PentestResource_: {
-            data?: components["schemas"]["PentestResource"] | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** Respuesta[PermissionsResource] */
-        Respuesta_PermissionsResource_: {
-            data?: components["schemas"]["PermissionsResource"] | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** Respuesta[PlantillaActivaResource] */
-        Respuesta_PlantillaActivaResource_: {
-            data?: components["schemas"]["PlantillaActivaResource"] | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** Respuesta[PlantillaDetalleResource] */
-        Respuesta_PlantillaDetalleResource_: {
-            data?: components["schemas"]["PlantillaDetalleResource"] | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** Respuesta[PlantillaResource] */
-        Respuesta_PlantillaResource_: {
-            data?: components["schemas"]["PlantillaResource"] | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** Respuesta[ProfileResource] */
-        Respuesta_ProfileResource_: {
-            data?: components["schemas"]["ProfileResource"] | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** Respuesta[ReanalisisResource] */
-        Respuesta_ReanalisisResource_: {
-            data?: components["schemas"]["ReanalisisResource"] | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** Respuesta[RiskDetailResource] */
-        Respuesta_RiskDetailResource_: {
-            data?: components["schemas"]["RiskDetailResource"] | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** Respuesta[RiskHistoryResource] */
-        Respuesta_RiskHistoryResource_: {
-            data?: components["schemas"]["RiskHistoryResource"] | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** Respuesta[RiskResource] */
-        Respuesta_RiskResource_: {
-            data?: components["schemas"]["RiskResource"] | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** Respuesta[RiskSummaryResource] */
-        Respuesta_RiskSummaryResource_: {
-            data?: components["schemas"]["RiskSummaryResource"] | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** Respuesta[RoleCatalogResource] */
-        Respuesta_RoleCatalogResource_: {
-            data?: components["schemas"]["RoleCatalogResource"] | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** Respuesta[RoleResource] */
-        Respuesta_RoleResource_: {
-            data?: components["schemas"]["RoleResource"] | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** Respuesta[SessionSignOutResource] */
-        Respuesta_SessionSignOutResource_: {
-            data?: components["schemas"]["SessionSignOutResource"] | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** Respuesta[TrabajoResource] */
-        Respuesta_TrabajoResource_: {
-            data?: components["schemas"]["app__adapters__http__schemas__jobs__TrabajoResource"] | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** Respuesta[UserResource] */
-        Respuesta_UserResource_: {
-            data?: components["schemas"]["UserResource"] | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** Respuesta[VerificarReintentoResource] */
-        Respuesta_VerificarReintentoResource_: {
-            data?: components["schemas"]["VerificarReintentoResource"] | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** Respuesta[dict[str, UUID]] */
-        Respuesta_dict_str__UUID__: {
-            /** Data */
-            data?: {
-                [key: string]: string;
-            } | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** Respuesta[dict[str, Union[str, bool]]] */
-        Respuesta_dict_str__Union_str__bool___: {
-            /** Data */
-            data?: {
-                [key: string]: string | boolean;
-            } | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** Respuesta[dict[str, str]] */
-        Respuesta_dict_str__str__: {
-            /** Data */
-            data?: {
-                [key: string]: string;
-            } | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** Respuesta[list[EngineModelResource]] */
-        Respuesta_list_EngineModelResource__: {
-            /** Data */
-            data?: components["schemas"]["EngineModelResource"][] | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** Respuesta[list[OpcionFiltroPlantillaResource]] */
-        Respuesta_list_OpcionFiltroPlantillaResource__: {
-            /** Data */
-            data?: components["schemas"]["OpcionFiltroPlantillaResource"][] | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** Respuesta[list[PentestFollowUpListResource]] */
-        Respuesta_list_PentestFollowUpListResource__: {
-            /** Data */
-            data?: components["schemas"]["PentestFollowUpListResource"][] | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** Respuesta[list[PentestResponseResource]] */
-        Respuesta_list_PentestResponseResource__: {
-            /** Data */
-            data?: components["schemas"]["PentestResponseResource"][] | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** Respuesta[list[PlantillaResource]] */
-        Respuesta_list_PlantillaResource__: {
-            /** Data */
-            data?: components["schemas"]["PlantillaResource"][] | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** Respuesta[list[RiskResource]] */
-        Respuesta_list_RiskResource__: {
-            /** Data */
-            data?: components["schemas"]["RiskResource"][] | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** Respuesta[list[RiskResponseResource]] */
-        Respuesta_list_RiskResponseResource__: {
-            /** Data */
-            data?: components["schemas"]["RiskResponseResource"][] | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** Respuesta[list[TrabajoResource]] */
-        Respuesta_list_TrabajoResource__: {
-            /** Data */
-            data?: components["schemas"]["app__adapters__http__schemas__jobs__TrabajoResource"][] | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** Respuesta[list[UserResource]] */
-        Respuesta_list_UserResource__: {
-            /** Data */
-            data?: components["schemas"]["UserResource"][] | null;
-            /** Errors */
-            errors?: components["schemas"]["DetalleError"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /**
-         * ResumenBloqueResource
-         * @description A block summary: its index, page range, and summary text.
-         */
-        ResumenBloqueResource: {
-            /** Index */
-            index: number;
-            /** Pages */
-            pages: string;
-            /** Summary */
-            summary: string;
-        };
-        /**
-         * RiesgoComparadoResource
-         * @description A risk in the comparison.
-         */
-        RiesgoComparadoResource: {
-            /** Datos Cambiaron */
-            datos_cambiaron: boolean;
-            /** Key */
-            key: string;
-            /** Title */
-            title: string;
-        };
-        /**
-         * RiesgoRequest
-         * @description A browser-produced risk: our wrapper and template-defined data.
-         *
-         *     `datos` es lo que define la plantilla (PP-13); el resto es nuestro
-         *     (`docs/ANALYSIS-RESULT-CONTRACT.md`).
-         */
-        RiesgoRequest: {
-            /**
-             * Confidence
-             * @default
-             */
-            confidence: string;
-            /** Data */
-            data?: {
-                [key: string]: unknown;
-            };
-            /**
-             * Description
-             * @default
-             */
-            description: string;
-            evidence?: components["schemas"]["EvidenciaRequest"];
-            /**
-             * Key
-             * @default
-             */
-            key: string;
-            /**
-             * Title
-             * @default
-             */
-            title: string;
-        };
-        /**
-         * RiesgoResource
-         * @description Public risk representation; excludes all internal columns.
-         */
-        RiesgoResource: {
-            /** Confidence */
-            confidence?: string | null;
-            /** Data */
-            data?: {
-                [key: string]: unknown;
-            };
-            /** Description */
-            description: string;
-            evidence?: components["schemas"]["EvidenciaResource"];
-            /** Key */
-            key: string;
-            /** Title */
-            title: string;
         };
         /** RiskDetailResource */
         RiskDetailResource: {
@@ -2887,6 +2697,40 @@ export interface components {
             user_id: string | null;
             /** User Name */
             user_name: string | null;
+        };
+        /**
+         * RiskRequest
+         * @description A browser-produced risk: our wrapper and template-defined data.
+         *
+         *     `data` is what the template defines (PP-13); the rest is ours
+         *     (`docs/ANALYSIS-RESULT-CONTRACT.md`).
+         */
+        RiskRequest: {
+            /**
+             * Confidence
+             * @default
+             */
+            confidence: string;
+            /** Data */
+            data?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            evidence?: components["schemas"]["EvidenceRequest"];
+            /**
+             * Key
+             * @default
+             */
+            key: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
         };
         /** RiskResource */
         RiskResource: {
@@ -3027,6 +2871,58 @@ export interface components {
             permissions: string[];
         };
         /**
+         * SaveEngineConfigurationRequest
+         * @description Save engine configuration.
+         *
+         *     `scope` determines whether to save the personal preference or
+         *     organization policy. **The permission determines whether it is allowed**:
+         *     the client requests a scope and the backend grants or denies it (CE-04, SP-01).
+         *
+         *     `context_window`, `temperature`, and `overlap_pages` are validated in
+         *     the domain, not here. This preserves the specific error codes recognized
+         *     by the UI (`invalid_context_window`, `temperature_out_of_range`,
+         *     `invalid_overlap`) instead of a generic schema-validation code.
+         */
+        SaveEngineConfigurationRequest: {
+            /**
+             * Chunk Size Pages
+             * @description Accepted and IGNORED: chunk size is derived from the model's context window (CA-02, CE-01)
+             */
+            chunk_size_pages?: number | null;
+            /**
+             * Context Window
+             * @description Context tokens. If omitted, the model's value is used
+             */
+            context_window?: number | null;
+            /**
+             * Execution Mode
+             * @description Only 'browser_local' exists in v1 (CA-11)
+             * @default browser_local
+             */
+            execution_mode: string;
+            /** Model */
+            model: string;
+            /**
+             * Overlap Pages
+             * @description Overlap pages. Must be less than the derived block size
+             * @default 1
+             */
+            overlap_pages: number;
+            /**
+             * Scope
+             * @description Scope of the configuration to save
+             * @default user
+             * @enum {string}
+             */
+            scope: "user" | "organization";
+            /**
+             * Temperature
+             * @description Generation temperature, from 0 to the configured maximum
+             * @default 0.1
+             */
+            temperature: number;
+        };
+        /**
          * SessionSignOutResource
          * @description Sign-out confirmation.
          */
@@ -3039,16 +2935,123 @@ export interface components {
              */
             session_id: string;
         };
-        /** SolicitudInferencia */
-        SolicitudInferencia: {
-            /** Max Tokens */
-            max_tokens: number;
-            /** Messages */
-            messages: components["schemas"]["MensajeInferencia"][];
-            /** Model */
-            model: string;
-            /** Temperature */
-            temperature: number;
+        /**
+         * TemplateDetailResource
+         * @description A template and its version history, from newest to oldest.
+         */
+        TemplateDetailResource: {
+            /** Active */
+            active: boolean;
+            /** Is System */
+            is_system: boolean;
+            /** Name */
+            name: string;
+            /** Organization Id */
+            organization_id: string | null;
+            /**
+             * Template Id
+             * Format: uuid
+             */
+            template_id: string;
+            /**
+             * Version
+             * @description Active version, or the latest version if none is active
+             */
+            version: number;
+            /** Versions */
+            versions: components["schemas"]["TemplateVersionResource"][];
+        };
+        /**
+         * TemplateFilterOptionResource
+         * @description Template version associated with zero or more visible analyses.
+         */
+        TemplateFilterOptionResource: {
+            /** Active */
+            active: boolean;
+            /**
+             * Analyses
+             * @description Visible analyses that used this version
+             */
+            analyses: number;
+            /** Is System */
+            is_system: boolean;
+            /** Name */
+            name: string;
+            /**
+             * Template Id
+             * Format: uuid
+             */
+            template_id: string;
+            /** Version */
+            version: number;
+        };
+        /**
+         * TemplateResource
+         * @description A template as seen by the client.
+         *
+         *     A null `organization_id` identifies a system template. `is_system`
+         *     states this explicitly so the interface does not need to interpret null
+         *     (EC-02).
+         */
+        TemplateResource: {
+            /**
+             * Active
+             * @description True if this version is in use
+             */
+            active: boolean;
+            /** Instruction */
+            instruction: string;
+            /** Is System */
+            is_system: boolean;
+            /** Name */
+            name: string;
+            /**
+             * Organization Id
+             * @description Template organization. Null identifies a system template
+             */
+            organization_id: string | null;
+            /** Schema */
+            schema: {
+                [key: string]: unknown;
+            };
+            /**
+             * Template Id
+             * Format: uuid
+             * @description Identifier of the displayed version
+             */
+            template_id: string;
+            /**
+             * Version
+             * @description Template version
+             */
+            version: number;
+        };
+        /**
+         * TemplateVersionResource
+         * @description A version in a template's history.
+         *
+         *     `analyses` is the number of analyses that used this version. Deactivating
+         *     a version does not delete analyses: they remain queryable and show which
+         *     version they used (CA-07, S11).
+         */
+        TemplateVersionResource: {
+            /** Active */
+            active: boolean;
+            /**
+             * Analyses
+             * @description Analyses that used this version
+             */
+            analyses: number;
+            /** Created At */
+            created_at?: string | null;
+            /** Instruction */
+            instruction: string;
+            /** Schema */
+            schema: {
+                [key: string]: unknown;
+            };
+            /** Version */
+            version: number;
         };
         /** UpdatePentestRequest */
         UpdatePentestRequest: {
@@ -3147,8 +3150,8 @@ export interface components {
             /** Error Type */
             type: string;
         };
-        /** VerificarReintentoRequest */
-        VerificarReintentoRequest: {
+        /** VerifyRetryRequest */
+        VerifyRetryRequest: {
             /** File Name */
             file_name: string;
             /**
@@ -3163,16 +3166,16 @@ export interface components {
             /** Total Pages */
             total_pages: number;
         };
-        /** VerificarReintentoResource */
-        VerificarReintentoResource: {
+        /** VerifyRetryResource */
+        VerifyRetryResource: {
             /** Updated */
             updated: boolean;
         };
         /**
-         * TrabajoResource
+         * JobResource
          * @description The document's latest job and its progress.
          */
-        app__adapters__http__schemas__documents__TrabajoResource: {
+        app__adapters__http__schemas__documents__JobResource: {
             /** Current Step */
             current_step?: string | null;
             /** Duration Ms */
@@ -3184,10 +3187,10 @@ export interface components {
             /** Status */
             status: string;
         };
-        /** TrabajoResource */
-        app__adapters__http__schemas__jobs__TrabajoResource: {
+        /** JobResource */
+        app__adapters__http__schemas__jobs__JobResource: {
             /** Activities */
-            activities?: components["schemas"]["ActividadResource"][];
+            activities?: components["schemas"]["ActivityResource"][];
             /**
              * Created At
              * Format: date-time
@@ -3263,7 +3266,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_PasswordChangeConfirmationResource_"];
+                    "application/json": components["schemas"]["ApiResponse_PasswordChangeConfirmationResource_"];
                 };
             };
         };
@@ -3283,7 +3286,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_SessionSignOutResource_"];
+                    "application/json": components["schemas"]["ApiResponse_SessionSignOutResource_"];
                 };
             };
         };
@@ -3303,7 +3306,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_ProfileResource_"];
+                    "application/json": components["schemas"]["ApiResponse_ProfileResource_"];
                 };
             };
         };
@@ -3325,7 +3328,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_ConfiguracionMotorResource_"];
+                    "application/json": components["schemas"]["ApiResponse_EngineConfigurationResource_"];
                 };
             };
             /** @description Validation Error */
@@ -3348,7 +3351,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["GuardarConfiguracionMotorRequest"];
+                "application/json": components["schemas"]["SaveEngineConfigurationRequest"];
             };
         };
         responses: {
@@ -3358,7 +3361,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_ConfiguracionMotorResource_"];
+                    "application/json": components["schemas"]["ApiResponse_EngineConfigurationResource_"];
                 };
             };
             /** @description Validation Error */
@@ -3387,7 +3390,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_ConfiguracionMotorResource_"];
+                    "application/json": components["schemas"]["ApiResponse_EngineConfigurationResource_"];
                 };
             };
         };
@@ -3407,7 +3410,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_list_EngineModelResource__"];
+                    "application/json": components["schemas"]["ApiResponse_list_EngineModelResource__"];
                 };
             };
         };
@@ -3419,7 +3422,7 @@ export interface operations {
                 page?: number;
                 /** @description Documents per page. Values are clamped to 100. */
                 size?: number;
-                /** @description en_proceso | completado | error | interrumpido | todos */
+                /** @description in_progress | completed | error | interrupted | all */
                 status?: string;
                 /** @description my_documents | organization */
                 scope?: string;
@@ -3437,7 +3440,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RespuestaPaginada_PaginaDocumentosResource_"];
+                    "application/json": components["schemas"]["PaginatedApiResponse_DocumentPageResource_"];
                 };
             };
             /** @description Validation Error */
@@ -3460,7 +3463,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RegistrarDocumentoRequest"];
+                "application/json": components["schemas"]["RegisterDocumentRequest"];
             };
         };
         responses: {
@@ -3470,7 +3473,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_DocumentoRegistradoResource_"];
+                    "application/json": components["schemas"]["ApiResponse_RegisteredDocumentResource_"];
                 };
             };
             /** @description Validation Error */
@@ -3501,7 +3504,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_DocumentoDetalleResource_"];
+                    "application/json": components["schemas"]["ApiResponse_DocumentDetailResource_"];
                 };
             };
             /** @description Validation Error */
@@ -3532,7 +3535,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_NoneType_"];
+                    "application/json": components["schemas"]["ApiResponse_NoneType_"];
                 };
             };
             /** @description Validation Error */
@@ -3563,7 +3566,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_AnalisisResource_"];
+                    "application/json": components["schemas"]["ApiResponse_AnalysisResource_"];
                 };
             };
             /** @description Validation Error */
@@ -3588,7 +3591,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RegistrarAnalisisRequest"];
+                "application/json": components["schemas"]["RegisterAnalysisRequest"];
             };
         };
         responses: {
@@ -3598,7 +3601,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_AnalisisRegistradoResource_"];
+                    "application/json": components["schemas"]["ApiResponse_RegisteredAnalysisResource_"];
                 };
             };
             /** @description Validation Error */
@@ -3615,9 +3618,9 @@ export interface operations {
     get_api_v1_documents_by_id_chunks: {
         parameters: {
             query?: {
-                /** @description Pagina de bloques. Se recorta */
+                /** @description Block page. Values are clamped */
                 page?: number;
-                /** @description Bloques por pagina. Se recorta a 100 */
+                /** @description Blocks per page. Values are clamped to 100 */
                 size?: number;
             };
             header?: never;
@@ -3634,7 +3637,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RespuestaPaginada_BloquesDocumentoResource_"];
+                    "application/json": components["schemas"]["PaginatedApiResponse_DocumentBlocksResource_"];
                 };
             };
             /** @description Validation Error */
@@ -3665,7 +3668,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_ComparacionResource_"];
+                    "application/json": components["schemas"]["ApiResponse_ComparisonResource_"];
                 };
             };
             /** @description Validation Error */
@@ -3696,7 +3699,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_DescargaDocumentoResource_"];
+                    "application/json": components["schemas"]["ApiResponse_DocumentDownloadResource_"];
                 };
             };
             /** @description Validation Error */
@@ -3727,7 +3730,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_ArchivoConfirmadoResource_"];
+                    "application/json": components["schemas"]["ApiResponse_ConfirmedFileResource_"];
                 };
             };
             /** @description Validation Error */
@@ -3758,7 +3761,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_EstadoReanalisisResource_"];
+                    "application/json": components["schemas"]["ApiResponse_ReanalysisStatusResource_"];
                 };
             };
             /** @description Validation Error */
@@ -3789,7 +3792,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_ReanalisisResource_"];
+                    "application/json": components["schemas"]["ApiResponse_ReanalysisResource_"];
                 };
             };
             /** @description Validation Error */
@@ -3814,7 +3817,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["VerificarReintentoRequest"];
+                "application/json": components["schemas"]["VerifyRetryRequest"];
             };
         };
         responses: {
@@ -3824,7 +3827,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_VerificarReintentoResource_"];
+                    "application/json": components["schemas"]["ApiResponse_VerifyRetryResource_"];
                 };
             };
             /** @description Validation Error */
@@ -3847,7 +3850,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SolicitudInferencia"];
+                "application/json": components["schemas"]["InferenceRequest"];
             };
         };
         responses: {
@@ -3857,7 +3860,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_dict_str__str__"];
+                    "application/json": components["schemas"]["ApiResponse_dict_str__str__"];
                 };
             };
             /** @description Validation Error */
@@ -3888,7 +3891,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_list_TrabajoResource__"];
+                    "application/json": components["schemas"]["ApiResponse_list_JobResource__"];
                 };
             };
             /** @description Validation Error */
@@ -3911,7 +3914,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AbrirTrabajoRequest"];
+                "application/json": components["schemas"]["OpenJobRequest"];
             };
         };
         responses: {
@@ -3921,7 +3924,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_TrabajoResource_"];
+                    "application/json": components["schemas"]["ApiResponse_JobResource_"];
                 };
             };
             /** @description Validation Error */
@@ -3952,7 +3955,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_TrabajoResource_"];
+                    "application/json": components["schemas"]["ApiResponse_JobResource_"];
                 };
             };
             /** @description Validation Error */
@@ -3977,7 +3980,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ReportarTrabajoRequest"];
+                "application/json": components["schemas"]["ReportJobRequest"];
             };
         };
         responses: {
@@ -3987,7 +3990,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_TrabajoResource_"];
+                    "application/json": components["schemas"]["ApiResponse_JobResource_"];
                 };
             };
             /** @description Validation Error */
@@ -4016,7 +4019,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_PermissionsResource_"];
+                    "application/json": components["schemas"]["ApiResponse_PermissionsResource_"];
                 };
             };
         };
@@ -4044,7 +4047,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RespuestaPaginada_list_RiskResource__"];
+                    "application/json": components["schemas"]["PaginatedApiResponse_list_RiskResource__"];
                 };
             };
             /** @description Validation Error */
@@ -4073,7 +4076,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_list_RiskResource__"];
+                    "application/json": components["schemas"]["ApiResponse_list_RiskResource__"];
                 };
             };
         };
@@ -4093,7 +4096,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_list_RiskResource__"];
+                    "application/json": components["schemas"]["ApiResponse_list_RiskResource__"];
                 };
             };
         };
@@ -4115,7 +4118,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_list_PentestFollowUpListResource__"];
+                    "application/json": components["schemas"]["ApiResponse_list_PentestFollowUpListResource__"];
                 };
             };
             /** @description Validation Error */
@@ -4148,7 +4151,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_PentestFollowUpResource_"];
+                    "application/json": components["schemas"]["ApiResponse_PentestFollowUpResource_"];
                 };
             };
             /** @description Validation Error */
@@ -4183,7 +4186,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_PentestResource_"];
+                    "application/json": components["schemas"]["ApiResponse_PentestResource_"];
                 };
             };
             /** @description Validation Error */
@@ -4214,7 +4217,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_list_RiskResponseResource__"];
+                    "application/json": components["schemas"]["ApiResponse_list_RiskResponseResource__"];
                 };
             };
             /** @description Validation Error */
@@ -4249,7 +4252,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_dict_str__UUID__"];
+                    "application/json": components["schemas"]["ApiResponse_dict_str__UUID__"];
                 };
             };
             /** @description Validation Error */
@@ -4280,7 +4283,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_list_PentestResponseResource__"];
+                    "application/json": components["schemas"]["ApiResponse_list_PentestResponseResource__"];
                 };
             };
             /** @description Validation Error */
@@ -4339,7 +4342,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_RiskSummaryResource_"];
+                    "application/json": components["schemas"]["ApiResponse_RiskSummaryResource_"];
                 };
             };
         };
@@ -4361,7 +4364,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_RiskDetailResource_"];
+                    "application/json": components["schemas"]["ApiResponse_RiskDetailResource_"];
                 };
             };
             /** @description Validation Error */
@@ -4396,7 +4399,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_RiskResource_"];
+                    "application/json": components["schemas"]["ApiResponse_RiskResource_"];
                 };
             };
             /** @description Validation Error */
@@ -4431,7 +4434,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_RiskHistoryResource_"];
+                    "application/json": components["schemas"]["ApiResponse_RiskHistoryResource_"];
                 };
             };
             /** @description Validation Error */
@@ -4462,7 +4465,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_list_RiskResponseResource__"];
+                    "application/json": components["schemas"]["ApiResponse_list_RiskResponseResource__"];
                 };
             };
             /** @description Validation Error */
@@ -4497,7 +4500,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_dict_str__UUID__"];
+                    "application/json": components["schemas"]["ApiResponse_dict_str__UUID__"];
                 };
             };
             /** @description Validation Error */
@@ -4526,7 +4529,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_RoleCatalogResource_"];
+                    "application/json": components["schemas"]["ApiResponse_RoleCatalogResource_"];
                 };
             };
         };
@@ -4550,7 +4553,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_RoleResource_"];
+                    "application/json": components["schemas"]["ApiResponse_RoleResource_"];
                 };
             };
             /** @description Validation Error */
@@ -4581,7 +4584,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_RoleResource_"];
+                    "application/json": components["schemas"]["ApiResponse_RoleResource_"];
                 };
             };
             /** @description Validation Error */
@@ -4616,7 +4619,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_RoleResource_"];
+                    "application/json": components["schemas"]["ApiResponse_RoleResource_"];
                 };
             };
             /** @description Validation Error */
@@ -4645,7 +4648,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_list_PlantillaResource__"];
+                    "application/json": components["schemas"]["ApiResponse_list_TemplateResource__"];
                 };
             };
         };
@@ -4659,7 +4662,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CrearPlantillaRequest"];
+                "application/json": components["schemas"]["CreateTemplateRequest"];
             };
         };
         responses: {
@@ -4669,7 +4672,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_PlantillaResource_"];
+                    "application/json": components["schemas"]["ApiResponse_TemplateResource_"];
                 };
             };
             /** @description Validation Error */
@@ -4698,7 +4701,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_PlantillaActivaResource_"];
+                    "application/json": components["schemas"]["ApiResponse_ActiveTemplateResource_"];
                 };
             };
         };
@@ -4718,7 +4721,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_list_OpcionFiltroPlantillaResource__"];
+                    "application/json": components["schemas"]["ApiResponse_list_TemplateFilterOptionResource__"];
                 };
             };
         };
@@ -4740,7 +4743,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_PlantillaDetalleResource_"];
+                    "application/json": components["schemas"]["ApiResponse_TemplateDetailResource_"];
                 };
             };
             /** @description Validation Error */
@@ -4765,7 +4768,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["EditarPlantillaRequest"];
+                "application/json": components["schemas"]["EditTemplateRequest"];
             };
         };
         responses: {
@@ -4775,7 +4778,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_PlantillaResource_"];
+                    "application/json": components["schemas"]["ApiResponse_TemplateResource_"];
                 };
             };
             /** @description Validation Error */
@@ -4807,7 +4810,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_PlantillaResource_"];
+                    "application/json": components["schemas"]["ApiResponse_TemplateResource_"];
                 };
             };
             /** @description Validation Error */
@@ -4839,7 +4842,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_PlantillaResource_"];
+                    "application/json": components["schemas"]["ApiResponse_TemplateResource_"];
                 };
             };
             /** @description Validation Error */
@@ -4868,7 +4871,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_list_UserResource__"];
+                    "application/json": components["schemas"]["ApiResponse_list_UserResource__"];
                 };
             };
         };
@@ -4892,7 +4895,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_UserResource_"];
+                    "application/json": components["schemas"]["ApiResponse_UserResource_"];
                 };
             };
             /** @description Validation Error */
@@ -4923,7 +4926,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_ProfileResource_"];
+                    "application/json": components["schemas"]["ApiResponse_ProfileResource_"];
                 };
             };
             /** @description Validation Error */
@@ -4958,7 +4961,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_UserResource_"];
+                    "application/json": components["schemas"]["ApiResponse_UserResource_"];
                 };
             };
             /** @description Validation Error */
@@ -4989,7 +4992,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_UserResource_"];
+                    "application/json": components["schemas"]["ApiResponse_UserResource_"];
                 };
             };
             /** @description Validation Error */
@@ -5018,7 +5021,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_dict_str__str__"];
+                    "application/json": components["schemas"]["ApiResponse_dict_str__str__"];
                 };
             };
         };
@@ -5038,7 +5041,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_dict_str__Union_str__bool___"];
+                    "application/json": components["schemas"]["ApiResponse_dict_str__Union_str__bool___"];
                 };
             };
         };
@@ -5058,7 +5061,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Respuesta_DisponibilidadResource_"];
+                    "application/json": components["schemas"]["ApiResponse_AvailabilityResource_"];
                 };
             };
         };

@@ -4,7 +4,7 @@ These schemas are the API's **security boundary**: they define what the client
 can see about reanalysis and comparison. Output resources use `snake_case`,
 like `ActiveTemplateResource` and `JobResource`.
 
-The status `motivo` and the two comparison messages are **informational**:
+The status `reason` and the two comparison messages are **informational**:
 they warn, but do not block.
 """
 
@@ -16,10 +16,10 @@ from pydantic import ConfigDict
 
 from app.adapters.http.schemas.base import ApiModel
 from app.application.dto.reanalysis import (
-    ComparacionAnalisisDTO,
-    EstadoReanalisisDTO,
-    ReanalisisDTO,
-    RiesgoComparadoDTO,
+    AnalysisComparisonDTO,
+    ComparedRiskDTO,
+    ReanalysisDTO,
+    ReanalysisStatusDTO,
 )
 
 
@@ -29,97 +29,95 @@ class EnglishApiResource(ApiModel):
     model_config = ConfigDict(serialize_by_alias=True)
 
 
-class ReanalisisResource(EnglishApiResource):
+class ReanalysisResource(EnglishApiResource):
     """The opened reanalysis: the new job and the template used."""
 
     model_config = ConfigDict(extra="forbid", serialize_by_alias=True)
 
-    trabajo_id: UUID
+    job_id: UUID
     document_id: UUID
-    plantilla_id: UUID
-    plantilla_version: int
+    template_id: UUID
+    template_version: int
 
     @classmethod
-    def from_dto(cls, dto: ReanalisisDTO) -> ReanalisisResource:
+    def from_dto(cls, dto: ReanalysisDTO) -> ReanalysisResource:
         return cls(
-            trabajo_id=dto.trabajo_id,
+            job_id=dto.job_id,
             document_id=dto.document_id,
-            plantilla_id=dto.plantilla_id,
-            plantilla_version=dto.plantilla_version,
+            template_id=dto.template_id,
+            template_version=dto.template_version,
         )
 
 
-class EstadoReanalisisResource(EnglishApiResource):
+class ReanalysisStatusResource(EnglishApiResource):
     """Whether the document can be reanalyzed, and why not (CA-04)."""
 
     model_config = ConfigDict(extra="forbid", serialize_by_alias=True)
 
     document_id: UUID
-    se_puede_reanalizar: bool
-    motivo: str | None
-    plantilla_id_activa: UUID | None
-    plantilla_version_activa: int | None
-    plantilla_id_analisis: UUID | None
-    plantilla_version_analisis: int | None
+    can_reanalyze: bool
+    reason: str | None
+    active_template_id: UUID | None
+    active_template_version: int | None
+    analysis_template_id: UUID | None
+    analysis_template_version: int | None
 
     @classmethod
-    def from_dto(cls, dto: EstadoReanalisisDTO) -> EstadoReanalisisResource:
+    def from_dto(cls, dto: ReanalysisStatusDTO) -> ReanalysisStatusResource:
         return cls(
             document_id=dto.document_id,
-            se_puede_reanalizar=dto.se_puede_reanalizar,
-            motivo=dto.motivo,
-            plantilla_id_activa=dto.plantilla_id_activa,
-            plantilla_version_activa=dto.plantilla_version_activa,
-            plantilla_id_analisis=dto.plantilla_id_analisis,
-            plantilla_version_analisis=dto.plantilla_version_analisis,
+            can_reanalyze=dto.can_reanalyze,
+            reason=dto.reason,
+            active_template_id=dto.active_template_id,
+            active_template_version=dto.active_template_version,
+            analysis_template_id=dto.analysis_template_id,
+            analysis_template_version=dto.analysis_template_version,
         )
 
 
-class RiesgoComparadoResource(EnglishApiResource):
+class ComparedRiskResource(EnglishApiResource):
     """A risk in the comparison."""
 
     model_config = ConfigDict(extra="forbid", serialize_by_alias=True)
 
     key: str
-    titulo: str
-    datos_cambiaron: bool
+    title: str
+    data_changed: bool
 
     @classmethod
-    def from_dto(cls, dto: RiesgoComparadoDTO) -> RiesgoComparadoResource:
+    def from_dto(cls, dto: ComparedRiskDTO) -> ComparedRiskResource:
         return cls(
             key=dto.key,
-            titulo=dto.titulo,
-            datos_cambiaron=dto.datos_cambiaron,
+            title=dto.title,
+            data_changed=dto.data_changed,
         )
 
 
-class ComparacionResource(EnglishApiResource):
+class ComparisonResource(EnglishApiResource):
     """The comparison between the current and previous analyses (CA-12)."""
 
     model_config = ConfigDict(extra="forbid", serialize_by_alias=True)
 
-    campos_detectados_anterior: int
-    campos_detectados_actual: int
-    campos_perdidos: int
-    persisten: list[RiesgoComparadoResource]
-    nuevos: list[RiesgoComparadoResource]
-    desaparecidos: list[RiesgoComparadoResource]
-    plantillas_distintas: bool
-    aviso: str | None
-    advertencia_plantilla: str | None
+    previous_fields: int
+    current_fields: int
+    lost_fields: int
+    persisting: list[ComparedRiskResource]
+    new: list[ComparedRiskResource]
+    disappeared: list[ComparedRiskResource]
+    different_templates: bool
+    notice: str | None
+    template_warning: str | None
 
     @classmethod
-    def from_dto(cls, dto: ComparacionAnalisisDTO) -> ComparacionResource:
+    def from_dto(cls, dto: AnalysisComparisonDTO) -> ComparisonResource:
         return cls(
-            campos_detectados_anterior=dto.campos_detectados_anterior,
-            campos_detectados_actual=dto.campos_detectados_actual,
-            campos_perdidos=dto.campos_perdidos,
-            persisten=[RiesgoComparadoResource.from_dto(risk) for risk in dto.persisten],
-            nuevos=[RiesgoComparadoResource.from_dto(risk) for risk in dto.nuevos],
-            desaparecidos=[
-                RiesgoComparadoResource.from_dto(risk) for risk in dto.desaparecidos
-            ],
-            plantillas_distintas=dto.plantillas_distintas,
-            aviso=dto.aviso,
-            advertencia_plantilla=dto.advertencia_plantilla,
+            previous_fields=dto.previous_fields,
+            current_fields=dto.current_fields,
+            lost_fields=dto.lost_fields,
+            persisting=[ComparedRiskResource.from_dto(risk) for risk in dto.persisting],
+            new=[ComparedRiskResource.from_dto(risk) for risk in dto.new],
+            disappeared=[ComparedRiskResource.from_dto(risk) for risk in dto.disappeared],
+            different_templates=dto.different_templates,
+            notice=dto.notice,
+            template_warning=dto.template_warning,
         )

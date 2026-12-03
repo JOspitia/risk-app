@@ -9,64 +9,62 @@ from uuid import UUID
 from pydantic import AliasChoices, ConfigDict, Field
 
 from app.adapters.http.schemas.base import ApiModel
-from app.adapters.http.schemas.reanalysis import ComparacionResource
+from app.adapters.http.schemas.reanalysis import ComparisonResource
 from app.application.use_cases.documents import (
-    AnalisisDocumentoDTO,
-    AnalisisRegistradoDTO,
-    ArchivoConfirmadoDTO,
-    BloquesDocumentoDTO,
-    DescargaDocumentoDTO,
-    DocumentoDetalleDTO,
-    DocumentoListadoDTO,
-    DocumentoRegistradoDTO,
-    PaginaDocumentosDTO,
-    RegistrarAnalisisCommand,
-    RegistroDocumentoCommand,
-    TrabajoDTO,
-    VerificarReintentoDocumentoDTO,
+    ConfirmedFileDTO,
+    DocumentAnalysisDTO,
+    DocumentBlocksDTO,
+    DocumentDetailDTO,
+    DocumentDownloadDTO,
+    DocumentPageDTO,
+    JobDTO,
+    ListedDocumentDTO,
+    RegisterAnalysisCommand,
+    RegisterDocumentCommand,
+    RegisteredAnalysisDTO,
+    RegisteredDocumentDTO,
+    VerifyDocumentRetryDTO,
 )
 
 
-class RegistrarDocumentoRequest(ApiModel):
+class RegisterDocumentRequest(ApiModel):
     """Metadata calculated by the browser; the PDF is not received here."""
 
     model_config = ConfigDict(extra="ignore")
 
     file_name: str = Field(min_length=1, max_length=1024)
-    hash_sha256: str = Field(pattern=r"^[0-9a-fA-F]{64}$")
-    total_paginas: int = Field(ge=1)
-    tamano_bytes: int = Field(gt=0)
-    tipo_mime: str = "application/pdf"
-    servicio: str = Field(alias="service", min_length=1, max_length=255)
-    version_servicio: str = Field(min_length=1, max_length=100)
+    sha256: str = Field(pattern=r"^[0-9a-fA-F]{64}$")
+    total_pages: int = Field(ge=1)
+    size_bytes: int = Field(gt=0)
+    mime_type: str = "application/pdf"
+    service: str = Field(min_length=1, max_length=255)
+    service_version: str = Field(min_length=1, max_length=100)
     evaluation_name: str = Field(min_length=1, max_length=255)
-    owner_defecto_nombre: str = Field(min_length=1, max_length=255)
-    owner_defecto_email: str = Field(min_length=3, max_length=255)
+    default_owner_name: str = Field(min_length=1, max_length=255)
+    default_owner_email: str = Field(min_length=3, max_length=255)
     report_date: date | None = None
     due_date: date | None = None
-    pentest_origen_id: UUID | None = None
+    source_pentest_id: UUID | None = None
 
-    def to_command(self) -> RegistroDocumentoCommand:
-        return RegistroDocumentoCommand(
+    def to_command(self) -> RegisterDocumentCommand:
+        return RegisterDocumentCommand(
             file_name=self.file_name,
-            hash_sha256=self.hash_sha256,
-            total_paginas=self.total_paginas,
-            tamano_bytes=self.tamano_bytes,
-            tipo_mime=self.tipo_mime,
-            servicio=self.servicio,
-            version_servicio=self.version_servicio,
+            hash_sha256=self.sha256,
+            total_pages=self.total_pages,
+            size_bytes=self.size_bytes,
+            type_name_mime=self.mime_type,
+            service=self.service,
+            service_version=self.service_version,
             evaluation_name=self.evaluation_name,
-            owner_defecto_nombre=self.owner_defecto_nombre,
-            owner_defecto_email=self.owner_defecto_email,
+            default_owner_name=self.default_owner_name,
+            default_owner_email=self.default_owner_email,
             report_date=self.report_date.isoformat() if self.report_date else None,
-            due_date=(
-                self.due_date.isoformat() if self.due_date else None
-            ),
-            pentest_origen_id=self.pentest_origen_id,
+            due_date=(self.due_date.isoformat() if self.due_date else None),
+            source_pentest_id=self.source_pentest_id,
         )
 
 
-class VerificarReintentoRequest(ApiModel):
+class VerifyRetryRequest(ApiModel):
     sha256: str = Field(pattern=r"^[0-9a-fA-F]{64}$")
     file_name: str = Field(min_length=1, max_length=1024)
     total_pages: int = Field(ge=1)
@@ -80,281 +78,271 @@ class EnglishApiResource(ApiModel):
     model_config = ConfigDict(serialize_by_alias=True)
 
 
-class VerificarReintentoResource(EnglishApiResource):
+class VerifyRetryResource(EnglishApiResource):
     updated: bool
 
     @classmethod
-    def from_dto(cls, dto: VerificarReintentoDocumentoDTO) -> VerificarReintentoResource:
-        return cls(updated=dto.actualizado)
+    def from_dto(cls, dto: VerifyDocumentRetryDTO) -> VerifyRetryResource:
+        return cls(updated=dto.updated)
 
 
-class DocumentoRegistradoResource(EnglishApiResource):
+class RegisteredDocumentResource(EnglishApiResource):
     document_id: UUID
-    ruta: str
+    path: str
 
     @classmethod
-    def from_dto(cls, dto: DocumentoRegistradoDTO) -> DocumentoRegistradoResource:
+    def from_dto(cls, dto: RegisteredDocumentDTO) -> RegisteredDocumentResource:
         return cls(
             document_id=dto.document_id,
-            ruta=dto.ruta,
+            path=dto.path,
         )
 
 
-class ArchivoConfirmadoResource(EnglishApiResource):
+class ConfirmedFileResource(EnglishApiResource):
     document_id: UUID
-    ruta: str
-    tamano_bytes: int
-    tipo_mime: str
+    path: str
+    size_bytes: int
+    mime_type: str
 
     @classmethod
-    def from_dto(cls, dto: ArchivoConfirmadoDTO) -> ArchivoConfirmadoResource:
+    def from_dto(cls, dto: ConfirmedFileDTO) -> ConfirmedFileResource:
         return cls(
             document_id=dto.document_id,
-            ruta=dto.ruta,
-            tamano_bytes=dto.tamano_bytes,
-            tipo_mime=dto.type_name_mime,
+            path=dto.path,
+            size_bytes=dto.size_bytes,
+            mime_type=dto.type_name_mime,
         )
 
 
-class DescargaDocumentoResource(EnglishApiResource):
-    url_firmada: str
-    caduca_en: int
+class DocumentDownloadResource(EnglishApiResource):
+    signed_url: str
+    expires_in: int
 
     @classmethod
-    def from_dto(cls, dto: DescargaDocumentoDTO) -> DescargaDocumentoResource:
-        return cls(url_firmada=dto.url_firmada, caduca_en=dto.caduca_en)
+    def from_dto(cls, dto: DocumentDownloadDTO) -> DocumentDownloadResource:
+        return cls(signed_url=dto.signed_url, expires_in=dto.expires_in)
 
 
-class EvidenciaRequest(ApiModel):
+class EvidenceRequest(ApiModel):
     """Location of the risk in the document.
 
-    Sin paginas, el riesgo no es verificable: el usuario no puede
-    comprobarlo sin releer el documento entero.
+    Without pages, the risk cannot be verified: the user cannot check it
+    without rereading the entire document.
     """
 
     model_config = ConfigDict(extra="ignore")
 
     pages: list[int] = Field(default_factory=list)
-    cita: str = ""
+    quote: str = ""
 
 
-class RiesgoRequest(ApiModel):
+class RiskRequest(ApiModel):
     """A browser-produced risk: our wrapper and template-defined data.
 
-    `datos` es lo que define la plantilla (PP-13); el resto es nuestro
+    `data` is what the template defines (PP-13); the rest is ours
     (`docs/ANALYSIS-RESULT-CONTRACT.md`).
     """
 
     model_config = ConfigDict(extra="ignore")
 
     key: str = ""
-    titulo: str = ""
+    title: str = ""
     description: str = ""
-    data: dict[str, Any] = Field(default_factory=dict, alias="data")
-    evidence: EvidenciaRequest = Field(default_factory=EvidenciaRequest)
+    data: dict[str, Any] = Field(default_factory=dict)
+    evidence: EvidenceRequest = Field(default_factory=EvidenceRequest)
     confidence: str = ""
 
-    def a_riesgo(self) -> dict[str, Any]:
+    def to_risk(self) -> dict[str, Any]:
         """A risk in the form used for validation and persistence."""
         return {
-            "clave": self.key,
-            "titulo": self.titulo,
-            "descripcion": self.description,
-            "datos": self.data,
-            "evidencia": {
-                "paginas": list(self.evidence.pages),
-                "cita": self.evidence.cita,
+            "key": self.key,
+            "title": self.title,
+            "description": self.description,
+            "data": self.data,
+            "evidence": {
+                "pages": list(self.evidence.pages),
+                "quote": self.evidence.quote,
             },
-            "confianza": self.confidence,
+            "confidence": self.confidence,
         }
 
 
-class BloqueRequest(ApiModel):
+class BlockRequest(ApiModel):
     """A browser-produced block: its range, summary, and extracted risks.
 
-    El navegador manda tambien `texto`: el texto del bloque. Se recibe y se
-    **descarta**: el servidor no guarda texto del documento, y el texto no
-    es parte del resultado (`SKILL.md` 10.5).
+    The browser also sends `text`: the text of the block. It is received and
+    **discarded**: the server does not store document text, and the text is
+    not part of the result (`SKILL.md` 10.5).
     """
 
     model_config = ConfigDict(extra="ignore", populate_by_name=True)
 
-    indice: int = Field(
+    index: int = Field(
         default=0,
-        validation_alias=AliasChoices("index", "chunk_index", "indice"),
+        validation_alias=AliasChoices("index", "chunk_index"),
     )
     start_page: int = Field(
         default=0,
-        validation_alias=AliasChoices("startPage", "start_page", "paginaInicio", "pagina_inicio"),
+        validation_alias=AliasChoices("start_page", "startPage"),
     )
     end_page: int = Field(
         default=0,
-        validation_alias=AliasChoices("endPage", "end_page", "paginaFin", "pagina_fin"),
+        validation_alias=AliasChoices("end_page", "endPage"),
     )
     summary: str = ""
-    texto: str | None = None
-    risks: list[RiesgoRequest] = Field(default_factory=list)
-    datos_estructurados: list[RiesgoRequest] | None = None
+    text: str | None = None
+    risks: list[RiskRequest] = Field(default_factory=list)
+    structured_data: list[RiskRequest] | None = None
 
-    def a_bloque(self) -> dict[str, Any]:
+    def to_block(self) -> dict[str, Any]:
         """Return the block in the form used for validation and persistence.
 
-        `datos_estructurados` contains the block's risks: this is what the
-        browser produces per block and what the `bloques.datos_estructurados`
+        `structured_data` contains the block's risks: this is what the
+        browser produces per block and what the `blocks.structured_data`
         column stores.
         """
-        source = self.risks if self.risks else (self.datos_estructurados or [])
+        source = self.risks if self.risks else (self.structured_data or [])
         return {
-            "indice": self.indice,
-            "pagina_inicio": self.start_page,
-            "pagina_fin": self.end_page,
-            "resumen": self.summary,
-            "datos_estructurados": [risk.a_riesgo() for risk in source],
+            "index": self.index,
+            "start_page": self.start_page,
+            "end_page": self.end_page,
+            "summary": self.summary,
+            "structured_data": [risk.to_risk() for risk in source],
         }
 
 
-class RegistrarAnalisisRequest(ApiModel):
+class RegisterAnalysisRequest(ApiModel):
     """The result of the browser pipeline.
 
-    The browser produces `resumen` and `riesgos` per block; the column has a
-    different name (`datos_estructurados`), which `a_bloque` maps.
+    The browser produces `summary` and `risks` per block; the column has a
+    different name (`structured_data`), which `to_block` maps.
 
-    The block list accepts both names used by the two clients: `bloques` (the
-    `ResultadoAnalisis` form) and `resumenes` (the HTTP request form). Both
+    The block list accepts both names used by the two clients: `chunks` (the
+    `AnalysisResult` form) and `summaries` (the HTTP request form). Both
     contain the same data: index, page range, summary, and risks.
 
-    Keys are accepted in camelCase (as produced by the browser) and snake_case
-    (as used by the rest of the API).
+    The block page range is accepted in camelCase (as produced by the browser)
+    and snake_case (as used by the rest of the API).
     """
 
     model_config = ConfigDict(extra="ignore", populate_by_name=True)
 
-    plantilla_id: UUID = Field(
-        validation_alias=AliasChoices("template_id", "plantillaId", "plantilla_id"),
-    )
-    plantilla_version: int = Field(
-        default=1,
-        validation_alias=AliasChoices("template_version", "plantillaVersion", "plantilla_version"),
-    )
-    resumen_ejecutivo: str = Field(
-        default="",
-        validation_alias=AliasChoices("executive_summary", "resumenEjecutivo", "resumen_ejecutivo"),
-    )
-    risks: list[RiesgoRequest] = Field(default_factory=list)
-    chunks: list[BloqueRequest] = Field(default_factory=list)
-    resumenes: list[BloqueRequest] = Field(default_factory=list)
-    total_bloques: int | None = None
+    template_id: UUID
+    template_version: int = 1
+    executive_summary: str = ""
+    risks: list[RiskRequest] = Field(default_factory=list)
+    chunks: list[BlockRequest] = Field(default_factory=list)
+    summaries: list[BlockRequest] = Field(default_factory=list)
+    total_chunks: int | None = None
 
-    def to_command(self, document_id: UUID) -> RegistrarAnalisisCommand:
+    def to_command(self, document_id: UUID) -> RegisterAnalysisCommand:
         """Map to the use-case command in the validated form.
 
-        `total_bloques` is **not** used: the server counts the blocks because
+        `total_chunks` is **not** used: the server counts the blocks because
         it knows how many were expected (SP-06).
         """
-        chunks = self.chunks if self.chunks else self.resumenes
-        return RegistrarAnalisisCommand(
+        chunks = self.chunks if self.chunks else self.summaries
+        return RegisterAnalysisCommand(
             document_id=document_id,
-            plantilla_id=self.plantilla_id,
-            plantilla_version=self.plantilla_version,
-            resumen_ejecutivo=self.resumen_ejecutivo,
-            risks=[risk.a_riesgo() for risk in self.risks],
-            chunks=[chunk.a_bloque() for chunk in chunks],
+            template_id=self.template_id,
+            template_version=self.template_version,
+            executive_summary=self.executive_summary,
+            risks=[risk.to_risk() for risk in self.risks],
+            chunks=[chunk.to_block() for chunk in chunks],
         )
 
 
-class AnalisisRegistradoResource(EnglishApiResource):
+class RegisteredAnalysisResource(EnglishApiResource):
     """Response returned after persisting the analysis.
 
-    `comparacion` es la comparacion con el analisis anterior (CA-07): es
-    `null` cuando el documento no tenia analisis previo.
+    `comparison` is the comparison with the previous analysis (CA-07): it is
+    `null` when the document had no previous analysis.
     """
 
     document_id: UUID
-    resumen_ejecutivo: str
-    total_bloques: int
-    comparacion: ComparacionResource | None = None
+    executive_summary: str
+    total_chunks: int
+    comparison: ComparisonResource | None = None
 
     @classmethod
-    def from_dto(cls, dto: AnalisisRegistradoDTO) -> AnalisisRegistradoResource:
+    def from_dto(cls, dto: RegisteredAnalysisDTO) -> RegisteredAnalysisResource:
         return cls(
             document_id=dto.document_id,
-            resumen_ejecutivo=dto.resumen_ejecutivo,
-            total_bloques=dto.total_bloques,
-            comparacion=(
-                ComparacionResource.from_dto(dto.comparacion) if dto.comparacion else None
-            ),
+            executive_summary=dto.executive_summary,
+            total_chunks=dto.total_chunks,
+            comparison=(ComparisonResource.from_dto(dto.comparison) if dto.comparison else None),
         )
 
 
-class TrabajoResource(EnglishApiResource):
+class JobResource(EnglishApiResource):
     """The document's latest job and its progress."""
 
     status: str
-    progreso: int
-    paso_actual: str | None = None
-    duracion_ms: int | None = None
-    error_mensaje: str | None = None
+    progress: int
+    current_step: str | None = None
+    duration_ms: int | None = None
+    error_message: str | None = None
 
     @classmethod
-    def from_dto(cls, dto: TrabajoDTO | None) -> TrabajoResource | None:
+    def from_dto(cls, dto: JobDTO | None) -> JobResource | None:
         if dto is None:
             return None
         return cls(
             status=dto.status,
-            progreso=dto.progreso,
-            paso_actual=dto.paso_actual,
-            duracion_ms=dto.duracion_ms,
-            error_mensaje=dto.error_mensaje,
+            progress=dto.progress,
+            current_step=dto.current_step,
+            duration_ms=dto.duration_ms,
+            error_message=dto.error_message,
         )
 
 
-class DocumentoListadoResource(EnglishApiResource):
+class DocumentListResource(EnglishApiResource):
     """A document in the listing.
 
-    `tiene_archivo` is exposed instead of `ruta_archivo`: the private bucket
+    `has_file` is exposed instead of `file_path`: the private bucket
     path is not exposed by the API (CA-14).
     """
 
     document_id: UUID
     file_name: str
-    total_paginas: int
+    total_pages: int
     status: str
-    error_mensaje: str | None = None
-    tiene_archivo: bool
-    creado_en: datetime | None = None
-    job: TrabajoResource | None = None
-    servicio: str | None = Field(default=None, alias="service")
-    version_servicio: str | None = None
+    error_message: str | None = None
+    has_file: bool
+    created_at: datetime | None = None
+    job: JobResource | None = None
+    service: str | None = None
+    service_version: str | None = None
     evaluation_name: str | None = None
-    owner_defecto_nombre: str | None = None
-    owner_defecto_email: str | None = None
+    default_owner_name: str | None = None
+    default_owner_email: str | None = None
     report_date: date | None = None
     due_date: date | None = None
-    pentest_origen_id: UUID | None = None
+    source_pentest_id: UUID | None = None
 
     @classmethod
-    def from_dto(cls, dto: DocumentoListadoDTO) -> DocumentoListadoResource:
+    def from_dto(cls, dto: ListedDocumentDTO) -> DocumentListResource:
         return cls(
             document_id=dto.document_id,
             file_name=dto.file_name,
-            total_paginas=dto.total_pages,
+            total_pages=dto.total_pages,
             status=dto.status,
-            error_mensaje=dto.error_mensaje,
-            tiene_archivo=dto.tiene_archivo,
-            creado_en=dto.creado_en,
-            job=TrabajoResource.from_dto(dto.job),
-            service=dto.servicio,
-            version_servicio=dto.version_servicio,
+            error_message=dto.error_message,
+            has_file=dto.has_file,
+            created_at=dto.created_at,
+            job=JobResource.from_dto(dto.job),
+            service=dto.service,
+            service_version=dto.service_version,
             evaluation_name=dto.evaluation_name,
-            owner_defecto_nombre=dto.owner_defecto_nombre,
-            owner_defecto_email=dto.owner_defecto_email,
+            default_owner_name=dto.default_owner_name,
+            default_owner_email=dto.default_owner_email,
             report_date=dto.report_date,
             due_date=dto.due_date,
-            pentest_origen_id=dto.pentest_origen_id,
+            source_pentest_id=dto.source_pentest_id,
         )
 
 
-class PaginaDocumentosResource(EnglishApiResource):
+class DocumentPageResource(EnglishApiResource):
     """Documents on the page.
 
     Page metadata is carried in the envelope alongside `data` (`SKILL.md` 8):
@@ -362,145 +350,148 @@ class PaginaDocumentosResource(EnglishApiResource):
     without a second request.
     """
 
-    documentos: list[DocumentoListadoResource] = Field(alias="documents")
+    documents: list[DocumentListResource]
 
     @classmethod
-    def from_dto(cls, dto: PaginaDocumentosDTO) -> PaginaDocumentosResource:
+    def from_dto(cls, dto: DocumentPageDTO) -> DocumentPageResource:
         return cls(
-            documents=[
-                DocumentoListadoResource.from_dto(document) for document in dto.documentos
-            ],
+            documents=[DocumentListResource.from_dto(document) for document in dto.documents],
         )
 
 
-class DocumentoDetalleResource(EnglishApiResource):
+class DocumentDetailResource(EnglishApiResource):
     """Document details, status, and progress."""
 
     document_id: UUID
     file_name: str
-    total_paginas: int
+    total_pages: int
     status: str
-    error_mensaje: str | None = None
-    tiene_archivo: bool
-    creado_en: datetime | None = None
-    job: TrabajoResource | None = None
-    servicio: str | None = Field(default=None, alias="service")
-    version_servicio: str | None = None
+    error_message: str | None = None
+    has_file: bool
+    created_at: datetime | None = None
+    job: JobResource | None = None
+    service: str | None = None
+    service_version: str | None = None
     evaluation_name: str | None = None
-    owner_defecto_nombre: str | None = None
-    owner_defecto_email: str | None = None
+    default_owner_name: str | None = None
+    default_owner_email: str | None = None
     report_date: date | None = None
     due_date: date | None = None
-    pentest_origen_id: UUID | None = None
+    source_pentest_id: UUID | None = None
 
     @classmethod
-    def from_dto(cls, dto: DocumentoDetalleDTO) -> DocumentoDetalleResource:
+    def from_dto(cls, dto: DocumentDetailDTO) -> DocumentDetailResource:
         return cls(
             document_id=dto.document_id,
             file_name=dto.file_name,
-            total_paginas=dto.total_pages,
+            total_pages=dto.total_pages,
             status=dto.status,
-            error_mensaje=dto.error_mensaje,
-            tiene_archivo=dto.tiene_archivo,
-            creado_en=dto.creado_en,
-            job=TrabajoResource.from_dto(dto.job),
-            service=dto.servicio,
-            version_servicio=dto.version_servicio,
+            error_message=dto.error_message,
+            has_file=dto.has_file,
+            created_at=dto.created_at,
+            job=JobResource.from_dto(dto.job),
+            service=dto.service,
+            service_version=dto.service_version,
             evaluation_name=dto.evaluation_name,
-            owner_defecto_nombre=dto.owner_defecto_nombre,
-            owner_defecto_email=dto.owner_defecto_email,
+            default_owner_name=dto.default_owner_name,
+            default_owner_email=dto.default_owner_email,
             report_date=dto.report_date,
             due_date=dto.due_date,
-            pentest_origen_id=dto.pentest_origen_id,
+            source_pentest_id=dto.source_pentest_id,
         )
 
 
-class ResumenBloqueResource(EnglishApiResource):
+class BlockSummaryResource(EnglishApiResource):
     """A block summary: its index, page range, and summary text."""
 
-    indice: int
+    index: int
     pages: str
     summary: str
 
 
-class EvidenciaResource(EnglishApiResource):
+class EvidenceResource(EnglishApiResource):
     """Public risk evidence, without fields outside the contract."""
 
     model_config = ConfigDict(extra="ignore")
 
     pages: list[int] = Field(default_factory=list)
-    cita: str = ""
+    quote: str = ""
 
 
-class RiesgoResource(EnglishApiResource):
-    """Public risk representation; excludes all internal columns."""
+class AnalysisRiskResource(EnglishApiResource):
+    """Public risk representation; excludes all internal columns.
+
+    The name is distinct from the risk-management `RiskResource` in
+    `schemas/risks.py`: two schemas with the same name would be exported with
+    module prefixes and the plain name would disappear from the contract.
+    """
 
     model_config = ConfigDict(extra="ignore")
 
-    key: str = Field(alias="key")
-    titulo: str = Field(alias="title")
-    description: str = Field(alias="description")
+    key: str
+    title: str
+    description: str
     data: dict[str, Any] = Field(default_factory=dict)
-    evidence: EvidenciaResource = Field(default_factory=EvidenciaResource)
+    evidence: EvidenceResource = Field(default_factory=EvidenceResource)
     confidence: str | None = None
 
 
-class AnalisisResource(EnglishApiResource):
+class AnalysisResource(EnglishApiResource):
     """Analysis data visible to the client: the security boundary.
 
-    No sale `usuario_id`, ni `hash_sha256`, ni `ruta_archivo`, ni el
-    `organizacion_id` interno (HU-09, seccion 6).
+    It does not expose `user_id`, `sha256`, `file_path`, or the internal
+    `organization_id` (HU-09, section 6).
     """
 
     document_id: UUID
-    total_bloques: int
-    resumen_ejecutivo: str | None = None
-    risks: list[RiesgoResource]
-    resumenes: list[ResumenBloqueResource]
-    plantilla_version: int | None = None
+    total_chunks: int
+    executive_summary: str | None = None
+    risks: list[AnalysisRiskResource]
+    summaries: list[BlockSummaryResource]
+    template_version: int | None = None
 
     @classmethod
-    def from_dto(cls, dto: AnalisisDocumentoDTO) -> AnalisisResource:
+    def from_dto(cls, dto: DocumentAnalysisDTO) -> AnalysisResource:
         return cls(
             document_id=dto.document_id,
-            total_bloques=dto.total_chunks,
-            resumen_ejecutivo=dto.summary_ejecutivo,
-            risks=[RiesgoResource.model_validate(risk) for risk in dto.risks],
-            resumenes=[
-                ResumenBloqueResource(
-                    indice=summary.indice,
+            total_chunks=dto.total_chunks,
+            executive_summary=dto.executive_summary,
+            risks=[AnalysisRiskResource.model_validate(risk) for risk in dto.risks],
+            summaries=[
+                BlockSummaryResource(
+                    index=summary.index,
                     pages=summary.pages,
                     summary=summary.summary,
                 )
-                for summary in dto.summaryes
+                for summary in dto.summaries
             ],
-            plantilla_version=dto.plantilla_version,
+            template_version=dto.template_version,
         )
 
 
-class BloqueResource(EnglishApiResource):
+class BlockResource(EnglishApiResource):
     """A document block: its range, summary, and data."""
 
-    indice: int
+    index: int
     pages: str
     summary: str
-    data: list[RiesgoResource]
+    data: list[AnalysisRiskResource]
 
 
-class BloquesDocumentoResource(EnglishApiResource):
+class DocumentBlocksResource(EnglishApiResource):
     """Blocks on the page. Metadata is included in the envelope."""
 
-    chunks: list[BloqueResource]
+    chunks: list[BlockResource]
 
     @classmethod
-    def from_dto(cls, dto: BloquesDocumentoDTO) -> BloquesDocumentoResource:
+    def from_dto(cls, dto: DocumentBlocksDTO) -> DocumentBlocksResource:
         return cls(
             chunks=[
-                BloqueResource(
-                    indice=chunk.indice,
+                BlockResource(
+                    index=chunk.index,
                     pages=chunk.pages,
                     summary=chunk.summary,
-                    data=[RiesgoResource.model_validate(risk) for risk in chunk.items],
+                    data=[AnalysisRiskResource.model_validate(risk) for risk in chunk.items],
                 )
                 for chunk in dto.chunks
             ],

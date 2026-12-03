@@ -14,7 +14,7 @@ from pydantic import Field
 
 from app.adapters.http.schemas.base import ApiModel
 from app.application.dto.profile import ProfileDTO
-from app.application.dto.session import CambioContrasenaDTO, CierreSesionDTO
+from app.application.dto.session import PasswordChangeConfirmationDTO, SessionSignOutDTO
 
 
 class ProfileResource(ApiModel):
@@ -46,7 +46,7 @@ class ProfileResource(ApiModel):
             display_name=profile.display_name,
             role=profile.role,
             organization_id=profile.organization_id,
-            must_change_password=profile.debe_cambiar_contrasena,
+            must_change_password=profile.must_change_password,
         )
 
 
@@ -57,8 +57,8 @@ class SessionSignOutResource(ApiModel):
     revoked: bool
 
     @classmethod
-    def from_model(cls, result: CierreSesionDTO) -> SessionSignOutResource:
-        return cls(session_id=result.session_id, revoked=result.revocado)
+    def from_model(cls, result: SessionSignOutDTO) -> SessionSignOutResource:
+        return cls(session_id=result.session_id, revoked=result.revoked)
 
 
 class PasswordChangeConfirmationResource(ApiModel):
@@ -73,5 +73,7 @@ class PasswordChangeConfirmationResource(ApiModel):
     confirmed: bool
 
     @classmethod
-    def from_model(cls, result: CambioContrasenaDTO) -> PasswordChangeConfirmationResource:
-        return cls(user_id=result.user_id, confirmed=result.confirmado)
+    def from_model(
+        cls, result: PasswordChangeConfirmationDTO
+    ) -> PasswordChangeConfirmationResource:
+        return cls(user_id=result.user_id, confirmed=result.confirmed)

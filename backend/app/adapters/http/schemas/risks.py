@@ -195,8 +195,8 @@ class RiskResource(ApiModel):
         if value is None:
             return None
         return {
-            "pages": value.get("paginas", value.get("pages", [])),
-            "quote": value.get("cita", value.get("quote", "")),
+            "pages": value.get("pages", []),
+            "quote": value.get("quote", ""),
         }
 
     @classmethod
@@ -204,9 +204,7 @@ class RiskResource(ApiModel):
         values = dict(dto.__dict__)
         values["status"] = _STATUS_TO_HTTP.get(dto.status, dto.status)
         values["decision"] = (
-            _DECISION_TO_HTTP.get(dto.decision, dto.decision)
-            if dto.decision is not None
-            else None
+            _DECISION_TO_HTTP.get(dto.decision, dto.decision) if dto.decision is not None else None
         )
         return cls(**values)
 

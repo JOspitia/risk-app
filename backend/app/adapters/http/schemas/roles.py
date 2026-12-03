@@ -12,7 +12,7 @@ from typing import Annotated
 from pydantic import ConfigDict, Field
 
 from app.adapters.http.schemas.base import ApiModel
-from app.application.dto.catalog import CatalogoDTO, PermissionsDTO, RolDTO
+from app.application.dto.catalog import CatalogDTO, PermissionsDTO, RoleDTO
 
 # Role and permission keys use lowercase dot-separated segments.
 ROLE_KEY_PATTERN = r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$"
@@ -30,7 +30,7 @@ class RoleResource(ApiModel):
     permissions: list[str]
 
     @classmethod
-    def from_model(cls, role: RolDTO) -> RoleResource:
+    def from_model(cls, role: RoleDTO) -> RoleResource:
         return cls(
             key=role.key,
             name=role.name,
@@ -47,10 +47,10 @@ class RoleCatalogResource(ApiModel):
     effective_permissions: list[str]
 
     @classmethod
-    def from_model(cls, catalog: CatalogoDTO) -> RoleCatalogResource:
+    def from_model(cls, catalog: CatalogDTO) -> RoleCatalogResource:
         return cls(
             roles=[RoleResource.from_model(role) for role in catalog.roles],
-            effective_permissions=list(catalog.permisos_efectivos),
+            effective_permissions=list(catalog.effective_permissions),
         )
 
 

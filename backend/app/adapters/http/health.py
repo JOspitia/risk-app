@@ -34,8 +34,8 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Request
 
-from app.adapters.http.responses import Respuesta
-from app.adapters.http.schemas.health import DisponibilidadResource
+from app.adapters.http.responses import ApiResponse
+from app.adapters.http.schemas.health import AvailabilityResource
 from app.adapters.supabase.client import DataClient
 from app.adapters.supabase.health import SupabaseHealthRepository
 from app.application.use_cases.check_availability import CheckAvailability
@@ -45,7 +45,7 @@ router = APIRouter(tags=["health"])
 
 
 @router.get("/health")
-async def health() -> Respuesta[dict[str, str]]:
+async def health() -> ApiResponse[dict[str, str]]:
     """Check that the process is alive.
 
     Return `200` with a minimal body. Deliberately **do not** check the Supabase
@@ -53,11 +53,11 @@ async def health() -> Respuesta[dict[str, str]]:
     that depends on it would report the entire service as down and cause the
     orchestrator to restart healthy processes.
     """
-    return Respuesta.ok({"state": "ok"})
+    return ApiResponse.ok({"state": "ok"})
 
 
 @router.get("/health/config")
-async def health_config() -> Respuesta[dict[str, str | bool]]:
+async def health_config() -> ApiResponse[dict[str, str | bool]]:
     """Check that configuration was loaded and required values are present.
 
     Do not return configuration values, only whether they are present. Returning
@@ -65,18 +65,18 @@ async def health_config() -> Respuesta[dict[str, str | bool]]:
     who calls this route.
     """
     config = get_config()
-    return Respuesta.ok(
+    return ApiResponse.ok(
         {
-        "state": "ok",
-            "supabase_url_configurada": bool(config.supabase_url),
-            "anon_key_configurada": bool(config.supabase_anon_key),
-            "service_role_key_configurada": bool(config.supabase_service_role_key),
+            "state": "ok",
+            "supabase_url_configured": bool(config.supabase_url),
+            "anon_key_configured": bool(config.supabase_anon_key),
+            "service_role_key_configured": bool(config.supabase_service_role_key),
         }
     )
 
 
 @router.get("/ready")
-async def ready(request: Request) -> Respuesta[DisponibilidadResource]:
+async def ready(request: Request) -> ApiResponse[AvailabilityResource]:
     """Readiness probe: report whether the service can receive traffic.
 
     Unlike `/health`, this probe **checks the database**. It queries the public
@@ -95,10 +95,10 @@ async def ready(request: Request) -> Respuesta[DisponibilidadResource]:
     # it as `anon`. The view is readable by `anon` and `authenticated`. The
     # service key must never be used here: it bypasses RLS and misrepresents
     # what the server can access.
-    client = DataClient(http=request.app.state.cliente_http)
+    client = DataClient(http=request.app.state.http_client)
     use_case = CheckAvailability(health=SupabaseHealthRepository(client))
     result = await use_case.execute()
-    return Respuesta.ok(
-        data=DisponibilidadResource.from_model(result),
+    return ApiResponse.ok(
+        data=AvailabilityResource.from_model(result),
         message="Service is available",
     )

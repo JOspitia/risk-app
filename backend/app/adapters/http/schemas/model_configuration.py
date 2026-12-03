@@ -21,23 +21,21 @@ from pydantic import ConfigDict, Field
 
 from app.adapters.http.schemas.base import ApiModel
 from app.application.dto.model_configuration import (
-    ConfiguracionMotorDTO,
+    EngineConfigurationDTO,
     EngineModelDTO,
-    GuardarConfiguracionMotorCommand,
+    SaveEngineConfigurationCommand,
 )
 
 
-class ConfiguracionMotorResource(ApiModel):
+class EngineConfigurationResource(ApiModel):
     """The effective engine configuration and its source.
 
-    `origen_modelo` identifies the source of each value: `usuario`,
-    `organizacion`, or `default` (CA-01, SP-07).
+    `model_source` identifies the source of each value: `user`,
+    `organization`, or `default` (CA-01, SP-07).
     """
 
     model: str = Field(description="Engine model currently in use")
-    model_source: str = Field(
-        description="Model source: user | organization | default"
-    )
+    model_source: str = Field(description="Model source: user | organization | default")
     execution_mode: str = Field(description="Where the engine runs. In v1, only the browser")
     context_window: int = Field(description="Context tokens requested from the model")
     chunk_size_pages: int = Field(description="Pages per block. Derived, not editable")
@@ -55,21 +53,19 @@ class ConfiguracionMotorResource(ApiModel):
     )
 
     @classmethod
-    def from_model(cls, dto: ConfiguracionMotorDTO) -> ConfiguracionMotorResource:
+    def from_model(cls, dto: EngineConfigurationDTO) -> EngineConfigurationResource:
         return cls(
-            model=dto.modelo,
-            model_source=_scope_to_public(dto.origen_modelo),
-            execution_mode={"navegador_local": "browser_local"}.get(
-                dto.modo_ejecucion, dto.modo_ejecucion
-            ),
-            context_window=dto.ventana_contexto,
-            chunk_size_pages=dto.tamano_chunk_paginas,
-            chunk_size_pages_derived=dto.tamano_chunk_paginas_calculado,
-            overlap_pages=dto.overlap_paginas,
-            temperature=dto.temperatura,
-            model_available=dto.modelo_disponible,
-            suggested_model=dto.modelo_sugerido,
-            can_use_suggested=dto.puede_usar_sugerido,
+            model=dto.model,
+            model_source=dto.model_source,
+            execution_mode=dto.execution_mode,
+            context_window=dto.context_window,
+            chunk_size_pages=dto.chunk_size_pages,
+            chunk_size_pages_derived=dto.chunk_size_pages_derived,
+            overlap_pages=dto.overlap_pages,
+            temperature=dto.temperature,
+            model_available=dto.model_available,
+            suggested_model=dto.suggested_model,
+            can_use_suggested=dto.can_use_suggested,
         )
 
 
@@ -94,28 +90,28 @@ class EngineModelResource(ApiModel):
         return cls(
             key=dto.key,
             name=dto.name,
-            context_window=dto.ventana_contexto,
-            estimated_vram_mb=dto.vram_estimada_mb,
-            requires_shader_f16=dto.requiere_shader_f16,
-            thinking_mode=dto.modo_thinking,
-            recommended_for_extraction=dto.recomendado_extraccion,
-            note=dto.nota,
-            provider=dto.proveedor,
-            status={"activo": "active", "retirado": "retired"}.get(dto.status, dto.status),
+            context_window=dto.context_window,
+            estimated_vram_mb=dto.estimated_vram_mb,
+            requires_shader_f16=dto.requires_shader_f16,
+            thinking_mode=dto.thinking_mode,
+            recommended_for_extraction=dto.recommended_for_extraction,
+            note=dto.note,
+            provider=dto.provider,
+            status=dto.status,
         )
 
 
-class GuardarConfiguracionMotorRequest(ApiModel):
+class SaveEngineConfigurationRequest(ApiModel):
     """Save engine configuration.
 
-    `ambito` determines whether to save the personal preference or
+    `scope` determines whether to save the personal preference or
     organization policy. **The permission determines whether it is allowed**:
     the client requests a scope and the backend grants or denies it (CE-04, SP-01).
 
-    `ventana_contexto`, `temperatura`, and `overlap_paginas` are validated in
+    `context_window`, `temperature`, and `overlap_pages` are validated in
     the domain, not here. This preserves the specific error codes recognized
-    by the UI (`ventana_de_contexto_invalida`, `temperatura_fuera_de_rango`,
-    `solapamiento_invalido`) instead of a generic schema-validation code.
+    by the UI (`invalid_context_window`, `temperature_out_of_range`,
+    `invalid_overlap`) instead of a generic schema-validation code.
     """
 
     scope: Literal["user", "organization"] = Field(
@@ -152,20 +148,14 @@ class GuardarConfiguracionMotorRequest(ApiModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    def to_command(self) -> GuardarConfiguracionMotorCommand:
+    def to_command(self) -> SaveEngineConfigurationCommand:
         """Map the request to the use-case command."""
-        return GuardarConfiguracionMotorCommand(
-            scope={"user": "usuario", "organization": "organizacion"}[self.scope],
-            modelo=self.model,
-            modo_ejecucion={"browser_local": "navegador_local"}.get(
-                self.execution_mode, self.execution_mode
-            ),
-            ventana_contexto=self.context_window,
-            overlap_paginas=self.overlap_pages,
-            temperatura=self.temperature,
-            tamano_chunk_paginas=self.chunk_size_pages,
+        return SaveEngineConfigurationCommand(
+            scope=self.scope,
+            model=self.model,
+            execution_mode=self.execution_mode,
+            context_window=self.context_window,
+            overlap_pages=self.overlap_pages,
+            temperature=self.temperature,
+            chunk_size_pages=self.chunk_size_pages,
         )
-
-
-def _scope_to_public(scope: str) -> str:
-    return {"usuario": "user", "organizacion": "organization"}.get(scope, scope)

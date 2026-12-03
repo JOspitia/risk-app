@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
 
 from app.adapters.http.deps import (
+    audit_context,
     case_generate_risk_report,
     case_get_risk,
     case_get_risk_summary,
@@ -28,10 +29,9 @@ from app.adapters.http.deps import (
     case_register_risk_response,
     case_update_pentest,
     case_update_risk,
-    contexto_auditoria,
-    requiere_perfil,
+    require_profile,
 )
-from app.adapters.http.responses import Respuesta, RespuestaPaginada
+from app.adapters.http.responses import ApiResponse, PaginatedApiResponse
 from app.adapters.http.schemas.risks import (
     FollowUpRequest,
     FollowUpVulnerabilityResource,
@@ -77,8 +77,8 @@ router = APIRouter(prefix="/api/v1/risks", tags=["risks"])
 async def generate_risk_report(
     report_type: str = Query("general", pattern="^(general|detailed)$"),
     output_format: str = Query("xlsx", pattern="^(xlsx|json|csv)$"),
-    profile: ProfileDTO = Depends(requiere_perfil),
-    ctx: AuditContext = Depends(contexto_auditoria),
+    profile: ProfileDTO = Depends(require_profile),
+    ctx: AuditContext = Depends(audit_context),
     use_case: GenerateRiskReport = Depends(case_generate_risk_report),
 ) -> Response:
     report_kind = "general" if report_type == "general" else "detailed"
@@ -190,14 +190,14 @@ def _report_fields(report_kind: str) -> list[str]:
 
 @router.get(
     "/pentest/{document_id}/responses",
-    response_model=Respuesta[list[PentestResponseResource]],
+    response_model=ApiResponse[list[PentestResponseResource]],
 )
 async def list_pentest_responses(
     document_id: UUID,
-    profile: ProfileDTO = Depends(requiere_perfil),
-    ctx: AuditContext = Depends(contexto_auditoria),
+    profile: ProfileDTO = Depends(require_profile),
+    ctx: AuditContext = Depends(audit_context),
     use_case: ListPentestResponses = Depends(case_list_pentest_responses),
-) -> Respuesta[list[PentestResponseResource]]:
+) -> ApiResponse[list[PentestResponseResource]]:
     rows = await use_case.execute(document_id, ctx)
     resources = []
     for row in rows:
@@ -216,77 +216,77 @@ async def list_pentest_responses(
                 title=risk["title"],
             )
         )
-    return Respuesta.ok(resources, "Pentest response files listed")
+    return ApiResponse.ok(resources, "Pentest response files listed")
 
 
 @router.get(
     "/pentest/{document_id}/response-files",
-    response_model=Respuesta[list[RiskResponseResource]],
+    response_model=ApiResponse[list[RiskResponseResource]],
 )
 async def list_pentest_response_files(
     document_id: UUID,
-    profile: ProfileDTO = Depends(requiere_perfil),
-    ctx: AuditContext = Depends(contexto_auditoria),
+    profile: ProfileDTO = Depends(require_profile),
+    ctx: AuditContext = Depends(audit_context),
     use_case: ListPentestResponseFiles = Depends(case_list_pentest_response_files),
-) -> Respuesta[list[RiskResponseResource]]:
+) -> ApiResponse[list[RiskResponseResource]]:
     rows = await use_case.execute(document_id, ctx)
-    return Respuesta.ok(
+    return ApiResponse.ok(
         [RiskResponseResource(**row) for row in rows], "Pentest response files listed"
     )
 
 
 @router.post(
     "/pentest/{document_id}/response-files",
-    response_model=Respuesta[dict[str, UUID]],
+    response_model=ApiResponse[dict[str, UUID]],
 )
 async def register_pentest_response_file(
     document_id: UUID,
     cmd: RegisterRiskResponseRequest,
-    profile: ProfileDTO = Depends(requiere_perfil),
-    ctx: AuditContext = Depends(contexto_auditoria),
+    profile: ProfileDTO = Depends(require_profile),
+    ctx: AuditContext = Depends(audit_context),
     use_case: RecordPentestResponseFile = Depends(case_register_pentest_response_file),
-) -> Respuesta[dict[str, UUID]]:
+) -> ApiResponse[dict[str, UUID]]:
     response_id = await use_case.execute(
         document_id, cmd.file_path, cmd.file_name, cmd.size_bytes, ctx
     )
-    return Respuesta.ok({"id": response_id}, "Pentest response file registered")
+    return ApiResponse.ok({"id": response_id}, "Pentest response file registered")
 
 
-@router.get("/{risk_id}/responses", response_model=Respuesta[list[RiskResponseResource]])
+@router.get("/{risk_id}/responses", response_model=ApiResponse[list[RiskResponseResource]])
 async def list_risk_responses(
     risk_id: UUID,
-    profile: ProfileDTO = Depends(requiere_perfil),
-    ctx: AuditContext = Depends(contexto_auditoria),
+    profile: ProfileDTO = Depends(require_profile),
+    ctx: AuditContext = Depends(audit_context),
     use_case: ListRiskResponses = Depends(case_list_risk_responses),
-) -> Respuesta[list[RiskResponseResource]]:
+) -> ApiResponse[list[RiskResponseResource]]:
     rows = await use_case.execute(risk_id, ctx)
-    return Respuesta.ok(
+    return ApiResponse.ok(
         [RiskResponseResource(**row) for row in rows], "Vulnerability response files listed"
     )
 
 
-@router.post("/{risk_id}/responses", response_model=Respuesta[dict[str, UUID]])
+@router.post("/{risk_id}/responses", response_model=ApiResponse[dict[str, UUID]])
 async def register_risk_response(
     risk_id: UUID,
     cmd: RegisterRiskResponseRequest,
-    profile: ProfileDTO = Depends(requiere_perfil),
-    ctx: AuditContext = Depends(contexto_auditoria),
+    profile: ProfileDTO = Depends(require_profile),
+    ctx: AuditContext = Depends(audit_context),
     use_case: RecordRiskResponse = Depends(case_register_risk_response),
-) -> Respuesta[dict[str, UUID]]:
+) -> ApiResponse[dict[str, UUID]]:
     response_id = await use_case.execute(risk_id, cmd.file_path, cmd.file_name, cmd.size_bytes, ctx)
-    return Respuesta.ok({"id": response_id}, "Vulnerability response file registered")
+    return ApiResponse.ok({"id": response_id}, "Vulnerability response file registered")
 
 
 @router.get(
     "/follow-ups/pentest",
-    response_model=Respuesta[list[PentestFollowUpListResource]],
+    response_model=ApiResponse[list[PentestFollowUpListResource]],
 )
 async def list_pentest_follow_ups(
     document_id: UUID | None = Query(None),
-    profile: ProfileDTO = Depends(requiere_perfil),
-    ctx: AuditContext = Depends(contexto_auditoria),
+    profile: ProfileDTO = Depends(require_profile),
+    ctx: AuditContext = Depends(audit_context),
     use_case: ListPentestFollowUps = Depends(case_list_pentest_follow_ups),
-) -> Respuesta[list[PentestFollowUpListResource]]:
+) -> ApiResponse[list[PentestFollowUpListResource]]:
     rows = await use_case.execute(document_id, ctx)
     resources = []
     for row in rows:
@@ -321,7 +321,7 @@ async def list_pentest_follow_ups(
                 vulnerabilities=vulnerabilities,
             )
         )
-    return Respuesta.ok(resources, "Pentest follow-ups listed")
+    return ApiResponse.ok(resources, "Pentest follow-ups listed")
 
 
 def _visible_key(risk: dict[str, object]) -> str:
@@ -336,63 +336,63 @@ def _visible_key(risk: dict[str, object]) -> str:
     return key or str(risk.get("title", risk.get("title")) or "Finding")
 
 
-@router.post("/follow-ups/pentest", response_model=Respuesta[PentestFollowUpResource])
+@router.post("/follow-ups/pentest", response_model=ApiResponse[PentestFollowUpResource])
 async def record_pentest_follow_up(
     cmd: PentestFollowUpRequest,
-    profile: ProfileDTO = Depends(requiere_perfil),
-    ctx: AuditContext = Depends(contexto_auditoria),
+    profile: ProfileDTO = Depends(require_profile),
+    ctx: AuditContext = Depends(audit_context),
     use_case: RecordPentestFollowUp = Depends(case_record_pentest_follow_up),
-) -> Respuesta[PentestFollowUpResource]:
+) -> ApiResponse[PentestFollowUpResource]:
     result = await use_case.execute(cmd.document_id, cmd.risk_ids, cmd.note, cmd.recipients, ctx)
-    return Respuesta.ok(
+    return ApiResponse.ok(
         PentestFollowUpResource(follow_up_id=result.follow_up_id, email_status=result.email_status),
         "Pentest follow-up saved",
     )
 
 
-@router.get("/summary", response_model=Respuesta[RiskSummaryResource])
+@router.get("/summary", response_model=ApiResponse[RiskSummaryResource])
 async def risk_summary(
-    profile: ProfileDTO = Depends(requiere_perfil),
-    ctx: AuditContext = Depends(contexto_auditoria),
+    profile: ProfileDTO = Depends(require_profile),
+    ctx: AuditContext = Depends(audit_context),
     use_case: GetRiskSummary = Depends(case_get_risk_summary),
-) -> Respuesta[RiskSummaryResource]:
+) -> ApiResponse[RiskSummaryResource]:
     result = await use_case.execute(ctx)
-    return Respuesta.ok(RiskSummaryResource.from_dto(result), "Risk summary")
+    return ApiResponse.ok(RiskSummaryResource.from_dto(result), "Risk summary")
 
 
-@router.get("/follow-ups", response_model=Respuesta[list[RiskResource]])
+@router.get("/follow-ups", response_model=ApiResponse[list[RiskResource]])
 async def pending_follow_ups(
-    profile: ProfileDTO = Depends(requiere_perfil),
-    ctx: AuditContext = Depends(contexto_auditoria),
+    profile: ProfileDTO = Depends(require_profile),
+    ctx: AuditContext = Depends(audit_context),
     use_case: ListRiskFollowUps = Depends(case_list_risk_follow_ups),
-) -> Respuesta[list[RiskResource]]:
+) -> ApiResponse[list[RiskResource]]:
     result = await use_case.execute(ctx)
-    return Respuesta.ok([RiskResource.from_dto(x) for x in result], "Pending follow-ups")
+    return ApiResponse.ok([RiskResource.from_dto(x) for x in result], "Pending follow-ups")
 
 
-@router.get("/acceptances", response_model=Respuesta[list[RiskResource]])
+@router.get("/acceptances", response_model=ApiResponse[list[RiskResource]])
 async def acceptances(
-    profile: ProfileDTO = Depends(requiere_perfil),
-    ctx: AuditContext = Depends(contexto_auditoria),
+    profile: ProfileDTO = Depends(require_profile),
+    ctx: AuditContext = Depends(audit_context),
     use_case: ListRiskAcceptances = Depends(case_list_risk_acceptances),
-) -> Respuesta[list[RiskResource]]:
+) -> ApiResponse[list[RiskResource]]:
     result = await use_case.execute(ctx)
-    return Respuesta.ok([RiskResource.from_dto(x) for x in result], "Acceptances")
+    return ApiResponse.ok([RiskResource.from_dto(x) for x in result], "Acceptances")
 
 
-@router.put("/pentest/{document_id}", response_model=Respuesta[PentestResource])
+@router.put("/pentest/{document_id}", response_model=ApiResponse[PentestResource])
 async def update_pentest(
     document_id: UUID,
     cmd: UpdatePentestRequest,
-    profile: ProfileDTO = Depends(requiere_perfil),
-    ctx: AuditContext = Depends(contexto_auditoria),
+    profile: ProfileDTO = Depends(require_profile),
+    ctx: AuditContext = Depends(audit_context),
     use_case: UpdatePentest = Depends(case_update_pentest),
-) -> Respuesta[PentestResource]:
+) -> ApiResponse[PentestResource]:
     result = await use_case.execute(document_id, cmd.to_command(), ctx)
-    return Respuesta.ok(PentestResource.from_dto(result), "Pentest details updated")
+    return ApiResponse.ok(PentestResource.from_dto(result), "Pentest details updated")
 
 
-@router.get("", response_model=RespuestaPaginada[list[RiskResource]])
+@router.get("", response_model=PaginatedApiResponse[list[RiskResource]])
 async def list_risks(
     page: int = Query(1, ge=1),
     size: int = Query(20, ge=1, le=100),
@@ -401,10 +401,10 @@ async def list_risks(
     service: str | None = Query(None, max_length=200),
     service_version: str | None = Query(None, max_length=100),
     document_id: UUID | None = Query(None),
-    profile: ProfileDTO = Depends(requiere_perfil),
-    ctx: AuditContext = Depends(contexto_auditoria),
+    profile: ProfileDTO = Depends(require_profile),
+    ctx: AuditContext = Depends(audit_context),
     use_case: ListRisks = Depends(case_list_risks),
-) -> RespuestaPaginada[list[RiskResource]]:
+) -> PaginatedApiResponse[list[RiskResource]]:
     result = await use_case.execute(
         ctx,
         page=page,
@@ -415,7 +415,7 @@ async def list_risks(
         service_version=service_version,
         document_id=document_id,
     )
-    return RespuestaPaginada.ok_paginada(
+    return PaginatedApiResponse.ok_paginated(
         [RiskResource.from_dto(x) for x in result.data],
         page=result.page,
         size=result.size,
@@ -424,36 +424,36 @@ async def list_risks(
     )
 
 
-@router.get("/{risk_id}", response_model=Respuesta[RiskDetailResource])
+@router.get("/{risk_id}", response_model=ApiResponse[RiskDetailResource])
 async def get_risk(
     risk_id: UUID,
-    profile: ProfileDTO = Depends(requiere_perfil),
-    ctx: AuditContext = Depends(contexto_auditoria),
+    profile: ProfileDTO = Depends(require_profile),
+    ctx: AuditContext = Depends(audit_context),
     use_case: GetRisk = Depends(case_get_risk),
-) -> Respuesta[RiskDetailResource]:
+) -> ApiResponse[RiskDetailResource]:
     result = await use_case.execute(risk_id, ctx)
-    return Respuesta.ok(RiskDetailResource.from_dto(result), "Risk consulted")
+    return ApiResponse.ok(RiskDetailResource.from_dto(result), "Risk consulted")
 
 
-@router.put("/{risk_id}", response_model=Respuesta[RiskResource])
+@router.put("/{risk_id}", response_model=ApiResponse[RiskResource])
 async def update_risk(
     risk_id: UUID,
     cmd: ManageRiskRequest,
-    profile: ProfileDTO = Depends(requiere_perfil),
-    ctx: AuditContext = Depends(contexto_auditoria),
+    profile: ProfileDTO = Depends(require_profile),
+    ctx: AuditContext = Depends(audit_context),
     use_case: UpdateRisk = Depends(case_update_risk),
-) -> Respuesta[RiskResource]:
+) -> ApiResponse[RiskResource]:
     result = await use_case.execute(risk_id, cmd.to_command(), ctx)
-    return Respuesta.ok(RiskResource.from_dto(result), "Risk updated")
+    return ApiResponse.ok(RiskResource.from_dto(result), "Risk updated")
 
 
-@router.post("/{risk_id}/follow-ups", response_model=Respuesta[RiskHistoryResource])
+@router.post("/{risk_id}/follow-ups", response_model=ApiResponse[RiskHistoryResource])
 async def record_follow_up(
     risk_id: UUID,
     cmd: FollowUpRequest,
-    profile: ProfileDTO = Depends(requiere_perfil),
-    ctx: AuditContext = Depends(contexto_auditoria),
+    profile: ProfileDTO = Depends(require_profile),
+    ctx: AuditContext = Depends(audit_context),
     use_case: RecordRiskFollowUp = Depends(case_record_risk_follow_up),
-) -> Respuesta[RiskHistoryResource]:
+) -> ApiResponse[RiskHistoryResource]:
     result = await use_case.execute(risk_id, cmd.to_command(), ctx)
-    return Respuesta.ok(RiskHistoryResource.from_dto(result), "Follow-up recorded")
+    return ApiResponse.ok(RiskHistoryResource.from_dto(result), "Follow-up recorded")

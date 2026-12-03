@@ -11,20 +11,20 @@ from __future__ import annotations
 from pydantic import Field
 
 from app.adapters.http.schemas.base import ApiModel
-from app.application.dto.health import DisponibilidadDTO
+from app.application.dto.health import AvailabilityDTO
 
 
-class DisponibilidadResource(ApiModel):
+class AvailabilityResource(ApiModel):
     """Service availability data exposed to the client."""
 
     status: str = Field(description="`ok` when the service can receive traffic")
-    roles_cargados: int = Field(description="Number of roles loaded in the schema")
-    permisos_cargados: int = Field(description="Number of permissions loaded in the schema")
+    roles_loaded: int = Field(description="Number of roles loaded in the schema")
+    permissions_loaded: int = Field(description="Number of permissions loaded in the schema")
 
     @classmethod
-    def from_model(cls, disponibilidad: DisponibilidadDTO) -> DisponibilidadResource:
+    def from_model(cls, availability: AvailabilityDTO) -> AvailabilityResource:
         return cls(
-            status=disponibilidad.status,
-            roles_cargados=disponibilidad.roles_cargados,
-            permisos_cargados=disponibilidad.permisos_cargados,
+            status=availability.status,
+            roles_loaded=availability.roles_loaded,
+            permissions_loaded=availability.permissions_loaded,
         )

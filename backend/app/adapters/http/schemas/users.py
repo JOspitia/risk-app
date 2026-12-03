@@ -14,7 +14,7 @@ from uuid import UUID
 from pydantic import ConfigDict, Field, field_validator
 
 from app.adapters.http.schemas.base import ApiModel
-from app.application.dto.user import UsuarioDTO
+from app.application.dto.user import UserDTO
 
 EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
 MAX_TEXT_LENGTH = 120
@@ -38,7 +38,7 @@ class UserResource(ApiModel):
     active: bool = Field(default=True, description="Whether the account is active")
 
     @classmethod
-    def from_model(cls, user: UsuarioDTO) -> UserResource:
+    def from_model(cls, user: UserDTO) -> UserResource:
         return cls(
             id=user.id,
             first_name=user.first_names,
@@ -48,7 +48,7 @@ class UserResource(ApiModel):
             email=user.email,
             role=user.role,
             organization_id=user.organization_id,
-            must_change_password=user.debe_cambiar_contrasena,
+            must_change_password=user.must_change_password,
             active=user.active,
         )
 

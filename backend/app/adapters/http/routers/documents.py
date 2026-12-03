@@ -7,94 +7,94 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, status
 
 from app.adapters.http.deps import (
-    caso_confirmar_archivo,
-    caso_descargar_archivo,
-    caso_eliminar_documento,
-    caso_listar_documentos,
-    caso_obtener_analisis,
-    caso_obtener_bloques,
-    caso_obtener_documento,
-    caso_registrar_analisis,
-    caso_registrar_documento,
-    caso_verificar_reintento_documento,
-    contexto_auditoria,
-    requiere_perfil,
+    audit_context,
+    case_confirm_file,
+    case_delete_document,
+    case_download_file,
+    case_get_analysis,
+    case_get_blocks,
+    case_get_document,
+    case_list_documents,
+    case_register_analysis,
+    case_register_document,
+    case_verify_document_retry,
+    require_profile,
 )
-from app.adapters.http.responses import Respuesta, RespuestaPaginada
+from app.adapters.http.responses import ApiResponse, PaginatedApiResponse
 from app.adapters.http.schemas.documents import (
-    AnalisisRegistradoResource,
-    AnalisisResource,
-    ArchivoConfirmadoResource,
-    BloquesDocumentoResource,
-    DescargaDocumentoResource,
-    DocumentoDetalleResource,
-    DocumentoRegistradoResource,
-    PaginaDocumentosResource,
-    RegistrarAnalisisRequest,
-    RegistrarDocumentoRequest,
-    VerificarReintentoRequest,
-    VerificarReintentoResource,
+    AnalysisResource,
+    ConfirmedFileResource,
+    DocumentBlocksResource,
+    DocumentDetailResource,
+    DocumentDownloadResource,
+    DocumentPageResource,
+    RegisterAnalysisRequest,
+    RegisterDocumentRequest,
+    RegisteredAnalysisResource,
+    RegisteredDocumentResource,
+    VerifyRetryRequest,
+    VerifyRetryResource,
 )
 from app.application.audit.context import AuditContext
 from app.application.dto.profile import ProfileDTO
 from app.application.use_cases.documents import (
-    ConfirmarArchivoDocumento,
-    DescargarArchivoDocumento,
-    EliminarDocumento,
-    FiltrosListado,
-    ListarDocumentos,
-    ObtenerAnalisisDocumento,
-    ObtenerBloquesDocumento,
-    ObtenerDetalleDocumento,
-    RegistrarAnalisis,
-    RegistrarDocumento,
-    VerificarReintentoDocumento,
+    ConfirmDocumentFile,
+    DeleteDocument,
+    DownloadDocumentFile,
+    GetDocumentAnalysis,
+    GetDocumentBlocks,
+    GetDocumentDetail,
+    ListDocuments,
+    ListingFilters,
+    RegisterAnalysis,
+    RegisterDocument,
+    VerifyDocumentRetry,
 )
 
 router = APIRouter(prefix="/api/v1/documents", tags=["documents"])
 
 
-@router.delete("/{document_id}", response_model=Respuesta[None])
-async def eliminar_documento(
+@router.delete("/{document_id}", response_model=ApiResponse[None])
+async def delete_document(
     document_id: UUID,
-    profile: ProfileDTO = Depends(requiere_perfil),
-    ctx: AuditContext = Depends(contexto_auditoria),
-    caso: EliminarDocumento = Depends(caso_eliminar_documento),
-) -> Respuesta[None]:
-    await caso.execute(document_id, ctx)
-    return Respuesta.ok(None, message="Document and file deleted")
+    profile: ProfileDTO = Depends(require_profile),
+    ctx: AuditContext = Depends(audit_context),
+    case: DeleteDocument = Depends(case_delete_document),
+) -> ApiResponse[None]:
+    await case.execute(document_id, ctx)
+    return ApiResponse.ok(None, message="Document and file deleted")
 
 
 @router.post(
     "",
-    response_model=Respuesta[DocumentoRegistradoResource],
+    response_model=ApiResponse[RegisteredDocumentResource],
     status_code=status.HTTP_201_CREATED,
 )
-async def registrar_documento(
-    cmd: RegistrarDocumentoRequest,
-    profile: ProfileDTO = Depends(requiere_perfil),
-    ctx: AuditContext = Depends(contexto_auditoria),
-    caso: RegistrarDocumento = Depends(caso_registrar_documento),
-) -> Respuesta[DocumentoRegistradoResource]:
-    result = await caso.execute(cmd.to_command(), ctx)
-    return Respuesta.ok(
-        DocumentoRegistradoResource.from_dto(result),
+async def register_document(
+    cmd: RegisterDocumentRequest,
+    profile: ProfileDTO = Depends(require_profile),
+    ctx: AuditContext = Depends(audit_context),
+    case: RegisterDocument = Depends(case_register_document),
+) -> ApiResponse[RegisteredDocumentResource]:
+    result = await case.execute(cmd.to_command(), ctx)
+    return ApiResponse.ok(
+        RegisteredDocumentResource.from_dto(result),
         message="Document registered. Upload the file to archive it.",
     )
 
 
 @router.post(
     "/{document_id}/verify-retry",
-    response_model=Respuesta[VerificarReintentoResource],
+    response_model=ApiResponse[VerifyRetryResource],
 )
-async def verificar_reintento_documento(
+async def verify_document_retry(
     document_id: UUID,
-    cmd: VerificarReintentoRequest,
-    profile: ProfileDTO = Depends(requiere_perfil),
-    ctx: AuditContext = Depends(contexto_auditoria),
-    caso: VerificarReintentoDocumento = Depends(caso_verificar_reintento_documento),
-) -> Respuesta[VerificarReintentoResource]:
-    result = await caso.execute(
+    cmd: VerifyRetryRequest,
+    profile: ProfileDTO = Depends(require_profile),
+    ctx: AuditContext = Depends(audit_context),
+    case: VerifyDocumentRetry = Depends(case_verify_document_retry),
+) -> ApiResponse[VerifyRetryResource]:
+    result = await case.execute(
         document_id,
         cmd.file_name,
         cmd.sha256,
@@ -103,57 +103,57 @@ async def verificar_reintento_documento(
         cmd.mime_type,
         ctx,
     )
-    return Respuesta.ok(
-        VerificarReintentoResource.from_dto(result),
+    return ApiResponse.ok(
+        VerifyRetryResource.from_dto(result),
         message="Pending document metadata updated for retry",
     )
 
 
 @router.post(
     "/{document_id}/file",
-    response_model=Respuesta[ArchivoConfirmadoResource],
+    response_model=ApiResponse[ConfirmedFileResource],
 )
-async def confirmar_archivo(
+async def confirm_file(
     document_id: UUID,
-    profile: ProfileDTO = Depends(requiere_perfil),
-    ctx: AuditContext = Depends(contexto_auditoria),
-    caso: ConfirmarArchivoDocumento = Depends(caso_confirmar_archivo),
-) -> Respuesta[ArchivoConfirmadoResource]:
-    result = await caso.execute(document_id, ctx)
-    return Respuesta.ok(
-        ArchivoConfirmadoResource.from_dto(result),
+    profile: ProfileDTO = Depends(require_profile),
+    ctx: AuditContext = Depends(audit_context),
+    case: ConfirmDocumentFile = Depends(case_confirm_file),
+) -> ApiResponse[ConfirmedFileResource]:
+    result = await case.execute(document_id, ctx)
+    return ApiResponse.ok(
+        ConfirmedFileResource.from_dto(result),
         message="File archived successfully",
     )
 
 
 @router.get(
     "/{document_id}/download",
-    response_model=Respuesta[DescargaDocumentoResource],
+    response_model=ApiResponse[DocumentDownloadResource],
 )
-async def descargar_archivo(
+async def download_file(
     document_id: UUID,
-    profile: ProfileDTO = Depends(requiere_perfil),
-    ctx: AuditContext = Depends(contexto_auditoria),
-    caso: DescargarArchivoDocumento = Depends(caso_descargar_archivo),
-) -> Respuesta[DescargaDocumentoResource]:
-    result = await caso.execute(document_id, ctx)
-    return Respuesta.ok(
-        DescargaDocumentoResource.from_dto(result),
+    profile: ProfileDTO = Depends(require_profile),
+    ctx: AuditContext = Depends(audit_context),
+    case: DownloadDocumentFile = Depends(case_download_file),
+) -> ApiResponse[DocumentDownloadResource]:
+    result = await case.execute(document_id, ctx)
+    return ApiResponse.ok(
+        DocumentDownloadResource.from_dto(result),
         message="Download link generated",
     )
 
 
 @router.get(
     "",
-    response_model=RespuestaPaginada[PaginaDocumentosResource],
+    response_model=PaginatedApiResponse[DocumentPageResource],
 )
-async def listar_documentos(
+async def list_documents(
     page: int = Query(1, description="List page. Values are clamped, not rejected."),
     size: int = Query(20, description="Documents per page. Values are clamped to 100."),
     document_status: str = Query(
-        "todos",
+        "all",
         alias="status",
-        description="en_proceso | completado | error | interrumpido | todos",
+        description="in_progress | completed | error | interrupted | all",
     ),
     document_scope: str = Query(
         "organization",
@@ -161,27 +161,27 @@ async def listar_documentos(
         description="my_documents | organization",
     ),
     template_id: UUID | None = Query(None),
-    profile: ProfileDTO = Depends(requiere_perfil),
-    ctx: AuditContext = Depends(contexto_auditoria),
-    caso: ListarDocumentos = Depends(caso_listar_documentos),
-) -> RespuestaPaginada[PaginaDocumentosResource]:
+    profile: ProfileDTO = Depends(require_profile),
+    ctx: AuditContext = Depends(audit_context),
+    case: ListDocuments = Depends(case_list_documents),
+) -> PaginatedApiResponse[DocumentPageResource]:
     """List documents visible to the requester.
 
     Scope is permission-controlled: requesting `organization` without
     `analyses.view_all` returns the requester's own list, not an error (SP-04).
     """
-    result = await caso.execute(
-        FiltrosListado(
+    result = await case.execute(
+        ListingFilters(
             page=page,
             size=size,
             status=document_status,
             scope=document_scope,
-            plantilla_id=template_id,
+            template_id=template_id,
         ),
         ctx,
     )
-    return RespuestaPaginada.ok_paginada(
-        PaginaDocumentosResource.from_dto(result),
+    return PaginatedApiResponse.ok_paginated(
+        DocumentPageResource.from_dto(result),
         page=result.page,
         size=result.size,
         total=result.total,
@@ -191,60 +191,60 @@ async def listar_documentos(
 
 @router.get(
     "/{document_id}",
-    response_model=Respuesta[DocumentoDetalleResource],
+    response_model=ApiResponse[DocumentDetailResource],
 )
-async def obtener_documento(
+async def get_document(
     document_id: UUID,
-    profile: ProfileDTO = Depends(requiere_perfil),
-    ctx: AuditContext = Depends(contexto_auditoria),
-    caso: ObtenerDetalleDocumento = Depends(caso_obtener_documento),
-) -> Respuesta[DocumentoDetalleResource]:
+    profile: ProfileDTO = Depends(require_profile),
+    ctx: AuditContext = Depends(audit_context),
+    case: GetDocumentDetail = Depends(case_get_document),
+) -> ApiResponse[DocumentDetailResource]:
     """Return a document's details, status, and progress."""
-    result = await caso.execute(document_id, ctx)
-    return Respuesta.ok(
-        DocumentoDetalleResource.from_dto(result),
+    result = await case.execute(document_id, ctx)
+    return ApiResponse.ok(
+        DocumentDetailResource.from_dto(result),
         message="Document retrieved",
     )
 
 
 @router.get(
     "/{document_id}/analysis",
-    response_model=Respuesta[AnalisisResource],
+    response_model=ApiResponse[AnalysisResource],
 )
-async def obtener_analisis(
+async def get_analysis(
     document_id: UUID,
-    profile: ProfileDTO = Depends(requiere_perfil),
-    ctx: AuditContext = Depends(contexto_auditoria),
-    caso: ObtenerAnalisisDocumento = Depends(caso_obtener_analisis),
-) -> Respuesta[AnalisisResource]:
+    profile: ProfileDTO = Depends(require_profile),
+    ctx: AuditContext = Depends(audit_context),
+    case: GetDocumentAnalysis = Depends(case_get_analysis),
+) -> ApiResponse[AnalysisResource]:
     """Return the document analysis mapped through its DTO.
 
     If the document has no analysis yet, return 404, never an empty analysis
     (SP-11 and SP-12).
     """
-    result = await caso.execute(document_id, ctx)
-    return Respuesta.ok(
-        AnalisisResource.from_dto(result),
+    result = await case.execute(document_id, ctx)
+    return ApiResponse.ok(
+        AnalysisResource.from_dto(result),
         message="Analysis retrieved",
     )
 
 
 @router.get(
     "/{document_id}/chunks",
-    response_model=RespuestaPaginada[BloquesDocumentoResource],
+    response_model=PaginatedApiResponse[DocumentBlocksResource],
 )
-async def obtener_bloques(
+async def get_blocks(
     document_id: UUID,
-    page: int = Query(1, description="Pagina de bloques. Se recorta"),
-    size: int = Query(20, description="Bloques por pagina. Se recorta a 100"),
-    profile: ProfileDTO = Depends(requiere_perfil),
-    ctx: AuditContext = Depends(contexto_auditoria),
-    caso: ObtenerBloquesDocumento = Depends(caso_obtener_bloques),
-) -> RespuestaPaginada[BloquesDocumentoResource]:
+    page: int = Query(1, description="Block page. Values are clamped"),
+    size: int = Query(20, description="Blocks per page. Values are clamped to 100"),
+    profile: ProfileDTO = Depends(require_profile),
+    ctx: AuditContext = Depends(audit_context),
+    case: GetDocumentBlocks = Depends(case_get_blocks),
+) -> PaginatedApiResponse[DocumentBlocksResource]:
     """Return document blocks and the page each item came from."""
-    result = await caso.execute(document_id, page, size, ctx)
-    return RespuestaPaginada.ok_paginada(
-        BloquesDocumentoResource.from_dto(result),
+    result = await case.execute(document_id, page, size, ctx)
+    return PaginatedApiResponse.ok_paginated(
+        DocumentBlocksResource.from_dto(result),
         page=result.page,
         size=result.size,
         total=result.total,
@@ -254,23 +254,23 @@ async def obtener_bloques(
 
 @router.post(
     "/{document_id}/analysis",
-    response_model=Respuesta[AnalisisRegistradoResource],
+    response_model=ApiResponse[RegisteredAnalysisResource],
     status_code=status.HTTP_201_CREATED,
 )
-async def registrar_analisis(
+async def register_analysis(
     document_id: UUID,
-    cmd: RegistrarAnalisisRequest,
-    profile: ProfileDTO = Depends(requiere_perfil),
-    ctx: AuditContext = Depends(contexto_auditoria),
-    caso: RegistrarAnalisis = Depends(caso_registrar_analisis),
-) -> Respuesta[AnalisisRegistradoResource]:
+    cmd: RegisterAnalysisRequest,
+    profile: ProfileDTO = Depends(require_profile),
+    ctx: AuditContext = Depends(audit_context),
+    case: RegisterAnalysis = Depends(case_register_analysis),
+) -> ApiResponse[RegisteredAnalysisResource]:
     """Register the analysis result produced by the browser.
 
     The backend revalidates **everything** against the active template before
     persistence, and saves it in a single transaction (HU-07, 7.5).
     """
-    result = await caso.execute(cmd.to_command(document_id), ctx)
-    return Respuesta.ok(
-        AnalisisRegistradoResource.from_dto(result),
+    result = await case.execute(cmd.to_command(document_id), ctx)
+    return ApiResponse.ok(
+        RegisteredAnalysisResource.from_dto(result),
         message="Analysis saved",
     )

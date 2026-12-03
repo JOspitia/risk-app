@@ -20,19 +20,19 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.routing import APIRoute
 
-from app.adapters.http.error_handlers import registrar_manejadores
+from app.adapters.http.error_handlers import register_handlers
 from app.adapters.http.health import router as health_router
 from app.adapters.http.middleware import AuditContextMiddleware
 from app.adapters.http.routers.auth import router as router_auth
-from app.adapters.http.routers.configuration import router as router_configuracion
-from app.adapters.http.routers.documents import router as router_documentos
-from app.adapters.http.routers.inference import router as router_inferencia
-from app.adapters.http.routers.jobs import router as router_trabajos
+from app.adapters.http.routers.configuration import router as router_configuration
+from app.adapters.http.routers.documents import router as router_documents
+from app.adapters.http.routers.inference import router as router_inference
+from app.adapters.http.routers.jobs import router as router_jobs
 from app.adapters.http.routers.permissions import router as permissions_router
-from app.adapters.http.routers.reanalysis import router as router_reanalisis
-from app.adapters.http.routers.risks import router as router_riesgos
+from app.adapters.http.routers.reanalysis import router as router_reanalysis
+from app.adapters.http.routers.risks import router as router_risks
 from app.adapters.http.routers.roles import router as router_roles
-from app.adapters.http.routers.templates import router as router_plantillas
+from app.adapters.http.routers.templates import router as router_templates
 from app.adapters.http.routers.users import router as router_users
 from app.adapters.supabase.client import create_http_client
 from app.config import Config, get_config
@@ -48,7 +48,7 @@ def _operation_id(route: APIRoute) -> str:
 
 
 @asynccontextmanager
-async def ciclo_de_vida(app: FastAPI) -> AsyncIterator[None]:
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Startup and shutdown.
 
     Shutdown closes the Supabase HTTP client. Otherwise, the process exits with
@@ -59,19 +59,19 @@ async def ciclo_de_vida(app: FastAPI) -> AsyncIterator[None]:
         level=config.log_level.upper(),
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
     )
-    logger.info("Arranque de Risk-app. Emisor de JWT: %s", config.jwt_issuer)
+    logger.info("Risk-app starting up. JWT issuer: %s", config.jwt_issuer)
 
     yield
 
-    cliente_http: httpx.AsyncClient | None = app.state.cliente_http
-    if cliente_http is not None:
-        await cliente_http.aclose()
-    logger.info("Apagando Risk-app")
+    http_client: httpx.AsyncClient | None = app.state.http_client
+    if http_client is not None:
+        await http_client.aclose()
+    logger.info("Risk-app shutting down")
 
 
 def create_app(
     config: Config | None = None,
-    cliente_http: httpx.AsyncClient | None = None,
+    http_client: httpx.AsyncClient | None = None,
 ) -> FastAPI:
     """Build the FastAPI application.
 
@@ -79,11 +79,11 @@ def create_app(
     routers are registered in one place: scattered registration makes it
     impossible to answer "which endpoints exist?".
 
-    `config` and `cliente_http` can be injected to test the application without
+    `config` and `http_client` can be injected to test the application without
     a network or database. By default, they are loaded from the environment.
     """
     config = config or get_config()
-    cliente_http = cliente_http or create_http_client(
+    http_client = http_client or create_http_client(
         config.supabase_url,
         config.supabase_anon_key,
     )
@@ -92,12 +92,12 @@ def create_app(
         title="Risk-app",
         description="Private document analysis API.",
         version="0.1.0",
-        lifespan=ciclo_de_vida,
+        lifespan=lifespan,
         generate_unique_id_function=_operation_id,
     )
 
     app.state.config = config
-    app.state.cliente_http = cliente_http
+    app.state.http_client = http_client
 
     app.add_middleware(
         CORSMiddleware,
@@ -117,7 +117,7 @@ def create_app(
 
     # Use a single error handler: the envelope is the same for success and
     # error responses (Gate 5).
-    registrar_manejadores(app)
+    register_handlers(app)
 
     # Mount the routers here. Registration is centralized: each router is added
     # in one place, making it easy to answer "which endpoints exist?".
@@ -126,13 +126,13 @@ def create_app(
     app.include_router(router_roles)
     app.include_router(permissions_router)
     app.include_router(router_users)
-    app.include_router(router_configuracion)
-    app.include_router(router_documentos)
-    app.include_router(router_inferencia)
-    app.include_router(router_reanalisis)
-    app.include_router(router_plantillas)
-    app.include_router(router_trabajos)
-    app.include_router(router_riesgos)
+    app.include_router(router_configuration)
+    app.include_router(router_documents)
+    app.include_router(router_inference)
+    app.include_router(router_reanalysis)
+    app.include_router(router_templates)
+    app.include_router(router_jobs)
+    app.include_router(router_risks)
 
     return app
 

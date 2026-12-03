@@ -7,38 +7,38 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, status
 
 from app.adapters.http.deps import (
-    caso_activar_version_plantilla,
-    caso_consultar_plantilla_activa,
-    caso_crear_plantilla,
-    caso_desactivar_version_plantilla,
-    caso_editar_plantilla,
-    caso_listar_opciones_filtro_plantillas,
-    caso_listar_plantillas,
-    caso_obtener_plantilla,
-    contexto_auditoria,
-    requiere_perfil,
+    audit_context,
+    case_activate_template_version,
+    case_create_template,
+    case_deactivate_template_version,
+    case_edit_template,
+    case_get_template,
+    case_list_template_filter_options,
+    case_list_templates,
+    case_query_active_template,
+    require_profile,
 )
-from app.adapters.http.responses import Respuesta
+from app.adapters.http.responses import ApiResponse
 from app.adapters.http.schemas.templates import (
-    CrearPlantillaRequest,
-    EditarPlantillaRequest,
-    OpcionFiltroPlantillaResource,
-    PlantillaActivaResource,
-    PlantillaDetalleResource,
-    PlantillaResource,
+    ActiveTemplateResource,
+    CreateTemplateRequest,
+    EditTemplateRequest,
+    TemplateDetailResource,
+    TemplateFilterOptionResource,
+    TemplateResource,
 )
 from app.application.audit.context import AuditContext
 from app.application.dto.profile import ProfileDTO
-from app.application.dto.templates import CambiarVersionPlantillaCommand
+from app.application.dto.templates import ChangeTemplateVersionCommand
 from app.application.use_cases.templates import (
-    ActivarVersionPlantilla,
-    ConsultarPlantillaActiva,
-    CrearPlantilla,
-    DesactivarVersionPlantilla,
-    EditarPlantilla,
-    ListarOpcionesFiltroPlantillas,
-    ListarPlantillas,
-    ObtenerPlantilla,
+    ActivateTemplateVersion,
+    CreateTemplate,
+    DeactivateTemplateVersion,
+    EditTemplate,
+    GetTemplate,
+    ListTemplateFilterOptions,
+    ListTemplates,
+    QueryActiveTemplate,
 )
 
 router = APIRouter(prefix="/api/v1/templates", tags=["templates"])
@@ -46,190 +46,189 @@ router = APIRouter(prefix="/api/v1/templates", tags=["templates"])
 
 @router.get(
     "/active",
-    response_model=Respuesta[PlantillaActivaResource],
+    response_model=ApiResponse[ActiveTemplateResource],
 )
-async def consultar_plantilla_activa(
-    profile: ProfileDTO = Depends(requiere_perfil),
-    ctx: AuditContext = Depends(contexto_auditoria),
-    caso: ConsultarPlantillaActiva = Depends(caso_consultar_plantilla_activa),
-) -> Respuesta[PlantillaActivaResource]:
+async def query_active_template(
+    profile: ProfileDTO = Depends(require_profile),
+    ctx: AuditContext = Depends(audit_context),
+    case: QueryActiveTemplate = Depends(case_query_active_template),
+) -> ApiResponse[ActiveTemplateResource]:
     """Return the organization's active template.
 
-    Es la que el navegador usa para armar el prompt y el JSON Schema: sin
-    ella, el cliente no puede inventar el esquema (SP-08).
+    It is the one the browser uses to build the prompt and the JSON Schema:
+    without it, the client cannot invent the schema (SP-08).
 
-    Y 422 cuando la organizacion tiene plantilla pero **ninguna version
-    activa**: la plantilla de la organizacion tapona a la del sistema
-    (HU-11, S10).
+    And 422 when the organization has a template but **no active version**:
+    the organization's template blocks the system one (HU-11, S10).
     """
-    result = await caso.execute(ctx)
-    return Respuesta.ok(
-        PlantillaActivaResource.from_dto(result),
+    result = await case.execute(ctx)
+    return ApiResponse.ok(
+        ActiveTemplateResource.from_dto(result),
         message="Active template",
     )
 
 
 @router.get(
     "",
-    response_model=Respuesta[list[PlantillaResource]],
+    response_model=ApiResponse[list[TemplateResource]],
 )
-async def listar_plantillas(
-    profile: ProfileDTO = Depends(requiere_perfil),
-    ctx: AuditContext = Depends(contexto_auditoria),
-    caso: ListarPlantillas = Depends(caso_listar_plantillas),
-) -> Respuesta[list[PlantillaResource]]:
+async def list_templates(
+    profile: ProfileDTO = Depends(require_profile),
+    ctx: AuditContext = Depends(audit_context),
+    case: ListTemplates = Depends(case_list_templates),
+) -> ApiResponse[list[TemplateResource]]:
     """List visible organization and system templates.
 
-    Cada una dice su version, si esta activa y de que organizacion es
-    (EC-02).
+    Each one states its version, whether it is active, and which organization
+    it belongs to (EC-02).
     """
-    result = await caso.execute(ctx)
-    return Respuesta.ok(
-        [PlantillaResource.from_dto(template) for template in result],
+    result = await case.execute(ctx)
+    return ApiResponse.ok(
+        [TemplateResource.from_dto(template) for template in result],
         message="Templates",
     )
 
 
 @router.post(
     "",
-    response_model=Respuesta[PlantillaResource],
+    response_model=ApiResponse[TemplateResource],
     status_code=status.HTTP_201_CREATED,
 )
-async def crear_plantilla(
-    cmd: CrearPlantillaRequest,
-    profile: ProfileDTO = Depends(requiere_perfil),
-    ctx: AuditContext = Depends(contexto_auditoria),
-    caso: CrearPlantilla = Depends(caso_crear_plantilla),
-) -> Respuesta[PlantillaResource]:
+async def create_template(
+    cmd: CreateTemplateRequest,
+    profile: ProfileDTO = Depends(require_profile),
+    ctx: AuditContext = Depends(audit_context),
+    case: CreateTemplate = Depends(case_create_template),
+) -> ApiResponse[TemplateResource]:
     """Create a template as active version 1.
 
-    El nombre es unico por organizacion: si ya existe una con ese nombre, la
-    respuesta es 409 (SP-09).
+    The name is unique per organization: if one already exists with that name,
+    the response is 409 (SP-09).
     """
-    result = await caso.execute(cmd.to_command(), ctx)
-    return Respuesta.ok(
-        PlantillaResource.from_dto(result),
+    result = await case.execute(cmd.to_command(), ctx)
+    return ApiResponse.ok(
+        TemplateResource.from_dto(result),
         message="Template created",
     )
 
 
 @router.get(
     "/filter-options",
-    response_model=Respuesta[list[OpcionFiltroPlantillaResource]],
+    response_model=ApiResponse[list[TemplateFilterOptionResource]],
 )
-async def listar_opciones_filtro_plantillas(
-    profile: ProfileDTO = Depends(requiere_perfil),
-    ctx: AuditContext = Depends(contexto_auditoria),
-    caso: ListarOpcionesFiltroPlantillas = Depends(caso_listar_opciones_filtro_plantillas),
-) -> Respuesta[list[OpcionFiltroPlantillaResource]]:
+async def list_template_filter_options(
+    profile: ProfileDTO = Depends(require_profile),
+    ctx: AuditContext = Depends(audit_context),
+    case: ListTemplateFilterOptions = Depends(case_list_template_filter_options),
+) -> ApiResponse[list[TemplateFilterOptionResource]]:
     """List visible template versions for document and history filters."""
-    result = await caso.execute(ctx)
-    return Respuesta.ok(
-        [OpcionFiltroPlantillaResource.from_dto(opcion) for opcion in result],
+    result = await case.execute(ctx)
+    return ApiResponse.ok(
+        [TemplateFilterOptionResource.from_dto(option) for option in result],
         message="Template filter options",
     )
 
 
 @router.get(
     "/{template_id}",
-    response_model=Respuesta[PlantillaDetalleResource],
+    response_model=ApiResponse[TemplateDetailResource],
 )
-async def obtener_plantilla(
+async def get_template(
     template_id: UUID,
-    profile: ProfileDTO = Depends(requiere_perfil),
-    ctx: AuditContext = Depends(contexto_auditoria),
-    caso: ObtenerPlantilla = Depends(caso_obtener_plantilla),
-) -> Respuesta[PlantillaDetalleResource]:
+    profile: ProfileDTO = Depends(require_profile),
+    ctx: AuditContext = Depends(audit_context),
+    case: GetTemplate = Depends(case_get_template),
+) -> ApiResponse[TemplateDetailResource]:
     """Return template details, including versions and analysis counts.
 
-    Las versiones van de la mas nueva a la mas vieja (HU-11, 7.1).
+    Versions go from newest to oldest (HU-11, 7.1).
     """
-    result = await caso.execute(template_id, ctx)
-    return Respuesta.ok(
-        PlantillaDetalleResource.from_dto(result),
+    result = await case.execute(template_id, ctx)
+    return ApiResponse.ok(
+        TemplateDetailResource.from_dto(result),
         message="Template",
     )
 
 
 @router.put(
     "/{template_id}",
-    response_model=Respuesta[PlantillaResource],
+    response_model=ApiResponse[TemplateResource],
 )
-async def editar_plantilla(
+async def edit_template(
     template_id: UUID,
-    cmd: EditarPlantillaRequest,
-    profile: ProfileDTO = Depends(requiere_perfil),
-    ctx: AuditContext = Depends(contexto_auditoria),
-    caso: EditarPlantilla = Depends(caso_editar_plantilla),
-) -> Respuesta[PlantillaResource]:
+    cmd: EditTemplateRequest,
+    profile: ProfileDTO = Depends(require_profile),
+    ctx: AuditContext = Depends(audit_context),
+    case: EditTemplate = Depends(case_edit_template),
+) -> ApiResponse[TemplateResource]:
     """Edit a template by creating a new version.
 
-    La version anterior queda **intacta**: los analisis que la usaron siguen
-    apuntando a ella (CA-01). La plantilla del sistema no se edita desde la
-    interfaz: es 403 (SP-07).
+    The previous version stays **intact**: the analyses that used it keep
+    pointing to it (CA-01). The system template cannot be edited from the
+    interface: it is 403 (SP-07).
     """
-    result = await caso.execute(cmd.to_command(), template_id, ctx)
-    return Respuesta.ok(
-        PlantillaResource.from_dto(result),
+    result = await case.execute(cmd.to_command(), template_id, ctx)
+    return ApiResponse.ok(
+        TemplateResource.from_dto(result),
         message="Template updated",
     )
 
 
 @router.put(
     "/{template_id}/versions/{version}/activate",
-    response_model=Respuesta[PlantillaResource],
+    response_model=ApiResponse[TemplateResource],
 )
-async def activar_version_plantilla(
+async def activate_template_version(
     template_id: UUID,
     version: int,
-    profile: ProfileDTO = Depends(requiere_perfil),
-    ctx: AuditContext = Depends(contexto_auditoria),
-    caso: ActivarVersionPlantilla = Depends(caso_activar_version_plantilla),
-) -> Respuesta[PlantillaResource]:
+    profile: ProfileDTO = Depends(require_profile),
+    ctx: AuditContext = Depends(audit_context),
+    case: ActivateTemplateVersion = Depends(case_activate_template_version),
+) -> ApiResponse[TemplateResource]:
     """Activate a version, deactivating the current one.
 
-    Es una sola operacion atomica, y el indice unico garantiza que no
-    queden dos activas (CA-03).
+    It is a single atomic operation, and the unique index guarantees that two
+    versions cannot remain active (CA-03).
     """
-    result = await caso.execute(
-        CambiarVersionPlantillaCommand(
-            plantilla_id=template_id,
+    result = await case.execute(
+        ChangeTemplateVersionCommand(
+            template_id=template_id,
             version=version,
-            activar=True,
+            activate=True,
         ),
         ctx,
     )
-    return Respuesta.ok(
-        PlantillaResource.from_dto(result),
+    return ApiResponse.ok(
+        TemplateResource.from_dto(result),
         message="Version activated",
     )
 
 
 @router.put(
     "/{template_id}/versions/{version}/deactivate",
-    response_model=Respuesta[PlantillaResource],
+    response_model=ApiResponse[TemplateResource],
 )
-async def desactivar_version_plantilla(
+async def deactivate_template_version(
     template_id: UUID,
     version: int,
-    profile: ProfileDTO = Depends(requiere_perfil),
-    ctx: AuditContext = Depends(contexto_auditoria),
-    caso: DesactivarVersionPlantilla = Depends(caso_desactivar_version_plantilla),
-) -> Respuesta[PlantillaResource]:
+    profile: ProfileDTO = Depends(require_profile),
+    ctx: AuditContext = Depends(audit_context),
+    case: DeactivateTemplateVersion = Depends(case_deactivate_template_version),
+) -> ApiResponse[TemplateResource]:
     """Deactivate a template version.
 
-    Se permite dejar la plantilla sin ninguna version activa: los analisis
-    nuevos fallan con 422 explicito, no con un error generico (EC-06, SP-12).
+    Leaving the template with no active version is allowed: new analyses fail
+    with an explicit 422, not with a generic error (EC-06, SP-12).
     """
-    result = await caso.execute(
-        CambiarVersionPlantillaCommand(
-            plantilla_id=template_id,
+    result = await case.execute(
+        ChangeTemplateVersionCommand(
+            template_id=template_id,
             version=version,
-            activar=False,
+            activate=False,
         ),
         ctx,
     )
-    return Respuesta.ok(
-        PlantillaResource.from_dto(result),
+    return ApiResponse.ok(
+        TemplateResource.from_dto(result),
         message="Version deactivated",
     )

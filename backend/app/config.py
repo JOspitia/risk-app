@@ -125,13 +125,13 @@ class Config(BaseSettings):
 
     # --- AI engine ------------------------------------------------------
 
-    maximo_temperatura: float = Field(
+    max_temperature: float = Field(
         default=1.0,
         ge=0.0,
         le=1.0,
         description="Maximum engine temperature parameter (HU-04, section 4).",
     )
-    modelos_disponibles: list[str] = Field(
+    available_models: list[str] = Field(
         default_factory=list,
         description=(
             "Subset of the browser model catalog. Empty means all catalog models "
@@ -143,7 +143,7 @@ class Config(BaseSettings):
         description="API key for the temporary local-only DeepSeek analysis adapter.",
     )
 
-    @field_validator("modelos_disponibles", mode="before")
+    @field_validator("available_models", mode="before")
     @classmethod
     def _split_models(cls, value: object) -> object:
         """Accept the comma-separated list provided by `.env`.

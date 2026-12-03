@@ -17,17 +17,17 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, status
 
 from app.adapters.http.deps import (
-    caso_abrir_reanalisis,
-    caso_compare_analyses,
-    caso_consultar_estado_reanalisis,
-    contexto_auditoria,
-    requiere_perfil,
+    audit_context,
+    case_compare_analyses,
+    case_open_reanalysis,
+    case_query_reanalysis_status,
+    require_profile,
 )
-from app.adapters.http.responses import Respuesta, marca_de_tiempo
+from app.adapters.http.responses import ApiResponse, timestamp
 from app.adapters.http.schemas.reanalysis import (
-    ComparacionResource,
-    EstadoReanalisisResource,
-    ReanalisisResource,
+    ComparisonResource,
+    ReanalysisResource,
+    ReanalysisStatusResource,
 )
 from app.application.audit.context import AuditContext
 from app.application.dto.profile import ProfileDTO
@@ -37,79 +37,79 @@ from app.application.use_cases.reanalysis import (
     QueryReanalysisStatus,
 )
 
-router = APIRouter(prefix="/api/v1/documents", tags=["reanalisis"])
+router = APIRouter(prefix="/api/v1/documents", tags=["reanalysis"])
 
 
 @router.post(
     "/{document_id}/reanalyze",
-    response_model=Respuesta[ReanalisisResource],
+    response_model=ApiResponse[ReanalysisResource],
     status_code=status.HTTP_201_CREATED,
 )
-async def abrir_reanalisis(
+async def open_reanalysis(
     document_id: UUID,
-    profile: ProfileDTO = Depends(requiere_perfil),
-    ctx: AuditContext = Depends(contexto_auditoria),
-    caso: OpenReanalysis = Depends(caso_abrir_reanalisis),
-) -> Respuesta[ReanalisisResource]:
+    profile: ProfileDTO = Depends(require_profile),
+    ctx: AuditContext = Depends(audit_context),
+    case: OpenReanalysis = Depends(case_open_reanalysis),
+) -> ApiResponse[ReanalysisResource]:
     """Request reanalysis of the document with the active template.
 
     The file is not sent: the browser downloads the PDF from the private
     bucket (CA-01). This route only opens the job (CA-03).
     """
-    result = await caso.execute(document_id, ctx)
-    return Respuesta.ok(
-        ReanalisisResource.from_dto(result),
+    result = await case.execute(document_id, ctx)
+    return ApiResponse.ok(
+        ReanalysisResource.from_dto(result),
         message="Reanalysis requested",
     )
 
 
 @router.get(
     "/{document_id}/reanalyze",
-    response_model=Respuesta[EstadoReanalisisResource],
+    response_model=ApiResponse[ReanalysisStatusResource],
 )
-async def consultar_estado_reanalisis(
+async def query_reanalysis_status(
     document_id: UUID,
-    profile: ProfileDTO = Depends(requiere_perfil),
-    ctx: AuditContext = Depends(contexto_auditoria),
-    caso: QueryReanalysisStatus = Depends(caso_consultar_estado_reanalisis),
-) -> Respuesta[EstadoReanalisisResource]:
+    profile: ProfileDTO = Depends(require_profile),
+    ctx: AuditContext = Depends(audit_context),
+    case: QueryReanalysisStatus = Depends(case_query_reanalysis_status),
+) -> ApiResponse[ReanalysisStatusResource]:
     """Report whether the document can be reanalyzed, and why not.
 
     The UI checks this endpoint before **offering** the action: if the
     template has not changed, the action is not offered (CA-04).
     """
-    result = await caso.execute(document_id, ctx)
-    return Respuesta.ok(
-        EstadoReanalisisResource.from_dto(result),
+    result = await case.execute(document_id, ctx)
+    return ApiResponse.ok(
+        ReanalysisStatusResource.from_dto(result),
         message="Reanalysis status retrieved",
     )
 
 
 @router.get(
     "/{document_id}/comparison",
-    response_model=Respuesta[ComparacionResource],
+    response_model=ApiResponse[ComparisonResource],
 )
-async def comparar_analisis(
+async def compare_analyses(
     document_id: UUID,
-    profile: ProfileDTO = Depends(requiere_perfil),
-    ctx: AuditContext = Depends(contexto_auditoria),
-    caso: CompareDocumentAnalyses = Depends(caso_compare_analyses),
-) -> Respuesta[ComparacionResource]:
+    profile: ProfileDTO = Depends(require_profile),
+    ctx: AuditContext = Depends(audit_context),
+    case: CompareDocumentAnalyses = Depends(case_compare_analyses),
+) -> ApiResponse[ComparisonResource]:
     """Compare the current analysis with the previous one.
 
     If the document has no previous analysis to compare with, there is
     nothing to return: the response has a null `data` field.
     """
-    result = await caso.execute(document_id, ctx)
+    result = await case.execute(document_id, ctx)
     if result is None:
-        return Respuesta[ComparacionResource](
+        return ApiResponse[ComparisonResource](
             success=True,
             message="The document has no previous analysis to compare with",
             data=None,
             errors=None,
-            timestamp=marca_de_tiempo(),
+            timestamp=timestamp(),
         )
-    return Respuesta.ok(
-        ComparacionResource.from_dto(result),
+    return ApiResponse.ok(
+        ComparisonResource.from_dto(result),
         message="Comparison retrieved",
     )

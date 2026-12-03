@@ -10,7 +10,7 @@ seven steps in this order (`SKILL.md` 5.2):
 3. Verify `exp`, `aud`, and `iss`. The expected issuer is
    `{SUPABASE_URL}/auth/v1`, not an application-invented string.
 4. Verify that `session_id` has not been revoked.
-5. Resolve the profile (role and organization) from `perfiles`.
+5. Resolve the profile (role and organization) from `profiles`.
 6. Build `AuditContext` and resolve the actor's **effective permissions** once
    per request.
 7. On failure, use an **anonymous context**. Protected endpoints call a guard,
@@ -46,7 +46,7 @@ from starlette.responses import Response
 from app.adapters.supabase.audit import SupabaseAuditRepository
 from app.adapters.supabase.client import DataClient
 from app.adapters.supabase.permissions import PermissionsRepositorySupabase
-from app.adapters.supabase.profiles import PerfilRepositorySupabase
+from app.adapters.supabase.profiles import ProfileRepositorySupabase
 from app.adapters.supabase.sessions import RevokedSessionRepositorySupabase
 from app.application.audit.context import AuditContext
 from app.application.dto.profile import ProfileDTO
@@ -166,10 +166,10 @@ class TokenValidator:
     key even when the symmetric secret remains in the environment.
     """
 
-    def __init__(self, config: Config, cliente_jwks: PyJWKClient | None = None) -> None:
+    def __init__(self, config: Config, jwks_client: PyJWKClient | None = None) -> None:
         self._config = config
         self._secret = config.supabase_jwt_secret
-        self._jwks_client = cliente_jwks or PyJWKClient(config.jwks_url)
+        self._jwks_client = jwks_client or PyJWKClient(config.jwks_url)
 
     async def validate(self, token: str) -> SessionCredential:
         """Return the credential established by the token or raise an error.
@@ -193,7 +193,7 @@ class TokenValidator:
         try:
             if algorithm == SYMMETRIC_ALGORITHM:
                 if self._secret is None:
-                    raise InvalidTokenError("sin_secreto_para_hs256")
+                    raise InvalidTokenError("no_secret_for_hs256")
                 return jwt.decode(
                     token,
                     self._secret,
@@ -203,7 +203,7 @@ class TokenValidator:
                     options=options,
                 )
             if algorithm not in ASYMMETRIC_ALGORITHMS:
-                raise InvalidTokenError("algoritmo_no_permitido")
+                raise InvalidTokenError("algorithm_not_allowed")
             key = await asyncio.to_thread(
                 self._jwks_client.get_signing_key_from_jwt,
                 token,
@@ -237,9 +237,9 @@ def _token_algorithm(token: str) -> str:
             base64.urlsafe_b64decode(segment + padding).decode("utf-8"),
         )
     except (ValueError, IndexError, UnicodeDecodeError) as exc:
-        raise InvalidTokenError("token_malformado") from exc
+        raise InvalidTokenError("malformed_token") from exc
     if not isinstance(header, dict):
-        raise InvalidTokenError("token_malformado")
+        raise InvalidTokenError("malformed_token")
     return str(header.get("alg", ""))
 
 
@@ -250,7 +250,7 @@ def _credential_from_claims(claims: dict[str, Any]) -> SessionCredential:
         session_id = str(claims["session_id"])
         expires_at = datetime.fromtimestamp(int(claims["exp"]), tz=UTC)
     except (KeyError, TypeError, ValueError) as exc:
-        raise InvalidTokenError("claims_invalidos") from exc
+        raise InvalidTokenError("invalid_claims") from exc
 
     email = claims.get("email")
     return SessionCredential(
@@ -278,7 +278,7 @@ class AuditContextMiddleware(BaseHTTPMiddleware):
         request: Request,
         call_next: RequestResponseEndpoint,
     ) -> Response:
-        http_client = getattr(request.app.state, "cliente_http", None)
+        http_client = getattr(request.app.state, "http_client", None)
         extracted = extract_token(request.headers)
 
         credential: SessionCredential | None = None
@@ -292,8 +292,8 @@ class AuditContextMiddleware(BaseHTTPMiddleware):
             credential = await self._resolve_credential(extracted.token, data_client)
             profile = await self._resolve_profile(credential, data_client)
 
-        request.state.cliente_datos = data_client
-        request.state.credencial = credential
+        request.state.data_client = data_client
+        request.state.credential = credential
         request.state.profile = profile
         request.state.audit = await self._build_context(
             request,
@@ -339,13 +339,13 @@ class AuditContextMiddleware(BaseHTTPMiddleware):
         """Step 5: resolve the user's profile (role and organization).
 
         A user without a profile has no role or organization in the context but
-        **remains authenticated**: return `403 perfil_inexistente` (SP-07), not
+        **remains authenticated**: return `403 profile_not_found` (SP-07), not
         401.
         """
         if credential is None:
             return None
         try:
-            return await GetProfile(PerfilRepositorySupabase(data_client)).execute(
+            return await GetProfile(ProfileRepositorySupabase(data_client)).execute(
                 credential.user_id,
             )
         except ProfileNotFoundError:
@@ -360,8 +360,8 @@ class AuditContextMiddleware(BaseHTTPMiddleware):
         """Record a repeated `Authorization` header (CE-07).
 
         Use the first value and record the anomaly in the audit log. The event
-        can only be written when the actor is identified: the `auditoria`
-        policy rejects rows without the actor's `usuario_id`.
+        can only be written when the actor is identified: the `audit`
+        policy rejects rows without the actor's `user_id`.
         """
         logger.warning("Repeated Authorization header on %s", request.url.path)
         if credential is None or data_client is None:
