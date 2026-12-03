@@ -85,10 +85,10 @@ That JSON is what is saved and displayed.
 | Parameter | Default | Note |
 |---|---|---|
 | `ESTIMATED_CHARACTERS_PER_TOKEN` | `3.5` characters | Approximation for estimating prompt size; not a calibrated token count |
-| `MAX_TOKENS_SALIDA_MAP` | `1536` | Map output budget; prompt, schema, and safety margin are deducted from the context window |
-| `MAX_TOKENS_SALIDA_REDUCE` | `1200` | Reduce output budget |
-| `MAX_INTENTOS_JSON` | `2` | Bounded retries after the first attempt |
-| `MAX_CARACTERES_REDUCE` | `8000` | Maximum text grouped for a Reduce pass |
+| `MAX_OUTPUT_TOKENS_MAP` | `1536` | Map output budget; prompt, schema, and safety margin are deducted from the context window |
+| `MAX_OUTPUT_TOKENS_REDUCE` | `1200` | Reduce output budget |
+| `MAX_JSON_ATTEMPTS` | `2` | Bounded retries after the first attempt |
+| `MAX_REDUCE_CHARACTERS` | `8000` | Maximum text grouped for a Reduce pass |
 | `TIMEOUT_TOTAL_MS` | `3600000` | One hour for a complete document |
 | Model request timeout | `120000` | Two minutes per inference request |
 | `pages_per_chunk` | derived in HU-04 | The pipeline further subdivides chunks when their estimated input exceeds the available context budget |

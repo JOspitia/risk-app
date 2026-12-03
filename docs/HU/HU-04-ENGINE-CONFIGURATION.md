@@ -338,14 +338,14 @@ client
 **When** they visit for the first time
 **Then** the system suggests a model based on device capability
 **And** does **not** save that model without user confirmation
-&nbsp;&nbsp;&nbsp;&nbsp;**PASS** — `backend/tests/unit/test_model_configuration.py::TestSuggestionAndDevice::test_suggestion_is_not_saved_automatically` and `frontend/src/views/ModelConfigView.spec.ts::test_device_suggestion_is_not_applied_automatically` verify that the suggestion is displayed but not saved or selected automatically.
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** — `backend/tests/unit/test_model_configuration.py::TestSuggestionAndDevice::test_suggestion_is_not_saved_automatically` and `frontend/src/views/ModelConfigView.spec.ts` ("suggests a device model without applying it automatically") verify that the suggestion is displayed but not saved or selected automatically.
 
 ### CA-07: VRAM detection is a suggestion
 **Given** a model that may not fit on the device
 **When** it is selected
 **Then** the UI warns with the specific amount
 **And** saving does **not** fail
-&nbsp;&nbsp;&nbsp;&nbsp;**PASS** — `frontend/src/views/ModelConfigView.spec.ts::test_warns_with_memory_estimate_without_blocking_save` verifies the displayed estimate and enabled save action; `backend/tests/unit/test_model_configuration.py::TestSuggestionAndDevice::test_model_that_does_not_fit_device_is_saved` verifies saving is not rejected.
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** — `frontend/src/views/ModelConfigView.spec.ts` ("warns with the memory estimate without blocking save") verifies the displayed estimate and enabled save action; `backend/tests/unit/test_model_configuration.py::TestSuggestionAndDevice::test_model_that_does_not_fit_device_is_saved` verifies saving is not rejected.
 
 ### CA-08: Defaults apply when no configuration exists
 **Given** a user without any configuration
@@ -497,8 +497,8 @@ error), and `npm run build` runs the design verifier and accepts it.
 | CA-03 | `...::TestSaveValidation::test_missing_model_returns_422_without_saving` |
 | CA-04 | `...::TestOrganizationScope::test_deleting_personal_configuration_preserves_organization_configuration` |
 | CA-05 | `...::TestOrganizationScope::test_organization_scope_requires_permission` and `backend/tests/integration/test_model_configuration.py::test_organization_scope_requires_permission` |
-| CA-06 | `...::TestSuggestionAndDevice::test_suggestion_is_not_saved_automatically` and `frontend/src/views/ModelConfigView.spec.ts::test_device_suggestion_is_not_applied_automatically` |
-| CA-07 | `frontend/src/views/ModelConfigView.spec.ts::test_warns_with_memory_estimate_without_blocking_save` and `...::TestSuggestionAndDevice::test_model_that_does_not_fit_device_is_saved` |
+| CA-06 | `...::TestSuggestionAndDevice::test_suggestion_is_not_saved_automatically` and `frontend/src/views/ModelConfigView.spec.ts` ("suggests a device model without applying it automatically") |
+| CA-07 | `frontend/src/views/ModelConfigView.spec.ts` ("warns with the memory estimate without blocking save") and `...::TestSuggestionAndDevice::test_model_that_does_not_fit_device_is_saved` |
 | CA-08 | `...::TestEffectiveConfiguration::test_missing_configuration_returns_defaults` |
 | CA-09 | `...::TestSavedConfigurationAndAudit::test_saved_configuration_applies_without_restart` |
 | CA-10 | `...::TestSavedConfigurationAndAudit::test_organization_change_is_audited` |

@@ -82,7 +82,7 @@ and ask permission explicitly.
 | Parameter | Default | Note |
 |---|---|---|
 | `MAX_MODEL_SIZE_MB` | `3072` | Above the 3 GB limit |
-| `MARGEN_DEL_EQUIPO` | `0.75` | Suggested models use at most 75% of estimated device memory |
+| `DEVICE_MARGIN` | `0.75` | Suggested models use at most 75% of estimated device memory |
 | `DOWNLOAD_TIMEOUT_MS` | `600000` | 10 minutes; cancel and retry when exceeded |
 | `DOWNLOAD_RETRIES` | `2` | Bounded retry count after network failures |
 

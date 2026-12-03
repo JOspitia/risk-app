@@ -8,7 +8,7 @@
 - **Covers:** RF-26 through RF-31 (decided; PP-27 remains open for custom template administration)
 - **Related ADRs:** ADR-34 (editing a template creates a new version), ADR-25 (reanalysis preserves the previous analysis), ADR-15 (the result is JSON containing per-chunk summaries plus an executive summary, delivered through a DTO), ADR-30 (403 without permission, 404 when the row does not exist), ADR-54, ADR-61, ADR-65, ADR-67, ADR-69, ADR-70, ADR-71, and ADR-72 (reports, follow-ups, attachments, organization-wide visibility, management views, the history timeline, and the summary prioritization)
 - **Closes:** PP-15 (whether analysis results have a lifecycle or are read-only) — **closed: they have a lifecycle**, by customer decision
-- **Based on:** `docs/VULNERABILITY-TRACKER-REFERENCE-ANALYSIS.md` (analysis of the reference prototype in `references/vulnerability-tracker/`)
+- **Based on:** `docs/VULNERABILITY-TRACKER-REFERENCE-ANALYSIS.md` (analysis of the reference prototype `vulnerability-tracker`)
 - **Blocks:** none
 - **Blocked by:** HU-07 (analysis produces risks), HU-09 (results query), HU-11 (the template defines the fields to extract)
 
@@ -30,7 +30,7 @@ The user-visible text in this story is presented in English at the customer's re
 selection and its catalogs will be implemented in a later story.
 
 The shape of this management workflow is not invented: it comes from the **reference prototype**
-provided by the user (`references/vulnerability-tracker/`, a pentest GRC) and the analysis
+provided by the user (`vulnerability-tracker`, a pentest GRC) and the analysis
 already written in `docs/VULNERABILITY-TRACKER-REFERENCE-ANALYSIS.md`. Its **ideas** and
 **business rules** are used; its code is not copied because it is a local prototype without
 authentication, multi-user support, or auditing, all of which this product has.
@@ -602,7 +602,7 @@ consistent with the shared design system rather than adding one-off equivalents.
 
 | Decision | Source |
 |---|---|
-| The six statuses | The prototype (`references/vulnerability-tracker/public/index.html`), using its own names |
+| The six statuses | The prototype (`vulnerability-tracker`, `public/index.html`), using its own names |
 | The three rules (overdue, current acceptance, needs follow-up) | The prototype, which defines them because the domain requires them |
 | Closing requires a note; acceptance requires a decision and date | The prototype and its messages |
 | Append-only history | The prototype and the project's `job_activities` |
