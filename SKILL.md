@@ -1,154 +1,152 @@
 ---
-name: riskapp-arquitectura
+name: riskapp-architecture
 description: |
-  Metodo y contratos de codigo del proyecto Risk-app (analisis privado de documentos:
-  FastAPI + Vue + Supabase). Define los 9 contratos de la API (Request, Controller,
-  Service, Repository, Model, Resource, Response, Exception, Auth filter), la invariante de
-  dependencias, el gate de decision por entidad, el baseline de seguridad, las transacciones,
-  la paginacion, el contexto de auditoria, las reglas del pipeline ETL/LLM, las convenciones
-  de Vue, la estrategia de pruebas y los gates de verificacion.
-  Trigger on: "crear un endpoint", "anadir una entidad", "revisar la arquitectura", "por que
-  el router llama al repositorio", "que estructura de carpetas usamos", "como hago el
-  repositorio", "escribe el caso de uso", "reglas del proyecto", "queReviso antes de
-  entregar", "estructura del backend", "convenciones del frontend", "refactorizar el
-  pipeline", "nueva tabla", "migracion".
-  Use also when: se agrega un endpoint, un caso de uso, un puerto, un adaptador, una
-  migracion, una plantilla de extraccion, o una pantalla nueva. Use for: revisar codigo
-  existente del proyecto contra los contratos antes de darlo por terminado.
-  Do NOT use for: proyectos que no sean Risk-app, ni para decidir la arquitectura (eso vive
-  en docs/ARQUITECTURA.md y docs/DECISIONES-PENDIENTES.md), ni para la entrega de
-  Assignments del MGA.
+  Method and code contracts for the Risk-app project (private document analysis:
+   FastAPI + Vue + Supabase). Defines the nine API contracts (Request, Controller, Service,
+   Repository, Model, Resource, Response, Exception, and Auth filter), the dependency
+   invariant, per-entity decision gate, security baseline, transactions, pagination, audit
+   context, ETL/LLM pipeline rules, Vue conventions, test strategy, and verification gates.
+  Trigger on: "create an endpoint", "add an entity", "review the architecture", "why does
+  the router call the repository", "what folder structure do we use", "how do I build the
+  repository", "write the use case", "project rules", "what should I review before
+  delivery", "backend structure", "frontend conventions", "refactor the pipeline", "new
+  table", "migration".
+  Also use when adding an endpoint, use case, port, adapter, migration, extraction template,
+  or screen. Use to review existing project code against these contracts before completion.
+   Do NOT use for: projects other than Risk-app, architecture decisions (recorded in
+   docs/ARCHITECTURE.md and docs/PENDING-DECISIONS.md), or MGA assignment delivery.
 ---
 
-# Risk-app — Metodo y contratos de codigo
+# Risk-app — Method and Code Contracts
 
-Este documento es la **normativa de codigo** del proyecto. Dice como se escribe, no que se
-construye: el producto esta en `docs/CONTEXTO.md` y las decisiones tecnicas en
-`docs/ARQUITECTURA.md`.
+This document defines the project's **code requirements**. It says how code is written, not
+what is built: the product is described in `docs/PRODUCT-CONTEXT.md` and technical decisions
+are in `docs/ARCHITECTURE.md`.
 
-La idea central: **cada pieza tiene exactamente un trabajo, las dependencias apuntan en una
-sola direccion, y cada logica vive en un solo lugar.**
+The central idea: **each component has exactly one job, dependencies point in one direction,
+and each piece of logic has one home.**
 
 ---
 
-## Indice
+## Contents
 
-1. [Los 9 contratos](#1-los-9-contratos)
-2. [Gate de decision por entidad](#2-gate-de-decision-por-entidad)
-3. [Quick start](#3-quick-start-como-se-levanta-un-proyecto-nuevo)
-4. [Reglas de datos](#4-reglas-de-datos)
-5. [Baseline de seguridad](#5-baseline-de-seguridad)
-6. [Transacciones](#6-transacciones)
-7. [Inyeccion de dependencias](#7-inyeccion-de-dependencias)
-8. [Paginacion](#8-paginacion)
-9. [Contexto de auditoria](#9-contexto-de-auditoria)
-10. [Pipeline ETL y LLM](#10-pipeline-etl-y-llm)
-11. [Convenciones del frontend](#11-convenciones-del-frontend-vue-35)
-12. [Errores frecuentes](#12-errores-frecuentes-aprendidos-a-la-fuerza)
-13. [Estrategia de pruebas](#13-estrategia-de-pruebas)
-14. [Checklist de verificacion](#14-checklist-de-verificacion)
-15. [Como se trabaja: la HU guia, el checklist verifica](#15-como-se-trabaja-la-hu-guia-el-checklist-verifica)
-16. [Gate de readiness](#16-gate-de-readiness-el-backend-esta-listo-para-un-frontend)
-17. [Anadir una entidad nueva](#17-anadir-una-entidad-nueva)
+1. [The nine contracts](#1-the-nine-contracts)
+2. [Per-entity decision gate](#2-per-entity-decision-gate)
+3. [Quick start: starting a new project](#3-quick-start-starting-a-new-project)
+4. [Data rules](#4-data-rules)
+5. [Security baseline](#5-security-baseline)
+6. [Transactions](#6-transactions)
+7. [Dependency injection](#7-dependency-injection)
+8. [Pagination](#8-pagination)
+9. [Audit context](#9-audit-context)
+10. [ETL and LLM pipeline](#10-etl-and-llm-pipeline)
+11. [Frontend conventions](#11-frontend-conventions-vue-35)
+12. [Common hard-won lessons](#12-common-hard-won-lessons)
+13. [Testing strategy](#13-testing-strategy)
+14. [Verification checklist](#14-verification-checklist)
+15. [How we work: stories guide, the checklist verifies](#15-how-we-work-stories-guide-the-checklist-verifies)
+16. [Readiness gate: is the backend ready for a frontend?](#16-readiness-gate-is-the-backend-ready-for-a-frontend)
+17. [Adding a new entity](#17-adding-a-new-entity)
+18. [References](#18-references)
 
 ---
 
-## 1. Los 9 contratos
+## 1. The nine contracts
 
-### 1.1 La invariante
+### 1.1 The invariant
 
 ```
 Request HTTP
     |
     v
-[Adaptador de entrada]  <- router FastAPI: valida, orquesta, elige status
+[Inbound adapter]       <- FastAPI router: validates, orchestrates, selects status
     |
     v
-[Caso de uso]           <- logica de negocio, transaccion, autorizacion
+[Use case]               <- business logic, transaction, authorization
     |
     v
-[Puertos]               <- interfaces que define el dominio
+[Ports]                  <- interfaces defined by the domain
     |
     v
-[Adaptadores de salida] <- Supabase, LLM, storage, cola
+[Outbound adapters]      <- Supabase, LLM, storage, queue
     |
     v
-[Entidad de dominio]
+[Domain entity]
 ```
 
-**Las dependencias apuntan hacia adentro y a un solo lado.**
+**Dependencies point inward, in one direction only.**
 
-- El router puede llamar al caso de uso. **No** puede llamar al repositorio.
-- El caso de uso puede llamar a los puertos. **No** puede conocer HTTP, JSON ni SQL.
-- El adaptador de salida implementa un puerto. **No** decide nada: mapea filas, no politicas.
-- El dominio no conoce ningun framework: ni FastAPI, ni SQLAlchemy, ni Pydantic.
+- The router may call the use case. It **must not** call the repository.
+- The use case may call ports. It **must not** know about HTTP, JSON, or SQL.
+- The output adapter implements a port. It makes **no decisions**: it maps rows, not policies.
+- The domain knows no framework: not FastAPI, SQLAlchemy, or Pydantic.
 
-> La violacion mas comun: un router que consulta el repositorio para verificar propiedad o
-> existencia. Eso es logica de negocio vestida de controller. Va en el caso de uso.
+> The most common violation is a router querying the repository to check ownership or
+> existence. That is business logic dressed up as a controller. It belongs in the use case.
 
-### 1.2 Tabla de mapeo (capas <-> hexagonal)
+### 1.2 Mapping table (layered <-> hexagonal)
 
-La version anterior de este skill especificaba una API REST en capas. Los contratos se
-conservan; lo que cambia es el vocabulario y donde viven las interfaces.
+The previous version of this guide specified a layered REST API. The contracts remain; the
+vocabulary and the location of interfaces have changed.
 
-| Capa (skill original) | Contrato | Rol en Risk-app | Ubicacion |
+| Original layer | Contract | Risk-app role | Location |
 |---|---|---|---|
-| Request | DTO de entrada | Esquema de entrada del adaptador | `adapters/http/schemas/` |
-| Controller | Router | **Adaptador de entrada** | `adapters/http/routers/` |
-| Service | Logica de negocio | **Caso de uso** | `application/use_cases/` |
-| Service interface | Contrato de servicio | **Puerto** del caso de uso | `domain/ports/` |
-| Repository interface | Contrato de datos | **Puerto de salida** | `domain/ports/` |
-| Repository impl | SQL | **Adaptador de salida** | `adapters/supabase/` |
-| Model | Entidad | **Entidad de dominio** | `domain/entities/` |
-| Resource | DTO de salida | **Mapper de salida** | `adapters/http/schemas/` |
-| Response | Envelope | **Envelope de API** | `adapters/http/responses.py` |
-| Exception | Errores de dominio | **Errores de dominio** + mapeo a HTTP | `domain/errors.py`, `adapters/http/error_handlers.py` |
-| Auth filter | Filtro de autenticacion | **Middleware + guard** | `adapters/http/middleware.py`, `deps.py` |
-| Audit context | Contexto de auditoria | Contexto transversal | `application/audit/` |
-| Transaction manager | Unit of work | **Unit of work** (puerto) | `application/unit_of_work.py` |
+| Request | Input DTO | Adapter input schema | `adapters/http/schemas/` |
+| Controller | Router | **Inbound adapter** | `adapters/http/routers/` |
+| Service | Business logic | **Use case** | `application/use_cases/` |
+| Service interface | Service contract | Use-case **port** | `domain/ports/` |
+| Repository interface | Data contract | **Outbound port** | `domain/ports/` |
+| Repository implementation | SQL | **Outbound adapter** | `adapters/supabase/` |
+| Model | Entity | **Domain entity** | `domain/entities/` |
+| Resource | Output DTO | Output mapper | `adapters/http/schemas/` |
+| Response | Envelope | **API envelope** | `adapters/http/responses.py` |
+| Exception | Domain errors | **Domain errors** + HTTP mapping | `domain/errors.py`, `adapters/http/error_handlers.py` |
+| Auth filter | Authentication filter | **Middleware + guard** | `adapters/http/middleware.py`, `deps.py` |
+| Audit context | Audit context | Cross-cutting context | `application/audit/` |
+| Transaction manager | Unit of work | **Unit of work** (port) | `application/unit_of_work.py` |
 
-**En ambos estilos la regla de dependencia es la misma.** La version hexagonal cambia una
-cosa: **la interface la define el dominio y la implementa la infraestructura**, no al reves.
+**The dependency rule is the same in both styles.** The hexagonal version changes one thing:
+**the domain defines the interface and the infrastructure implements it**, not the reverse.
 
-### 1.3 Request (DTO de entrada)
+### 1.3 Request (input DTO)
 
-**Hace:** recibir datos del cliente, validacion declarativa, inmutabilidad.
-**No hace:** logica de negocio, acceso a base de datos.
-**Regla:** si necesitas mutarlo despues de recibirlo, esta en el lugar equivocado.
+**Does:** receives client data; provides declarative validation and immutability.
+**Does not:** contain business logic or access the database.
+**Rule:** if it must be mutated after receipt, it is in the wrong place.
 
 ```python
-# adapters/http/schemas/analisis.py
+# adapters/http/schemas/analysis.py
 from pydantic import BaseModel, Field, field_validator
 
 class CrearAnalisisRequest(BaseModel):
-    """Comando de entrada. Cero logica de negocio."""
+    """Input command. No business logic."""
 
-    documento_id: str = Field(description="UUID del documento a procesar")
-    plantilla_id: str | None = Field(
+    document_id: str = Field(description="UUID of the document to process")
+    template_id: str | None = Field(
         default=None,
-        description="Plantilla de extraccion a aplicar. Si se omite, la activa de la organizacion",
+        description="Extraction template to apply. If omitted, use the active organization template",
     )
 
     model_config = {"extra": "forbid"}
 ```
 
-`extra = "forbid"` es una decision consciente: un cliente que manda una clave desconocida
-recibe 422 en vez de un 400 silencioso. Es comportamiento deliberado y esta documentado.
+`extra = "forbid"` is intentional: a client that sends an unknown key receives 422 rather
+than a silent 400. This behavior is deliberate and documented.
 
-### 1.4 Controller / Adaptador de entrada
+### 1.4 Controller / input adapter
 
-**Hace:** recibir el request, delegar validacion, llamar al caso de uso, mapear
-dominio -> Resource, elegir el status HTTP, mapear errores de dominio a status, recibir el
-contexto de auditoria.
-**No hace:** logica de negocio, SQL, verificaciones de propiedad, transformaciones de datos.
-**Regla:** si copias este router a otro proyecto y solo cambia el negocio, esta en el lugar
-equivocado.
+**Does:** receives the request, delegates validation, calls the use case, maps
+domain -> Resource, selects the HTTP status, maps domain errors to status codes, and receives
+the audit context.
+**Does not:** contain business logic, SQL, ownership checks, or data transformations.
+**Rule:** if this router could be copied to another project and only the business behavior
+would change, it is in the wrong place.
 
 ```python
-# adapters/http/routers/documentos.py
+# adapters/http/routers/documents.py
 from fastapi import APIRouter, Depends, status
 
-router = APIRouter(prefix="/api/v1/documentos", tags=["documentos"])
+router = APIRouter(prefix="/api/v1/documents", tags=["documents"])
 
 
 @router.post("", status_code=status.HTTP_202_ACCEPTED)
@@ -157,28 +155,27 @@ async def crear_documento(
     ctx: AuditContext = Depends(contexto_auditoria),
     caso: CrearDocumento = Depends(caso_crear_documento),
 ):
-    """Sube un documento y encola el analisis. Responde 202: el analisis no se completa aqui."""
+    """Registers a document and queues analysis. Returns 202; analysis is not completed here."""
     documento = await caso.ejecutar(cmd, ctx)
     return Respuesta.ok(
         data=DocumentoResource.from_model(documento),
-        mensaje="Documento en proceso",
+        mensaje="Document processing",
     )
 ```
 
-Lo que el router **no** tiene: un `if usuario_id != documento.usuario_id`, un `await
-repo.find_by_id(...)`, un `try/except` que reenvuelva en `HTTPException(500)`.
+The router **must not** contain `if user_id != document.user_id`, `await
+repo.find_by_id(...)`, or a `try/except` that wraps errors in `HTTPException(500)`.
 
-### 1.5 Service / Caso de uso
+### 1.5 Service / use case
 
-**Hace:** reglas de negocio reales, normalizacion, orquestacion de varios pasos,
-transacciones, validaciones de negocio (duplicado, propiedad, transiciones de estado),
-auditoria.
-**No hace:** HTTP, JSON, SQL crudo, construccion de Resources.
-**Regla:** dos o mas llamadas a la base de datos, o cualquier condicional sobre un resultado
-de la base -> esto es un caso de uso.
+**Does:** implements actual business rules, normalization, multi-step orchestration,
+transactions, business validation (duplicates, ownership, state transitions), and auditing.
+**Does not:** handle HTTP, JSON, raw SQL, or construct Resources.
+**Rule:** two or more database calls, or any conditional based on a database result, belongs
+in a use case.
 
 ```python
-# application/use_cases/crear_documento.py
+# application/use_cases/create_document.py
 from dataclasses import dataclass
 
 @dataclass(frozen=True)
@@ -191,12 +188,12 @@ class CrearDocumento:
     uow: UnitOfWork                    # puerto
 
     async def ejecutar(self, cmd, ctx: AuditContext) -> Documento:
-        # 1. Politica de negocio: no reprocesar el mismo archivo.
+        # 1. Business policy: do not process the same file twice.
         previo = await self.documentos_por_hash.buscar(cmd.hash_sha256, ctx.usuario_id)
         if previo is not None:
             raise DocumentoDuplicadoError(previo.id)
 
-        # 2. Regla de negocio: el estado arranca en en_proceso.
+        # 2. Business rule: the initial state is in_progress.
         documento = Documento(
             usuario_id=ctx.usuario_id,
             organizacion_id=ctx.organizacion_id,
@@ -207,38 +204,36 @@ class CrearDocumento:
             creado_en=self.reloj.ahora(),
         )
 
-        # 3. La transaccion la abre el caso de uso, no el repositorio.
+        # 3. The use case, not the repository, opens the transaction.
         async with self.uow.transaccion() as u:
             documento_id = await u.documentos.crear(documento)
 
-        # 4. Encolar. El pipeline NO corre dentro del request.
+        # 4. Queue the job. The pipeline does NOT run inside the request.
         await self.cola.encolar(documento_id=documento_id)
 
         await ctx.auditoria.registrar("documento.creado", documento_id)
         return documento
 ```
 
-> **Nunca reenvuelvas un error de dominio en un error generico.** Los errores de dominio
-> ya son unchecked y llevan su propia semantica HTTP. Si los capturas y los conviertes en
-> un `RuntimeError`, el manejador global deja de reconocerlos y cada error de negocio se
-> degrada en 500. Es un fallo silencioso y total del mapeo de errores.
-> **Prueba:** dispara un error de dominio y afirma el codigo de estado exacto. Si todo
-> devuelve 500, lo reenvuelto.
+> **Never wrap a domain error in a generic error.** Domain errors are unchecked and carry
+> their own HTTP semantics. Catching one and converting it to `RuntimeError` prevents the
+> global handler from recognizing it and degrades every business error to 500. This silently
+> breaks error mapping.
+> **Test:** trigger a domain error and assert the exact status code. If everything returns
+> 500, an error was wrapped.
 
-### 1.6 Repository / Puerto de salida
+### 1.6 Repository / output port
 
-**Hace:** una consulta por metodo, mapeo fila -> entidad, manejo de conexion.
-**No hace:** logica de negocio, encadenar un metodo de repositorio con otro, ramificar
-sobre el resultado de la consulta.
-**Regla:** `listar` / `obtener_por_id` / `crear` / `actualizar` / `eliminar` — una operacion
-por metodo.
+**Does:** one query per method, row -> entity mapping, and connection handling.
+**Does not:** contain business logic, chain repository methods, or branch on query results.
+**Rule:** `list` / `get_by_id` / `create` / `update` / `delete` — one operation per method.
 
-Dos convenciones que se adoptan:
+Two conventions apply:
 
-- **Una interfaz por repositorio.** Permite probar sin base de datos y aplica la inversion de
-  dependencias.
-- **Variantes con sesion.** Cada metodo de escritura recibe la sesion abierta, para que el
-  caso de uso la incluya en su transaccion.
+- **One interface per repository.** This enables database-free tests and applies dependency
+  inversion.
+- **Session-aware variants.** Each write method receives the open session so the use case
+  can include it in its transaction.
 
 ```python
 # domain/ports/documentos.py
@@ -246,7 +241,7 @@ from typing import Protocol, Sequence
 from uuid import UUID
 
 class DocumentoRepository(Protocol):
-    """Puerto de salida. Lo define el dominio, lo implementa la infraestructura."""
+    """Output port. Defined by the domain and implemented by the infrastructure."""
 
     async def listar(
         self,
@@ -277,10 +272,10 @@ class DocumentoRepository(Protocol):
 from supabase import AsyncClient
 
 class DocumentoRepositorySupabase:
-    """Implementa el puerto con el cliente HTTP de Supabase (PostgREST).
+    """Implements the port with the Supabase HTTP client (PostgREST).
 
-    La peticion lleva el JWT del usuario: PostgREST lo usa para evaluar las politicas
-    RLS. Por eso el repositorio no decide la visibilidad.
+    The request carries the user's JWT: PostgREST uses it to evaluate RLS policies.
+    The repository therefore does not decide visibility.
     """
 
     def __init__(self, cliente: AsyncClient) -> None:
@@ -294,23 +289,24 @@ class DocumentoRepositorySupabase:
         return mapear_a_entidad(filas[0]) if filas else None
 ```
 
-> **Este adaptador no usa SQLAlchemy ni `asyncpg`.** El acceso a datos es por HTTP
-> (ADR-04): el backend no abre una conexion TCP a Postgres en el camino de ejecucion. Asi
-> el servicio es stateless y portable a runtimes sin conexiones persistentes.
+> **This adapter does not use SQLAlchemy or `asyncpg`.** Data access is over HTTP
+> (ADR-04): the backend does not open a TCP connection to Postgres in the runtime path. This
+> keeps the service stateless and portable to runtimes without persistent connections.
 >
-> **Lo que si necesita SQL es la atomicidad**, y por eso existe el puerto de RPC: hay
-> operaciones que deben ser una transaccion (registrar un analisis completo, mover un
-> analisis al historial). Esas se resuelven con funciones de Postgres (`security definer`,
-> con `set search_path = public` y sus propias comprobaciones de permiso), llamadas por
-> RPC. La transaccion vive dentro de la base, donde pertenece. Ver seccion 6.1.
+> **Atomicity still requires SQL**, which is why the RPC port exists: some operations must be
+> transactional (registering a complete analysis, moving an analysis to history). PostgreSQL
+> functions (`security definer`, with `set search_path = public` and their own permission
+> checks) handle these operations through RPC. The transaction belongs inside the database.
+> See section 6.1.
 >
-> **El repositorio mapea filas, no politicas.** Que un documento sea visible lo decide
-> RLS y el permiso; el repositorio solo traduce.
+> **The repository maps rows, not policies.** RLS and permissions decide whether a document
+> is visible; the repository only translates.
 
-### 1.7 Model / Entidad de dominio
+### 1.7 Model / domain entity
 
-**Hace:** representar el dominio, inmutable, sin anotaciones de framework si se puede evitar.
-**No hace:** HTTP, JSON, SQL, logica de aplicacion. **Nunca concerns de serializacion.**
+**Does:** represent the domain, remain immutable, and avoid framework annotations where
+possible.
+**Does not:** handle HTTP, JSON, SQL, or application logic. **Never handle serialization.**
 
 ```python
 # domain/entities/documento.py
@@ -338,28 +334,25 @@ class Documento:
     creado_en: datetime
 ```
 
-La entidad **no** lleva `password_hash`, ni `eliminado_en`, ni columnas de auditoria
-internas. Eso vive en el modelo de persistencia, que es otra cosa.
+The entity does **not** contain `password_hash`, `deleted_at`, or internal audit columns.
+Those belong to the persistence model, which is a separate concern.
 
-### 1.8 Resource (DTO de salida) — la frontera de seguridad
+### 1.8 Resource (output DTO) — the security boundary
 
-**Hace:** decidir que campos salen de la API, transformar formatos (timestamp -> string
-ISO-8601), desacoplar el versionado de la API del dominio.
-**No hace:** logica de negocio, acceso a base de datos.
-**Regla:** agregar un campo a la entidad **no** debe agregar automaticamente el campo al
-Resource.
+**Does:** decides which fields leave the API, transforms formats (timestamp -> ISO-8601
+string), and decouples API versioning from the domain.
+**Does not:** contain business logic or access the database.
+**Rule:** adding a field to the entity must **not** automatically add it to the Resource.
 
-> **Nunca devuelvas una entidad de dominio directamente desde un router.** Eso elimina el
-> unico proposito de la capa Resource. Cualquier campo sensible del modelo — hash de
-> contrasena, llaves internas, banderas de soft delete, columnas de auditoria — se filtra
-> de forma automatica, silenciosa y permanente.
-> **Prueba:** inspecciona el cuerpo real de la respuesta HTTP. Busca en el cada secreto que
-> carga el modelo.
+> **Never return a domain entity directly from a router.** That removes the only purpose of
+> the Resource layer. Any sensitive model field—password hash, internal keys, soft-delete
+> flags, audit columns—would leak automatically, silently, and permanently.
+> **Test:** inspect the actual HTTP response body. Look for every secret carried by the model.
 
 ```python
 # adapters/http/schemas/documento.py
 class DocumentoResource(BaseModel):
-    """Lo que el cliente ve. La frontera de seguridad de la API."""
+    """What the client sees. The API security boundary."""
 
     id: UUID
     nombre_archivo: str
@@ -371,7 +364,7 @@ class DocumentoResource(BaseModel):
 
     @classmethod
     def from_model(cls, documento: Documento) -> "DocumentoResource":
-        # usuario_id, hash_sha256, organizacion_id interna: NO se exponen
+        # user_id, hash_sha256, internal organization_id: never exposed
         return cls(
             id=documento.id,
             nombre_archivo=documento.nombre_archivo,
@@ -383,13 +376,13 @@ class DocumentoResource(BaseModel):
         )
 ```
 
-### 1.9 Response / Envelope
+### 1.9 Response / envelope
 
-**Hace:** envolver toda respuesta de la API.
-**No hace:** logica de negocio, acceso a base de datos.
-**Regla:** el cliente recibe `success`, `message`, `data`, `errors`, `timestamp`. El estado
-HTTP va en el status y en la cabecera: repetirlo en el cuerpo es redundante y filtra
-detalle de implementacion.
+**Does:** wraps every API response.
+**Does not:** contain business logic or access the database.
+**Rule:** the client receives `success`, `message`, `data`, `errors`, `timestamp`. The HTTP
+status belongs in the status line and headers; repeating it in the body is redundant and
+leaks implementation details.
 
 ```python
 # adapters/http/responses.py
@@ -416,11 +409,10 @@ class Respuesta(BaseModel, Generic[T]):
         )
 ```
 
-### 1.10 Exception / Errores
+### 1.10 Exception / errors
 
-**Hace:** cada error de dominio lleva su propia semantica HTTP; un manejador global los
-mapea.
-**No hace:** depender de errores genericos de runtime.
+**Does:** each domain error carries its own HTTP semantics; a global handler maps it.
+**Does not:** rely on generic runtime errors.
 
 | Error de dominio | Status |
 |---|---|
@@ -466,21 +458,20 @@ async def manejar_error_dominio(request: Request, exc: ErrorDominio) -> JSONResp
 
 ### 1.11 Auth filter (middleware)
 
-**Hace:** extraer la credencial del header, validar firma / expiracion / emisor, resolver el
-usuario, construir el contexto de auditoria.
-**No hace:** decidir permisos. Eso lo hace el caso de uso o el guard.
+**Does:** extracts the credential from the header, validates signature / expiration / issuer,
+resolves the user, and builds the audit context.
+**Does not:** decide permissions. The use case or guard does that.
 
-**Regla de la v1:** la emision del token depende de DP-05 (Supabase Auth o JWT propio). Las
-dos variantes:
+**Version 1 rule:** token issuance follows DP-05 (Supabase Auth or a custom JWT). The two
+variants are:
 
-| Variante | Que hace el backend | Que aplica del baseline |
+| Variant | Backend behavior | Applicable baseline |
 |---|---|---|
 | Supabase Auth | Valida el JWT de Supabase (firma, `exp`, `aud`, `role`) y resuelve `sub` | Sin hashing de contrasenas, sin tabla de sesiones propias |
 | JWT propio | Emite, firma, guarda `sha256(token)` en tabla de sesiones, revoca | Todo el baseline de la seccion de seguridad |
 
-En ambos casos el backend **nunca** usa la `service_role` para atender peticiones de
-usuario final: eso desactiva RLS y deja el aislamiento en manos del codigo de aplicacion
-solamente.
+In both cases, the backend **never** uses `service_role` for end-user requests: that disables
+RLS and leaves isolation solely to application code.
 
 ```python
 # adapters/http/middleware.py
@@ -495,69 +486,69 @@ class ContextoAuditoriaMiddleware(BaseHTTPMiddleware):
 
 ---
 
-## 2. Gate de decision por entidad
+## 2. Entity decision gate
 
-**No todas las entidades necesitan los 9 contratos.** Suponer que si produce abstracciones
-vacias: un `Create` para una entidad que el cliente nunca crea, un servicio que solo hace
-passthrough al repositorio.
+**Not every entity needs all nine contracts.** Assuming that it does creates empty
+abstractions: a `Create` for an entity the client never creates, or a service that only
+passes through to the repository.
 
-Se aplica por entidad, de arriba abajo:
+Apply this to each entity, from top to bottom:
 
-| Pregunta | Si es SI | Si es NO |
+| Question | If YES | If NO |
 |---|---|---|
-| 1. ¿El **cliente envia campos** para crearla o modificarla? | Construye un **Request** | Omite Request. Nombralo `<Entity>Command` si quieres claridad |
-| 2. ¿El **cliente la lee** de vuelta? | Construye un **Resource** | Omite Resource |
-| 3. ¿Tiene **reglas de negocio** mas alla de CRUD: transiciones de estado, unicidad, propiedad, limites? | Construye un **caso de uso** | Un caso de uso solo-passthrough es peso muerto |
-| 4. ¿Tiene **campos sensibles**? | Construye un **Resource** aunque la 2 sea NO | - |
-| 5. ¿Es **solo del servidor** (sesiones, auditoria, trabajos)? | Omite Request y usualmente omite caso de uso: el creador es el dueño | - |
+| 1. Does the **client send fields** to create or modify it? | Build a **Request** | Omit Request. Use `<Entity>Command` for clarity if useful |
+| 2. Does the **client read it back**? | Build a **Resource** | Omit Resource |
+| 3. Does it have **business rules** beyond CRUD: state transitions, uniqueness, ownership, limits? | Build a **use case** | A pass-through-only use case is dead weight |
+| 4. Does it have **sensitive fields**? | Build a **Resource** even if the answer to question 2 is NO | - |
+| 5. Is it **server-only** (sessions, audit, jobs)? | Omit Request and usually the use case: the creator owns it | - |
 
-### 2.1 Ejemplo trabajado: por que existe el gate
+### 2.1 Worked example: why the gate exists
 
-Una entidad `Sesion` que respalda la revocacion de tokens:
+Consider a `Session` entity used for token revocation:
 
-- ¿El cliente envia campos para crearla? **No**: el servidor la crea durante el login.
-  -> **Sin Request.** Un `CreateSesionRequest` tendria cero campos.
-- ¿El cliente la lee? **Si**: para listar dispositivos activos y revocar uno por id.
-  -> **Resource obligatorio**, y **debe ocultar el hash del token**.
-- ¿Reglas de negocio? Ownership al revocar ("solo el dueno puede revocar"). -> **Caso de uso
-  obligatorio**, porque esa regla no va en el router.
-- ¿Solo del servidor? **Si**.
+- Does the client send fields to create it? **No**: the server creates it during sign-in.
+  -> **No Request.** A `CreateSessionRequest` would have no fields.
+- Does the client read it? **Yes**: to list active devices and revoke one by ID.
+  -> **Resource required**, and it **must hide the token hash**.
+- Business rules? Ownership when revoking ("only the owner can revoke"). -> **Use case
+  required**, because that rule does not belong in the router.
+- Server-only? **Yes**.
 
-**Resultado:** Entidad + Resource + caso de uso. Sin Request. Construir los 9 "porque la
-lista de verificacion lo decia" deja un DTO vacio y un error de autorizacion en el router.
+**Result:** Entity + Resource + use case. No Request. Building all nine "because the
+checklist said so" creates an empty DTO and puts an authorization error in the router.
 
 ---
 
-## 3. Quick start: como se levanta un proyecto nuevo
+## 3. Quick start: setting up a new project
 
-Se sigue en orden. **El orden importa**: el esquema antes del codigo que lo consulta.
+Follow these steps in order. **Order matters**: create the schema before the code that queries
+it.
 
-1. **Arma el esqueleto.** Gestor de dependencias, base de datos local en contenedor,
-   configuracion por entorno.
-2. **Decide la estrategia de carpetas.** Por feature (una carpeta por entidad) desde el
-   principio en este proyecto: el nucleo ya esta organizado por puertos, y las entidades de
-   riesgo son pocas pero con dependencias cruzadas.
-3. **Escribe la migracion** con el esquema de seguridad completo.
-4. **Verifica que la migracion aplica limpio contra una base vacia.** Ejecutala. Lee el error
-   real. Una migracion que nunca se ejecuto es una migracion que no funciona.
-5. **Implementa los contratos** de la seccion 1.
-6. **Conecta la inyeccion de dependencias.** Resoluble en cualquier orden.
-7. **Por cada entidad: pasa el gate** de la seccion 2. No todas necesitan todo.
-8. **Implementa el baseline de seguridad** (seccion 5).
-9. **Escribe las pruebas** mientras avanzas, no al final.
-10. **Pasa el checklist** (`CHECKLIST.md`) y el **gate de readiness** (seccion 15).
+1. **Create the skeleton.** Dependency manager, local database in a container, and
+   environment-based configuration.
+2. **Choose the folder strategy.** This project uses feature-oriented folders (one per
+   entity) from the start: the core is already organized around ports, and there are few risk
+   entities, but they have cross-dependencies.
+3. **Write the migration** with the complete security schema.
+4. **Verify that the migration applies cleanly to an empty database.** Run it and read the
+   actual error. A migration that has never run does not work.
+5. **Implement the contracts** in section 1.
+6. **Wire dependency injection.** Dependencies should be resolvable in any order.
+7. **Apply the decision gate** in section 2 to each entity. Not every entity needs everything.
+8. **Implement the security baseline** (section 5).
+9. **Write tests** as you work, not at the end.
+10. **Pass the verification checklist** (`CHECKLIST.md`) and the **readiness gate** (section 16).
 
-No saltes el paso 4. Cada defecto serio de la seccion 12 es una migracion o un mapeo que
-nunca se ejecuto.
+Do not skip step 4. Every serious issue in section 12 involved a migration or mapping that
+was never executed.
 
-**Lee las pruebas antes de escribir la funcionalidad.** La estrategia de pruebas (seccion
-13) dice que comportamiento se requiere: manejo de duplicados, visibilidad de soft delete,
-revocacion inmediata. Escribirlas despues significa escribir lo que el codigo hace.
+**Read the tests before writing the feature.** The testing strategy (section 13) defines the
+required behavior: duplicate handling, soft-delete visibility, and immediate revocation.
+Writing tests afterward means writing down what the code already does.
 
-### 3.1 Configuracion del entorno
+### 3.1 Environment configuration
 
-**Los secretos vienen del entorno.** Nunca del codigo, nunca con un valor por defecto real
-versionado.
+**Secrets come from the environment.** Never hard-code them or commit a usable default.
 
 ```python
 # config.py
@@ -566,14 +557,14 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Configuracion(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    # Sin default: el arranque falla si falta. Minimo 32 caracteres.
+    # No default: startup fails if missing. At least 32 characters.
     supabase_jwt_secret: str = Field(min_length=32)
     supabase_url: str
     supabase_anon_key: str
     supabase_service_role_key: str
 
-    # Solo para el script de validacion de migraciones en desarrollo.
-    # No es parte del camino de ejecucion.
+    # Only for the development migration-validation script.
+    # Not part of the runtime path.
     database_url: str
 
     max_upload_mb: int = 50
@@ -582,46 +573,46 @@ class Configuracion(BaseSettings):
     log_level: str = "INFO"
 ```
 
-**Falla rapido si falta configuracion.** Un secreto por defecto es una vulnerabilidad; un
-secreto faltante que rompe el arranque es una caracteristica. Se valida al inicio, antes de
-servir trafico.
+**Fail fast when configuration is missing.** A default secret is a vulnerability; a missing
+secret that prevents startup is a feature. Validate configuration at startup, before serving
+traffic.
 
-> **Nunca versiones un secreto real, nunca envies un default utilizable.** El unico default
-> aceptable para una llave de firma es "ausente", y su ausencia debe abortar el arranque.
+> **Never commit a real secret or provide a usable default.** The only acceptable default for
+> a signing key is "absent", and its absence must abort startup.
 
-### 3.2 Comandos
+### 3.2 Commands
 
-Estos son el ciclo de feedback. Deben existir antes de escribir codigo.
+These are the feedback loop. They must be available before writing code.
 
 ```
-uv sync                        # instala dependencias
+uv sync                        # install dependencies
 supabase start                 # stack local: Postgres + Auth + PostgREST + Storage
 supabase db reset              # destruye y recrea la base desde las migraciones
-                               #   <- la forma mas rapida de probar
+                               #   <- fastest way to test
 supabase migration new         # crea una migracion nueva (SQL puro)
 supabase db push               # aplica las migraciones al proyecto de Supabase
-uv run pytest                  # suite completa
-uv run pytest -m unit          # solo unitarias, sin base de datos
-uv run pytest -m integration   # contra Supabase real
+uv run pytest                  # full suite
+uv run pytest -m unit          # unit tests only, no database
+uv run pytest -m integration   # against real Supabase
 uv run ruff check .            # lint
-uv run ruff format .           # formato
-uv run mypy app                # tipos
-uv run fastapi dev             # servidor local con recarga
+uv run ruff format .           # formatting
+uv run mypy app                # types
+uv run fastapi dev             # local server with reload
 ```
 
-> **Una sola herramienta de migraciones.** El esquema vive en `supabase/migrations/*.sql` y
-> lo aplica el CLI de Supabase. **No hay Alembic** en este proyecto (ADR-32): las dos
-> herramientas sobre la misma base se pisarian, porque `supabase db reset` borra la tabla
-> `alembic_version` y Alembic no sabe desplegar hacia Supabase Cloud.
+> **Use one migration tool.** The schema lives in `supabase/migrations/*.sql` and is applied
+> by the Supabase CLI. This project does **not** use Alembic (ADR-32): the two tools would
+> conflict over the same database because `supabase db reset` deletes `alembic_version`, and
+> Alembic cannot deploy to Supabase Cloud.
 
-> **Revisa el paso de build que realmente usas.** Un comando que compila solo las fuentes
-> de produccion reporta exito aunque las pruebas no compilen. Prefiere el que compila todo.
+> **Check the build step you actually use.** A command that compiles only production sources
+> reports success even if tests do not compile. Prefer the command that compiles everything.
 
-### 3.3 Base de datos local
+### 3.3 Local database
 
-`[DECIDIDO]` El stack local de **Supabase** (CLI) es la base de desarrollo: trae Postgres,
-Auth, PostgREST y Storage, con el mismo shape que produccion. Eso evita el clasico
-"funciona en local y falla en produccion" por diferencias de version o de RLS.
+`[DECIDED]` The local **Supabase** stack (CLI) is the development database: it includes
+Postgres, Auth, PostgREST, and Storage with the same shape as production. This avoids the
+classic "works locally, fails in production" problem caused by version or RLS differences.
 
 ```
 supabase start          # levanta el stack local completo
@@ -631,265 +622,215 @@ supabase db reset       # destruye y recrea la base  <- la forma mas rapida de p
 supabase migration new  # crea una migracion nueva
 ```
 
-Aun asi, se conserva un `docker compose` minimo para el servicio de cola (Redis) que
-necesita el worker de la v2.
+The project also keeps a minimal `docker compose` setup for the queue service (Redis) needed
+by the version 2 worker.
 
-**Fija siempre la zona horaria.** Sin eso, la semantica de las marcas de tiempo difiere
-entre local y produccion, y cada asercion de fecha queda dependiente del entorno.
+**Always set the time zone.** Otherwise, timestamp semantics differ between local and
+production, making every date assertion environment-dependent.
 
 ---
 
-## 4. Reglas de datos
+## 4. Data rules
 
-### 4.1 Campos obligatorios desde el dia uno
+### 4.1 Required fields from day one
 
-Retrofitear seguridad a un esquema vivo es mucho mas caro que empezar con ella.
+Retrofitting security into a live schema is much more expensive than starting with it.
 
-| Campo | Proposito |
+| Field | Purpose |
 |---|---|
-| `creado_en` / `actualizado_en` | Metadatos de auditoria |
-| `eliminado_en` | Soft delete. Nulo = vivo. La fila persiste para auditoria e integridad referencial |
-| `hash_sha256` | Identidad del contenido: subir el mismo archivo dos veces no duplica trabajo |
-| `organizacion_id` | Ambito de comparticion (RLS) |
+| `created_at` / `updated_at` | Audit metadata |
+| `deleted_at` | Soft delete. `NULL` means active. The row remains for audit and referential integrity |
+| `sha256_hash` | Content identity: uploading the same file twice does not duplicate work |
+| `organization_id` | Sharing scope (RLS) |
 
 ### 4.2 Soft delete
 
-- Toda lectura filtra `eliminado_en IS NULL`.
-- Las consultas de unicidad (por ejemplo, `hash_sha256`) tambien deben filtrar soft delete,
-  o un documento borrado bloquea una resubida para siempre.
-- El borrado real (hard delete) es una operacion administrativa, con su propio permiso.
+- Every read filters on `deleted_at IS NULL`.
+- Uniqueness queries (for example, `sha256_hash`) must also filter soft-deleted records;
+  otherwise, a deleted document blocks re-upload forever.
+- Hard deletion is an administrative operation with its own permission.
 
-### 4.3 La invariante del `password_hash NOT NULL`
+### 4.3 The `password_hash NOT NULL` invariant
 
-`password_hash NOT NULL` significa que **cada fila es una credencial**. Elimina por
-completo el estado "cuenta sin contrasena".
+`password_hash NOT NULL` means **every row is a credential**. It eliminates the
+"account without a password" state.
 
-Para altas de nivel superior sin contrasena (administrador, semilla, invitacion),
-genera un **hash inservible** en vez de permitir nulo: hashea un valor aleatorio
-criptograficamente seguro. La cuenta existe, es estructuralmente valida, y es imposible de
-autenticar hasta que un registro o un restablecimiento le ponga una credencial real.
+For higher-level account creation without a password (administrator, seed, invitation),
+generate a **non-usable hash** instead of allowing `NULL`: hash a cryptographically secure
+random value. The account exists and is structurally valid, but cannot authenticate until
+registration or a reset assigns a real credential.
 
-> No anadas un metodo de repositorio que cree la fila "sin contrasena". Es una trampa:
-> parece comodo, produce una violacion NOT NULL en cuanto el esquema es correcto, y
-> empuja a cada llamador a inventar su propio rodeo.
+> Do not add a repository method that creates an account "without a password." It is a trap:
+> it looks convenient, violates `NOT NULL` once the schema is correct, and forces every
+> caller to invent its own workaround.
 
-### 4.4 Columnas: una sola constante
+### 4.4 Columns: one shared constant
 
-Cuando el modelo gana un campo, **todas** las proyecciones, todos los `RETURNING` y todos
-los mapeadores de fila tienen que cambiar. Un desajuste aparece como un fallo en runtime
-lejos de la edicion que lo causo.
+When a model gains a field, **every** projection, `RETURNING` clause, and row mapper must
+change. A mismatch appears as a runtime failure far from the edit that caused it.
 
 ```python
-# adapters/supabase/columnas.py
-COLUMNAS_DOCUMENTO = (
-    "id, usuario_id, organizacion_id, nombre_archivo, hash_sha256, "
-    "total_paginas, modo_procesamiento, estado, error_mensaje, "
-    "creado_en, actualizado_en, eliminado_en"
+# adapters/supabase/columns.py
+DOCUMENT_COLUMNS = (
+    "id, user_id, organization_id, file_name, sha256_hash, "
+    "total_pages, processing_mode, status, error_message, "
+    "created_at, updated_at, deleted_at"
 )
 ```
 
-Duplicar la proyeccion en varias consultas garantiza que se desincronizan.
+Duplicating the projection across queries guarantees that they will drift.
 
 ---
 
-## 5. Baseline de seguridad
+## 5. Security baseline
 
-### 5.1 Hash de contrasenas — FUERA DE ALCANCE
+### 5.1 Password hashing — OUT OF SCOPE
 
-`[DECIDIDO]` **No aplica en este proyecto.** Las credenciales las emite Supabase Auth, y el
-hashing vive ahi. La tabla `auth.users` no se replica en las tablas del proyecto, y el
-backend nunca ve una contrasena.
+`[DECIDED]` **This does not apply to this project.** Supabase Auth issues credentials and
+handles password hashing. The project does not replicate `auth.users`, and the backend never
+sees a password.
 
-Se conserva la regla general por si el proyecto llegara a emitir credenciales propias:
+The general rule is retained in case the project ever issues its own credentials:
 
-Usa **argon2id** (preferido) o **bcrypt**. Nunca a mano.
+Use **argon2id** (preferred) or **bcrypt**. Never implement hashing by hand.
 
-| Propiedad | Valor |
+| Property | Value |
 |---|---|
-| Sal | Automatica, por hash, ~128 bits |
-| Factor de costo | Ajustable. 10 es un minimo razonable en bcrypt; subirlo con el hardware |
-| Tablas arcoiris | Derrotadas por la sal por hash |
-| Ataques de tiempo | La funcion de verificacion usa comparacion en tiempo constante |
+| Salt | Automatic, per hash, approximately 128 bits |
+| Cost factor | Adjustable. 10 is a reasonable bcrypt minimum; increase it as hardware improves |
+| Rainbow tables | Defeated by a per-hash salt |
+| Timing attacks | Verification uses a constant-time comparison |
 
-El factor de trabajo escala con el hardware del atacante, no con el tuyo. Sube con el
-tiempo: esta disenado para subir.
+The work factor scales with the attacker's hardware, not yours. Increase it over time; it is
+designed to rise.
 
-> **Nunca copies un hash de contrasena de un fixture, un blog u otro proyecto.** Un hash que
-> no generaste verifica contra una contrasena que no conoces. Falla **en silencio**: se
-> encuentra el usuario, la comparacion falla, llega un 401, y nada en los logs dice "hash
-> incorrecto".
-> **Regla:** genera cada hash semilla con la libreria real y verificalo con la funcion de
-> verificacion real antes de versionarlo. Una prueba de login sobre un usuario semilla es
-> obligatoria.
+> **Never copy a password hash from a fixture, blog, or another project.** A hash you did not
+> generate verifies against a password you do not know. It fails **silently**: the user is
+> found, comparison fails, a 401 is returned, and the logs do not say "incorrect hash."
+> **Rule:** generate each seed hash with the actual library and verify it with the real
+> verification function before versioning it. A sign-in test with a seeded user is mandatory.
 
-### 5.2 Autenticacion con Supabase Auth — DECIDIDO
+### 5.2 Authentication with Supabase Auth — DECIDED
 
-`[DECIDIDO]` **Supabase Auth emite el JWT; el backend lo valida.** ADR-05, ADR-31.
+`[DECIDED]` **Supabase Auth issues the JWT; the backend validates it.** ADR-05, ADR-31.
 
-El backend valida el JWT emitido por Supabase:
+The backend validates the JWT issued by Supabase:
 
 ```
-1. Extraer el bearer token del header Authorization.
-2. Verificar la firma. La clave publica sale del JWKS del proyecto
-   ({SUPABASE_URL}/auth/v1/.well-known/jwks.json). Los proyectos antiguos usan HS256
-   con SUPABASE_JWT_SECRET.
-3. Verificar exp, aud e iss. El iss esperado es {SUPABASE_URL}/auth/v1, NO una cadena
-   inventada por la aplicacion.
-4. Verificar que el session_id no este revocado (ver revocacion, mas abajo).
-5. Resolver el perfil (rol, organizacion_id) desde la tabla perfiles.
-6. Construir el AuditContext con usuario_id, rol y organizacion_id.
-7. Si algo falla -> contexto anonimo. Los endpoints protegidos llaman a un guard que
-   levanta 401.
+1. Extract the bearer token from the `Authorization` header.
+2. Verify the signature. Obtain the public key from the project's JWKS at
+   `{SUPABASE_URL}/auth/v1/.well-known/jwks.json`. Older projects using HS256 use
+   `SUPABASE_JWT_SECRET`.
+3. Verify `exp`, `aud`, and `iss`. The expected issuer is `{SUPABASE_URL}/auth/v1`, not a
+   string invented by the application.
+4. Verify that `session_id` has not been revoked (see session revocation below).
+5. Resolve the user's profile and organization membership.
+6. Build the `AuditContext` from the authenticated user and organization.
+7. Authentication failure returns 401; protected routes must not continue with an anonymous
+   context.
 ```
 
-**Reglas:**
+**Rules:**
 
-- La peticion **propaga el JWT del usuario** a Postgres (por PostgREST o por el pooler), para
-  que RLS filtre. Si el backend se conecta con `service_role`, RLS no aplica: el aislamiento
-  queda solo en el codigo de aplicacion, que es exactamente donde no se quiere.
-- El `service_role` solo se usa en el worker, y aun ahi la consulta se acota
-  explicitamente por `usuario_id` u `organizacion_id`.
-- El frontend usa el SDK de Supabase para el login. El backend **no emite tokens**: no hay
-  ningun endpoint de emision. `signInWithPassword` se llama **directo** al SDK, y
-  `POST /api/v1/auth/login` **no existe**. Si aparece en un router, es un error.
+- Requests **forward the user's JWT** to Supabase over PostgREST so RLS filters access.
+  End-user requests must not use `service_role`, which bypasses RLS.
+- The narrowly scoped user-administration adapter is the only application path allowed to
+  use `service_role`; business-data adapters forward the user's JWT.
+- The frontend uses the Supabase SDK for sign-in. The backend **does not issue tokens**:
+  there is no token-issuance endpoint. `signInWithPassword` is called directly through the
+  SDK; `POST /api/v1/auth/login` must not be added.
 
-### 5.3 Revocacion de sesion — DECIDIDO
+### 5.3 Session revocation — DECIDED
 
-`[DECIDIDO]` **El cierre de sesion invalida el token de inmediato, no al expirar.** ADR-31.
+`[DECIDED]` **Signing out invalidates the token immediately, not only when it expires.** ADR-31.
 
-Un JWT es stateless: verificar firma, `exp`, `aud` e `iss` no detecta que la sesion se
-cerró. En Supabase Auth, `signOut()` revoca el *refresh token*, pero el *access token*
-sigue siendo criptograficamente valido hasta su `exp` (por defecto una hora). Un criterio
-de aceptacion que exija "401 de inmediato" no se cumple solo con validacion local.
+JWTs are stateless: verifying the signature, `exp`, `aud`, and `iss` does not detect that a
+session has signed out. In Supabase Auth, `signOut()` revokes the *refresh token*, but the
+*access token* remains cryptographically valid until its `exp` (one hour by default). Local
+validation alone cannot satisfy an acceptance criterion requiring an immediate 401.
 
-**Como se resuelve.**
+**Implementation:**
 
-1. El access token de Supabase lleva un claim `session_id`.
-2. `POST /api/v1/auth/logout` recibe el token, extrae su `session_id` y lo inserta en
-   `sesiones_revocadas (session_id, revocado_en, expira_en)`.
-3. El filtro de autenticacion consulta esa tabla en cada peticion: si el `session_id` del
-   token esta revocado y su `expira_en` no ha pasado, la peticion es **401**.
-4. `expira_en` es el `exp` del propio token. La fila se puede borrar cuando pasa esa
-   fecha, y **deja de ser un registro de sesiones**: solo guarda `session_id`, nunca el token.
+1. Supabase access tokens include a `session_id` claim.
+2. `POST /api/v1/auth/logout` extracts `session_id` and calls the `revoke_session` RPC,
+   which records it in `revoked_sessions` with the user ID and token expiration.
+3. Authentication middleware checks revocation on each request. A revoked, unexpired
+   session receives **401**.
+4. The row expires with the token and stores only the session ID, user ID, and timestamps —
+   never the token itself.
 
-El costo es una consulta local indexada por peticion. La alternativa —validar la sesion
-contra el servidor de Auth en cada peticion— es una llamada de red por peticion, y no se
-justifica para este volumen.
+The cost is one indexed database lookup per request. Checking the session with the Auth
+server on every request would add one network call per request and is not justified at this
+scale.
 
-**El registro de revocacion es append-only.** Nunca se borra una fila para "desrevocar" una
-sesion: se espera a que expire.
+**The revocation record is append-only.** Never delete a row to "unrevoke" a session; wait
+for it to expire.
 
-### 5.4 Sesiones revocables propias — FUERA DE ALCANCE
+### 5.4 User-managed session revocation — OUT OF SCOPE
 
-`[DECIDIDO]` No aplica: Supabase Auth ya gestiona la revocacion de sesiones. Se conserva la
-especificacion por si la decision se revierte.
+`[DECIDED]` User-managed session lists and revocation controls are out of scope. Supabase
+Auth manages the sessions. The immediate sign-out revocation described in section 5.3 is a
+separate, implemented security requirement; it records revoked session IDs, not tokens.
 
-Un JWT puro sin estado no se puede revocar. Si un token se filtra, sigue siendo valido hasta
-que expira. Se combina un token firmado con estado de sesion en el servidor.
+### 5.4 Account status checks — OUT OF SCOPE
 
-**Flujo de login**
+`[DECIDED]` Account status (active, locked, verified) is managed by Supabase Auth. The
+backend does not implement password-attempt lockouts or a retry counter: it does not handle
+passwords.
 
-```
-POST /api/v1/auth/login { email, password }
-  1. Buscar usuario por correo
-  2. Rechazar si esta inactivo / eliminado / bloqueado      <- estado, no solo contrasena
-  3. Verificar hash (argon2id/bcrypt), comparacion en tiempo constante,
-     hash ficticio en caso de fallo
-  4. Generar un JTI unico (UUID)
-  5. Firmar el JWT con el JTI dentro
-  6. Persistir la sesion: jti, usuario_id, sha256(token), issued_at, expires_at, ip, user_agent
-  7. Reiniciar failed_login_attempts, poner last_login_at
-  8. Devolver el token
-```
+The general rule remains applicable if this decision changes:
 
-**Flujo de logout**
+Status fields have no effect unless sign-in enforces them:
 
-```
-POST /api/v1/auth/logout
-  1. El filtro de auth extrae el JTI
-  2. Marcar la sesion como revocada (revoked = true, revoked_at = now)
-  3. El token es invalido de inmediato, sin esperar la expiracion
-```
-
-**Validacion por peticion**
-
-```
-Filtro de auth, antes de cada handler
-  1. Extraer el bearer token
-  2. Verificar firma, expiracion, emisor
-  3. Buscar la sesion por JTI: activa AND no revocada AND no expirada
-  4. Activa -> construir contexto autenticado con usuario_id y JTI
-     No     -> construir contexto anonimo
-  5. Los endpoints que requieren auth llaman a un guard que levanta 401
-```
-
-La firma prueba **autenticidad**. La fila de sesion prueba **que sigue activo**. Las dos
-juntas.
-
-**Almacenamiento del hash del token:** guarda `sha256(token)`, nunca el token. Si la base se
-filtra, un digest SHA-256 de un JWT de vida corta es mucho menos util que el token.
-
-### 5.4 Checks de estado de la cuenta — FUERA DE ALCANCE
-
-`[DECIDIDO]` No aplica: el estado de la cuenta (activo, bloqueado, verificado) lo administra
-Supabase Auth. El backend no implementa bloqueo por intentos fallidos ni contador de
-reintentos: **no tiene donde**, porque no ve las contrasenas.
-
-Se conserva la regla general por si la decision se revierte:
-
-Los campos de estado no hacen nada salvo que el login los aplique:
-
-- Inactivo, eliminado o bloqueado -> rechazar **antes** de verificar la contrasena.
-- Contrasena fallida -> incrementar `failed_login_attempts`; al cruzar el umbral, fijar
+- Inactive, deleted, or locked -> reject **before** checking the password.
+- Failed password -> increment `failed_login_attempts`; when the threshold is reached, set
   `locked_until`.
-- Login exitoso -> reiniciar el contador, poner `last_login_at`.
+- Successful sign-in -> reset the counter and set `last_login_at`.
 
-> **Un helper `can_login()` en el modelo al que nada llama es peor que no tenerlo.** Se lee
-> como implementado, pasa la revision de codigo, y deja la funcion de bloqueo de cuenta
-> completamente inerte. Cada campo de estado necesita una ruta de escritura y una de
-> lectura, o es decoracion.
-> **Prueba:** intenta login en una cuenta deshabilitada y en una bloqueada. Ambos deben ser
-> rechazados.
+> **A `can_login()` helper in a model that nothing calls is worse than not having it.** It
+> looks implemented, passes code review, and leaves account lockout completely inert. Every
+> status field needs a read path and a write path, or it is decoration.
+> **Test:** attempt sign-in with a disabled account and a locked account. Both must be rejected.
 
-### 5.5 Oraculo de tiempo en usuarios desconocidos — FUERA DE ALCANCE
+### 5.5 Timing oracle for unknown users — OUT OF SCOPE
 
-`[DECIDIDO]` No aplica al login del backend: el login lo resuelve Supabase Auth. Se conserva
-la regla general porque **si aplica al endpoint que recibe el correo del usuario** para
-buscar su perfil, y a cualquier busqueda por correo.
+`[DECIDED]` This does not apply to backend sign-in, which is handled by Supabase Auth. The
+general rule still applies to endpoints that accept an email address to look up a profile,
+and to any other email-based search.
 
-Cuando el correo no existe, devolver de inmediato se salta la comparacion de contrasena, y
-el **tiempo** de la respuesta revela que correos estan registrados.
+When an email does not exist, returning immediately skips password comparison, and the
+response **time** can reveal which addresses are registered.
 
-Mitiga ejecutando una verificacion ficticia contra un hash fijo cuando el usuario no se
-encuentra, para que ambos caminos cuesten lo mismo.
+Mitigate this by performing a dummy verification against a fixed hash when the user is not
+found, so both paths take similar time.
 
-> Se honesto en el codigo y en la documentacion sobre que mitigaciones estan realmente
-> implementadas. No documente una defensa que el codigo no ejecuta.
+> Be honest in code and documentation about which mitigations are actually implemented. Do
+> not claim a defense that the code does not enforce.
 
-### 5.6 Carga de archivos
+### 5.6 File uploads
 
-- Validar el **tipo real** del archivo (magic bytes), no solo la extension. **En el
-  navegador**: el backend nunca ve el archivo, asi que no puede inspeccionar sus magic
-  bytes. La validacion ocurre antes de subir, y el bucket restringe los MIME permitidos.
-- Limitar el tamano **antes** de leer el archivo en memoria.
-- Sanear el nombre: no se usa el nombre del cliente como nombre en disco.
-- **El archivo se archiva** en almacenamiento privado (ADR-20), y se borra cuando se borra
-  el documento. No se borra "al terminar el pipeline": el pipeline no es su unico consumidor.
-- En la v1 el archivo **sube directo del navegador al almacenamiento**. No pasa por la
-  funcion: su cuerpo esta limitado a 4.5 MB y un PDF de 100 paginas pesa mucho mas.
-- El analisis ocurre en el navegador, sobre el archivo local. Que el archivo se archive no
-  significa que el servidor lo procese.
-- Cuando el backend confirma la subida (`POST /documentos/{id}/archivo`), **consulta los
-  metadatos del objeto** en Storage: existencia, tamano real y MIME guardado. Si no
-  coinciden con lo que declaro el cliente, no confirma la ruta.
+- Validate the file's **actual type** (magic bytes), not only its extension. **In the
+  browser**: the backend never sees the file and cannot inspect its magic bytes. Validate it
+  before upload, and restrict allowed MIME types on the bucket.
+- Enforce the size limit **before** reading the file into memory.
+- Sanitize the filename; never use a client-provided name as a disk filename.
+- **Archive the file** in private storage (ADR-20), and delete it when deleting the document.
+  Do not delete it "when the pipeline finishes": the pipeline is not its only consumer.
+- In v1 the file **uploads directly from the browser to storage**. It does not pass through
+  a function: request bodies are limited to 4.5 MB, and a 100-page PDF is much larger.
+- Analysis runs in the browser on the local file. Archiving the file does not mean the
+  server processes it.
+- When the backend confirms upload (`POST /api/v1/documents/{id}/file`), **query the
+  object's metadata** in Storage: existence, actual size, and stored MIME type. If the object
+  does not match the client-declared metadata, do not confirm the storage path.
 
 ---
 
-## 6. Transacciones
+## 6. Transactions
 
-En una arquitectura hexagonal, la transaccion es un **puerto** (`UnitOfWork`) que el caso de
-uso usa. Lo que cambia con el acceso por HTTP es **como se implementa**: no hay una sesion
-de SQL que abrir y cerrar, hay una operacion atomica que se pide a la base.
+In hexagonal architecture, a transaction is a **port** (`UnitOfWork`) used by the use case.
+HTTP access changes **how it is implemented**: instead of opening and closing a SQL session,
+the application requests one atomic operation from the database.
 
 ```python
 # application/unit_of_work.py
@@ -906,7 +847,7 @@ class UnitOfWork(Protocol):
     async def rollback(self) -> None: ...
 ```
 
-La forma del caso de uso:
+The use-case pattern:
 
 ```python
 async with self.uow as u:
@@ -918,23 +859,23 @@ async with self.uow as u:
         raise
 ```
 
-**Regla:** nunca mezcles una escritura auto-commit dentro de un bloque transaccional. Una
-operacion, una transaccion, un commit.
+**Rule:** never mix an auto-commit write into a transaction block. One operation, one
+transaction, one commit.
 
-**Como se implementa sin conexion TCP.** La operacion atomica se pide a Postgres por RPC
-(seccion 6.1): una funcion que inserta el documento, sus bloques y su analisis, o nada.
-La atomicidad la garantiza la base de datos, no el backend. Por eso el puerto de
-persistencia declara **una sola operacion**, no varias.
+**How to implement this without a TCP connection.** Request the atomic operation from
+PostgreSQL through RPC (section 6.1): one function inserts the document, its chunks, and its
+analysis, or inserts nothing. The database, not the backend, guarantees atomicity. Therefore,
+the persistence port declares **one operation**, not several.
 
-Lo que **no** se hace: abrir una conexion TCP, empezar una transaccion en Python, y
-mandar sentencias una a una. Eso contradice ADR-04 y hace que el servicio dependa de un
-pool de conexiones que las funciones de Vercel no mantienen.
+Do **not** open a TCP connection, start a Python transaction, and send statements one at a
+time. That contradicts ADR-04 and makes the service depend on a connection pool that Vercel
+Functions do not maintain.
 
 ```python
-# El repositorio pide la operacion atomica. No compone varias escrituras.
+# The repository requests the atomic operation. It does not compose multiple writes.
 async def registrar(self, documento: Documento, bloques: list[Bloque], analisis: Analisis) -> UUID:
     respuesta = await self._cliente.rpc(
-        "registrar_analisis",
+        "save_analysis",
         {
             "p_documento_id": str(documento.id),
             "p_bloques": [b.to_dict() for b in bloques],
@@ -949,7 +890,7 @@ async def registrar(self, documento: Documento, bloques: list[Bloque], analisis:
     return UUID(respuesta.data)
 ```
 
-### 6.1 Transacciones sin conexion TCP (PostgREST)
+### 6.1 Transactions without a TCP connection (PostgREST)
 
 `[DECIDIDO]` El backend habla con Supabase **por HTTP**, no por una conexion TCP a Postgres.
 Eso lo deja stateless y portable entre plataformas de funciones. Ver ADR-04.
@@ -959,8 +900,8 @@ atomica "guardar documento + N bloques + analisis" se resuelve con una **funcion
 llamada por RPC:
 
 ```sql
--- supabase/migrations/005_funciones_rpc.sql
-create or replace function public.registrar_analisis(
+-- supabase/migrations/005_rpc_functions.sql
+create or replace function public.save_analysis(
   p_documento_id       uuid,
   p_bloques            jsonb,
   p_resumen_ejecutivo  text,
@@ -1093,18 +1034,18 @@ Reglas para las funciones de Postgres:
 - `raise exception ... using errcode` permite mapear el error a un codigo HTTP concreto en
   el manejador global.
 
-**Consecuencia para los puertos:** el puerto de persistencia declara la operacion de
-persistencia atomica como **una sola llamada** (`registrar_analisis`), no tres llamadas
-separadas. El caso de uso no necesita saber que por debajo hay una funcion de Postgres.
+**Consequence for ports:** the persistence port declares atomic persistence as **one call**
+(`save_analysis`), not three separate calls. The use case does not need to know that a
+PostgreSQL function implements it.
 
-**`registrar_analisis` cubre tambien el reanálisis.** La funcion es la misma para el
-analisis inicial y para el reanálisis (HU-10): si ya habia un analisis vigente, este pasa
-al historial y el nuevo lo sustituye. Todo en la misma transaccion: o quedan los dos, o
-no queda ninguno.
+**`save_analysis` also handles reanalysis.** The same function handles initial analysis and
+reanalyzing a document (HU-10): if a current analysis exists, it moves to history and the
+new analysis replaces it. Everything occurs in one transaction: either both changes commit,
+or neither does.
 
 ---
 
-## 7. Inyeccion de dependencias
+## 7. Dependency injection
 
 El `new` manual deja de escalar a partir de unos pocos componentes. En FastAPI, la
 dependencia se declara con `Depends` y la composicion vive en un unico lugar.
@@ -1139,7 +1080,7 @@ Reglas:
 
 ---
 
-## 8. Paginacion
+## 8. Pagination
 
 **Peticion:** `(page, size)` con valores por defecto — pagina 1, tamano 20, maximo 100. Se
 **recorta** (clamp), no se rechaza.
@@ -1164,7 +1105,7 @@ controles de paginacion sin una segunda peticion.
 
 ---
 
-## 9. Contexto de auditoria
+## 9. Audit context
 
 Un objeto que lleva **quien** esta haciendo la peticion, construido por el middleware antes
 del handler y pasado a los casos de uso.
@@ -1188,7 +1129,7 @@ auditoria.
 > **El contenido del documento nunca se registra.** Ni en auditoria, ni en logs, ni en
 > trazas, ni en metricas.
 
-### 9.1 Roles y permisos
+### 9.1 Roles and permissions
 
 **Hace:** determinar que puede hacer cada usuario, con una matriz que vive en datos.
 **No hace:** reemplazar RLS. Son capas complementarias: **RLS filtra filas**, el **permiso
@@ -1259,7 +1200,7 @@ insert into permisos (clave, descripcion) values ('plantillas.editar', 'Modifica
 insert into rol_permisos (rol, permiso) values ('admin', 'plantillas.editar');
 ```
 
-### 9.2 Administracion de usuarios
+### 9.2 User administration
 
 Crear usuarios en Supabase requiere la `service_role`, que por regla general no debe tocar
 el backend. La excepcion es **estrecha, delimitada y documentada**:
@@ -1277,7 +1218,7 @@ el backend. La excepcion es **estrecha, delimitada y documentada**:
 > excepcion produce dos ejemplos: el que la evade sin decirlo y el que la necesita y no la
 > documenta.
 
-### 9.3 El puerto de correo
+### 9.3 The email port
 `[DECIDIDO]` Enviar correo es una capacidad de **salida**, como el LLM o la base de datos:
 se define un puerto y la infraestructura lo implementa. Nunca se llama a un proveedor de
 correo desde un caso de uso.
@@ -1325,7 +1266,7 @@ def generar_contrasena_temporal(longitud: int = 20) -> str:
     return "".join(secrets.choice(alfabeto) for _ in range(longitud))
 ```
 
-### 9.4 El puerto de almacenamiento
+### 9.4 The storage port
 
 `[DECIDIDO]` Guardar y leer archivos es una capacidad de **salida**, como el LLM, el correo o
 la base de datos. Se define un puerto y la infraestructura lo implementa.
@@ -1403,9 +1344,9 @@ Navegador
 
 ---
 
-## 10. Pipeline ETL y LLM
+## 10. ETL and LLM pipeline
 
-### 10.1 Reglas del pipeline
+### 10.1 Pipeline rules
 
 1. **En la v1 el pipeline corre en el navegador del usuario.** El documento no sale de su
    equipo. La API solo recibe resultados ya calculados y validados.
@@ -1424,7 +1365,7 @@ Navegador
 9. **Un trabajo abandonado se detecta y se libera.** Latido por reporte de progreso y tarea
    de mantenimiento que marca los trabajos sin latido como `interrumpido`.
 
-### 10.2 Chunking (regla de dominio pura)
+### 10.2 Chunking (pure domain rule)
 
 El chunking no depende de nada externo: es una funcion pura del texto y de la
 configuracion. Vive en el dominio, **se comparte con el frontend**, y se prueba sin base de
@@ -1466,10 +1407,10 @@ def dividir_en_bloques(
     return bloques
 ```
 
-**El numero de bloques sale del solapamiento, no del tamano.** Con `tamano_paginas = 3` y
-`overlap_paginas = 1`, el paso es 2, y un documento de 100 paginas produce
-`ceil((100 - 1) / 2) = 50` bloques. No 34: ese numero sale de dividir 100 entre 3 e
-ignorar que las ventanas se solapan.
+**The number of chunks depends on overlap, not just chunk size.** With
+`tamano_paginas = 3` and `overlap_paginas = 1`, the step is 2, and a 100-page document
+produces `ceil((100 - 1) / 2) = 50` chunks. Not 34: that number comes from dividing 100 by
+3 and ignoring overlapping windows.
 
 ```python
 def contar_bloques(total_paginas: int, tamano_paginas: int, overlap_paginas: int) -> int:
@@ -1477,26 +1418,25 @@ def contar_bloques(total_paginas: int, tamano_paginas: int, overlap_paginas: int
     return max(1, ceil((total_paginas - overlap_paginas) / paso))
 ```
 
-**El solapamiento no es gratis.** Con 50 bloques, el texto se procesa
-`50 * 3 = 150` paginas por 100 del documento: un 50% mas de trabajo. Es el precio de que
-un dato que cae en la frontera entre dos bloques no se pierda. El valor por defecto es 1
-pagina, que es el minimo que todavía sirve para eso.
+**Overlap is not free.** With 50 chunks, the system processes `50 * 3 = 150` pages for a
+100-page document: 50% more work. That is the cost of preventing data at a chunk boundary
+from being lost. The default overlap is one page, the minimum that still serves this purpose.
 
-#### 10.2.2 Un tope por tokens, no solo por paginas
+#### 10.2.2 A token limit, not only a page limit
 
-`[DECIDIDO]` **El numero de paginas es una estimacion; el limite real es de tokens.**
+`[DECIDED]` **Page count is an estimate; the actual limit is tokens.**
 
-Contar paginas falla con documentos reales: una pagina con una tabla densa o un anexo
-financiero puede tener 2.000 a 3.000 tokens, mientras que una pagina de texto corrido
-tiene 400. Con `tokens_por_pagina = 700` y 3 paginas por bloque, un bloque puede llevar
-9.000 tokens en una ventana de 4.096. El sintoma no es "el bloque es grande": es que el
-modelo **devuelve basura** o se corta en silencio.
+Page counts are unreliable for real documents: a page with a dense table or financial
+appendix may contain 2,000 to 3,000 tokens, while a page of running text may contain 400.
+With `tokens_por_pagina = 700` and three pages per chunk, a chunk may contain 9,000 tokens
+in a 4,096-token context window. The symptom is not "the chunk is large"; the model
+**returns garbage** or silently truncates its response.
 
-Por eso, despues de trocear por paginas, **cada bloque se subdivide por longitud**:
+Therefore, after splitting by page, **each chunk is further split by length**:
 
 ```python
 # domain/services/chunking.py
-CARACTERES_POR_TOKEN = 3.5   # español: ~3.5 caracteres por token
+CARACTERES_POR_TOKEN = 3.5   # Spanish: approximately 3.5 characters per token
 
 def tokens_estimados(texto: str) -> int:
     return int(len(texto) / CARACTERES_POR_TOKEN)
@@ -1505,30 +1445,30 @@ def subdividir_por_tokens(
     bloque: Bloque,
     maximo_tokens: int,
 ) -> list[Bloque]:
-    """Parte un bloque que excede el maximo, sin partir una pagina a la mitad."""
+    """Split an oversized chunk without splitting a page in half."""
     if tokens_estimados(bloque.texto) <= maximo_tokens:
         return [bloque]
     partes: list[Bloque] = []
-    for pagina in bloque.paginas:          # el bloque guarda sus paginas sueltas
+    for pagina in bloque.paginas:          # the chunk retains its individual pages
         partes.append(Bloque(indice=0, pagina_inicio=..., pagina_fin=..., texto=pagina))
     return partes
 ```
 
-La subdivision **nunca parte una pagina por la mitad**: una tabla partida es ilegible.
-Si una sola pagina excede el maximo, se procesa sola y el caso queda marcado para
-revision: es un documento con una pagina imposible, no un error del troceador.
+Subdivision **never splits a page in half**: a split table is unreadable. If a single page
+exceeds the maximum, process it on its own and flag it for review: the document has an
+oversized page; the chunker is not at fault.
 
-El `tokens_por_pagina` que se guarda en la configuracion es **una estimacion para el
-troceado inicial**, no una garantia. En ejecucion, el Map usa un presupuesto efectivo mas
-estricto: descuenta de la ventana la salida maxima, el prompt y el esquema, con un margen
-de seguridad. Ese presupuesto se comprueba bloque a bloque; nunca se parte una pagina.
+The configured `tokens_por_pagina` is **an estimate for initial chunking**, not a guarantee.
+At runtime, Map uses a stricter effective budget: it subtracts the maximum output, prompt,
+and schema from the context window, with a safety margin. Check that budget for every chunk;
+never split a page.
 
-#### 10.2.3 El tamano de bloque se deriva de la ventana de contexto
+#### 10.2.3 Derive chunk size from the context window
 
-`[DECIDIDO]` No se fija a mano. Los modelos precompilados de WebLLM vienen con **4096
-tokens** de contexto por defecto, y 10 paginas de texto denso rondan las 4.000 a 6.000
-tokens: no caben. El sintoma de ese error no es "el bloque es grande", es "el modelo
-devuelve basura", que es mucho mas dificil de diagnosticar.
+`[DECIDED]` Chunk size is not hard-coded. WebLLM's precompiled models default to a
+**4,096-token** context window, and ten pages of dense text can contain 4,000 to 6,000
+tokens. They may not fit. The symptom is not "the chunk is large" but "the model returns
+garbage," which is much harder to diagnose.
 
 ```python
 # domain/services/chunking.py
@@ -1537,34 +1477,34 @@ def calcular_paginas_por_bloque(
     tokens_reservados: int,
     tokens_por_pagina: int,
 ) -> int:
-    """Deriva el tamano de bloque a partir de la ventana del modelo.
+    """Derive chunk size from the model's context window.
 
-    Con 4096 de ventana, 1200 reservados y 700 tokens por pagina: 4 paginas.
-    Con 900 tokens por pagina: 3 paginas.
+    With a 4,096-token window, 1,200 reserved tokens, and 700 tokens per page: 4 pages.
+    With 900 tokens per page: 3 pages.
 
-    El resultado es una estimacion de partida. El limite real se comprueba por bloque
-    con tokens estimados (seccion 10.2.2).
+    The result is an initial estimate. Check the actual limit per chunk using estimated
+    tokens (section 10.2.2).
 
-    **Esta funcion no recibe `overlap_paginas`, y no es un olvido.** El solapamiento
-    no cambia cuantas paginas caben en la ventana: cambia **cuanto se avanza** entre
-    bloque y bloque. El tamano sale de los tokens (`utiles // tokens_por_pagina`), el
-    avance sale del solapamiento (`tamano - overlap`) y el numero de bloques sale de
-    ambos (`contar_bloques`). Son tres preguntas distintas, y por eso son tres funciones.
+    **This function does not receive `overlap_paginas`, intentionally.** Overlap does not
+    change how many pages fit in the context window; it changes **how far to advance** between
+    chunks. Size comes from tokens (`utiles // tokens_por_pagina`), the step comes from
+    overlap (`tamano - overlap`), and the chunk count comes from both (`contar_bloques`).
+    These are three separate questions, so they use three separate functions.
     """
     utiles = ventana_contexto - tokens_reservados
     if utiles <= 0:
         raise VentanaDeContextoInsuficienteError(
-            f"La ventana de {ventana_contexto} tokens no alcanza para instruccion y salida"
+            f"The {ventana_contexto}-token context window cannot fit the prompt and output"
         )
     return max(1, utiles // tokens_por_pagina)
 ```
 
-`tokens_por_pagina` (~600 a 900) se estima y **se calibra con documentos reales**. No es una
-constante de la libreria: es un parametro de la configuracion del motor, y por eso vive en
-la base de datos, no en el codigo.
+Estimate `tokens_por_pagina` (approximately 600 to 900) and **calibrate it with real
+documents**. It is not a library constant; it is an engine-configuration parameter, so it
+belongs in the database, not in code.
 
-**El valor cambia con el motor.** El 3 no esta metido en el codigo: sale de la ventana de
-contexto del modelo activo.
+**The value changes with the engine.** The value 3 is not hard-coded; it is derived from the
+active model's context window.
 
 | Motor | Ventana | Paginas por bloque | Reduce jerarquico |
 |---|---|---|---|
@@ -1597,12 +1537,13 @@ def reducir_jerarquico(
 
 Para documentos de hasta ~200 paginas cabe en dos niveles de reduccion.
 
-### 10.3 Salida estructurada del LLM
+### 10.3 Structured LLM output
 
-#### El port, y por que hay mas de una implementacion
+#### The port, and why there is more than one implementation
 
 El motor LLM es un **puerto**. Hoy tiene una implementacion local (WebLLM en el navegador).
-Mañana puede tener una de un proveedor hospedado, si el cliente tiene un contrato con el.
+In the future, the port could have an adapter for a hosted provider if the customer has a
+contract with one.
 
 Reglas para anadir una implementacion hospedada:
 
@@ -1621,7 +1562,7 @@ escribe un adaptador mas y los casos de uso, el dominio y la interfaz no cambian
 > que el default es local. La otra dice que el default se puede cambiar, con registro. Lo
 > que no se permite es cambiarlo sin que quede escrito.
 
-#### Adaptador de navegador (camino principal, v1)
+#### Browser adapter (primary path, v1)
 
 El motor corre en el Web Worker del navegador. El adaptador de navegador no es un
 adaptador de salida del backend: vive en el frontend. El backend **no** implementa el port
@@ -1689,7 +1630,7 @@ modelo ya fallo.
 claro: produce una generacion sin restringir, y el sintoma es un JSON invalido en la
 salida, muy lejos de la causa.
 
-#### Adaptador de servidor (v2)
+#### Server adapter (v2)
 
 ```python
 # adapters/llm/ollama.py
@@ -1733,7 +1674,7 @@ class MotorLLMOllama:
 El **caso de uso** no sabe a donde va la llamada. La politica de privacidad se verifica en el
 adaptador.
 
-### 10.4 Seguimiento del trabajo: progreso, duracion y actividades
+### 10.4 Job tracking: progress, duration, and activity
 
 Un analisis es largo. El usuario tiene que saber **cuanto falta, cuanto lleva y que ha
 pasado**, sin recargar la pagina y sin bloquear la aplicacion.
@@ -1826,7 +1767,7 @@ trabajo ya la contempla, pero **la v1 no la necesita y no debe construirla**.
 y no obliga a mantener conexiones abiertas, lo que es una restriccion real en plataformas de
 funciones. Si mas adelante hace falta, el mismo endpoint sirve para SSE.
 
-### 10.5 El artefacto JSON y el DTO de salida
+### 10.5 The JSON artifact and output DTO
 
 El resultado del analisis es **un JSON con los resumenes de todos los bloques y el resumen
 ejecutivo**. Ese JSON es lo que se guarda y lo que se consulta.
@@ -1898,7 +1839,7 @@ construido, y lo que deja preparada la fase de gestion: la `clave` es estable de
 un analisis y la `evidencia` permite verificar el riesgo en la pagina del documento.
 
 El contrato completo, con el porque de cada campo y las reglas de validacion, esta en
-[`docs/CONTRATO-RESULTADO-ANALISIS.md`](docs/CONTRATO-RESULTADO-ANALISIS.md).
+[`docs/ANALYSIS-RESULT-CONTRACT.md`](docs/ANALYSIS-RESULT-CONTRACT.md).
 
 Reglas:
 
@@ -1915,7 +1856,7 @@ registros para responder preguntas (RAG), los resumenes por bloque son los fragm
 se indexan, y esas dos claves son lo que permite reconstruir de donde sale cada respuesta.
 Guardarlos bien hoy es la mitad del trabajo del RAG de manana.
 
-### 10.6 Reintentos y timeouts
+### 10.6 Retries and timeouts
 
 - El numero de reintentos esta acotado (por defecto 2). Un reintento infinito en un worker
   es una bomba de trabajo.
@@ -1925,9 +1866,9 @@ Guardarlos bien hoy es la mitad del trabajo del RAG de manana.
 
 ---
 
-## 11. Convenciones del frontend (Vue 3.5)
+## 11. Frontend conventions (Vue 3.5)
 
-### 11.1 Estructura
+### 11.1 Structure
 
 ```
 frontend/src/
@@ -1938,7 +1879,7 @@ frontend/src/
   workers/     Web Worker para ETL/LLM en navegador (modo navegador_local)
 ```
 
-### 11.2 Reglas
+### 11.2 Rules
 
 - **`<script setup>` con Composition API** en todos los componentes. Sin Options API.
 - **TypeScript estricto.** Los tipos de la API se generan desde el OpenAPI del backend; no
@@ -1953,7 +1894,7 @@ frontend/src/
 - **Las marcas de tiempo se parsean en el limite.** La API entrega ISO-8601; el frontend no
   adivina el formato.
 
-### 11.3 Cliente HTTP tipado
+### 11.3 Typed HTTP client
 
 ```typescript
 // api/cliente.ts
@@ -1981,7 +1922,7 @@ cliente.use({
 })
 ```
 
-### 11.4 El modo navegador
+### 11.4 Browser mode
 
 `[DECIDIDO]` Es el **unico** camino de la v1. No hay modo hospedado (ADR-19).
 
@@ -2005,9 +1946,9 @@ cliente.use({
 - **El cliente reporta el progreso, el servidor decide.** El cliente nunca escribe
   directamente en la base.
 
-### 11.5 Despliegue
+### 11.5 Deployment
 
-`[DECIDIDO]` Despliegue en niveles. Ver `docs/ARQUITECTURA.md` seccion 9 para el detalle.
+`[DECIDIDO]` Despliegue en niveles. Ver `docs/ARCHITECTURE.md` seccion 9 para el detalle.
 
 | Nivel | Componente | Plataforma v1 |
 |---|---|---|
@@ -2056,12 +1997,12 @@ cliente.use({
 
 ---
 
-## 12. Errores frecuentes (aprendidos a la fuerza)
+## 12. Common hard-won lessons
 
 Cada uno de estos se rompio, fue invisible, y costo tiempo de depuracion. estan aqui porque
 vuelven.
 
-### 12.1 Nunca auto-baselines las migraciones en desarrollo
+### 12.1 Never auto-baseline migrations in development
 
 Las herramientas de migracion tipo Flyway tienen una opcion de "baseline" para adoptar una
 base de datos de produccion existente. En desarrollo **se salta silenciosamente la primera
@@ -2076,7 +2017,7 @@ Todas las pruebas de seguridad pasaron, contra un esquema que no coincidia con e
 - **Regla:** si tus pruebas pasan pero nunca ejecutaste la migracion contra una base vacia,
   tus pruebas no prueban nada.
 
-### 12.2 Nunca edites una migracion ya aplicada
+### 12.2 Never edit an applied migration
 
 Las herramientas de migracion calculan un checksum de sus archivos. Editar una migracion
 aplicada hace fallar la validacion al arrancar, con un error que senala a la herramienta, no
@@ -2086,14 +2027,14 @@ a tu cambio.
 - Excepcion: una base de desarrollo desechable. Borrala y vuelve a ejecutar desde cero: es
   mas rapido y mas limpio que una correccion incremental que nadie va a leer.
 
-### 12.3 Las comas trailing antes del parentesis de cierre son errores de sintaxis
+### 12.3 Trailing commas before a closing parenthesis are syntax errors
 
 Una definicion de columna con coma antes del `)` —sobrante de agregar campos— falla al
 parsear. Se ve bien mientras se lee.
 
 - **Regla:** ejecuta cada migracion contra una base vacia antes de confiar en ella.
 
-### 12.4 `now()` no puede aparecer en el predicado de un indice parcial
+### 12.4 `now()` cannot appear in a partial-index predicate
 
 Los predicados de indice deben ser **IMMUTABLES**. Las funciones dependientes del tiempo
 son STABLE, asi que se rechazan — y aunque se aceptaran, un indice cuyo predicado cambia con
@@ -2109,7 +2050,7 @@ CREATE INDEX idx_locked ON usuarios (locked_until)
     WHERE locked_until IS NOT NULL;
 ```
 
-### 12.5 Las clases de SQLState no son tipos de error
+### 12.5 SQLState classes are not error types
 
 Una violacion de restriccion de integridad es una **clase**, no un codigo. `23502` es
 not-null, `23503` es llave foranea, `23505` es unico, `23514` es check. Mapear toda la
@@ -2121,7 +2062,7 @@ error real detras de un mensaje plausible, y mandando la depuracion en direccion
 - **Regla:** despacha por el codigo **exacto**, y deja que cualquier cosa desconocida caiga
   en un error de base de datos generico que preserve el original.
 
-### 12.6 Reenvolver errores de dominio rompe el mapeo HTTP
+### 12.6 Rewrapping domain errors breaks HTTP mapping
 
 Capturar un error de dominio y relanzarlo como error generico destruye su tipo. La mayoria
 de los frameworks resuelven los manejadores por la clase del error **realmente lanzado** —
@@ -2129,7 +2070,7 @@ un 409 se degrada a 500.
 
 - La capa de caso de uso no debe envolver errores: los errores de dominio ya son unchecked.
 
-### 12.7 La concatenacion de bloques de texto no inserta espacios
+### 12.7 Concatenating text chunks does not insert spaces
 
 En varios lenguajes, una cadena multilinea usada dentro de una concatenacion empieza
 inmediatamente en su primer caracter. Una sentencia que termina en `RETURNING`
@@ -2138,7 +2079,7 @@ concatenada con una constante que empieza en `id` produce `RETURNINGid`.
 - **Regla:** nunca dependas de espacios implicitos al componer SQL de fragmentos. Se
   explicito, y verifica la sentencia compuesta.
 
-### 12.8 Una suite en verde puede no haber compilado
+### 12.8 A passing test suite may not have compiled
 
 Algunos comandos de build compilan solo las fuentes de produccion. Los fuentes de prueba
 que fallan al compilar simplemente no se construyen — y el resultado de la corrida anterior
@@ -2150,15 +2091,15 @@ compilo las pruebas.
 - **Regla:** antes de confiar en una suite en verde, confirma que realmente reconstruyo.
   Limpia y ejecuta. Si viste "nothing to compile", no ejecutaste las pruebas.
 
-### 12.9 El mapeo de filas debe coincidir columna por columna
+### 12.9 Row mapping must match column by column
 
 Cuando un modelo gana un campo, todas las proyecciones, todos los `RETURNING` y todos los
 mapeadores de fila deben cambiar. El desajuste aparece como un fallo en runtime lejos de la
 edicion.
 
-- **Regla:** mantén las listas de columnas como una constante compartida.
+- **Rule:** keep column lists in a shared constant.
 
-### 12.10 La serializacion de instantes necesita configuracion explicita
+### 12.10 Timestamp serialization requires explicit configuration
 
 La mayoria de las librerias serializan instantes como un numero decimal de epoca si no se
 les dice otra cosa. `1791569826.341885000` es tecnicamente valido y practicamente incorrecto
@@ -2167,7 +2108,7 @@ para una API.
 - **Regla:** configura ISO-8601 explicitamente y afirmalo en una prueba sobre el **cuerpo
   real** de la respuesta.
 
-### 12.11 No declares una defensa que el codigo no ejecuta
+### 12.11 Do not claim a safeguard the code does not enforce
 
 Documentar mitigaciones de seguridad que no estan implementadas es peor que no
 documentarlas: genera confianza falsa. Se honesto en el codigo y en la documentacion sobre
@@ -2175,7 +2116,7 @@ que mitigaciones estan realmente activas.
 
 ---
 
-## 13. Estrategia de pruebas
+## 13. Testing strategy
 
 Las pruebas no son el ultimo paso. Son el contrato que dice que el backend se puede
 conectar a un frontend sin sorpresas.
@@ -2204,7 +2145,7 @@ La consequencea practica: `npm run test` corre **todas** las pruebas del fronten
 filtros por tipo. Un filtro por carpeta solo tiene sentido cuando hay pruebas de un tipo
 que no se pueden correr en cualquier maquina.
 
-### 13.1 Capa 1 — Bootstrap
+### 13.1 Layer 1 — Bootstrap
 
 | Caso | Afirma |
 |---|---|
@@ -2213,7 +2154,7 @@ que no se pueden correr en cualquier maquina.
 | Migraciones aplicadas | El historial lista todas las versiones, con exito |
 | Arranque con base de datos vacia | Sin errores: detecta los defectos de migracion que nunca se ejecutan |
 
-### 13.2 Capa 2 — Ciclo de vida del recurso central
+### 13.2 Layer 2 — Core resource lifecycle
 
 Ciclo completo contra un servidor real. No mocks.
 
@@ -2237,7 +2178,7 @@ Ciclo completo contra un servidor real. No mocks.
 **Afirma el cuerpo de la respuesta, no solo el status.** Un 201 con el payload equivocado
 pasa una prueba de solo-status y rompe el frontend.
 
-### 13.3 Capa 3 — Autenticacion
+### 13.3 Layer 3 — Authentication
 
 | Caso | Afirma |
 |---|---|
@@ -2251,7 +2192,7 @@ pasa una prueba de solo-status y rompe el frontend.
 | Login con campos vacios | 400 |
 | Respuesta a credenciales invalidas | Mensaje **identico** para usuario desconocido y contrasena incorrecta |
 
-### 13.4 Capa 4 — Ciclo de vida de la sesion
+### 13.4 Layer 4 — Session lifecycle
 
 Los casos que de verdad rompen las integraciones de frontend.
 
@@ -2275,7 +2216,7 @@ Dos merecen enfasis:
 - **El acceso cruzado a sesiones de otro usuario debe rechazarse.** Devolver las sesiones
   de otro usuario es un error de autorizacion, no un detalle estetico.
 
-### 13.5 Capa 5 — Inyeccion
+### 13.5 Layer 5 — Injection
 
 Contra un servidor real con base de datos real. Los repositorios mockeados no detectan
 esto: **la vulnerabilidad esta en la consulta**.
@@ -2285,7 +2226,7 @@ esto: **la vulnerabilidad esta en la consulta**.
 | SQLi en un campo de texto | `' OR '1'='1' --` | Se trata como dato literal; sin 500; se guarda como la cadena literal |
 | SQLi en un correo | `' UNION SELECT ... --` | 400 o se guarda literal, nunca se ejecuta |
 | SQLi para borrado masivo | `'; DROP TABLE usuarios; --` | La tabla sigue existiendo despues |
-| Ráfaga de SQLi concurrente | Mismo payload x 20 concurrentes | Sin 500 |
+| Concurrent SQL injection burst | Same payload × 20 concurrent requests | No 500 responses |
 | XSS almacenado | `<script>alert(1)</script>` en un nombre | Se guarda y se devuelve tal cual; **la API no lo ejecuta** |
 | Unicode / emoji | Correos y nombres con ellos | Aceptados o 400 limpio — nunca 500 |
 | Entrada sobredimensionada | Cadena de 10 MB | 400 / 413 — no un error de memoria |
@@ -2295,7 +2236,7 @@ esto: **la vulnerabilidad esta en la consulta**.
 **La asercion de limpieza es obligatoria para los payloads destructivos.** "No 500" no
 basta: hay que afirmar que la tabla sobrevivio.
 
-### 13.6 Capa 6 — Abuso y concurrencia
+### 13.6 Layer 6 — Abuse and concurrency
 
 | Caso | Afirma |
 |---|---|
@@ -2306,7 +2247,7 @@ basta: hay que afirmar que la tabla sobrevivio.
 | 100 borrados sobre una fila | El primero tiene exito; el resto 404 |
 | CRUD mixto, muchos hilos | Sin 500 en ninguna parte |
 
-### 13.7 Capa 7 — Contrato de serializacion
+### 13.7 Layer 7 — Serialization contract
 
 El integrador de frontend se amarra a esto, asi que se prueba explicitamente.
 
@@ -2325,7 +2266,7 @@ El integrador de frontend se amarra a esto, asi que se prueba explicitamente.
 > envia segundos, y el cliente renderiza 1970 sin error en ninguna parte.
 > **Afirma el formato en el cuerpo de la respuesta.**
 
-### 13.8 Capa 8 — Dominio y pipeline (unitaria)
+### 13.8 Layer 8 — Domain and pipeline (unit tests)
 
 Sin base de datos, sin red, sin LLM real.
 
@@ -2338,7 +2279,7 @@ Sin base de datos, sin red, sin LLM real.
 | Documento sin capa de texto | Se marca como error explicito, no como analisis vacio |
 | Calculo del hash | El mismo contenido produce el mismo hash; contenido distinto, otro hash |
 
-### 13.9 Cuantas pruebas
+### 13.9 How many tests
 
 **Una por criterio de aceptacion, y una por camino de error. Ni una mas.**
 
@@ -2363,7 +2304,7 @@ pregunta para la HU.
 
 ---
 
-## 14. Checklist de verificacion
+## 14. Verification checklist
 
 La version completa, con los gates de privacidad y de entrega, esta en
 [`CHECKLIST.md`](CHECKLIST.md). Resumen:
@@ -2405,13 +2346,13 @@ La version completa, con los gates de privacidad y de entrega, esta en
 
 ---
 
-## 15. Como se trabaja: la HU guia, el checklist verifica
+## 15. How we work: stories guide, the checklist verifies
 
 > Esta seccion se lee **antes** de escribir codigo. Es la que evita las dos equivocaciones
 > mas comunes: implementar "el gate" sin saber que HU es, y cerrar una HU sin activar los
 > items del checklist que le tocan.
 
-### 15.1 La regla
+### 15.1 The rule
 
 **Las HU guian.** Son la unidad de trabajo. Cada una describe un comportamiento del
 usuario, con su camino feliz, sus caminos de error y sus criterios de aceptacion. Se
@@ -2423,10 +2364,10 @@ verificado, **con la evidencia al lado**.
 
 > Un gate no es una tarea. Es una propiedad que el codigo tiene o no tiene.
 
-### 15.2 El ciclo, en cuatro pasos
+### 15.2 The four-step cycle
 
 ```
-1. Elegir la HU siguiente (por el grafo de dependencias de docs/HU/INDICE.md)
+1. Elegir la HU siguiente (por el grafo de dependencias de docs/HU/INDEX.md)
 2. Implementar su comportamiento, con sus pruebas
 3. Verificar los items del checklist que esa HU toca  ->  marcar [x] con la evidencia
 4. La HU esta lista cuando sus criterios de aceptacion dan PASS
@@ -2436,17 +2377,17 @@ El paso 3 es el que conecta las dos cosas: **al cerrar una HU se activan sus ite
 al reves.
 
 **El criterio de "PR" de un item es concreto:** o hay una prueba que lo demuestra, o se
-puede señalar la linea de codigo o el comando que lo demuestra, o **no esta cumplido**.
+can point to the line of code or command that proves it, or it is **not complete**.
 Un `[x]` sin evidencia es una promesa, y una promesa no cierra un gate.
 
-### 15.3 Que HU toca que gate
+### 15.3 Which user story affects which gate
 
 El mapa esta en [`CHECKLIST.md`](CHECKLIST.md), seccion **"Gates por HU"**. Es el unico
 lugar donde se ve, para todas las HU, que items se activan al cerrar cada una.
 
 Antes de empezar una HU, mirar esa fila. Al terminar, marcar esos items.
 
-### 15.4 El nombre de la rama
+### 15.4 Branch naming
 
 La rama es la unidad de entrega, y la **HU** es lo que se entrega. Por eso lleva el
 numero de la HU:
@@ -2470,7 +2411,7 @@ esqueleto y los contratos son **bloques**, y se nombran por lo que hacen.
 > El numero de HU es lo que hace util la convencion: sin el, una rama dice que *area*
 > toca, pero no que **cierra**.
 
-### 15.5 Una rama por HU, no una por capa
+### 15.5 One branch per user story, not per layer
 
 El backend y el frontend de una HU van **en la misma rama**, en el mismo pull request.
 
@@ -2478,7 +2419,7 @@ La razon es el ciclo: una HU se cierra cuando sus criterios de aceptacion dan PA
 items del checklist quedan marcados con la evidencia. Con ramas separadas, la HU queda
 abierta dos pull requests y hay un estado intermedio en el que "la HU esta a medio hacer".
 
-### 15.6 Antes de abrir el pull request
+### 15.6 Before opening a pull request
 
 - [ ] La rama esta actualizada con `main`
 - [ ] La rama dice que HU cierra, y el PR lo repite en el titulo
@@ -2492,7 +2433,7 @@ La guia completa de commits y pull requests esta en
 
 ---
 
-## 16. Gate de readiness: el backend esta listo para un frontend?
+## 16. Readiness gate: is the backend ready for a frontend?
 
 Ejecutar antes de declarar la API consumible. Cada item debe verificarse contra un
 **servidor corriendo**, no un mock.
@@ -2538,7 +2479,7 @@ sobre una API a medias absorbe cada hueco como si fuera su propio error.
 
 ---
 
-## 17. Anadir una entidad nueva
+## 17. Adding a new entity
 
 1. **Escribe la migracion.** Incluye los campos de seguridad desde el dia uno
    (`creado_en`, `actualizado_en`, `eliminado_en`, `organizacion_id`).
@@ -2562,13 +2503,13 @@ sobre una API a medias absorbe cada hueco como si fuera su propio error.
 
 ---
 
-## 18. Referencia
+## 18. References
 
 | Documento | Que contiene |
 |---|---|
-| [`docs/CONTEXTO.md`](docs/CONTEXTO.md) | Producto: que hace, para quien, con que restricciones |
-| [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) | Stack, estructura, modelo de datos, ADR |
-| [`docs/DECISIONES-PENDIENTES.md`](docs/DECISIONES-PENDIENTES.md) | Preguntas abiertas con supuestos |
+| [`docs/PRODUCT-CONTEXT.md`](docs/PRODUCT-CONTEXT.md) | Producto: que hace, para quien, con que restricciones |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Stack, estructura, modelo de datos, ADR |
+| [`docs/PENDING-DECISIONS.md`](docs/PENDING-DECISIONS.md) | Preguntas abiertas con supuestos |
 | [`CHECKLIST.md`](CHECKLIST.md) | Gates de verificacion completos |
 | [`AGENTS.md`](AGENTS.md) | Reglas del repositorio |
 | `docs/legacy/SKILL.ORIGINAL.md` | Version original de este skill (en capas, multi-lenguaje) |

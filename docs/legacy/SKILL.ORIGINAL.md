@@ -2,7 +2,7 @@
 
 ## What this is
 
-A specification for building layered REST APIs. The **rules are language-agnostic**: they hold in Java, Python, TypeScript, Go, Rust, Ruby, PHP, C#, Kotlin. A worked reference implementation in Java/Javalin appears in [Reference implementation](#reference-implementation-java--javalin) — treat it as *one* valid instantiation, not as the pattern itself.
+A specification for building layered REST APIs. The **rules are language-agnostic**: they hold in Java, Python, TypeScript, Go, Rust, Ruby, PHP, C#, Kotlin. A worked reference implementation in Java and Javalin appears in [Reference implementation](#reference-implementation-java--javalin) — treat it as *one* valid instantiation, not as the pattern itself.
 
 The core idea: **each layer has exactly one job, dependencies flow in one direction, and every piece of logic lives in exactly one place.**
 
@@ -205,51 +205,51 @@ HTTP Request
     │
     ▼
 ┌──────────────────────────────────────────────────────────────┐
-│  Auth Filter (before)  │ 1. Extrae credencial del header      │
-│                       │ 2. Valida firma, expiry, issuer       │
-│                       │ 3. Verifica estado en DB (revocación) │
-│                       │ 4. Construye AuditContext             │
+│  Auth Filter (before)  │ 1. Extracts credential from header   │
+│                       │ 2. Validates signature, expiry, issuer │
+│                       │ 3. Checks status in DB (revocation)  │
+│                       │ 4. Builds AuditContext                 │
 └───────────────────────────┬───────────────────────────────────┘
                             │
                             ▼
 ┌─────────────┐
-│   Request   │  DTO de entrada. Validación declarativa.
-│   (input)   │  Cero lógica de negocio.
+│   Request   │  Input DTO. Declarative validation.
+│   (input)   │  No business logic.
 └──────┬──────┘
        │
        ▼
 ┌─────────────┐
-│ Controller  │  Orquestación. Decide status HTTP.
-│             │  Delega decisiones al Service.
+│ Controller  │  Orchestration. Chooses HTTP status.
+│             │  Delegates decisions to the Service.
 └──────┬──────┘
        │
        ▼
 ┌─────────────┐
-│  Service    │  Lógica de negocio. Transacciones.
-│             │  Autorización. Auditoría.
+│  Service    │  Business logic. Transactions.
+│             │  Authorization. Auditing.
 └──────┬──────┘
        │
        ▼
 ┌─────────────┐
-│ Repository  │  Una query por método.
-│             │  Mapea filas → Model. No decide.
+│ Repository  │  One query per method.
+│             │  Maps rows → Model. Does not decide.
 └──────┬──────┘
        │
        ▼
 ┌─────────────┐
-│   Model     │  Dominio puro. Inmutable.
-│  (Entity)   │  Sin conocimiento de HTTP ni DB.
+│   Model     │  Pure domain. Immutable.
+│  (Entity)   │  No knowledge of HTTP or DB.
 └──────┬──────┘
        │
        ▼
 ┌─────────────┐
-│  Resource   │  DTO de salida. LA FRONTERA DE SEGURIDAD:
-│  (output)   │  controla qué campos salen de la API.
+│  Resource   │  Output DTO. THE SECURITY BOUNDARY:
+│  (output)   │  controls which fields leave the API.
 └──────┬──────┘
        │
        ▼
 ┌─────────────┐
-│  Response   │  Wrapper HTTP. Sin lógica de negocio.
+│  Response   │  HTTP wrapper. No business logic.
 │  (wrapper)  │
 └─────────────┘
 ```
@@ -937,9 +937,9 @@ public class PasswordService {
     }
 
     /**
-     * Hash inservible: la cuenta existe pero es imposible de autenticar por
-     * password. Para altas sin password (admin, seeds, invitaciones).
-     * Mantiene password_hash NOT NULL como invariante real.
+     * Unusable hash: the account exists but cannot be authenticated with a
+     * password. For accounts created without a password (admin, seeds, invitations).
+     * Keeps password_hash NOT NULL as a real invariant.
      */
     public String unusableHash() {
         return BCrypt.hashpw(UUID.randomUUID().toString(), BCrypt.gensalt(BCRYPT_COST));
@@ -980,8 +980,8 @@ public User create(UserRequest request, AuditContext ctx) {
         throw new ConflictException("Email already registered");
     }
 
-    // Sin catch/wrap: las excepciones de dominio son unchecked y el handler
-    // global las mapea por su tipo. Envolverlas las degrada a 500.
+    // No catch/wrap: domain exceptions are unchecked and the global handler
+    // maps them by type. Wrapping them degrades them to 500.
     Long id = transactionManager.executeReturning(conn ->
             repository.create(conn, normalized, passwordService.unusableHash())
     );
@@ -1043,7 +1043,7 @@ public record SessionResource(
     Instant revokedAt
 ) {
     public static SessionResource fromModel(Session session) {
-        // tokenHash e id NO se exponen
+        // tokenHash and id are NOT exposed
         return new SessionResource(
             session.jti(), session.userId(), session.issuedAt(), session.expiresAt(),
             session.ipAddress(), session.userAgent(), session.revoked(), session.revokedAt()
@@ -1057,7 +1057,7 @@ public record SessionResource(
 ```java
 public ApiResponse me(AuditContext ctx) {
     JwtAuthFilter.requireAuth(ctx);
-    // Resource, nunca el Model crudo.
+    // Resource, never the raw Model.
     return userRepository.findById(ctx.userId())
             .map(user -> ApiResponse.success("User found", UserResource.fromModel(user)))
             .orElse(ApiResponse.error("User not found", 404));
