@@ -22,7 +22,7 @@ from app.application.dto.risks import (
     RiskSummaryDTO,
 )
 from app.domain.errors import InvalidOperationError, NotFoundError
-from app.domain.ports.notifier import NotificadorCorreo
+from app.domain.ports.notifier import EmailNotifier
 from app.domain.ports.risks import RiskRepository
 from app.domain.services.risk_rules import (
     RISK_STATUSES,
@@ -285,7 +285,7 @@ class RecordPentestFollowUp:
     """Store an append-only follow-up associated with multiple vulnerabilities."""
 
     risks: RiskRepository
-    notificador: NotificadorCorreo
+    notifier: EmailNotifier
 
     async def execute(
         self,
@@ -319,7 +319,7 @@ class RecordPentestFollowUp:
         name = str(document.get("evaluation_name") or "Pentest report")
         subject = f"Follow-up - {name}"
         try:
-            await self.notificador.enviar_mensaje(emails, subject, clean_note)
+            await self.notifier.send_message(emails, subject, clean_note)
             status = "sent"
         except Exception:
             status = "error"
@@ -604,9 +604,9 @@ def _detailed_report(row: dict[str, Any], today: date) -> dict[str, Any]:
         # XLSX readers localize boolean display (for example, FALSE in Spanish Excel).
         # Explicit English values keep the exported report language stable.
         "overdue": "Yes" if dto.overdue else "No",
-        "score": dto.data.get("score", dto.data.get("puntaje", "")),
-        "severity": dto.data.get("severity", dto.data.get("severidad", "")),
-        "recommendation": dto.data.get("recommendation", dto.data.get("recomendacion", "")),
-        "evidence_pages": (dto.evidence or {}).get("paginas", []),
-        "evidence_quote": (dto.evidence or {}).get("cita", ""),
+        "score": dto.data.get("score", ""),
+        "severity": dto.data.get("severity", ""),
+        "recommendation": dto.data.get("recommendation", ""),
+        "evidence_pages": (dto.evidence or {}).get("pages", []),
+        "evidence_quote": (dto.evidence or {}).get("quote", ""),
     }

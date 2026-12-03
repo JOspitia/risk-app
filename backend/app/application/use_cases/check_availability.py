@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from app.application.dto.health import DisponibilidadDTO
+from app.application.dto.health import AvailabilityDTO
 from app.domain.errors import ServiceUnavailableError
 from app.domain.ports.health import HealthRepository
 
@@ -33,20 +33,19 @@ class CheckAvailability:
 
     health: HealthRepository
 
-    async def execute(self) -> DisponibilidadDTO:
+    async def execute(self) -> AvailabilityDTO:
         status = await self.health.get_status()
         if status is None:
             # The database is unavailable, or the view does not exist yet.
             raise ServiceUnavailableError()
 
-        if status.roles_cargados <= 0:
+        if status.roles_loaded <= 0:
             # The view exists, but the schema has not been applied. Without the
             # role-permission matrix, there are no permissions to resolve.
             raise ServiceUnavailableError()
 
-        return DisponibilidadDTO(
+        return AvailabilityDTO(
             status="ok",
-            roles_cargados=status.roles_cargados,
-            permisos_cargados=status.permisos_cargados,
+            roles_loaded=status.roles_loaded,
+            permissions_loaded=status.permissions_loaded,
         )
-

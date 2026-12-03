@@ -13,11 +13,11 @@ follow the same rules:
    the write is one atomic database operation, not three requests.
 
 **Explicit assumption.** All three operations require the
-`usuarios.gestionar` permission, which is already available in the matrix. If
+`users.manage` permission, which is already available in the matrix. If
 the client disagrees, record it in `docs/PENDING-DECISIONS.md`.
 
 Reading the catalog requires a different permission,
-`organizacion.gestionar`; see `query_catalog.py`.
+`organization.manage`; see `query_catalog.py`.
 """
 
 from __future__ import annotations
@@ -26,22 +26,22 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from app.application.audit.context import AuditContext
-from app.application.dto.catalog import ActualizarRolCommand, CrearRolCommand, RolDTO
+from app.application.dto.catalog import CreateRoleCommand, RoleDTO, UpdateRoleCommand
 from app.domain.entities.audit import AuditEvent
 from app.domain.entities.role import Role
 from app.domain.errors import NotFoundError, SystemRoleError
 from app.domain.ports.audit import AuditRepository
-from app.domain.ports.role_catalog import CatalogoRolesRepository
+from app.domain.ports.role_catalog import RoleCatalogRepository
 
 # The permission required to write to the catalog (explicit assumption).
-PERMISO_GESTIONAR_ROLES = "users.manage"
+MANAGE_ROLES_PERMISSION = "users.manage"
 
-ACCION_CREAR_ROL = "role.created"
-ACCION_MODIFICAR_ROL = "role.updated"
-ACCION_ELIMINAR_ROL = "role.deleted"
+CREATE_ROLE_ACTION = "role.created"
+UPDATE_ROLE_ACTION = "role.updated"
+DELETE_ROLE_ACTION = "role.deleted"
 
 
-async def _registrar(
+async def _record(
     audit: AuditRepository,
     action: str,
     key: str,
@@ -57,10 +57,10 @@ async def _registrar(
         AuditEvent(
             actor=ctx.name or str(ctx.user_id),
             action=ctx.action or action,
-            entity="rol",
+            entity="role",
             user_id=ctx.user_id,
             organization_id=ctx.organization_id,
-            details={"clave": key, "permisos": list(permissions)},
+            details={"key": key, "permissions": list(permissions)},
             ip=ctx.ip,
             user_agent=ctx.user_agent,
         ),
@@ -68,19 +68,19 @@ async def _registrar(
 
 
 @dataclass(frozen=True)
-class CrearRol:
+class CreateRole:
     """Create a catalog role and add it to the matrix."""
 
-    catalogo: CatalogoRolesRepository
+    catalog: RoleCatalogRepository
     audit: AuditRepository
 
-    async def execute(self, cmd: CrearRolCommand, ctx: AuditContext) -> RolDTO:
+    async def execute(self, cmd: CreateRoleCommand, ctx: AuditContext) -> RoleDTO:
         """Create the role.
 
         If the key already exists, the database responds with 409 (SP-07).
         Newly created roles are never system roles; those ship with the system.
         """
-        ctx.require(PERMISO_GESTIONAR_ROLES)
+        ctx.require(MANAGE_ROLES_PERMISSION)
 
         role = Role(
             key=cmd.key,
@@ -89,28 +89,28 @@ class CrearRol:
             is_system=False,
             permissions=tuple(sorted(cmd.permissions)),
         )
-        await self.catalogo.create(role)
-        await _registrar(self.audit, ACCION_CREAR_ROL, role.key, role.permissions, ctx)
+        await self.catalog.create(role)
+        await _record(self.audit, CREATE_ROLE_ACTION, role.key, role.permissions, ctx)
 
-        return _a_dto(role)
+        return _to_dto(role)
 
 
 @dataclass(frozen=True)
-class ActualizarRol:
+class UpdateRole:
     """Update a catalog role's name or permission matrix."""
 
-    catalogo: CatalogoRolesRepository
+    catalog: RoleCatalogRepository
     audit: AuditRepository
 
-    async def execute(self, cmd: ActualizarRolCommand, ctx: AuditContext) -> RolDTO:
+    async def execute(self, cmd: UpdateRoleCommand, ctx: AuditContext) -> RoleDTO:
         """Update the role.
 
         A missing role results in 404: permission was granted, but the row was
         not found. A system role results in 422 (SP-05).
         """
-        ctx.require(PERMISO_GESTIONAR_ROLES)
+        ctx.require(MANAGE_ROLES_PERMISSION)
 
-        current = await self.catalogo.get(cmd.key)
+        current = await self.catalog.get(cmd.key)
         if current is None:
             raise NotFoundError(f"Role '{cmd.key}' does not exist")
         if current.is_system:
@@ -127,46 +127,46 @@ class ActualizarRol:
                 else tuple(sorted(current.permissions))
             ),
         )
-        await self.catalogo.update(role)
-        await _registrar(self.audit, ACCION_MODIFICAR_ROL, role.key, role.permissions, ctx)
+        await self.catalog.update(role)
+        await _record(self.audit, UPDATE_ROLE_ACTION, role.key, role.permissions, ctx)
 
-        return _a_dto(role)
+        return _to_dto(role)
 
 
 @dataclass(frozen=True)
-class EliminarRol:
+class DeleteRole:
     """Delete a catalog role."""
 
-    catalogo: CatalogoRolesRepository
+    catalog: RoleCatalogRepository
     audit: AuditRepository
 
-    async def execute(self, key: str, ctx: AuditContext) -> RolDTO:
+    async def execute(self, key: str, ctx: AuditContext) -> RoleDTO:
         """Delete the role.
 
         A missing role results in 404. A system role results in 422 (SP-06).
         """
-        ctx.require(PERMISO_GESTIONAR_ROLES)
+        ctx.require(MANAGE_ROLES_PERMISSION)
 
-        current = await self.catalogo.get(key)
+        current = await self.catalog.get(key)
         if current is None:
             raise NotFoundError(f"Role '{key}' does not exist")
         if current.is_system:
             raise SystemRoleError(role_key=key)
 
-        await self.catalogo.delete(key)
-        await _registrar(
+        await self.catalog.delete(key)
+        await _record(
             self.audit,
-            ACCION_ELIMINAR_ROL,
+            DELETE_ROLE_ACTION,
             current.key,
             current.permissions,
             ctx,
         )
-        return _a_dto(current)
+        return _to_dto(current)
 
 
-def _a_dto(role: Role) -> RolDTO:
+def _to_dto(role: Role) -> RoleDTO:
     """Convert the domain entity to the output DTO."""
-    return RolDTO(
+    return RoleDTO(
         key=role.key,
         name=role.name,
         description=role.description,

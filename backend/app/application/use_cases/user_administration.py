@@ -17,15 +17,15 @@ from uuid import UUID
 
 from app.application.audit.context import AuditContext
 from app.domain.errors import ForbiddenError
-from app.domain.ports.memberships import MembresiaRepository
-from app.domain.ports.profiles import PerfilRepository
-from app.domain.ports.role_catalog import CatalogoRolesRepository
+from app.domain.ports.memberships import MembershipRepository
+from app.domain.ports.profiles import ProfileRepository
+from app.domain.ports.role_catalog import RoleCatalogRepository
 
 # The permission required for all user administration operations.
-PERMISO_GESTIONAR_USUARIOS = "users.manage"
+MANAGE_USERS_PERMISSION = "users.manage"
 
 
-def organizacion_del_actor(ctx: AuditContext) -> UUID:
+def actor_organization(ctx: AuditContext) -> UUID:
     """The actor's effective organization.
 
     `ctx.require` already raises `ForbiddenError` when the actor has no
@@ -37,21 +37,21 @@ def organizacion_del_actor(ctx: AuditContext) -> UUID:
     return ctx.organization_id
 
 
-async def roles_de_administrador(catalogo: CatalogoRolesRepository) -> frozenset[str]:
+async def administrator_roles(catalog: RoleCatalogRepository) -> frozenset[str]:
     """Roles that grant permission to administer users.
 
     Resolve them from the **matrix**, not a list of names: `admin` is a system
     role, but the project allows custom roles (PP-04), and the rule must keep
     working.
     """
-    roles = await catalogo.list()
-    return frozenset(role.key for role in roles if PERMISO_GESTIONAR_USUARIOS in role.permissions)
+    roles = await catalog.list()
+    return frozenset(role.key for role in roles if MANAGE_USERS_PERMISSION in role.permissions)
 
 
-async def contar_administradores_activos(
-    profiles: PerfilRepository,
-    memberships: MembresiaRepository,
-    catalogo: CatalogoRolesRepository,
+async def count_active_administrators(
+    profiles: ProfileRepository,
+    memberships: MembershipRepository,
+    catalog: RoleCatalogRepository,
     organization_id: UUID,
 ) -> int:
     """Number of active administrators in the organization.
@@ -60,17 +60,17 @@ async def contar_administradores_activos(
     and leaving the organization without someone able to administer it violates
     SP-09.
     """
-    claves = await roles_de_administrador(catalogo)
-    if not claves:
+    keys = await administrator_roles(catalog)
+    if not keys:
         return 0
 
-    miembros = [
+    members = [
         membership
         for membership in await memberships.list(organization_id)
-        if membership.role in claves
+        if membership.role in keys
     ]
-    if not miembros:
+    if not members:
         return 0
 
-    perfiles_de_miembros = await profiles.list([membership.user_id for membership in miembros])
-    return sum(1 for profile in perfiles_de_miembros if profile.active)
+    member_profiles = await profiles.list([membership.user_id for membership in members])
+    return sum(1 for profile in member_profiles if profile.active)

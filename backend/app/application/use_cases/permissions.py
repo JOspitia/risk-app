@@ -9,9 +9,9 @@ Three cases return an **empty** set and all result in the same response (403):
 - The user is deactivated: deactivation takes precedence over permissions
   (HU-02 assumption 4).
 - The user does not belong to any organization.
-- The role in `organizaciones_miembros` is missing from the catalog (SP-04).
+- The role in `organization_members` is missing from the catalog (SP-04).
 
-**The role always comes from `organizaciones_miembros`**, never from the
+**The role always comes from `organization_members`**, never from the
 request body or a header (CA-06).
 """
 

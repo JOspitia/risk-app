@@ -10,7 +10,7 @@ from app.application.audit.context import AuditContext
 from app.domain.errors import NotFoundError
 from app.domain.ports.jobs import JobRepository
 
-PERMISO_ANALIZAR = "documents.analyze"
+ANALYZE_PERMISSION = "documents.analyze"
 
 
 @dataclass(frozen=True)
@@ -18,7 +18,7 @@ class OpenJob:
     jobs: JobRepository
 
     async def execute(self, document_id: UUID, ctx: AuditContext) -> dict[str, Any]:
-        ctx.require(PERMISO_ANALIZAR)
+        ctx.require(ANALYZE_PERMISSION)
         if ctx.user_id is None:
             raise NotFoundError("The document does not exist")
         return await self.jobs.create(document_id, ctx.user_id)
@@ -56,7 +56,7 @@ class ReportJob:
     async def execute(
         self, job_id: UUID, report: dict[str, Any], ctx: AuditContext
     ) -> dict[str, Any]:
-        ctx.require(PERMISO_ANALIZAR)
+        ctx.require(ANALYZE_PERMISSION)
         # The RPC locks and checks ownership in the same transaction as the
         # report. A prior read would introduce a race between validation and writing.
         return await self.jobs.report_progress(job_id, report)

@@ -7,7 +7,7 @@ hashing and session storage are outside this project (HU-01, section 2).
 
 It performs the operations that only the backend can perform for the user:
 
-1. **Clear `perfiles.debe_cambiar_contrasena`** for the authenticated user.
+1. **Clear `profiles.must_change_password`** for the authenticated user.
    Otherwise, the flag would keep asking the user to change the credential
    after it had already been changed.
 2. **Record the event in the audit log**, including the actor.
@@ -23,11 +23,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from app.application.audit.context import AuditContext
-from app.application.dto.session import CambioContrasenaDTO
+from app.application.dto.session import PasswordChangeConfirmationDTO
 from app.domain.entities.audit import AuditEvent
 from app.domain.entities.credential import SessionCredential
 from app.domain.ports.audit import AuditRepository
-from app.domain.ports.profiles import PerfilRepository
+from app.domain.ports.profiles import ProfileRepository
 
 PASSWORD_CHANGE_CONFIRMED_ACTION = "profile.password_change_confirmed"
 
@@ -36,27 +36,27 @@ PASSWORD_CHANGE_CONFIRMED_ACTION = "profile.password_change_confirmed"
 class ConfirmPasswordChange:
     """Confirm the actor's password change and record the event in the audit log."""
 
-    profiles: PerfilRepository
+    profiles: ProfileRepository
     audit: AuditRepository
 
     async def execute(
         self,
         credential: SessionCredential,
         ctx: AuditContext,
-    ) -> CambioContrasenaDTO:
-        await self.profiles.confirmar_cambio_de_contrasena(credential.user_id)
+    ) -> PasswordChangeConfirmationDTO:
+        await self.profiles.confirm_password_change(credential.user_id)
 
         await self.audit.record(
             AuditEvent(
                 actor=ctx.name or credential.email or str(credential.user_id),
                 action=ctx.action or PASSWORD_CHANGE_CONFIRMED_ACTION,
-                entity="perfil",
+                entity="profile",
                 user_id=credential.user_id,
                 organization_id=ctx.organization_id,
-                details={"debe_cambiar_contrasena": False},
+                details={"must_change_password": False},
                 ip=ctx.ip,
                 user_agent=ctx.user_agent,
             ),
         )
 
-        return CambioContrasenaDTO(user_id=credential.user_id, confirmado=True)
+        return PasswordChangeConfirmationDTO(user_id=credential.user_id, confirmed=True)

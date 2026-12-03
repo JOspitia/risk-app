@@ -20,9 +20,9 @@ from app.domain.entities.profile import Membership, Profile
 class ProfileDTO:
     """What the use case knows about the authenticated user's profile.
 
-    `organizacion_id` is the **effective** organization: the current
-    membership in `organizaciones_miembros`, which determines isolation
-    (ADR-33). If the user has no membership, `perfiles.organizacion_id` is
+    `organization_id` is the **effective** organization: the current
+    membership in `organization_members`, which determines isolation
+    (ADR-33). If the user has no membership, `profiles.organization_id` is
     used as a fallback so this field never identifies another user's
     organization.
     """
@@ -34,14 +34,14 @@ class ProfileDTO:
     display_name: str | None
     role: str
     organization_id: UUID | None
-    debe_cambiar_contrasena: bool
+    must_change_password: bool
 
 
 def profile_to_dto(profile: Profile, membership: Membership | None) -> ProfileDTO:
     """Map the domain entity to the output DTO.
 
     The effective organization and role come from the **membership** (ADR-33),
-    not `perfiles`. The profile is the fallback when no membership exists.
+    not `profiles`. The profile is the fallback when no membership exists.
 
     This mapping lives here rather than in a use case because two use cases
     need it: one for the actor and one for an organization member.
@@ -54,5 +54,5 @@ def profile_to_dto(profile: Profile, membership: Membership | None) -> ProfileDT
         display_name=profile.display_name,
         role=membership.role if membership else profile.role,
         organization_id=(membership.organization_id if membership else profile.organization_id),
-        debe_cambiar_contrasena=profile.must_change_password,
+        must_change_password=profile.must_change_password,
     )

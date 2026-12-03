@@ -30,10 +30,10 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from app.application.audit.context import AuditContext
-from app.application.dto.user import CrearUsuarioCommand, UsuarioDTO, usuario_a_dto
+from app.application.dto.user import CreateUserCommand, UserDTO, user_to_dto
 from app.application.use_cases.user_administration import (
-    PERMISO_GESTIONAR_USUARIOS,
-    organizacion_del_actor,
+    MANAGE_USERS_PERMISSION,
+    actor_organization,
 )
 from app.domain.entities.audit import AuditEvent
 from app.domain.entities.profile import Profile
@@ -43,37 +43,37 @@ from app.domain.errors import (
     UnknownRoleError,
 )
 from app.domain.ports.audit import AuditRepository
-from app.domain.ports.memberships import MembresiaRepository
-from app.domain.ports.notifier import NotificadorCorreo
-from app.domain.ports.profiles import PerfilRepository
-from app.domain.ports.role_catalog import CatalogoRolesRepository
+from app.domain.ports.memberships import MembershipRepository
+from app.domain.ports.notifier import EmailNotifier
+from app.domain.ports.profiles import ProfileRepository
+from app.domain.ports.role_catalog import RoleCatalogRepository
 from app.domain.ports.user_administration import UserAdministrator
 from app.domain.services.credentials import generate_temporary_password
 from app.domain.services.users import compose_full_name, normalize_email
 
-ACCION_USUARIO_CREADO = "user.created"
+USER_CREATED_ACTION = "user.created"
 
 
 @dataclass(frozen=True)
-class CrearUsuario:
+class CreateUser:
     """Create the account, profile, membership, and send the credential."""
 
-    profiles: PerfilRepository
-    memberships: MembresiaRepository
-    catalogo: CatalogoRolesRepository
-    administrador: UserAdministrator
-    notificador: NotificadorCorreo
+    profiles: ProfileRepository
+    memberships: MembershipRepository
+    catalog: RoleCatalogRepository
+    administrator: UserAdministrator
+    notifier: EmailNotifier
     audit: AuditRepository
 
-    async def execute(self, cmd: CrearUsuarioCommand, ctx: AuditContext) -> UsuarioDTO:
+    async def execute(self, cmd: CreateUserCommand, ctx: AuditContext) -> UserDTO:
         """The created user.
 
         403 if permission is missing, 422 if the role does not exist, 409 if
         the email is already in use, and 500 if the email could not be sent
         (the account remains created).
         """
-        ctx.require(PERMISO_GESTIONAR_USUARIOS)
-        organization_id = organizacion_del_actor(ctx)
+        ctx.require(MANAGE_USERS_PERMISSION)
+        organization_id = actor_organization(ctx)
 
         # 1. The actor determines the organization, not the request body.
         if cmd.organization_id != organization_id:
@@ -83,7 +83,7 @@ class CrearUsuario:
 
         # 2. The role must exist in the matrix. Check it **before** creating
         #    anything: an unknown role must not leave a partially created account (SP-06).
-        role = await self.catalogo.get(cmd.role)
+        role = await self.catalog.get(cmd.role)
         if role is None:
             raise UnknownRoleError(role_key=cmd.role)
 
@@ -94,7 +94,7 @@ class CrearUsuario:
 
         # 4. Create the identity-provider account. If the email is already in
         #    use, the adapter raises `DuplicateEmailError` (409).
-        user_id = await self.administrador.create_account(email, temporary_password)
+        user_id = await self.administrator.create_account(email, temporary_password)
 
         # 5. Create the profile and membership. If this fails, delete the
         #    account: an account without a profile cannot do anything, and
@@ -123,11 +123,11 @@ class CrearUsuario:
             raise
 
         # 6. Generate the link the user uses to confirm their password.
-        link = await self.administrador.generate_confirmation_link(email)
+        link = await self.administrator.generate_confirmation_link(email)
 
         # 7. Send the email. If this fails, the account **remains created** (SP-08).
         try:
-            await self.notificador.send_temporary_credential(
+            await self.notifier.send_temporary_credential(
                 email,
                 temporary_password,
                 link,
@@ -138,7 +138,7 @@ class CrearUsuario:
 
         await self._record_user_creation(profile, role.key, ctx)
 
-        return usuario_a_dto(profile, None)
+        return user_to_dto(profile, None)
 
     async def _discard_account(self, user_id: UUID) -> None:
         """Delete the account created without a profile.
@@ -147,21 +147,21 @@ class CrearUsuario:
         suppressed and the original error continues to propagate.
         """
         with suppress(Exception):
-            await self.administrador.delete_account(user_id)
+            await self.administrator.delete_account(user_id)
 
     async def _record_user_creation(self, profile: Profile, role: str, ctx: AuditContext) -> None:
         """Record the user creation in the audit log with the actor and affected user.
 
         The audit entry records **who** created **whom**: the actor is stored
-        in `usuario_id` and the affected user in `entidad_id` (CA-13).
+        in `user_id` and the affected user in `entity_id` (CA-13).
         """
         await self.audit.record(
             AuditEvent(
                 actor=ctx.name or str(ctx.user_id),
-                action=ctx.action or ACCION_USUARIO_CREADO,
+                action=ctx.action or USER_CREATED_ACTION,
                 entity="user",
                 user_id=ctx.user_id,
-                entidad_id=profile.id,
+                entity_id=profile.id,
                 organization_id=ctx.organization_id,
                 details={"email": profile.email, "role": role},
                 ip=ctx.ip,

@@ -4,13 +4,13 @@ Use cases **return DTOs, not entities**: the HTTP resource decides which
 fields are exposed, and the domain knows nothing about JSON (`SKILL.md` 1.5
 and 1.8).
 
-Tres DTOs:
+Three DTOs:
 
-1. `ConfiguracionMotorDTO`: the **effective** configuration, with the source
+1. `EngineConfigurationDTO`: the **effective** configuration, with the source
    of each value (CA-01).
 2. `EngineModelDTO`: a catalog model with the information the browser needs
    to decide whether the device can run it.
-3. `GuardarConfiguracionMotorCommand`: the configuration requested by the client.
+3. `SaveEngineConfigurationCommand`: the configuration requested by the client.
 """
 
 from __future__ import annotations
@@ -24,55 +24,55 @@ class EngineModelDTO:
 
     key: str
     name: str
-    ventana_contexto: int
-    vram_estimada_mb: int
-    requiere_shader_f16: bool
-    modo_thinking: bool
-    recomendado_extraccion: bool
-    nota: str | None = None
-    proveedor: str = "webllm"
-    status: str = "activo"
+    context_window: int
+    estimated_vram_mb: int
+    requires_shader_f16: bool
+    thinking_mode: bool
+    recommended_for_extraction: bool
+    note: str | None = None
+    provider: str = "webllm"
+    status: str = "active"
 
 
 @dataclass(frozen=True)
-class ConfiguracionMotorDTO:
+class EngineConfigurationDTO:
     """The effective engine configuration.
 
-    `origen_modelo` identifies the source: `usuario`, `organizacion`, or
-    `default` (CA-01, SP-07). `modelo_disponible` is False when the saved model
+    `model_source` identifies the source: `user`, `organization`, or
+    `default` (CA-01, SP-07). `model_available` is False when the saved model
     is no longer in the catalog: the configuration **can still be read**, but
     it cannot be saved again (SP-08).
     """
 
-    modelo: str
-    origen_modelo: str
-    modo_ejecucion: str
-    ventana_contexto: int
-    tamano_chunk_paginas: int
-    tamano_chunk_paginas_calculado: bool
-    overlap_paginas: int
-    temperatura: float
-    modelo_disponible: bool
-    modelo_sugerido: str
-    puede_usar_sugerido: bool
+    model: str
+    model_source: str
+    execution_mode: str
+    context_window: int
+    chunk_size_pages: int
+    chunk_size_pages_derived: bool
+    overlap_pages: int
+    temperature: float
+    model_available: bool
+    suggested_model: str
+    can_use_suggested: bool
 
 
 @dataclass(frozen=True)
-class GuardarConfiguracionMotorCommand:
+class SaveEngineConfigurationCommand:
     """Configuration requested by the client.
 
-    `ambito` determines whether to save a personal preference or organization
+    `scope` determines whether to save a personal preference or organization
     policy. The permission determines whether it is allowed: the client
     requests the scope, and the permission grants it (CE-04).
 
-    The client may send `tamano_chunk_paginas`, but it is **ignored**: the
+    The client may send `chunk_size_pages`, but it is **ignored**: the
     saved value is derived from the context window (CA-02, CE-01).
     """
 
     scope: str
-    modelo: str
-    modo_ejecucion: str
-    ventana_contexto: int | None
-    overlap_paginas: int
-    temperatura: float
-    tamano_chunk_paginas: int | None = None
+    model: str
+    execution_mode: str
+    context_window: int | None
+    overlap_pages: int
+    temperature: float
+    chunk_size_pages: int | None = None

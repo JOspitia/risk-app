@@ -17,7 +17,7 @@ Shared rules:
 
 **Which template is active.** The organization template takes precedence. If
 the organization has none, the **system template** (the one with a null
-`organizacion_id`) is used as a fallback for organizations that have not
+`organization_id`) is used as a fallback for organizations that have not
 defined their own. If neither exists, there is no active template.
 
 **An organization template takes precedence over the system template**
@@ -35,13 +35,13 @@ from uuid import UUID
 
 from app.application.audit.context import AuditContext
 from app.application.dto.templates import (
-    CambiarVersionPlantillaCommand,
-    CrearPlantillaCommand,
-    EditarPlantillaCommand,
-    OpcionFiltroPlantillaDTO,
-    PlantillaDetalleDTO,
-    PlantillaResourceDTO,
-    PlantillaVersionDTO,
+    ChangeTemplateVersionCommand,
+    CreateTemplateCommand,
+    EditTemplateCommand,
+    TemplateDetailDTO,
+    TemplateFilterOptionDTO,
+    TemplateResourceDTO,
+    TemplateVersionDTO,
 )
 from app.domain.entities.audit import AuditEvent
 from app.domain.errors import (
@@ -53,82 +53,82 @@ from app.domain.errors import (
     TemplateWithoutActiveVersionError,
 )
 from app.domain.ports.audit import AuditRepository
-from app.domain.ports.templates import PlantillaExtraccion, PlantillaRepository
+from app.domain.ports.templates import ExtractionTemplate, TemplateRepository
 from app.domain.services.template_schema_validation import (
     validate_template_instruction,
     validate_template_schema,
 )
 
 # Permission to **view** available templates. Granted to all three roles.
-PERMISO_VER_PLANTILLAS = "templates.view"
+VIEW_TEMPLATES_PERMISSION = "templates.view"
 
 # Permission to **edit** templates: create, version, activate, and deactivate.
 # Granted to **admins only** (the matrix is stored as data).
-PERMISO_EDITAR_PLANTILLAS = "templates.edit"
+EDIT_TEMPLATES_PERMISSION = "templates.edit"
 
 # Audit-log actions. The pattern is `entity.verb` (HU-11).
-ACCION_PLANTILLA_CREADA = "plantilla.creada"
-ACCION_PLANTILLA_VERSION_CREADA = "plantilla.version_creada"
-ACCION_PLANTILLA_ACTIVADA = "plantilla.activada"
-ACCION_PLANTILLA_DESACTIVADA = "plantilla.desactivada"
+TEMPLATE_CREATED_ACTION = "template.created"
+TEMPLATE_VERSION_CREATED_ACTION = "template.version_created"
+TEMPLATE_ACTIVATED_ACTION = "template.activated"
+TEMPLATE_DEACTIVATED_ACTION = "template.deactivated"
 
 # Entity recorded in the audit log.
-ENTIDAD_PLANTILLA = "plantilla"
+TEMPLATE_ENTITY = "template"
 
 
 @dataclass(frozen=True)
-class PlantillaActivaDTO:
+class ActiveTemplateDTO:
     """Template used by the browser to build the prompt and schema."""
 
-    plantilla_id: UUID
+    template_id: UUID
     version: int
-    instruccion: str
-    esquema: dict[str, Any]
+    instruction: str
+    schema: dict[str, Any]
 
 
 @dataclass(frozen=True)
-class ConsultarPlantillaActiva:
+class QueryActiveTemplate:
     """Active template for the actor's organization."""
 
-    templates: PlantillaRepository
+    templates: TemplateRepository
 
-    async def execute(self, ctx: AuditContext) -> PlantillaActivaDTO:
+    async def execute(self, ctx: AuditContext) -> ActiveTemplateDTO:
         """Return the active template, or 404 if the organization has none.
 
         Return 422 if it has a template but **none of its versions is active**:
         the error is explicit instead of silently falling back to the system
         template (HU-11, S10).
         """
-        ctx.require(PERMISO_VER_PLANTILLAS)
+        ctx.require(VIEW_TEMPLATES_PERMISSION)
         organization_id = ctx.organization_id
-        if organization_id is None:  # pragma: no cover - `ctx.exige` ya lo impide
+        if organization_id is None:  # pragma: no cover - `ctx.require` already prevents it
             raise ActiveTemplateNotFoundError()
 
-        visibles = await self.templates.listar_visibles()
-        candidata = elegir_plantilla_activa(visibles, organization_id)
-        if candidata is None:
+        visible_rows = await self.templates.list_visible()
+        candidate = choose_active_template(visible_rows, organization_id)
+        if candidate is None:
             # Visible templates exist, but none has an active version: the
             # organization template takes precedence over the system template,
             # so analysis cannot continue (S10, SP-11, EC-06).
-            if visibles:
+            if visible_rows:
                 raise TemplateWithoutActiveVersionError()
             raise ActiveTemplateNotFoundError()
 
-        return PlantillaActivaDTO(
-            plantilla_id=candidata.id,
-            version=candidata.version,
-            instruccion=candidata.instruccion,
-            esquema=candidata.esquema,
+        return ActiveTemplateDTO(
+            template_id=candidate.id,
+            version=candidate.version,
+            instruction=candidate.instruction,
+            schema=candidate.schema,
         )
 
 
 @dataclass(frozen=True)
-class ListarPlantillas:
+class ListTemplates:
     """Templates visible to the actor's organization."""
 
-    templates: PlantillaRepository
+    templates: TemplateRepository
 
-    async def execute(self, ctx: AuditContext) -> list[PlantillaResourceDTO]:
+    async def execute(self, ctx: AuditContext) -> list[TemplateResourceDTO]:
         """Return one entry per template, including its version and active state.
 
         Visible templates include those belonging to the actor's organization
@@ -136,44 +136,44 @@ class ListarPlantillas:
         interface can distinguish them (CE-02) and prioritize the organization
         template in the selector.
         """
-        ctx.require(PERMISO_VER_PLANTILLAS)
-        visibles = await self.templates.listar_visibles()
-        return [_a_resource(template) for template in _por_identidad(visibles)]
+        ctx.require(VIEW_TEMPLATES_PERMISSION)
+        visible_rows = await self.templates.list_visible()
+        return [_to_resource(template) for template in _by_identity(visible_rows)]
 
 
 @dataclass(frozen=True)
-class ListarOpcionesFiltroPlantillas:
+class ListTemplateFilterOptions:
     """Visible versions used to filter documents by their analyses."""
 
-    templates: PlantillaRepository
+    templates: TemplateRepository
 
-    async def execute(self, ctx: AuditContext) -> list[OpcionFiltroPlantillaDTO]:
-        ctx.require(PERMISO_VER_PLANTILLAS)
-        visibles = await self.templates.listar_visibles()
-        conteos = await self.templates.contar_analisis([row.id for row in visibles])
-        ordenadas = sorted(visibles, key=lambda row: (row.name, row.version))
-        opciones = [
-            OpcionFiltroPlantillaDTO(
-                plantilla_id=row.id,
+    async def execute(self, ctx: AuditContext) -> list[TemplateFilterOptionDTO]:
+        ctx.require(VIEW_TEMPLATES_PERMISSION)
+        visible_rows = await self.templates.list_visible()
+        counts = await self.templates.count_analyses([row.id for row in visible_rows])
+        sorted_rows = sorted(visible_rows, key=lambda row: (row.name, row.version))
+        options = [
+            TemplateFilterOptionDTO(
+                template_id=row.id,
                 name=row.name,
                 version=row.version,
                 active=row.active,
-                es_del_sistema=row.organization_id is None,
-                analysis=conteos[row.id],
+                is_system=row.organization_id is None,
+                analysis=counts[row.id],
             )
-            for row in ordenadas
-            if conteos.get(row.id, 0) > 0
+            for row in sorted_rows
+            if counts.get(row.id, 0) > 0
         ]
-        return opciones
+        return options
 
 
 @dataclass(frozen=True)
-class ObtenerPlantilla:
+class GetTemplate:
     """Template details, including its version history."""
 
-    templates: PlantillaRepository
+    templates: TemplateRepository
 
-    async def execute(self, plantilla_id: UUID, ctx: AuditContext) -> PlantillaDetalleDTO:
+    async def execute(self, template_id: UUID, ctx: AuditContext) -> TemplateDetailDTO:
         """Return the template and its versions, newest first.
 
         Each version reports **how many analyses used it**: deactivation does
@@ -183,61 +183,61 @@ class ObtenerPlantilla:
         SP-08). The response does not confirm whether that identifier exists
         in another organization.
         """
-        ctx.require(PERMISO_VER_PLANTILLAS)
-        visibles = await self.templates.listar_visibles()
-        template = _por_id(visibles, plantilla_id)
+        ctx.require(VIEW_TEMPLATES_PERMISSION)
+        visible_rows = await self.templates.list_visible()
+        template = _by_id(visible_rows, template_id)
         if template is None:
             raise NotFoundError("The template does not exist")
 
-        versiones = sorted(
-            _versiones_de(visibles, template),
+        versions = sorted(
+            _versions_of(visible_rows, template),
             key=lambda version: version.version,
             reverse=True,
         )
-        conteos = await self.templates.contar_analisis([version.id for version in versiones])
-        current = _elegida(versiones)
+        counts = await self.templates.count_analyses([version.id for version in versions])
+        current = _chosen(versions)
 
-        return PlantillaDetalleDTO(
-            plantilla_id=current.id,
+        return TemplateDetailDTO(
+            template_id=current.id,
             name=current.name,
             version=current.version,
             active=current.active,
             organization_id=current.organization_id,
-            es_del_sistema=current.organization_id is None,
-            versiones=[
-                PlantillaVersionDTO(
+            is_system=current.organization_id is None,
+            versions=[
+                TemplateVersionDTO(
                     version=version.version,
                     active=version.active,
-                    instruccion=version.instruccion,
-                    esquema=version.esquema,
-                    analysis=conteos.get(version.id, 0),
-                    creado_en=version.creado_en,
+                    instruction=version.instruction,
+                    schema=version.schema,
+                    analysis=counts.get(version.id, 0),
+                    created_at=version.created_at,
                 )
-                for version in versiones
+                for version in versions
             ],
         )
 
 
 @dataclass(frozen=True)
-class CrearPlantilla:
+class CreateTemplate:
     """Create a template as active version 1."""
 
-    templates: PlantillaRepository
+    templates: TemplateRepository
     audit: AuditRepository
 
     async def execute(
         self,
-        cmd: CrearPlantillaCommand,
+        cmd: CreateTemplateCommand,
         ctx: AuditContext,
-    ) -> PlantillaResourceDTO:
+    ) -> TemplateResourceDTO:
         """Create the template and return the created version.
 
         Names are unique **per organization** (SP-09): if a template with the
         same name already exists, return 409 and write nothing.
         """
-        ctx.require(PERMISO_EDITAR_PLANTILLAS)
+        ctx.require(EDIT_TEMPLATES_PERMISSION)
         organization_id = ctx.organization_id
-        if organization_id is None:  # pragma: no cover - `ctx.exige` ya lo impide
+        if organization_id is None:  # pragma: no cover - `ctx.require` already prevents it
             raise ForbiddenError("The user does not belong to any organization")
 
         name = cmd.name.strip()
@@ -246,45 +246,45 @@ class CrearPlantilla:
 
         # Run validation **before** writing: a 422 must not leave anything
         # persisted (SP-03, SP-04, SP-05).
-        validate_template_instruction(cmd.instruccion)
-        validate_template_schema(cmd.esquema)
+        validate_template_instruction(cmd.instruction)
+        validate_template_schema(cmd.schema)
 
-        visibles = await self.templates.listar_visibles()
-        if _nombre_ocupado(visibles, organization_id, name):
+        visible_rows = await self.templates.list_visible()
+        if _name_taken(visible_rows, organization_id, name):
             raise DuplicateTemplateError(name)
 
-        creada = await self.templates.create(
+        created = await self.templates.create(
             organization_id=organization_id,
             name=name,
             version=1,
-            esquema=cmd.esquema,
-            instruccion=cmd.instruccion,
+            schema=cmd.schema,
+            instruction=cmd.instruction,
         )
 
         await self.audit.record(
-            _evento(
+            _event(
                 ctx,
-                action=ACCION_PLANTILLA_CREADA,
-                entidad_id=creada.id,
-                details={"nombre": name, "version": creada.version},
+                action=TEMPLATE_CREATED_ACTION,
+                entity_id=created.id,
+                details={"name": name, "version": created.version},
             )
         )
-        return _a_resource(creada)
+        return _to_resource(created)
 
 
 @dataclass(frozen=True)
-class EditarPlantilla:
+class EditTemplate:
     """Edit a template by creating a new version."""
 
-    templates: PlantillaRepository
+    templates: TemplateRepository
     audit: AuditRepository
 
     async def execute(
         self,
-        cmd: EditarPlantillaCommand,
-        plantilla_id: UUID,
+        cmd: EditTemplateCommand,
+        template_id: UUID,
         ctx: AuditContext,
-    ) -> PlantillaResourceDTO:
+    ) -> TemplateResourceDTO:
         """Create and return the new version.
 
         The previous version remains **unchanged** (CA-01): analyses that used
@@ -293,8 +293,8 @@ class EditarPlantilla:
         The name is **not changed**: any name in the request body is ignored
         (S2).
         """
-        ctx.require(PERMISO_EDITAR_PLANTILLAS)
-        template = await self.templates.obtener_por_id(plantilla_id)
+        ctx.require(EDIT_TEMPLATES_PERMISSION)
+        template = await self.templates.get_by_id(template_id)
         if template is None:
             raise NotFoundError("The template does not exist")
         if template.organization_id is None:
@@ -303,88 +303,88 @@ class EditarPlantilla:
 
         # Run validation **before** writing: a 422 must not leave anything
         # persisted (SP-03, SP-04, SP-05).
-        validate_template_instruction(cmd.instruccion)
-        validate_template_schema(cmd.esquema)
+        validate_template_instruction(cmd.instruction)
+        validate_template_schema(cmd.schema)
 
-        visibles = await self.templates.listar_visibles()
-        if _nombre_ocupado(
-            visibles,
+        visible_rows = await self.templates.list_visible()
+        if _name_taken(
+            visible_rows,
             template.organization_id,
             template.name,
-            excepto=(template.organization_id, template.name),
+            excluded=(template.organization_id, template.name),
         ):
             raise DuplicateTemplateError(template.name)
 
-        new = await self.templates.editar(
-            plantilla_id=template.id,
-            esquema=cmd.esquema,
-            instruccion=cmd.instruccion,
+        new = await self.templates.edit(
+            template_id=template.id,
+            schema=cmd.schema,
+            instruction=cmd.instruction,
         )
 
         await self.audit.record(
-            _evento(
+            _event(
                 ctx,
-                action=ACCION_PLANTILLA_VERSION_CREADA,
-                entidad_id=new.id,
+                action=TEMPLATE_VERSION_CREATED_ACTION,
+                entity_id=new.id,
                 details={
-                    "nombre": new.name,
+                    "name": new.name,
                     "version": new.version,
-                    "version_anterior": template.version,
+                    "previous_version": template.version,
                 },
             )
         )
-        return _a_resource(new)
+        return _to_resource(new)
 
 
 @dataclass(frozen=True)
-class ActivarVersionPlantilla:
+class ActivateTemplateVersion:
     """Activate a specific template version."""
 
-    templates: PlantillaRepository
+    templates: TemplateRepository
     audit: AuditRepository
 
     async def execute(
         self,
-        cmd: CambiarVersionPlantillaCommand,
+        cmd: ChangeTemplateVersionCommand,
         ctx: AuditContext,
-    ) -> PlantillaResourceDTO:
+    ) -> TemplateResourceDTO:
         """Activate the version and deactivate the previously active one.
 
         This is one atomic operation: the unique index ensures that two
         versions cannot remain active (S5, CA-03).
         """
-        ctx.require(PERMISO_EDITAR_PLANTILLAS)
-        template = await _plantilla_editable(self.templates, cmd.plantilla_id, cmd.version)
+        ctx.require(EDIT_TEMPLATES_PERMISSION)
+        template = await _editable_template(self.templates, cmd.template_id, cmd.version)
 
-        activada = await self.templates.cambiar_version_activa(
-            plantilla_id=template.id,
+        activated = await self.templates.change_active_version(
+            template_id=template.id,
             version=cmd.version,
-            activar=True,
+            activate=True,
         )
 
         await self.audit.record(
-            _evento(
+            _event(
                 ctx,
-                action=ACCION_PLANTILLA_ACTIVADA,
-                entidad_id=activada.id,
-                details={"nombre": activada.name, "version": activada.version},
+                action=TEMPLATE_ACTIVATED_ACTION,
+                entity_id=activated.id,
+                details={"name": activated.name, "version": activated.version},
             )
         )
-        return _a_resource(activada)
+        return _to_resource(activated)
 
 
 @dataclass(frozen=True)
-class DesactivarVersionPlantilla:
+class DeactivateTemplateVersion:
     """Deactivate a template version."""
 
-    templates: PlantillaRepository
+    templates: TemplateRepository
     audit: AuditRepository
 
     async def execute(
         self,
-        cmd: CambiarVersionPlantillaCommand,
+        cmd: ChangeTemplateVersionCommand,
         ctx: AuditContext,
-    ) -> PlantillaResourceDTO:
+    ) -> TemplateResourceDTO:
         """Deactivate the version.
 
         A template **may** be left with no active version (EC-06): analyses
@@ -393,31 +393,31 @@ class DesactivarVersionPlantilla:
 
         Deactivating a version that is already inactive has no effect.
         """
-        ctx.require(PERMISO_EDITAR_PLANTILLAS)
-        template = await _plantilla_editable(self.templates, cmd.plantilla_id, cmd.version)
+        ctx.require(EDIT_TEMPLATES_PERMISSION)
+        template = await _editable_template(self.templates, cmd.template_id, cmd.version)
 
-        desactivada = await self.templates.cambiar_version_activa(
-            plantilla_id=template.id,
+        deactivated = await self.templates.change_active_version(
+            template_id=template.id,
             version=cmd.version,
-            activar=False,
+            activate=False,
         )
 
         await self.audit.record(
-            _evento(
+            _event(
                 ctx,
-                action=ACCION_PLANTILLA_DESACTIVADA,
-                entidad_id=desactivada.id,
-                details={"nombre": desactivada.name, "version": desactivada.version},
+                action=TEMPLATE_DEACTIVATED_ACTION,
+                entity_id=deactivated.id,
+                details={"name": deactivated.name, "version": deactivated.version},
             )
         )
-        return _a_resource(desactivada)
+        return _to_resource(deactivated)
 
 
-async def _plantilla_editable(
-    templates: PlantillaRepository,
-    plantilla_id: UUID,
+async def _editable_template(
+    templates: TemplateRepository,
+    template_id: UUID,
     version: int,
-) -> PlantillaExtraccion:
+) -> ExtractionTemplate:
     """Return the template to modify or raise the corresponding error.
 
     The order follows ADR-30: check permission first (already done by the use
@@ -425,25 +425,25 @@ async def _plantilla_editable(
     a system template returns 403 (SP-07, SP-08); a missing version returns
     404.
     """
-    template = await templates.obtener_por_id(plantilla_id)
+    template = await templates.get_by_id(template_id)
     if template is None:
         raise NotFoundError("The template does not exist")
     if template.organization_id is None:
         raise ForbiddenError("System templates cannot be edited from the interface")
-    visibles = await templates.listar_visibles()
-    existe = any(
+    visible_rows = await templates.list_visible()
+    exists = any(
         candidate.version == version and candidate.organization_id == template.organization_id
-        for candidate in _versiones_de(visibles, template)
+        for candidate in _versions_of(visible_rows, template)
     )
-    if not existe:
-        raise NotFoundError(f"La version {version} de la plantilla no existe")
+    if not exists:
+        raise NotFoundError(f"Version {version} of the template does not exist")
     return template
 
 
-def elegir_plantilla_activa(
-    candidatas: list[PlantillaExtraccion],
+def choose_active_template(
+    candidates: list[ExtractionTemplate],
     organization_id: UUID,
-) -> PlantillaExtraccion | None:
+) -> ExtractionTemplate | None:
     """Return the organization's active template, or `None` if there is none.
 
     The organization template **takes precedence** over the system template:
@@ -454,34 +454,34 @@ def elegir_plantilla_activa(
     Within each group, the highest version wins: if more than one is active,
     the browser uses the newest one.
     """
-    propias = [
-        candidata for candidata in candidatas if candidata.organization_id == organization_id
+    own_rows = [
+        candidate for candidate in candidates if candidate.organization_id == organization_id
     ]
-    del_sistema = [candidata for candidata in candidatas if candidata.organization_id is None]
-    for grupo in (propias, del_sistema):
-        if not grupo:
+    system_rows = [candidate for candidate in candidates if candidate.organization_id is None]
+    for group in (own_rows, system_rows):
+        if not group:
             continue
-        activas = [candidata for candidata in grupo if candidata.active]
-        if not activas:
+        active_rows = [candidate for candidate in group if candidate.active]
+        if not active_rows:
             # A template exists, but none of its versions is active: fail
             # analysis with 422 instead of using another template (S10, EC-06).
             return None
-        return max(activas, key=lambda candidata: (candidata.version, str(candidata.id)))
+        return max(active_rows, key=lambda candidate: (candidate.version, str(candidate.id)))
     return None
 
 
-def _por_identidad(visibles: list[PlantillaExtraccion]) -> list[PlantillaExtraccion]:
+def _by_identity(visible_rows: list[ExtractionTemplate]) -> list[ExtractionTemplate]:
     """Return one entry per template: organization templates and system templates.
 
     A template is identified by the pair **(organization, name)** (S2): its
     versions are separate rows, not separate templates.
     """
-    grupos: dict[tuple[UUID | None, str], list[PlantillaExtraccion]] = {}
-    for template in visibles:
-        grupos.setdefault((template.organization_id, template.name), []).append(template)
-    elegidas = [_elegida(versiones) for versiones in grupos.values()]
+    groups: dict[tuple[UUID | None, str], list[ExtractionTemplate]] = {}
+    for template in visible_rows:
+        groups.setdefault((template.organization_id, template.name), []).append(template)
+    chosen = [_chosen(versions) for versions in groups.values()]
     return sorted(
-        elegidas,
+        chosen,
         key=lambda template: (
             template.organization_id is None,
             template.name,
@@ -490,43 +490,42 @@ def _por_identidad(visibles: list[PlantillaExtraccion]) -> list[PlantillaExtracc
     )
 
 
-def _elegida(versiones: list[PlantillaExtraccion]) -> PlantillaExtraccion:
+def _chosen(versions: list[ExtractionTemplate]) -> ExtractionTemplate:
     """Return the version representing the template: active, or newest.
 
     Without an active version, the template still exists: show the newest
-    version with `activa = false` (EC-06).
+    version with `active = false` (EC-06).
     """
-    activas = [version for version in versiones if version.active]
-    candidatas = activas or versiones
-    return max(candidatas, key=lambda version: (version.version, str(version.id)))
+    active_rows = [version for version in versions if version.active]
+    candidates = active_rows or versions
+    return max(candidates, key=lambda version: (version.version, str(version.id)))
 
 
-def _por_id(visibles: list[PlantillaExtraccion], plantilla_id: UUID) -> PlantillaExtraccion | None:
+def _by_id(visible_rows: list[ExtractionTemplate], template_id: UUID) -> ExtractionTemplate | None:
     """Return the version with that identifier, or `None`."""
-    for template in visibles:
-        if template.id == plantilla_id:
+    for template in visible_rows:
+        if template.id == template_id:
             return template
     return None
 
 
-def _versiones_de(
-    visibles: list[PlantillaExtraccion],
-    template: PlantillaExtraccion,
-) -> list[PlantillaExtraccion]:
+def _versions_of(
+    visible_rows: list[ExtractionTemplate],
+    template: ExtractionTemplate,
+) -> list[ExtractionTemplate]:
     """Return rows that are versions of the same template."""
     return [
         version
-        for version in visibles
-        if version.organization_id == template.organization_id
-        and version.name == template.name
+        for version in visible_rows
+        if version.organization_id == template.organization_id and version.name == template.name
     ]
 
 
-def _nombre_ocupado(
-    visibles: list[PlantillaExtraccion],
+def _name_taken(
+    visible_rows: list[ExtractionTemplate],
     organization_id: UUID | None,
     name: str,
-    excepto: tuple[UUID | None, str] | None = None,
+    excluded: tuple[UUID | None, str] | None = None,
 ) -> bool:
     """Return whether another template in the organization has this name.
 
@@ -534,49 +533,49 @@ def _nombre_ocupado(
     in the same organization cannot share a name, and the system template does
     not count because it belongs to a different organization (CE-02).
 
-    `excepto` excludes one identity: the template being edited cannot conflict
+    `excluded` excludes one identity: the template being edited cannot conflict
     with itself.
     """
-    for template in visibles:
+    for template in visible_rows:
         if template.organization_id != organization_id:
             continue
         if template.name != name:
             continue
-        if excepto is not None and (template.organization_id, template.name) == excepto:
+        if excluded is not None and (template.organization_id, template.name) == excluded:
             continue
         return True
     return False
 
 
-def _a_resource(template: PlantillaExtraccion) -> PlantillaResourceDTO:
+def _to_resource(template: ExtractionTemplate) -> TemplateResourceDTO:
     """Map the template row to the response DTO."""
-    return PlantillaResourceDTO(
-        plantilla_id=template.id,
+    return TemplateResourceDTO(
+        template_id=template.id,
         name=template.name,
         version=template.version,
         active=template.active,
         organization_id=template.organization_id,
-        es_del_sistema=template.organization_id is None,
-        instruccion=template.instruccion,
-        esquema=template.esquema,
+        is_system=template.organization_id is None,
+        instruction=template.instruction,
+        schema=template.schema,
     )
 
 
-def _evento(
+def _event(
     ctx: AuditContext,
     *,
     action: str,
-    entidad_id: UUID,
+    entity_id: UUID,
     details: dict[str, object] | None = None,
 ) -> AuditEvent:
     """Build the audit event for a template write."""
     return AuditEvent(
         actor=ctx.name or str(ctx.user_id),
         action=action,
-        entity=ENTIDAD_PLANTILLA,
+        entity=TEMPLATE_ENTITY,
         user_id=ctx.user_id,
         organization_id=ctx.organization_id,
-        entidad_id=entidad_id,
+        entity_id=entity_id,
         details=details,
         ip=ctx.ip,
         user_agent=ctx.user_agent,

@@ -27,33 +27,33 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from app.application.audit.context import AuditContext
-from app.application.dto.catalog import CatalogoDTO, RolDTO
-from app.domain.ports.role_catalog import CatalogoRolesRepository
+from app.application.dto.catalog import CatalogDTO, RoleDTO
+from app.domain.ports.role_catalog import RoleCatalogRepository
 
 # Permissions that allow reading the catalog (explicit assumption).
-PERMISO_VER_CATALOGO = "organization.manage"
-PERMISO_ASIGNAR_ROL = "users.manage"
+VIEW_CATALOG_PERMISSION = "organization.manage"
+ASSIGN_ROLE_PERMISSION = "users.manage"
 
 
 @dataclass(frozen=True)
-class ConsultarCatalogo:
+class QueryCatalog:
     """Return the role catalog and the actor's effective permissions."""
 
-    catalogo: CatalogoRolesRepository
+    catalog: RoleCatalogRepository
 
-    async def execute(self, ctx: AuditContext) -> CatalogoDTO:
+    async def execute(self, ctx: AuditContext) -> CatalogDTO:
         """The catalog with the actor's effective permissions.
 
         The permission is checked **in the use case**, not in the router
         (CA-03), and **before** reading the catalog: if it is missing, return
         403 without querying anything.
         """
-        ctx.require_any(PERMISO_VER_CATALOGO, PERMISO_ASIGNAR_ROL)
+        ctx.require_any(VIEW_CATALOG_PERMISSION, ASSIGN_ROLE_PERMISSION)
 
-        roles = await self.catalogo.list()
-        return CatalogoDTO(
+        roles = await self.catalog.list()
+        return CatalogDTO(
             roles=tuple(
-                RolDTO(
+                RoleDTO(
                     key=role.key,
                     name=role.name,
                     description=role.description,
@@ -62,5 +62,5 @@ class ConsultarCatalogo:
                 )
                 for role in roles
             ),
-            permisos_efectivos=tuple(sorted(ctx.permissions.granted)),
+            effective_permissions=tuple(sorted(ctx.permissions.granted)),
         )

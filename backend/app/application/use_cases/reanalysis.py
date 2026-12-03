@@ -1,4 +1,4 @@
-﻿"""Use cases for reanalysis with the current template (HU-10, T2).
+"""Use cases for reanalysis with the current template (HU-10, T2).
 
 Reanalysis creates a **new analysis** with the current template: the previous
 result is preserved (CA-02), and the document itself remains unchanged (CA-14).
@@ -12,7 +12,7 @@ This module contains three distinct decisions:
    analyses (CA-12).
 
 **Permission is checked in the use case** (CA-09, ADR-30), not only in the
-router: permission first, resource second. A user without `documentos.analizar`
+router: permission first, resource second. A user without `documents.analyze`
 receives 403 without any data lookup.
 
 **Some checks are intentionally duplicated.** The Postgres function
@@ -28,12 +28,12 @@ from uuid import UUID
 
 from app.application.audit.context import AuditContext
 from app.application.dto.reanalysis import (
-    ComparacionAnalisisDTO,
-    EstadoReanalisisDTO,
-    ReanalisisDTO,
-    comparacion_a_dto,
+    AnalysisComparisonDTO,
+    ReanalysisDTO,
+    ReanalysisStatusDTO,
+    comparison_to_dto,
 )
-from app.application.use_cases.templates import elegir_plantilla_activa
+from app.application.use_cases.templates import choose_active_template
 from app.domain.entities.audit import AuditEvent
 from app.domain.errors import (
     ActiveTemplateNotFoundError,
@@ -45,21 +45,21 @@ from app.domain.errors import (
     UnchangedTemplateError,
 )
 from app.domain.ports.audit import AuditRepository
-from app.domain.ports.documents import DocumentoRepository
+from app.domain.ports.documents import DocumentRepository
 from app.domain.ports.reanalysis import (
-    AnalisisVigente,
-    ReanalisisRepository,
+    CurrentAnalysis,
+    ReanalysisRepository,
 )
-from app.domain.ports.templates import PlantillaRepository
+from app.domain.ports.templates import TemplateRepository
 from app.domain.services.analysis_comparison import ComparableAnalysis, compare_analyses
 
 # Permission required for analysis. It is defined here rather than imported:
 # each use case declares its own permission requirement alongside its logic.
-PERMISO_ANALIZAR = "documents.analyze"
+ANALYZE_PERMISSION = "documents.analyze"
 
 # States in which a document can be reanalyzed. `error` is also allowed: a
 # failed reanalysis leaves the document in `error` and can be retried (SP-08).
-ESTADOS_REANALIZABLES = ("completed", "error")
+REANALYZABLE_STATUSES = ("completed", "error")
 
 
 @dataclass(frozen=True)
@@ -68,7 +68,7 @@ class OpenReanalysis:
 
     Checks follow the order defined by ADR-30 and the user story:
 
-    1. Permission (`documentos.analizar`), before reading anything.
+    1. Permission (`documents.analyze`), before reading anything.
     2. The document, which must belong to the actor (SP-10).
     3. The file; without it, reanalysis is not possible (SP-01).
     4. The state; a document cannot be reanalyzed while already processing (SP-03).
@@ -77,16 +77,16 @@ class OpenReanalysis:
     7. The template must have **changed**; otherwise there is nothing to update (SP-02).
     """
 
-    documents: DocumentoRepository
-    templates: PlantillaRepository
-    reanalysis: ReanalisisRepository
+    documents: DocumentRepository
+    templates: TemplateRepository
+    reanalysis: ReanalysisRepository
     audit: AuditRepository
 
-    async def execute(self, document_id: UUID, ctx: AuditContext) -> ReanalisisDTO:
+    async def execute(self, document_id: UUID, ctx: AuditContext) -> ReanalysisDTO:
         """Open the reanalysis job and return its identifier."""
-        ctx.require(PERMISO_ANALIZAR)
-        user_id = _requerir_uuid(ctx.user_id)
-        organization_id = _requerir_uuid(ctx.organization_id)
+        ctx.require(ANALYZE_PERMISSION)
+        user_id = _require_uuid(ctx.user_id)
+        organization_id = _require_uuid(ctx.organization_id)
 
         document = await self.documents.get(user_id, document_id)
         if document is None:
@@ -99,13 +99,13 @@ class OpenReanalysis:
         status = await self.reanalysis.get_document(user_id, document_id)
         if status is None:
             raise NotFoundError("The document does not exist")
-        if status.status not in ESTADOS_REANALIZABLES:
+        if status.status not in REANALYZABLE_STATUSES:
             raise DocumentInProgressError()
 
         # Use the current template for reanalysis, not the one from the
         # original analysis (CA-10).
-        template = elegir_plantilla_activa(
-            await self.templates.listar_activas(),
+        template = choose_active_template(
+            await self.templates.list_active(),
             organization_id,
         )
         if template is None:
@@ -114,10 +114,7 @@ class OpenReanalysis:
         analysis = await self.reanalysis.get_current_analysis(document_id)
         if analysis is None:
             raise ConflictError("The document has no previous analysis to re-analyze")
-        if (
-            analysis.plantilla_id == template.id
-            and analysis.plantilla_version == template.version
-        ):
+        if analysis.template_id == template.id and analysis.template_version == template.version:
             raise UnchangedTemplateError()
 
         job = await self.reanalysis.open_job(
@@ -129,20 +126,20 @@ class OpenReanalysis:
         await self.audit.record(
             AuditEvent(
                 actor=ctx.name or str(ctx.user_id),
-                action="documento.reanalizado",
-                entity="documento",
+                action="document.reanalyzed",
+                entity="document",
                 user_id=ctx.user_id,
                 organization_id=ctx.organization_id,
-                entidad_id=document_id,
+                entity_id=document_id,
                 ip=ctx.ip,
                 user_agent=ctx.user_agent,
             ),
         )
-        return ReanalisisDTO(
-            trabajo_id=job.id,
+        return ReanalysisDTO(
+            job_id=job.id,
             document_id=document_id,
-            plantilla_id=template.id,
-            plantilla_version=template.version,
+            template_id=template.id,
+            template_version=template.version,
         )
 
 
@@ -151,60 +148,55 @@ class QueryReanalysisStatus:
     """Whether the document can be reanalyzed and, if not, why (CA-04).
 
     This is the status the UI reads before **offering** the action. It requires
-    the same permission as creation (`documentos.analizar`): status gates the
+    the same permission as creation (`documents.analyze`): status gates the
     reanalysis action, so it must not be returned without permission (ADR-30).
 
-    Unlike creation, this does not raise the 409 error; it returns a `motivo`.
+    Unlike creation, this does not raise the 409 error; it returns a `reason`.
 
     The document must belong to the actor; otherwise, return 404 (SP-10).
     """
 
-    templates: PlantillaRepository
-    reanalysis: ReanalisisRepository
+    templates: TemplateRepository
+    reanalysis: ReanalysisRepository
 
-    async def execute(self, document_id: UUID, ctx: AuditContext) -> EstadoReanalisisDTO:
+    async def execute(self, document_id: UUID, ctx: AuditContext) -> ReanalysisStatusDTO:
         """Return the document's reanalysis status."""
-        ctx.require(PERMISO_ANALIZAR)
-        user_id = _requerir_uuid(ctx.user_id)
-        organization_id = _requerir_uuid(ctx.organization_id)
+        ctx.require(ANALYZE_PERMISSION)
+        user_id = _require_uuid(ctx.user_id)
+        organization_id = _require_uuid(ctx.organization_id)
 
         document = await self.reanalysis.get_document(user_id, document_id)
         if document is None:
             raise NotFoundError("The document does not exist")
 
-        template = elegir_plantilla_activa(
-            await self.templates.listar_activas(),
+        template = choose_active_template(
+            await self.templates.list_active(),
             organization_id,
         )
         analysis = await self.reanalysis.get_current_analysis(document_id)
 
         # Use the same order as creation: the first failing check determines
         # the reason.
-        motivo: str | None = None
-        if document.ruta_archivo is None:
-            motivo = "document_not_archived"
-        elif document.status not in ESTADOS_REANALIZABLES:
-            motivo = "document_in_progress"
+        reason: str | None = None
+        if document.file_path is None:
+            reason = "document_not_archived"
+        elif document.status not in REANALYZABLE_STATUSES:
+            reason = "document_in_progress"
         elif template is None:
-            motivo = "active_template_not_found"
+            reason = "active_template_not_found"
         elif analysis is None:
-            motivo = "document_without_analysis"
-        elif (
-            analysis.plantilla_id == template.id
-            and analysis.plantilla_version == template.version
-        ):
-            motivo = "template_unchanged"
+            reason = "document_without_analysis"
+        elif analysis.template_id == template.id and analysis.template_version == template.version:
+            reason = "template_unchanged"
 
-        return EstadoReanalisisDTO(
+        return ReanalysisStatusDTO(
             document_id=document_id,
-            se_puede_reanalizar=motivo is None,
-            motivo=motivo,
-            plantilla_id_activa=template.id if template is not None else None,
-            plantilla_version_activa=template.version if template is not None else None,
-            plantilla_id_analisis=analysis.plantilla_id if analysis is not None else None,
-            plantilla_version_analisis=(
-                analysis.plantilla_version if analysis is not None else None
-            ),
+            can_reanalyze=reason is None,
+            reason=reason,
+            active_template_id=template.id if template is not None else None,
+            active_template_version=template.version if template is not None else None,
+            analysis_template_id=analysis.template_id if analysis is not None else None,
+            analysis_template_version=(analysis.template_version if analysis is not None else None),
         )
 
 
@@ -212,7 +204,7 @@ class QueryReanalysisStatus:
 class CompareDocumentAnalyses:
     """Compare the document's risks (CA-12).
 
-    Requires the same permission as creation (`documentos.analizar`): the
+    Requires the same permission as creation (`documents.analyze`): the
     comparison is part of reanalysis and displays the document's analysis (ADR-30).
 
     Returns `None` when there is no previous analysis to compare; this is not an error.
@@ -220,42 +212,40 @@ class CompareDocumentAnalyses:
     The document must belong to the actor; otherwise, return 404 (SP-10).
     """
 
-    reanalysis: ReanalisisRepository
+    reanalysis: ReanalysisRepository
 
-    async def execute(
-        self, document_id: UUID, ctx: AuditContext
-    ) -> ComparacionAnalisisDTO | None:
+    async def execute(self, document_id: UUID, ctx: AuditContext) -> AnalysisComparisonDTO | None:
         """Compare the current and previous analyses."""
-        ctx.require(PERMISO_ANALIZAR)
-        user_id = _requerir_uuid(ctx.user_id)
+        ctx.require(ANALYZE_PERMISSION)
+        user_id = _require_uuid(ctx.user_id)
 
         document = await self.reanalysis.get_document(user_id, document_id)
         if document is None:
             raise NotFoundError("The document does not exist")
 
-        vigente = await self.reanalysis.get_current_analysis(document_id)
-        if vigente is None:
+        current = await self.reanalysis.get_current_analysis(document_id)
+        if current is None:
             return None
         previous = await self.reanalysis.get_previous_analysis(document_id)
         if previous is None:
             return None
 
-        return comparacion_a_dto(
-            compare_analyses(_comparable(previous), _comparable(vigente)),
+        return comparison_to_dto(
+            compare_analyses(_comparable(previous), _comparable(current)),
         )
 
 
-def _comparable(analysis: AnalisisVigente) -> ComparableAnalysis:
+def _comparable(analysis: CurrentAnalysis) -> ComparableAnalysis:
     """Convert the port analysis to the format expected by the comparison."""
     return ComparableAnalysis(
         document_id=analysis.document_id,
-        plantilla_id=analysis.plantilla_id,
-        plantilla_version=analysis.plantilla_version,
+        template_id=analysis.template_id,
+        template_version=analysis.template_version,
         risks=analysis.risks,
     )
 
 
-def _requerir_uuid(value: UUID | None) -> UUID:
+def _require_uuid(value: UUID | None) -> UUID:
     if value is None:
         raise UnauthenticatedError()
     return value

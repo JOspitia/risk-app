@@ -1,6 +1,6 @@
 """Use case for updating an organization user.
 
-This is the use case for `PATCH /api/v1/usuarios/{usuario_id}`. Fields omitted
+This is the use case for `PATCH /api/v1/users/{user_id}`. Fields omitted
 from the request remain unchanged: the request can update the role,
 organization, or status, and each change is optional.
 
@@ -28,12 +28,12 @@ from typing import NoReturn
 from uuid import UUID
 
 from app.application.audit.context import AuditContext
-from app.application.dto.user import ModificarUsuarioCommand, UsuarioDTO, usuario_a_dto
+from app.application.dto.user import UpdateUserCommand, UserDTO, user_to_dto
 from app.application.use_cases.user_administration import (
-    PERMISO_GESTIONAR_USUARIOS,
-    contar_administradores_activos,
-    organizacion_del_actor,
-    roles_de_administrador,
+    MANAGE_USERS_PERMISSION,
+    actor_organization,
+    administrator_roles,
+    count_active_administrators,
 )
 from app.domain.entities.audit import AuditEvent
 from app.domain.entities.profile import Membership
@@ -46,31 +46,31 @@ from app.domain.errors import (
     UnknownRoleError,
 )
 from app.domain.ports.audit import AuditRepository
-from app.domain.ports.memberships import MembresiaRepository
-from app.domain.ports.profiles import PerfilRepository
-from app.domain.ports.role_catalog import CatalogoRolesRepository
+from app.domain.ports.memberships import MembershipRepository
+from app.domain.ports.profiles import ProfileRepository
+from app.domain.ports.role_catalog import RoleCatalogRepository
 from app.domain.ports.user_administration import UserAdministrator
 
-ACCION_ROL_MODIFICADO = "user.role_updated"
-ACCION_USUARIO_DESACTIVADO = "user.deactivated"
-ACCION_USUARIO_REACTIVADO = "user.reactivated"
+ROLE_UPDATED_ACTION = "user.role_updated"
+USER_DEACTIVATED_ACTION = "user.deactivated"
+USER_REACTIVATED_ACTION = "user.reactivated"
 
 
 @dataclass(frozen=True)
-class ModificarUsuario:
+class UpdateUser:
     """Change a member's role, organization, or status."""
 
-    profiles: PerfilRepository
-    memberships: MembresiaRepository
-    catalogo: CatalogoRolesRepository
-    administrador: UserAdministrator
+    profiles: ProfileRepository
+    memberships: MembershipRepository
+    catalog: RoleCatalogRepository
+    administrator: UserAdministrator
     audit: AuditRepository
 
     async def execute(
         self,
-        cmd: ModificarUsuarioCommand,
+        cmd: UpdateUserCommand,
         ctx: AuditContext,
-    ) -> UsuarioDTO:
+    ) -> UserDTO:
         """The updated user.
 
         403 if permission is missing or the user belongs to another
@@ -78,13 +78,13 @@ class ModificarUsuario:
         exist, the user is deactivated, or the operation would leave the
         organization without an administrator.
         """
-        ctx.require(PERMISO_GESTIONAR_USUARIOS)
-        organization_id = organizacion_del_actor(ctx)
+        ctx.require(MANAGE_USERS_PERMISSION)
+        organization_id = actor_organization(ctx)
 
         # 1. The user must belong to the actor's organization.
         membership = await self.memberships.find(organization_id, cmd.user_id)
         if membership is None:
-            await self._responder_por_usuario_invisible(cmd.user_id)
+            await self._respond_for_invisible_user(cmd.user_id)
         profile = await self.profiles.get(cmd.user_id)
         if profile is None:
             raise NotFoundError("The user does not exist in this organization")
@@ -96,10 +96,10 @@ class ModificarUsuario:
             )
 
         # 3. The role must exist in the matrix (SP-06).
-        rol_nuevo = None
+        new_role = None
         if cmd.role is not None:
-            rol_nuevo = await self.catalogo.get(cmd.role)
-            if rol_nuevo is None:
+            new_role = await self.catalog.get(cmd.role)
+            if new_role is None:
                 raise UnknownRoleError(role_key=cmd.role)
 
         # 4. A deactivated user cannot be edited without reactivating them (SP-12).
@@ -107,47 +107,47 @@ class ModificarUsuario:
             raise DeactivatedUserError()
 
         # 5. An administrator cannot remove their own permissions (SP-10).
-        if rol_nuevo is not None and cmd.user_id == ctx.user_id:
-            await self._verificar_rol_propio(membership.role, rol_nuevo.permissions)
+        if new_role is not None and cmd.user_id == ctx.user_id:
+            await self._verify_own_role(membership.role, new_role.permissions)
 
         # 6. The organization cannot be left without an active administrator.
         if cmd.active is False and profile.active:
-            await self._verificar_administradores_restantes(organization_id, membership)
+            await self._verify_remaining_administrators(organization_id, membership)
 
         # 7. Apply the writes. Update the effective role in membership first,
         #    because the permission resolver reads it there (ADR-33).
         if cmd.role is not None:
-            await self.memberships.cambiar_rol(organization_id, cmd.user_id, cmd.role)
-            await self.profiles.cambiar_rol(cmd.user_id, cmd.role)
-            await self._registrar(ACCION_ROL_MODIFICADO, cmd, ctx, {"rol": cmd.role})
+            await self.memberships.change_role(organization_id, cmd.user_id, cmd.role)
+            await self.profiles.change_role(cmd.user_id, cmd.role)
+            await self._record(ROLE_UPDATED_ACTION, cmd, ctx, {"role": cmd.role})
 
         if cmd.active is not None:
-            await self.profiles.cambiar_estado(cmd.user_id, cmd.active)
+            await self.profiles.change_status(cmd.user_id, cmd.active)
             if cmd.active:
-                await self.administrador.reactivate_account(cmd.user_id)
-                await self._registrar(
-                    ACCION_USUARIO_REACTIVADO,
+                await self.administrator.reactivate_account(cmd.user_id)
+                await self._record(
+                    USER_REACTIVATED_ACTION,
                     cmd,
                     ctx,
-                    {"activo": True},
+                    {"active": True},
                 )
             else:
-                await self.administrador.deactivate_account(cmd.user_id)
-                await self._registrar(
-                    ACCION_USUARIO_DESACTIVADO,
+                await self.administrator.deactivate_account(cmd.user_id)
+                await self._record(
+                    USER_DEACTIVATED_ACTION,
                     cmd,
                     ctx,
-                    {"activo": False},
+                    {"active": False},
                 )
 
-        rol_efectivo = cmd.role if cmd.role is not None else membership.role
-        activo_efectivo = cmd.active if cmd.active is not None else profile.active
-        return usuario_a_dto(
-            replace(profile, role=rol_efectivo, active=activo_efectivo),
-            replace(membership, role=rol_efectivo),
+        effective_role = cmd.role if cmd.role is not None else membership.role
+        effective_active = cmd.active if cmd.active is not None else profile.active
+        return user_to_dto(
+            replace(profile, role=effective_role, active=effective_active),
+            replace(membership, role=effective_role),
         )
 
-    async def _responder_por_usuario_invisible(self, user_id: UUID) -> NoReturn:
+    async def _respond_for_invisible_user(self, user_id: UUID) -> NoReturn:
         """Distinguish "does not exist" from "belongs to another organization" (SP-11).
 
         RLS hides users from other organizations, so the actor's JWT alone
@@ -155,27 +155,27 @@ class ModificarUsuario:
         confirm that the account exists but does not belong to this
         organization.
         """
-        if await self.administrador.account_exists(user_id):
+        if await self.administrator.account_exists(user_id):
             raise ForbiddenError("The user belongs to another organization")
         raise NotFoundError("The user does not exist in this organization")
 
-    async def _verificar_rol_propio(
+    async def _verify_own_role(
         self,
-        rol_actual: str,
-        permisos_nuevos: tuple[str, ...],
+        current_role: str,
+        new_permissions: tuple[str, ...],
     ) -> None:
         """An administrator cannot assign themselves a role with fewer permissions.
 
         The new role must include **all** permissions of the current role;
         otherwise, it grants fewer permissions (SP-10).
         """
-        current = await self.catalogo.get(rol_actual)
+        current = await self.catalog.get(current_role)
         if current is None:
             return
-        if not set(permisos_nuevos).issuperset(current.permissions):
+        if not set(new_permissions).issuperset(current.permissions):
             raise OwnRoleChangeError()
 
-    async def _verificar_administradores_restantes(
+    async def _verify_remaining_administrators(
         self,
         organization_id: UUID,
         membership: Membership,
@@ -185,22 +185,22 @@ class ModificarUsuario:
         A deactivated administrator cannot administer anything, so they do not
         count (SP-09).
         """
-        roles_admin = await roles_de_administrador(self.catalogo)
+        roles_admin = await administrator_roles(self.catalog)
         if membership.role not in roles_admin:
             return
-        activos = await contar_administradores_activos(
+        active_members = await count_active_administrators(
             self.profiles,
             self.memberships,
-            self.catalogo,
+            self.catalog,
             organization_id,
         )
-        if activos <= 1:
+        if active_members <= 1:
             raise LastAdministratorError()
 
-    async def _registrar(
+    async def _record(
         self,
         action: str,
-        cmd: ModificarUsuarioCommand,
+        cmd: UpdateUserCommand,
         ctx: AuditContext,
         details: dict[str, object],
     ) -> None:
@@ -209,9 +209,9 @@ class ModificarUsuario:
             AuditEvent(
                 actor=ctx.name or str(ctx.user_id),
                 action=ctx.action or action,
-                entity="usuario",
+                entity="user",
                 user_id=ctx.user_id,
-                entidad_id=cmd.user_id,
+                entity_id=cmd.user_id,
                 organization_id=ctx.organization_id,
                 details=details,
                 ip=ctx.ip,

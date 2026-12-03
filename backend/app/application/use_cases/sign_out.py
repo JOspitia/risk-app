@@ -19,7 +19,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from app.application.audit.context import AuditContext
-from app.application.dto.session import CierreSesionDTO
+from app.application.dto.session import SessionSignOutDTO
 from app.domain.entities.audit import AuditEvent
 from app.domain.entities.credential import SessionCredential
 from app.domain.ports.audit import AuditRepository
@@ -39,7 +39,7 @@ class SignOut:
         self,
         credential: SessionCredential,
         ctx: AuditContext,
-    ) -> CierreSesionDTO:
+    ) -> SessionSignOutDTO:
         await self.sessions.revoke(
             session_id=credential.session_id,
             user_id=credential.user_id,
@@ -59,4 +59,4 @@ class SignOut:
             ),
         )
 
-        return CierreSesionDTO(session_id=credential.session_id, revocado=True)
+        return SessionSignOutDTO(session_id=credential.session_id, revoked=True)

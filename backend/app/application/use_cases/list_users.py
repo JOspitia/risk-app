@@ -1,6 +1,6 @@
 """Use case for listing organization users.
 
-The role comes from the membership, not from `perfiles` (ADR-33). The profile
+The role comes from the membership, not from `profiles` (ADR-33). The profile
 stores a copy of the role, while the membership is the source of truth for
 organization isolation: if the copies differ, the membership role applies.
 
@@ -15,29 +15,29 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from app.application.audit.context import AuditContext
-from app.application.dto.user import UsuarioDTO, usuario_a_dto
+from app.application.dto.user import UserDTO, user_to_dto
 from app.application.use_cases.user_administration import (
-    PERMISO_GESTIONAR_USUARIOS,
-    organizacion_del_actor,
+    MANAGE_USERS_PERMISSION,
+    actor_organization,
 )
-from app.domain.ports.memberships import MembresiaRepository
-from app.domain.ports.profiles import PerfilRepository
+from app.domain.ports.memberships import MembershipRepository
+from app.domain.ports.profiles import ProfileRepository
 
 
 @dataclass(frozen=True)
-class ListarUsuarios:
+class ListUsers:
     """Members of the actor's organization, with their roles and status."""
 
-    profiles: PerfilRepository
-    memberships: MembresiaRepository
+    profiles: ProfileRepository
+    memberships: MembershipRepository
 
-    async def execute(self, ctx: AuditContext) -> list[UsuarioDTO]:
+    async def execute(self, ctx: AuditContext) -> list[UserDTO]:
         """Return the users in the actor's organization.
 
-        Requires `usuarios.gestionar`; otherwise, raise a 403 domain error.
+        Requires `users.manage`; otherwise, raise a 403 domain error.
         """
-        ctx.require(PERMISO_GESTIONAR_USUARIOS)
-        organization_id = organizacion_del_actor(ctx)
+        ctx.require(MANAGE_USERS_PERMISSION)
+        organization_id = actor_organization(ctx)
 
         memberships = await self.memberships.list(organization_id)
         if not memberships:
@@ -47,7 +47,7 @@ class ListarUsuarios:
         roles = {membership.user_id: membership for membership in memberships}
 
         return [
-            usuario_a_dto(profile, roles.get(profile.id))
+            user_to_dto(profile, roles.get(profile.id))
             for profile in profiles
             if profile.id in roles
         ]

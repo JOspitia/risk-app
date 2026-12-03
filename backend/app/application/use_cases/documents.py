@@ -9,18 +9,19 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from app.application.audit.context import AuditContext
-from app.application.dto.reanalysis import ComparacionAnalisisDTO, comparacion_a_dto
-from app.application.use_cases.model_configuration import OVERLAP_POR_DEFECTO
+from app.application.dto.reanalysis import AnalysisComparisonDTO, comparison_to_dto
+from app.application.use_cases.model_configuration import DEFAULT_OVERLAP
 from app.domain.entities.audit import AuditEvent
 from app.domain.entities.document import Document
 from app.domain.entities.model_engine import (
-    MODELO_POR_DEFECTO,
+    DEFAULT_MODEL,
     EngineModel,
-    modelos_del_catalogo,
+    catalog_models,
 )
 from app.domain.errors import (
     ConflictError,
     DomainError,
+    DomainValidationError,
     DuplicateDocumentError,
     FileSizeLimitExceededError,
     ForbiddenError,
@@ -32,116 +33,110 @@ from app.domain.errors import (
     UnauthenticatedError,
     UnexpectedError,
     UnsupportedFileTypeError,
-    ValidationError,
 )
 from app.domain.ports.audit import AuditRepository
 from app.domain.ports.documents import (
-    AnalisisAPersistir,
-    AnalisisRepository,
-    ArchivoPrivado,
-    BloqueRepository,
-    CriterioListado,
-    DocumentoRepository,
-    TrabajoDocumentoRepository,
+    AnalysisRepository,
+    AnalysisToPersist,
+    BlockRepository,
+    DocumentJobRepository,
+    DocumentRepository,
+    ListCriteria,
+    PrivateFile,
 )
-from app.domain.ports.model_configuration import ConfiguracionMotorRepository
-from app.domain.ports.reanalysis import AnalisisConsulta, AnalisisVigente
-from app.domain.ports.templates import PlantillaExtraccion, PlantillaRepository
+from app.domain.ports.model_configuration import EngineConfigurationRepository
+from app.domain.ports.reanalysis import AnalysisQuery, CurrentAnalysis
+from app.domain.ports.templates import ExtractionTemplate, TemplateRepository
 from app.domain.services.analysis_comparison import ComparableAnalysis, compare_analyses
-from app.domain.services.analysis_validation import validate_persisted_analysis_result
+from app.domain.services.analysis_validation import validate_analysis_result
 from app.domain.services.model_configuration import (
-    TOKENS_POR_PAGINA,
-    TOKENS_RESERVADOS,
-    calcular_paginas_por_bloque,
+    RESERVED_TOKENS,
+    TOKENS_PER_PAGE,
+    calculate_pages_per_block,
 )
 
-PERMISO_ANALIZAR = "documents.analyze"
-PERMISO_DESCARGAR = "files.download"
-PERMISO_VER = "documents.view"
-PERMISO_VER_TODOS = "analyses.view_all"
-PERMISO_BORRAR = "documents.delete"
-PERMISO_ADMINISTRAR_USUARIOS = "users.manage"
-URL_DESCARGA_TTL = 3600
-REINTENTOS_BORRADO = 3
-TAMANO_PAGINA_POR_DEFECTO = 20
-TAMANO_PAGINA_MAXIMO = 100
-MAXIMO_BLOQUES_POR_CONSULTA = 100
+ANALYZE_PERMISSION = "documents.analyze"
+DOWNLOAD_PERMISSION = "files.download"
+VIEW_PERMISSION = "documents.view"
+VIEW_ALL_PERMISSION = "analyses.view_all"
+DELETE_PERMISSION = "documents.delete"
+MANAGE_USERS_PERMISSION = "users.manage"
+DOWNLOAD_URL_TTL = 3600
+DELETE_RETRIES = 3
+DEFAULT_PAGE_SIZE = 20
+MAX_PAGE_SIZE = 100
+MAX_BLOCKS_PER_QUERY = 100
 
 
 @dataclass(frozen=True)
-class RegistroDocumentoCommand:
+class RegisterDocumentCommand:
     file_name: str
     hash_sha256: str
     total_pages: int
-    tamano_bytes: int
+    size_bytes: int
     type_name_mime: str
-    servicio: str
-    version_servicio: str
+    service: str
+    service_version: str
     evaluation_name: str
-    owner_defecto_nombre: str
-    owner_defecto_email: str
+    default_owner_name: str
+    default_owner_email: str
     report_date: str | None = None
     due_date: str | None = None
-    pentest_origen_id: UUID | None = None
+    source_pentest_id: UUID | None = None
 
     def __init__(
         self,
         file_name: str,
         hash_sha256: str,
         total_pages: int | None = None,
-        tamano_bytes: int = 0,
+        size_bytes: int = 0,
         type_name_mime: str | None = None,
-        servicio: str = "",
-        version_servicio: str = "",
+        service: str = "",
+        service_version: str = "",
         evaluation_name: str = "",
-        owner_defecto_nombre: str = "",
-        owner_defecto_email: str = "",
+        default_owner_name: str = "",
+        default_owner_email: str = "",
         report_date: str | None = None,
         due_date: str | None = None,
-        pentest_origen_id: UUID | None = None,
-        *,
-        total_paginas: int | None = None,
-        tipo_mime: str | None = None,
+        source_pentest_id: UUID | None = None,
     ) -> None:
-        pages = total_pages if total_pages is not None else total_paginas
-        mime = type_name_mime if type_name_mime is not None else tipo_mime
-        if pages is None or mime is None:
+        if total_pages is None or type_name_mime is None:
             raise TypeError("total_pages and type_name_mime are required")
         values = locals()
         for name in (
             "file_name",
             "hash_sha256",
-            "tamano_bytes",
-            "servicio",
-            "version_servicio",
+            "total_pages",
+            "size_bytes",
+            "type_name_mime",
+            "service",
+            "service_version",
             "evaluation_name",
-            "owner_defecto_nombre",
-            "owner_defecto_email",
+            "default_owner_name",
+            "default_owner_email",
             "report_date",
             "due_date",
-            "pentest_origen_id",
+            "source_pentest_id",
         ):
             object.__setattr__(self, name, values[name])
-        object.__setattr__(self, "total_pages", pages)
-        object.__setattr__(self, "type_name_mime", mime)
 
 
 @dataclass(frozen=True)
-class DocumentoRegistradoDTO:
+class RegisteredDocumentDTO:
     document_id: UUID
-    ruta: str
+    path: str
 
 
 @dataclass(frozen=True)
-class VerificarReintentoDocumentoDTO:
-    actualizado: bool
+class VerifyDocumentRetryDTO:
+    updated: bool
 
 
 @dataclass(frozen=True)
-class VerificarReintentoDocumento:
+class VerifyDocumentRetry:
     """Update metadata for a replacement PDF on an unarchived document."""
 
-    documents: DocumentoRepository
+    documents: DocumentRepository
     maximum_bytes: int = 50 * 1024 * 1024
 
     async def execute(
@@ -149,21 +144,21 @@ class VerificarReintentoDocumento:
         document_id: UUID,
         file_name: str,
         hash_sha256: str,
-        total_paginas: int,
-        tamano_bytes: int,
-        tipo_mime: str,
+        total_pages: int,
+        size_bytes: int,
+        mime_type: str,
         ctx: AuditContext,
-    ) -> VerificarReintentoDocumentoDTO:
-        ctx.require(PERMISO_ANALIZAR)
+    ) -> VerifyDocumentRetryDTO:
+        ctx.require(ANALYZE_PERMISSION)
         if re.fullmatch(r"[0-9a-fA-F]{64}", hash_sha256) is None:
-            raise ValidationError("The SHA-256 hash must contain 64 hexadecimal characters")
-        if total_paginas < 1:
-            raise ValidationError("A PDF must contain at least one page")
-        if tamano_bytes < 1 or tamano_bytes > self.maximum_bytes:
+            raise DomainValidationError("The SHA-256 hash must contain 64 hexadecimal characters")
+        if total_pages < 1:
+            raise DomainValidationError("A PDF must contain at least one page")
+        if size_bytes < 1 or size_bytes > self.maximum_bytes:
             raise FileSizeLimitExceededError()
-        if tipo_mime != "application/pdf":
+        if mime_type != "application/pdf":
             raise UnsupportedFileTypeError("Only PDF files are supported")
-        user_id = _requerir_uuid(ctx.user_id)
+        user_id = _require_uuid(ctx.user_id)
         document = await self.documents.get(user_id, document_id)
         if document is None:
             raise NotFoundError("The document does not exist")
@@ -177,38 +172,38 @@ class VerificarReintentoDocumento:
         await self.documents.update_pending_metadata(
             user_id,
             document_id,
-            _sanear_nombre(file_name),
+            _sanitize_name(file_name),
             hash_sha256.lower(),
-            total_paginas,
-            tamano_bytes,
-            tipo_mime,
+            total_pages,
+            size_bytes,
+            mime_type,
         )
-        return VerificarReintentoDocumentoDTO(actualizado=True)
+        return VerifyDocumentRetryDTO(updated=True)
 
 
 @dataclass(frozen=True)
-class ArchivoConfirmadoDTO:
+class ConfirmedFileDTO:
     document_id: UUID
-    ruta: str
-    tamano_bytes: int
+    path: str
+    size_bytes: int
     type_name_mime: str
 
 
 @dataclass(frozen=True)
-class DescargaDocumentoDTO:
-    url_firmada: str
-    caduca_en: int
+class DocumentDownloadDTO:
+    signed_url: str
+    expires_in: int
 
 
 @dataclass(frozen=True)
-class RegistrarDocumento:
-    documents: DocumentoRepository
+class RegisterDocument:
+    documents: DocumentRepository
     audit: AuditRepository
     maximum_bytes: int
 
     def __init__(
         self,
-        documents: DocumentoRepository,
+        documents: DocumentRepository,
         audit: AuditRepository,
         maximum_bytes: int,
     ) -> None:
@@ -218,53 +213,53 @@ class RegistrarDocumento:
 
     async def execute(
         self,
-        cmd: RegistroDocumentoCommand,
+        cmd: RegisterDocumentCommand,
         ctx: AuditContext,
-    ) -> DocumentoRegistradoDTO:
-        ctx.require(PERMISO_ANALIZAR)
-        if cmd.tamano_bytes > self.maximum_bytes:
+    ) -> RegisteredDocumentDTO:
+        ctx.require(ANALYZE_PERMISSION)
+        if cmd.size_bytes > self.maximum_bytes:
             raise FileSizeLimitExceededError(
                 f"The file exceeds the {self.maximum_bytes // (1024 * 1024)} MB limit",
             )
-        if cmd.tamano_bytes <= 0:
-            raise ValidationError("File size must be greater than zero")
+        if cmd.size_bytes <= 0:
+            raise DomainValidationError("File size must be greater than zero")
         if cmd.type_name_mime != "application/pdf":
             raise UnsupportedFileTypeError()
         if re.fullmatch(r"[0-9a-fA-F]{64}", cmd.hash_sha256) is None:
-            raise ValidationError("The SHA-256 hash must contain 64 hexadecimal characters")
+            raise DomainValidationError("The SHA-256 hash must contain 64 hexadecimal characters")
         if cmd.total_pages < 1:
-            raise ValidationError("The PDF must contain at least one page")
-        campos = {
-            "Service": cmd.servicio,
-            "Service version": cmd.version_servicio,
+            raise DomainValidationError("The PDF must contain at least one page")
+        fields = {
+            "Service": cmd.service,
+            "Service version": cmd.service_version,
             "Report name": cmd.evaluation_name,
-            "Owner name": cmd.owner_defecto_nombre,
-            "Owner email": cmd.owner_defecto_email,
+            "Owner name": cmd.default_owner_name,
+            "Owner email": cmd.default_owner_email,
         }
-        for etiqueta, value in campos.items():
+        for label, value in fields.items():
             if not value.strip():
-                raise ValidationError(f"{etiqueta} is required")
+                raise DomainValidationError(f"{label} is required")
             if len(value.strip()) > 255:
-                raise ValidationError(f"{etiqueta} cannot exceed 255 characters")
-        if re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", cmd.owner_defecto_email.strip()) is None:
-            raise ValidationError("Owner email must be a valid email address")
-        for etiqueta, fecha_texto in (
+                raise DomainValidationError(f"{label} cannot exceed 255 characters")
+        if re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", cmd.default_owner_email.strip()) is None:
+            raise DomainValidationError("Owner email must be a valid email address")
+        for label, date_text in (
             ("Report date", cmd.report_date),
             ("Expiration date", cmd.due_date),
         ):
-            if fecha_texto is not None:
+            if date_text is not None:
                 try:
-                    date.fromisoformat(fecha_texto)
+                    date.fromisoformat(date_text)
                 except ValueError as error:
-                    raise ValidationError(f"{etiqueta} must use YYYY-MM-DD format") from error
-        user_id = _requerir_uuid(ctx.user_id)
-        organization_id = _requerir_uuid(ctx.organization_id)
-        existente = await self.documents.find_duplicate(user_id, cmd.hash_sha256.lower())
-        if existente is not None:
-            raise DuplicateDocumentError(str(existente))
+                    raise DomainValidationError(f"{label} must use YYYY-MM-DD format") from error
+        user_id = _require_uuid(ctx.user_id)
+        organization_id = _require_uuid(ctx.organization_id)
+        existing = await self.documents.find_duplicate(user_id, cmd.hash_sha256.lower())
+        if existing is not None:
+            raise DuplicateDocumentError(str(existing))
 
         document_id = uuid4()
-        name = _sanear_nombre(cmd.file_name)
+        name = _sanitize_name(cmd.file_name)
         document = Document(
             id=document_id,
             user_id=user_id,
@@ -273,149 +268,147 @@ class RegistrarDocumento:
             hash_sha256=cmd.hash_sha256.lower(),
             total_pages=cmd.total_pages,
             mime_type=cmd.type_name_mime,
-            size_bytes=cmd.tamano_bytes,
-            service=cmd.servicio.strip(),
-            service_version=cmd.version_servicio.strip(),
+            size_bytes=cmd.size_bytes,
+            service=cmd.service.strip(),
+            service_version=cmd.service_version.strip(),
             evaluation_name=cmd.evaluation_name.strip(),
-            default_owner_name=cmd.owner_defecto_nombre.strip(),
-            default_owner_email=cmd.owner_defecto_email.strip().lower(),
+            default_owner_name=cmd.default_owner_name.strip(),
+            default_owner_email=cmd.default_owner_email.strip().lower(),
             report_date=date.fromisoformat(cmd.report_date) if cmd.report_date else None,
-            due_date=(
-                date.fromisoformat(cmd.due_date) if cmd.due_date else None
-            ),
-            source_pentest_id=cmd.pentest_origen_id,
+            due_date=(date.fromisoformat(cmd.due_date) if cmd.due_date else None),
+            source_pentest_id=cmd.source_pentest_id,
         )
         try:
             await self.documents.create(document)
         except ConflictError as error:
             # The unique index is the final safeguard against concurrent records.
-            existente = await self.documents.find_duplicate(user_id, document.hash_sha256)
-            if existente is None:
+            existing = await self.documents.find_duplicate(user_id, document.hash_sha256)
+            if existing is None:
                 raise error
-            raise DuplicateDocumentError(str(existente)) from error
+            raise DuplicateDocumentError(str(existing)) from error
 
-        ruta = f"{document.organization_id}/{document.user_id}/{document.id}.pdf"
+        path = f"{document.organization_id}/{document.user_id}/{document.id}.pdf"
         await self.audit.record(
             AuditEvent(
                 actor=ctx.name or str(ctx.user_id),
-                action="documento.registrado",
-                entity="documento",
+                action="document.registered",
+                entity="document",
                 user_id=ctx.user_id,
                 organization_id=ctx.organization_id,
-                entidad_id=document_id,
+                entity_id=document_id,
                 ip=ctx.ip,
                 user_agent=ctx.user_agent,
             ),
         )
-        return DocumentoRegistradoDTO(document_id, ruta)
+        return RegisteredDocumentDTO(document_id, path)
 
 
 @dataclass(frozen=True)
-class ConfirmarArchivoDocumento:
-    documents: DocumentoRepository
-    archivos: ArchivoPrivado
+class ConfirmDocumentFile:
+    documents: DocumentRepository
+    files: PrivateFile
     audit: AuditRepository
 
     async def execute(
         self,
         document_id: UUID,
         ctx: AuditContext,
-    ) -> ArchivoConfirmadoDTO:
-        ctx.require(PERMISO_ANALIZAR)
-        user_id = _requerir_uuid(ctx.user_id)
+    ) -> ConfirmedFileDTO:
+        ctx.require(ANALYZE_PERMISSION)
+        user_id = _require_uuid(ctx.user_id)
         document = await self.documents.get(user_id, document_id)
         if document is None:
             raise NotFoundError("The document does not exist")
         if document.storage_path is not None:
             # Already archived: return the current state without writing again
             # or duplicating the audit event (CA-10: retries do not duplicate data).
-            return ArchivoConfirmadoDTO(
+            return ConfirmedFileDTO(
                 document_id,
                 document.storage_path,
                 document.size_bytes,
                 document.mime_type,
             )
-        ruta = _path(document)
-        tamano_real, type_name_real = await self.archivos.metadata(ruta)
-        if tamano_real != document.size_bytes:
+        path = _path(document)
+        actual_size, actual_mime_type = await self.files.metadata(path)
+        if actual_size != document.size_bytes:
             raise ConflictError("The file size does not match the record")
-        if type_name_real != "application/pdf":
+        if actual_mime_type != "application/pdf":
             raise ConflictError("The file MIME type is not application/pdf")
 
         await self.documents.confirm_file(
             user_id,
             document_id,
-            ruta,
-            tamano_real,
-            type_name_real,
+            path,
+            actual_size,
+            actual_mime_type,
         )
 
         # Verify the write: a `PATCH` that affects no rows still returns 204,
         # and the document may have been deleted in the meantime. Without this
         # check, the use case would report an archival that never happened.
-        confirmado = await self.documents.get(user_id, document_id)
-        if confirmado is None:
+        confirmed = await self.documents.get(user_id, document_id)
+        if confirmed is None:
             raise NotFoundError("The document no longer exists")
-        if confirmado.storage_path != ruta:
+        if confirmed.storage_path != path:
             raise ConflictError("The file could not be archived")
 
         await self.audit.record(
             AuditEvent(
                 actor=ctx.name or str(ctx.user_id),
-                action="documento.archivado",
-                entity="documento",
+                action="document.archived",
+                entity="document",
                 user_id=ctx.user_id,
                 organization_id=ctx.organization_id,
-                entidad_id=document_id,
+                entity_id=document_id,
                 ip=ctx.ip,
                 user_agent=ctx.user_agent,
             ),
         )
-        return ArchivoConfirmadoDTO(document_id, ruta, tamano_real, type_name_real)
+        return ConfirmedFileDTO(document_id, path, actual_size, actual_mime_type)
 
 
 @dataclass(frozen=True)
-class DescargarArchivoDocumento:
-    documents: DocumentoRepository
-    archivos: ArchivoPrivado
+class DownloadDocumentFile:
+    documents: DocumentRepository
+    files: PrivateFile
     audit: AuditRepository
 
     async def execute(
         self,
         document_id: UUID,
         ctx: AuditContext,
-    ) -> DescargaDocumentoDTO:
-        ctx.require(PERMISO_DESCARGAR)
+    ) -> DocumentDownloadDTO:
+        ctx.require(DOWNLOAD_PERMISSION)
         document = await self.documents.get_visible(document_id)
         if document is None or document.storage_path is None:
             raise NotFoundError("This document has no archived file")
-        url = await self.archivos.download_url(document.storage_path, URL_DESCARGA_TTL)
+        url = await self.files.download_url(document.storage_path, DOWNLOAD_URL_TTL)
         await self.audit.record(
             AuditEvent(
                 actor=ctx.name or str(ctx.user_id),
-                action="documento.descargado",
-                entity="documento",
+                action="document.downloaded",
+                entity="document",
                 user_id=ctx.user_id,
                 organization_id=ctx.organization_id,
-                entidad_id=document_id,
+                entity_id=document_id,
                 ip=ctx.ip,
                 user_agent=ctx.user_agent,
             ),
         )
-        return DescargaDocumentoDTO(url, URL_DESCARGA_TTL)
+        return DocumentDownloadDTO(url, DOWNLOAD_URL_TTL)
 
 
 @dataclass(frozen=True)
-class EliminarDocumento:
+class DeleteDocument:
     """Delete the file and then the items that depend on the document."""
 
-    documents: DocumentoRepository
-    archivos: ArchivoPrivado
+    documents: DocumentRepository
+    files: PrivateFile
     audit: AuditRepository
 
     async def execute(self, document_id: UUID, ctx: AuditContext) -> None:
-        ctx.require(PERMISO_BORRAR)
-        user_id = _requerir_uuid(ctx.user_id)
+        ctx.require(DELETE_PERMISSION)
+        user_id = _require_uuid(ctx.user_id)
         document = await self.documents.get_visible(document_id)
         if document is None:
             raise NotFoundError("The document does not exist")
@@ -423,17 +416,15 @@ class EliminarDocumento:
         # Analysts also receive `documents.delete`, but only the owner may
         # delete under that role. `users.manage` identifies an administrator;
         # it must not be inferred from the delete permission.
-        if document.user_id != user_id and not ctx.permissions.allows(
-            PERMISO_ADMINISTRAR_USUARIOS
-        ):
+        if document.user_id != user_id and not ctx.permissions.allows(MANAGE_USERS_PERMISSION):
             raise ForbiddenError("Only the owner or an administrator can delete this document")
 
         if document.storage_path is not None:
             try:
-                await _eliminar_archivo_verificado(self.archivos, document.storage_path)
+                await _delete_file_verified(self.files, document.storage_path)
             except DomainError as error:
                 message = getattr(error, "detail", None) or str(error)
-                await self._registrar_fallo(ctx, document_id, message)
+                await self._record_failure(ctx, document_id, message)
                 raise UnexpectedError(
                     "Could not delete the document and its file",
                     detail=message,
@@ -442,18 +433,18 @@ class EliminarDocumento:
         try:
             await self.documents.delete(document_id, ctx.ip, ctx.user_agent)
         except DomainError as error:
-            await self._registrar_fallo(
+            await self._record_failure(
                 ctx,
                 document_id,
                 getattr(error, "detail", None) or str(error),
             )
             raise
 
-    async def _registrar_fallo(
+    async def _record_failure(
         self,
         ctx: AuditContext,
         document_id: UUID,
-        motivo: str,
+        reason: str,
     ) -> None:
         """Record the failed attempt without storing the private file path."""
         try:
@@ -461,11 +452,11 @@ class EliminarDocumento:
                 AuditEvent(
                     actor=ctx.name or str(ctx.user_id),
                     action="document.delete_failed",
-                    entity="documento",
+                    entity="document",
                     user_id=ctx.user_id,
                     organization_id=ctx.organization_id,
-                    entidad_id=document_id,
-                    details={"reason": motivo},
+                    entity_id=document_id,
+                    details={"reason": reason},
                     ip=ctx.ip,
                     user_agent=ctx.user_agent,
                 ),
@@ -475,16 +466,16 @@ class EliminarDocumento:
             return
 
 
-async def _eliminar_archivo_verificado(archivos: ArchivoPrivado, ruta: str) -> None:
+async def _delete_file_verified(files: PrivateFile, path: str) -> None:
     """Retry transient failures and confirm that Storage no longer has the object."""
-    for intento in range(REINTENTOS_BORRADO):
+    for attempt in range(DELETE_RETRIES):
         try:
-            await archivos.delete(ruta)
+            await files.delete(path)
             break
         except NotFoundError:
             return
         except ServiceUnavailableError as error:
-            if intento == REINTENTOS_BORRADO - 1:
+            if attempt == DELETE_RETRIES - 1:
                 raise UnexpectedError(
                     "Could not delete the file from storage",
                     detail=str(error),
@@ -495,7 +486,7 @@ async def _eliminar_archivo_verificado(archivos: ArchivoPrivado, ruta: str) -> N
                 detail=str(error),
             ) from error
     try:
-        await archivos.metadata(ruta)
+        await files.metadata(path)
     except NotFoundError:
         return
     except DomainError as error:
@@ -507,75 +498,43 @@ async def _eliminar_archivo_verificado(archivos: ArchivoPrivado, ruta: str) -> N
 
 
 @dataclass(frozen=True)
-class RegistrarAnalisisCommand:
+class RegisterAnalysisCommand:
     """The browser result in the form used for persistence.
 
-    `chunks` is a list of chunks with their `indice`, page range, `resumen`,
-    and `datos_estructurados` (the chunk's risks). The input adapter maps the
+    `chunks` is a list of blocks with their `index`, page range, `summary`,
+    and `structured_data` (the block's risks). The input adapter maps the
     names; it is the only layer that knows the browser JSON format.
     """
 
     document_id: UUID
-    plantilla_id: UUID
-    plantilla_version: int
-    summary_ejecutivo: str
+    template_id: UUID
+    template_version: int
+    executive_summary: str
     risks: list[dict[str, Any]]
     chunks: list[dict[str, Any]]
 
-    def __init__(
-        self,
-        document_id: UUID,
-        plantilla_id: UUID,
-        plantilla_version: int,
-        summary_ejecutivo: str | None = None,
-        risks: list[dict[str, Any]] | None = None,
-        chunks: list[dict[str, Any]] | None = None,
-        *,
-        resumen_ejecutivo: str | None = None,
-    ) -> None:
-        summary = summary_ejecutivo if summary_ejecutivo is not None else resumen_ejecutivo
-        if summary is None or risks is None or chunks is None:
-            raise TypeError("summary_ejecutivo, risks, and chunks are required")
-        for name, value in (
-            ("document_id", document_id),
-            ("plantilla_id", plantilla_id),
-            ("plantilla_version", plantilla_version),
-            ("summary_ejecutivo", summary),
-            ("risks", risks),
-            ("chunks", chunks),
-        ):
-            object.__setattr__(self, name, value)
-
-    @property
-    def resumen_ejecutivo(self) -> str:
-        return self.summary_ejecutivo
-
 
 @dataclass(frozen=True)
-class AnalisisRegistradoDTO:
+class RegisteredAnalysisDTO:
     """Response returned after persisting the analysis.
 
-    `comparacion` compares this result with the previous analysis (CA-07). It
+    `comparison` compares this result with the previous analysis (CA-07). It
     is `None` when the document had no previous analysis. It is **informational**:
     it does not block or roll back the operation.
     """
 
     document_id: UUID
-    summary_ejecutivo: str
+    executive_summary: str
     total_chunks: int
-    comparacion: ComparacionAnalisisDTO | None = None
+    comparison: AnalysisComparisonDTO | None = None
 
     @property
-    def resumen_ejecutivo(self) -> str:
-        return self.summary_ejecutivo
-
-    @property
-    def total_bloques(self) -> int:
+    def total_blocks(self) -> int:
         return self.total_chunks
 
 
 @dataclass(frozen=True)
-class RegistrarAnalisis:
+class RegisterAnalysis:
     """Register and persist the analysis result.
 
     **The client is not a trust boundary** (CA-05): everything the browser
@@ -594,22 +553,22 @@ class RegistrarAnalisis:
     6. the persistence, in a single transaction (CA-08).
     """
 
-    documents: DocumentoRepository
-    templates: PlantillaRepository
-    configuration: ConfiguracionMotorRepository
-    analysis: AnalisisRepository
-    consulta: AnalisisConsulta
+    documents: DocumentRepository
+    templates: TemplateRepository
+    configuration: EngineConfigurationRepository
+    analysis: AnalysisRepository
+    query: AnalysisQuery
     audit: AuditRepository
-    modelos_disponibles: tuple[str, ...] | None = None
+    available_models: tuple[str, ...] | None = None
 
     async def execute(
         self,
-        cmd: RegistrarAnalisisCommand,
+        cmd: RegisterAnalysisCommand,
         ctx: AuditContext,
-    ) -> AnalisisRegistradoDTO:
-        ctx.require(PERMISO_ANALIZAR)
-        user_id = _requerir_uuid(ctx.user_id)
-        organization_id = _requerir_uuid(ctx.organization_id)
+    ) -> RegisteredAnalysisDTO:
+        ctx.require(ANALYZE_PERMISSION)
+        user_id = _require_uuid(ctx.user_id)
+        organization_id = _require_uuid(ctx.organization_id)
 
         document = await self.documents.get(user_id, cmd.document_id)
         if document is None:
@@ -622,14 +581,14 @@ class RegistrarAnalisis:
         # Only an active, visible version is allowed. Organization templates
         # take precedence; the system template is offered only when the
         # organization has no templates of its own.
-        visibles = await self.templates.listar_visibles()
-        propias = [row for row in visibles if row.organization_id == organization_id]
-        candidatas = propias or [row for row in visibles if row.organization_id is None]
+        visible_rows = await self.templates.list_visible()
+        own_rows = [row for row in visible_rows if row.organization_id == organization_id]
+        candidates = own_rows or [row for row in visible_rows if row.organization_id is None]
         template = next(
             (
                 row
-                for row in candidatas
-                if row.id == cmd.plantilla_id and row.version == cmd.plantilla_version
+                for row in candidates
+                if row.id == cmd.template_id and row.version == cmd.template_version
             ),
             None,
         )
@@ -639,16 +598,16 @@ class RegistrarAnalisis:
             )
 
         # Chunking and model settings come from the effective configuration.
-        paginas_por_bloque, overlap, modelo = await self._configuracion(
+        pages_per_block, overlap, model = await self._configuration(
             user_id,
             organization_id,
         )
 
         # Revalidate EVERYTHING before persisting (CA-04, CA-05, SP-06 through SP-13).
-        validate_persisted_analysis_result(
-            template_schema=template.esquema,
+        validate_analysis_result(
+            template_schema=template.schema,
             total_pages=document.total_pages,
-            pages_per_chunk=paginas_por_bloque,
+            pages_per_chunk=pages_per_block,
             overlap=overlap,
             chunks=cmd.chunks,
             risks=cmd.risks,
@@ -660,44 +619,44 @@ class RegistrarAnalisis:
         #
         # Read the previous current analysis **before** saving: it will no
         # longer be current afterward, and is the "previous" comparison (CA-07).
-        previous = await self.consulta.get_current_analysis(document.id)
+        previous = await self.query.get_current_analysis(document.id)
 
         await self.analysis.save(
-            AnalisisAPersistir(
+            AnalysisToPersist(
                 document_id=document.id,
-                plantilla_id=template.id,
-                plantilla_version=template.version,
-                modelo=modelo,
-                total_bloques=len(cmd.chunks),
-                resumen_ejecutivo=cmd.summary_ejecutivo,
+                template_id=template.id,
+                template_version=template.version,
+                model=model,
+                total_blocks=len(cmd.chunks),
+                executive_summary=cmd.executive_summary,
                 risks=cmd.risks,
-                resumenes=_summaryes(cmd.chunks),
+                summaries=_summaries(cmd.chunks),
                 chunks=cmd.chunks,
             )
         )
 
-        comparacion = _comparacion(previous, document.id, template, cmd.risks)
+        comparison = _comparison(previous, document.id, template, cmd.risks)
 
         await self.audit.record(
             AuditEvent(
                 actor=ctx.name or str(ctx.user_id),
-                action="documento.analizado",
-                entity="documento",
+                action="document.analyzed",
+                entity="document",
                 user_id=ctx.user_id,
                 organization_id=ctx.organization_id,
-                entidad_id=document.id,
+                entity_id=document.id,
                 ip=ctx.ip,
                 user_agent=ctx.user_agent,
             ),
         )
-        return AnalisisRegistradoDTO(
+        return RegisteredAnalysisDTO(
             document_id=document.id,
-            summary_ejecutivo=cmd.summary_ejecutivo,
+            executive_summary=cmd.executive_summary,
             total_chunks=len(cmd.chunks),
-            comparacion=comparacion,
+            comparison=comparison,
         )
 
-    async def _configuracion(
+    async def _configuration(
         self,
         user_id: UUID,
         organization_id: UUID,
@@ -710,40 +669,40 @@ class RegistrarAnalisis:
         to register an analysis. An analyst does not need permission to change
         engine configuration.
         """
-        row = await self.configuration.obtener_por_usuario(user_id)
+        row = await self.configuration.get_by_user(user_id)
         if row is None:
-            row = await self.configuration.obtener_por_organizacion(organization_id)
+            row = await self.configuration.get_by_organization(organization_id)
         if row is not None:
-            return row.tamano_chunk_paginas, row.overlap_paginas, row.modelo
+            return row.chunk_size_pages, row.overlap_pages, row.model
 
-        modelo = self._modelo_por_defecto()
+        model = self._default_model()
         return (
-            calcular_paginas_por_bloque(
-                modelo.ventana_contexto,
-                TOKENS_RESERVADOS,
-                TOKENS_POR_PAGINA,
+            calculate_pages_per_block(
+                model.context_window,
+                RESERVED_TOKENS,
+                TOKENS_PER_PAGE,
             ),
-            OVERLAP_POR_DEFECTO,
-            modelo.key,
+            DEFAULT_OVERLAP,
+            model.key,
         )
 
-    def _modelo_por_defecto(self) -> EngineModel:
+    def _default_model(self) -> EngineModel:
         """Return the system default model using the same rule as HU-04."""
-        catalogo = modelos_del_catalogo(self.modelos_disponibles)
-        for modelo in catalogo:
-            if modelo.key == MODELO_POR_DEFECTO:
-                return modelo
-        if catalogo:
-            return catalogo[0]
+        catalog = catalog_models(self.available_models)
+        for model in catalog:
+            if model.key == DEFAULT_MODEL:
+                return model
+        if catalog:
+            return catalog[0]
         raise InvalidConfigurationError("The model catalog is empty: there is no model to use")
 
 
-def _comparacion(
-    previous: AnalisisVigente | None,
+def _comparison(
+    previous: CurrentAnalysis | None,
     document_id: UUID,
-    template: PlantillaExtraccion,
+    template: ExtractionTemplate,
     risks: list[dict[str, Any]],
-) -> ComparacionAnalisisDTO | None:
+) -> AnalysisComparisonDTO | None:
     """Compare the previous analysis with the new one (CA-07).
 
     There is no comparison without a previous analysis: this is the
@@ -753,43 +712,43 @@ def _comparacion(
     """
     if previous is None:
         return None
-    return comparacion_a_dto(
+    return comparison_to_dto(
         compare_analyses(
             ComparableAnalysis(
                 document_id=previous.document_id,
-                plantilla_id=previous.plantilla_id,
-                plantilla_version=previous.plantilla_version,
+                template_id=previous.template_id,
+                template_version=previous.template_version,
                 risks=previous.risks,
             ),
             ComparableAnalysis(
                 document_id=document_id,
-                plantilla_id=template.id,
-                plantilla_version=template.version,
+                template_id=template.id,
+                template_version=template.version,
                 risks=risks,
             ),
         ),
     )
 
 
-def _summaryes(chunks: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Return a per-block summary with `indice`, `paginas`, `resumen`, and `items`.
+def _summaries(chunks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Return a per-block summary with `index`, `pages`, `summary`, and risks.
 
-    `paginas` is a textual range (`"1-3"`), as required by the artifact
-    format (`SKILL.md` 10.5). `items` contains the block's structured items:
-    the risks it produced.
+    `pages` is a textual range (`"1-3"`), as required by the artifact
+    format (`SKILL.md` 10.5). `structured_data` contains the block's
+    structured items: the risks it produced.
     """
     return [
         {
-            "indice": chunk["indice"],
-            "paginas": f"{chunk['pagina_inicio']}-{chunk['pagina_fin']}",
-            "resumen": chunk["resumen"],
-            "items": chunk.get("items_estructurados", chunk.get("datos_estructurados", [])),
+            "index": chunk["index"],
+            "pages": f"{chunk['start_page']}-{chunk['end_page']}",
+            "summary": chunk["summary"],
+            "structured_data": chunk.get("structured_data", []),
         }
         for chunk in chunks
     ]
 
 
-def _requerir_uuid(value: UUID | None) -> UUID:
+def _require_uuid(value: UUID | None) -> UUID:
     if value is None:
         raise UnauthenticatedError()
     return value
@@ -805,54 +764,54 @@ def _requerir_uuid(value: UUID | None) -> UUID:
 
 
 @dataclass(frozen=True)
-class FiltrosListado:
+class ListingFilters:
     """Listing filters as received from the URL."""
 
     page: int = 1
-    size: int = TAMANO_PAGINA_POR_DEFECTO
-    status: str = "todos"
+    size: int = DEFAULT_PAGE_SIZE
+    status: str = "all"
     scope: str = "organization"
-    plantilla_id: UUID | None = None
+    template_id: UUID | None = None
 
 
 @dataclass(frozen=True)
-class DocumentoListadoDTO:
+class ListedDocumentDTO:
     """A document in the listing."""
 
     document_id: UUID
     file_name: str
     total_pages: int
     status: str
-    error_mensaje: str | None
-    tiene_archivo: bool
-    creado_en: datetime | None
-    job: TrabajoDTO | None = None
-    servicio: str | None = None
-    version_servicio: str | None = None
+    error_message: str | None
+    has_file: bool
+    created_at: datetime | None
+    job: JobDTO | None = None
+    service: str | None = None
+    service_version: str | None = None
     evaluation_name: str | None = None
-    owner_defecto_nombre: str | None = None
-    owner_defecto_email: str | None = None
+    default_owner_name: str | None = None
+    default_owner_email: str | None = None
     report_date: date | None = None
     due_date: date | None = None
-    pentest_origen_id: UUID | None = None
+    source_pentest_id: UUID | None = None
 
 
 @dataclass(frozen=True)
-class TrabajoDTO:
+class JobDTO:
     """The document's latest job and its progress."""
 
     status: str
-    progreso: int
-    paso_actual: str | None
-    duracion_ms: int | None
-    error_mensaje: str | None
+    progress: int
+    current_step: str | None
+    duration_ms: int | None
+    error_message: str | None
 
 
 @dataclass(frozen=True)
-class PaginaDocumentosDTO:
+class DocumentPageDTO:
     """A page of documents and the metadata required by the UI."""
 
-    documentos: list[DocumentoListadoDTO]
+    documents: list[ListedDocumentDTO]
     page: int
     size: int
     total: int
@@ -864,72 +823,72 @@ class PaginaDocumentosDTO:
         return -(-self.total // self.size)
 
     @property
-    def hay_siguiente(self) -> bool:
+    def has_next(self) -> bool:
         return self.page < self.total_pages
 
     @property
-    def hay_anterior(self) -> bool:
+    def has_previous(self) -> bool:
         return self.page > 1
 
 
 @dataclass(frozen=True)
-class DocumentoDetalleDTO:
+class DocumentDetailDTO:
     """Document details, status, and progress."""
 
     document_id: UUID
     file_name: str
     total_pages: int
     status: str
-    error_mensaje: str | None
-    tiene_archivo: bool
-    creado_en: datetime | None
-    job: TrabajoDTO | None = None
-    servicio: str | None = None
-    version_servicio: str | None = None
+    error_message: str | None
+    has_file: bool
+    created_at: datetime | None
+    job: JobDTO | None = None
+    service: str | None = None
+    service_version: str | None = None
     evaluation_name: str | None = None
-    owner_defecto_nombre: str | None = None
-    owner_defecto_email: str | None = None
+    default_owner_name: str | None = None
+    default_owner_email: str | None = None
     report_date: date | None = None
     due_date: date | None = None
-    pentest_origen_id: UUID | None = None
+    source_pentest_id: UUID | None = None
 
 
 @dataclass(frozen=True)
-class ResumenBloqueDTO:
+class BlockSummaryDTO:
     """A block summary: its index, page range, and summary text."""
 
-    indice: int
+    index: int
     pages: str
     summary: str
 
 
 @dataclass(frozen=True)
-class AnalisisDocumentoDTO:
+class DocumentAnalysisDTO:
     """A document analysis in the API response format."""
 
     document_id: UUID
     total_chunks: int
-    summary_ejecutivo: str | None
+    executive_summary: str | None
     risks: list[dict[str, Any]]
-    summaryes: list[ResumenBloqueDTO]
-    plantilla_version: int | None
+    summaries: list[BlockSummaryDTO]
+    template_version: int | None
 
 
 @dataclass(frozen=True)
-class BloqueDocumentoDTO:
+class DocumentBlockDTO:
     """A document block: its range, summary, and items."""
 
-    indice: int
+    index: int
     pages: str
     summary: str
     items: list[dict[str, Any]]
 
 
 @dataclass(frozen=True)
-class BloquesDocumentoDTO:
+class DocumentBlocksDTO:
     """A page of blocks and its metadata."""
 
-    chunks: list[BloqueDocumentoDTO]
+    chunks: list[DocumentBlockDTO]
     page: int
     size: int
     total: int
@@ -941,82 +900,82 @@ class BloquesDocumentoDTO:
         return -(-self.total // self.size)
 
     @property
-    def hay_siguiente(self) -> bool:
+    def has_next(self) -> bool:
         return self.page < self.total_pages
 
     @property
-    def hay_anterior(self) -> bool:
+    def has_previous(self) -> bool:
         return self.page > 1
 
 
 @dataclass(frozen=True)
-class ListarDocumentos:
+class ListDocuments:
     """List documents visible to the requester."""
 
-    documents: DocumentoRepository
-    jobs: TrabajoDocumentoRepository
+    documents: DocumentRepository
+    jobs: DocumentJobRepository
 
     async def execute(
         self,
-        filtros: FiltrosListado,
+        filters: ListingFilters,
         ctx: AuditContext,
-    ) -> PaginaDocumentosDTO:
-        ctx.require(PERMISO_VER)
-        user_id = _requerir_uuid(ctx.user_id)
-        organization_id = _requerir_uuid(ctx.organization_id)
-        page = max(1, filtros.page)
-        size = min(max(1, filtros.size), TAMANO_PAGINA_MAXIMO)
+    ) -> DocumentPageDTO:
+        ctx.require(VIEW_PERMISSION)
+        user_id = _require_uuid(ctx.user_id)
+        organization_id = _require_uuid(ctx.organization_id)
+        page = max(1, filters.page)
+        size = min(max(1, filters.size), MAX_PAGE_SIZE)
 
         # The permission determines the scope: without `analyses.view_all`, an
         # organization request returns **the user's own list**, not an error (SP-04).
-        organization_scope = filtros.scope == "organization" and ctx.permissions.allows(
-            PERMISO_VER_TODOS
+        organization_scope = filters.scope == "organization" and ctx.permissions.allows(
+            VIEW_ALL_PERMISSION
         )
-        criterio = CriterioListado(
+        criteria = ListCriteria(
             page=page,
             size=size,
-            status=None if filtros.status == "todos" else filtros.status,
+            status=None if filters.status == "all" else filters.status,
             user_id=None if organization_scope else user_id,
             organization_id=organization_id if organization_scope else None,
-            plantilla_id=filtros.plantilla_id,
+            template_id=filters.template_id,
         )
-        result = await self.documents.list_page(criterio)
+        result = await self.documents.list_page(criteria)
 
-        documentos: list[DocumentoListadoDTO] = []
-        for document in result.documentos:
+        documents: list[ListedDocumentDTO] = []
+        for document in result.documents:
             job = None
-            if document.status == "en_proceso":
-                ultimo = await self.jobs.get_latest_job(document.id)
-                if ultimo is not None:
-                    job = TrabajoDTO(
-                        status=ultimo.status,
-                        progreso=ultimo.progreso,
-                        paso_actual=ultimo.paso_actual,
-                        duracion_ms=ultimo.duracion_ms,
-                        error_mensaje=ultimo.error_mensaje,
+            if document.status == "in_progress":
+                latest = await self.jobs.get_latest_job(document.id)
+                if latest is not None:
+                    job = JobDTO(
+                        status=latest.status,
+                        progress=latest.progress,
+                        current_step=latest.current_step,
+                        duration_ms=latest.duration_ms,
+                        error_message=latest.error_message,
                     )
-            documentos.append(
-                DocumentoListadoDTO(
+            documents.append(
+                ListedDocumentDTO(
                     document_id=document.id,
                     file_name=document.file_name,
                     total_pages=document.total_pages,
                     status=document.status,
-                    error_mensaje=document.error_message,
-                    tiene_archivo=document.storage_path is not None,
-                    creado_en=document.created_at,
+                    error_message=document.error_message,
+                    has_file=document.storage_path is not None,
+                    created_at=document.created_at,
                     job=job,
-                    servicio=document.service,
-                    version_servicio=document.service_version,
+                    service=document.service,
+                    service_version=document.service_version,
                     evaluation_name=document.evaluation_name,
-                    owner_defecto_nombre=document.default_owner_name,
-                    owner_defecto_email=document.default_owner_email,
+                    default_owner_name=document.default_owner_name,
+                    default_owner_email=document.default_owner_email,
                     report_date=document.report_date,
                     due_date=document.due_date,
-                    pentest_origen_id=document.source_pentest_id,
+                    source_pentest_id=document.source_pentest_id,
                 )
             )
-        return PaginaDocumentosDTO(
-            documentos=documentos,
+        return DocumentPageDTO(
+            documents=documents,
             page=page,
             size=size,
             total=result.total,
@@ -1024,99 +983,99 @@ class ListarDocumentos:
 
 
 @dataclass(frozen=True)
-class ObtenerDetalleDocumento:
+class GetDocumentDetail:
     """Return document details."""
 
-    documents: DocumentoRepository
-    jobs: TrabajoDocumentoRepository
+    documents: DocumentRepository
+    jobs: DocumentJobRepository
 
     async def execute(
         self,
         document_id: UUID,
         ctx: AuditContext,
-    ) -> DocumentoDetalleDTO:
-        ctx.require(PERMISO_VER)
+    ) -> DocumentDetailDTO:
+        ctx.require(VIEW_PERMISSION)
         document = await self.documents.get_visible(document_id)
         if document is None:
             # Return 404 for documents in another organization too: the response
             # must not confirm whether that identifier exists (SP-02).
             raise NotFoundError("The document does not exist")
-        ultimo = await self.jobs.get_latest_job(document_id)
+        latest = await self.jobs.get_latest_job(document_id)
         job = (
-            TrabajoDTO(
-                status=ultimo.status,
-                progreso=ultimo.progreso,
-                paso_actual=ultimo.paso_actual,
-                duracion_ms=ultimo.duracion_ms,
-                error_mensaje=ultimo.error_mensaje,
+            JobDTO(
+                status=latest.status,
+                progress=latest.progress,
+                current_step=latest.current_step,
+                duration_ms=latest.duration_ms,
+                error_message=latest.error_message,
             )
-            if ultimo is not None
+            if latest is not None
             else None
         )
-        return DocumentoDetalleDTO(
+        return DocumentDetailDTO(
             document_id=document.id,
             file_name=document.file_name,
             total_pages=document.total_pages,
             status=document.status,
-            error_mensaje=document.error_message,
-            tiene_archivo=document.storage_path is not None,
-            creado_en=document.created_at,
+            error_message=document.error_message,
+            has_file=document.storage_path is not None,
+            created_at=document.created_at,
             job=job,
-            servicio=document.service,
-            version_servicio=document.service_version,
+            service=document.service,
+            service_version=document.service_version,
             evaluation_name=document.evaluation_name,
-            owner_defecto_nombre=document.default_owner_name,
-            owner_defecto_email=document.default_owner_email,
+            default_owner_name=document.default_owner_name,
+            default_owner_email=document.default_owner_email,
             report_date=document.report_date,
             due_date=document.due_date,
-            pentest_origen_id=document.source_pentest_id,
+            source_pentest_id=document.source_pentest_id,
         )
 
 
 @dataclass(frozen=True)
-class ObtenerAnalisisDocumento:
+class GetDocumentAnalysis:
     """Return a document's persisted analysis."""
 
-    documents: DocumentoRepository
-    analysis: AnalisisRepository
+    documents: DocumentRepository
+    analysis: AnalysisRepository
 
     async def execute(
         self,
         document_id: UUID,
         ctx: AuditContext,
-    ) -> AnalisisDocumentoDTO:
-        ctx.require(PERMISO_VER)
+    ) -> DocumentAnalysisDTO:
+        ctx.require(VIEW_PERMISSION)
         document = await self.documents.get_visible(document_id)
         if document is None:
             raise NotFoundError("The document does not exist")
-        guardado = await self.analysis.get(document_id)
-        if guardado is None:
+        stored = await self.analysis.get(document_id)
+        if stored is None:
             # The document has no analysis yet: return 404, never an empty
             # analysis (SP-11 and SP-12).
             raise NotFoundError("The document has no analysis yet")
-        return AnalisisDocumentoDTO(
-            document_id=guardado.document_id,
-            total_chunks=guardado.total_bloques,
-            summary_ejecutivo=guardado.resumen_ejecutivo,
-            risks=guardado.risks,
-            summaryes=[
-                ResumenBloqueDTO(
-                    indice=summary.indice,
+        return DocumentAnalysisDTO(
+            document_id=stored.document_id,
+            total_chunks=stored.total_blocks,
+            executive_summary=stored.executive_summary,
+            risks=stored.risks,
+            summaries=[
+                BlockSummaryDTO(
+                    index=summary.index,
                     pages=summary.pages,
                     summary=summary.summary,
                 )
-                for summary in guardado.resumenes
+                for summary in stored.summaries
             ],
-            plantilla_version=guardado.plantilla_version,
+            template_version=stored.template_version,
         )
 
 
 @dataclass(frozen=True)
-class ObtenerBloquesDocumento:
+class GetDocumentBlocks:
     """Return document blocks and the page each item came from (CA-09)."""
 
-    documents: DocumentoRepository
-    chunks: BloqueRepository
+    documents: DocumentRepository
+    chunks: BlockRepository
 
     async def execute(
         self,
@@ -1124,30 +1083,30 @@ class ObtenerBloquesDocumento:
         page: int,
         size: int,
         ctx: AuditContext,
-    ) -> BloquesDocumentoDTO:
-        ctx.require(PERMISO_VER)
+    ) -> DocumentBlocksDTO:
+        ctx.require(VIEW_PERMISSION)
         document = await self.documents.get_visible(document_id)
         if document is None:
             raise NotFoundError("The document does not exist")
-        pagina_ajustada = max(1, page)
-        tamano_ajustado = min(max(1, size), MAXIMO_BLOQUES_POR_CONSULTA)
+        adjusted_page = max(1, page)
+        adjusted_size = min(max(1, size), MAX_BLOCKS_PER_QUERY)
         result = await self.chunks.list_page(
             document_id,
-            pagina_ajustada,
-            tamano_ajustado,
+            adjusted_page,
+            adjusted_size,
         )
-        return BloquesDocumentoDTO(
+        return DocumentBlocksDTO(
             chunks=[
-                BloqueDocumentoDTO(
-                    indice=chunk.indice,
+                DocumentBlockDTO(
+                    index=chunk.index,
                     pages=chunk.pages,
                     summary=chunk.summary,
                     items=chunk.data,
                 )
                 for chunk in result.chunks
             ],
-            page=pagina_ajustada,
-            size=tamano_ajustado,
+            page=adjusted_page,
+            size=adjusted_size,
             total=result.total,
         )
 
@@ -1156,7 +1115,7 @@ def _path(document: Document) -> str:
     return f"{document.organization_id}/{document.user_id}/{document.id}.pdf"
 
 
-def _sanear_nombre(name: str) -> str:
+def _sanitize_name(name: str) -> str:
     """Treat the client-provided name as metadata, never as an object name.
 
     Remove control characters, path separators, and `..` sequences: a
@@ -1164,8 +1123,8 @@ def _sanear_nombre(name: str) -> str:
     must not be stored in the row (CE-01). The backend generates the object
     name: `{document_id}.pdf`.
     """
-    limpio = re.sub(r"[\x00-\x1f\x7f]+", "", name)
-    limpio = re.sub(r"[/\\]+", "", limpio)
-    limpio = limpio.replace("..", "")
-    limpio = limpio.strip()
-    return (limpio or "documento.pdf")[:255]
+    cleaned = re.sub(r"[\x00-\x1f\x7f]+", "", name)
+    cleaned = re.sub(r"[/\\]+", "", cleaned)
+    cleaned = cleaned.replace("..", "")
+    cleaned = cleaned.strip()
+    return (cleaned or "document.pdf")[:255]

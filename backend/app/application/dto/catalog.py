@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
-class RolDTO:
+class RoleDTO:
     """A role in the catalog, with its granted permissions."""
 
     key: str
@@ -21,16 +21,16 @@ class RolDTO:
 
 
 @dataclass(frozen=True)
-class CatalogoDTO:
+class CatalogDTO:
     """The role catalog and the user's effective permissions.
 
-    `permisos_efectivos` describes what the user can do **now**. It does not
-    come from the request or a header; it comes from `organizaciones_miembros`
+    `effective_permissions` describes what the user can do **now**. It does not
+    come from the request or a header; it comes from `organization_members`
     (CA-06).
     """
 
-    roles: tuple[RolDTO, ...]
-    permisos_efectivos: tuple[str, ...]
+    roles: tuple[RoleDTO, ...]
+    effective_permissions: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -41,7 +41,7 @@ class PermissionsDTO:
 
 
 @dataclass(frozen=True)
-class CrearRolCommand:
+class CreateRoleCommand:
     """Input data for creating a role."""
 
     key: str
@@ -51,11 +51,11 @@ class CrearRolCommand:
 
 
 @dataclass(frozen=True)
-class ActualizarRolCommand:
+class UpdateRoleCommand:
     """Input data for updating a role.
 
-    `nombre`, `descripcion`, and `permisos` set to `None` mean "leave
-    unchanged". `permisos` is the role's **complete** permission set: the
+    `name`, `description`, and `permissions` set to `None` mean "leave
+    unchanged". `permissions` is the role's **complete** permission set: the
     update replaces the matrix rather than merging it.
     """
 

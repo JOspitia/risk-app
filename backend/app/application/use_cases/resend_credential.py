@@ -1,6 +1,6 @@
 """Use case for resending an existing user's temporary credential.
 
-This is the use case for `POST /api/v1/usuarios/{usuario_id}/credencial`. It
+This is the use case for `POST /api/v1/users/{user_id}/credentials`. It
 handles two HU-03 scenarios:
 
 - **SP-08**: the email provider failed and the account was created without
@@ -19,49 +19,49 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 
 from app.application.audit.context import AuditContext
-from app.application.dto.user import ReenviarCredencialCommand, UsuarioDTO, usuario_a_dto
+from app.application.dto.user import ResendCredentialCommand, UserDTO, user_to_dto
 from app.application.use_cases.user_administration import (
-    PERMISO_GESTIONAR_USUARIOS,
-    organizacion_del_actor,
+    MANAGE_USERS_PERMISSION,
+    actor_organization,
 )
 from app.domain.entities.audit import AuditEvent
 from app.domain.errors import ForbiddenError, NotFoundError, NotificationFailedError
 from app.domain.ports.audit import AuditRepository
-from app.domain.ports.memberships import MembresiaRepository
-from app.domain.ports.notifier import NotificadorCorreo
-from app.domain.ports.profiles import PerfilRepository
+from app.domain.ports.memberships import MembershipRepository
+from app.domain.ports.notifier import EmailNotifier
+from app.domain.ports.profiles import ProfileRepository
 from app.domain.ports.user_administration import UserAdministrator
 from app.domain.services.credentials import generate_temporary_password
 
-ACCION_CREDENCIAL_REENVIADA = "user.credential_resent"
+CREDENTIAL_RESENT_ACTION = "user.credential_resent"
 
 
 @dataclass(frozen=True)
-class ReenviarCredencial:
+class ResendCredential:
     """Generate a new credential and send it again."""
 
-    profiles: PerfilRepository
-    memberships: MembresiaRepository
-    administrador: UserAdministrator
-    notificador: NotificadorCorreo
+    profiles: ProfileRepository
+    memberships: MembershipRepository
+    administrator: UserAdministrator
+    notifier: EmailNotifier
     audit: AuditRepository
 
     async def execute(
         self,
-        cmd: ReenviarCredencialCommand,
+        cmd: ResendCredentialCommand,
         ctx: AuditContext,
-    ) -> UsuarioDTO:
+    ) -> UserDTO:
         """Return the user with the new credential.
 
         Return 403 without permission or for a user in another organization;
         return 404 if the user does not exist.
         """
-        ctx.require(PERMISO_GESTIONAR_USUARIOS)
-        organization_id = organizacion_del_actor(ctx)
+        ctx.require(MANAGE_USERS_PERMISSION)
+        organization_id = actor_organization(ctx)
 
         membership = await self.memberships.find(organization_id, cmd.user_id)
         if membership is None:
-            if await self.administrador.account_exists(cmd.user_id):
+            if await self.administrator.account_exists(cmd.user_id):
                 raise ForbiddenError("The user belongs to another organization")
             raise NotFoundError("The user does not exist in this organization")
 
@@ -71,12 +71,12 @@ class ReenviarCredencial:
 
         # The new credential invalidates the previous one (EC-06).
         temporary_password = generate_temporary_password()
-        await self.administrador.set_password(cmd.user_id, temporary_password)
-        await self.profiles.marcar_debe_cambiar_contrasena(cmd.user_id)
+        await self.administrator.set_password(cmd.user_id, temporary_password)
+        await self.profiles.mark_must_change_password(cmd.user_id)
 
-        link = await self.administrador.generate_confirmation_link(profile.email)
+        link = await self.administrator.generate_confirmation_link(profile.email)
         try:
-            await self.notificador.send_temporary_credential(
+            await self.notifier.send_temporary_credential(
                 profile.email,
                 temporary_password,
                 link,
@@ -87,18 +87,18 @@ class ReenviarCredencial:
         await self.audit.record(
             AuditEvent(
                 actor=ctx.name or str(ctx.user_id),
-                action=ctx.action or ACCION_CREDENCIAL_REENVIADA,
-                entity="usuario",
+                action=ctx.action or CREDENTIAL_RESENT_ACTION,
+                entity="user",
                 user_id=ctx.user_id,
-                entidad_id=cmd.user_id,
+                entity_id=cmd.user_id,
                 organization_id=ctx.organization_id,
-                details={"correo": profile.email},
+                details={"email": profile.email},
                 ip=ctx.ip,
                 user_agent=ctx.user_agent,
             ),
         )
 
-        return usuario_a_dto(
+        return user_to_dto(
             replace(profile, must_change_password=True),
             membership,
         )

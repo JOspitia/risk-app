@@ -14,13 +14,13 @@ from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
-class DisponibilidadDTO:
+class AvailabilityDTO:
     """Information about the service available to the readiness probe.
 
-    `estado` is `"ok"` when the service can receive traffic. The counts belong
+    `status` is `"ok"` when the service can receive traffic. The counts belong
     to the system catalog; they do not describe any person.
     """
 
     status: str
-    roles_cargados: int
-    permisos_cargados: int
+    roles_loaded: int
+    permissions_loaded: int
