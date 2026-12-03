@@ -6,7 +6,7 @@
 - **Date:** 2026-11-27
 - **Status:** Complete; acceptance criteria verified against local Supabase on 2026-12-02
 - **Covers:** RF-15 (role and permission system that determines what information each user can see), RF-10 (apply the agreed visibility policies)
-- **Related ADRs:** ADR-12 (matrix in data), ADR-17 (visibility is determined by permission)
+- **Related ADRs:** ADR-12 (matrix in data), ADR-17 (visibility is determined by permission), ADR-67 (analysts and auditors see and download the whole portfolio of their organization)
 - **Blocks:** HU-09 (viewing results), and part of HU-03
 - **Blocked by:** HU-01 (session), because permission is checked in the use case
 
@@ -112,13 +112,13 @@ What this story delivers (the backend; the matrix screen belongs to another HU):
 
 | Permission | admin | analyst | auditor |
 |---|:---:|:---:|:---:|
-| `documents.view` | yes | yes (owned and shared) | yes (read-only) |
+| `documents.view` | yes | yes (whole organization) | yes (read-only) |
 | `documents.analyze` | yes | yes | no |
 | `documents.delete` | yes | owned | no |
 | `documents.share` | yes | yes | no |
-| `files.download` | yes | own | yes (read-only) |
+| `files.download` | yes | whole organization | yes (read-only) |
 | `files.delete` | yes | own | no |
-| `analyses.view_all` | yes | **no** | yes (read-only) |
+| `analyses.view_all` | yes | yes | yes (read-only) |
 | `templates.view` | yes | yes | yes (read-only) |
 | `templates.edit` | yes | no | no |
 | `model_configuration.view` | yes | yes | yes (read-only) |
@@ -137,7 +137,7 @@ What this story delivers (the backend; the matrix screen belongs to another HU):
 4. A deactivated user **cannot do anything**, regardless of their permissions. Deactivation takes precedence over permission.
 5. Permission is checked **in the use case**. The router may also check it, but it is not the only place where it is checked: a check only in the router leaves a gap as soon as someone calls the use case through another path.
 6. A resource that **exists** but for which the user lacks permission returns `403`, not `404`. Returning `404` hides the difference between “does not exist” and “is not yours.”
-7. The **`analyst` role does not receive `analyses.view_all` by default.** It sees its own and anything explicitly shared with it. An organization that wants otherwise grants it in the matrix, without changing code.
+7. The `analyst` role receives `analyses.view_all` and `files.download`: it can view and download the documents and results of its organization. RLS keeps the isolation between organizations, and these permissions do not allow editing other people's documents. The grant comes from upstream commit `25e02a9` and migration `039_analyst_organization_read_permission.sql`.
 8. The auditor is **read-only**. They cannot analyze, delete, or create users.
 9. The `admin` is organization-scoped. There is no global administrator above organizations. `[PENDING]` If the customer needs someone with cross-organization access, that is another role and another row in the matrix.
 
@@ -400,7 +400,7 @@ The concrete resource for each module arrives with its HU. This HU delivers the 
 **When** `role_permissions` is queried
 **Then** the three base roles (`admin`, `analyst`, `auditor`) have their permissions
 **And** the migration created them in a versioned manner
-&nbsp;&nbsp;&nbsp;&nbsp;**PASS** -- `supabase/migrations/003_roles_and_permissions.sql` seeds 14 permissions and three system roles. Local database verification on 2026-12-02: `admin` has 14 grants, `analyst` 9, and `auditor` 6.
+&nbsp;&nbsp;&nbsp;&nbsp;**PASS** -- `supabase/migrations/003_roles_and_permissions.sql` seeds 14 permissions and three system roles. Local database verification on 2026-12-02: `admin` has 14 grants, `analyst` 9, and `auditor` 6. Migration `039_analyst_organization_read_permission.sql` then grants `analyses.view_all` and `files.download` to the `analyst` role, so its default count is 11.
 
 ### CA-13: A new role does not break anything
 **Given** a role added to the matrix

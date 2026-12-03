@@ -84,7 +84,7 @@ Three things address visibility, the stated objective of the permissions system:
 | `size` | 20 | Maximum 100 |
 | `signed_url_duration` | 3600 s | **1 hour.** `[PROPOSED]` Confirm with the customer |
 | `status` | all | Lifecycle filter; the wire enum is part of the coordinated ADR-74 contract migration |
-| `scope` | current-user scope | Current-user or organization scope; the wire enum is part of the coordinated ADR-74 contract migration |
+| `scope` | organization scope | Current-user or organization scope; the wire enum is part of the coordinated ADR-74 contract migration |
 | `template_id` | no filter | UUID of the version selected by name and version number; includes current and historical analyses (ADR-55) |
 | `max_chunks_per_query` | 100 | Chunk detail page size |
 
@@ -170,7 +170,7 @@ the private bucket, and although it is useless by itself, it does not need to be
 ### 7.1 List documents
 
 1. The user opens the document list.
-2. The frontend requests the first page of the current user's documents using the current scope option.
+2. The frontend calls `GET /api/v1/documents?page=1&size=20&scope=organization`.
 3. The backend:
    - resolves the audit context (user, role, organization),
    - checks the `documents.view` permission **in the use case**,

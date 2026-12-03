@@ -258,7 +258,7 @@ Implementation is divided into blocks, each on its own branch:
 | 3.2 | **Rules and validations** | The three rules (overdue, active acceptance, needs follow-up) in pure code, and close/accept validations | `domain/services/`, `application/use_cases/` |
 | 3.3 | **HTTP** | Seven endpoints, resources, and providers | `adapters/http/` |
 | 3.4 | **Design system components** | `DataTable`, `TableColumn`, `Toolbar`, `Pagination`, and `MetricCard`: required by the design inventory and implementation status is tracked in the frontend | `frontend/src/components/` |
-| 3.5 | **The four screens** | `/summary`, `/risks`, `/followups`, `/aceptaciones` | `frontend/src/views/`, `router/` |
+| 3.5 | **The four screens** | `/reports` (`risk-summary`), `/risks` (`risks`), `/follow-ups` (`risk-follow-ups`), `/acceptances` (`risk-acceptances`) | `frontend/src/views/`, `router/` |
 | 3.6 | **Manual verification** | The test workflow in section 5, when a local WebGPU-compatible model is available | Visual execution pending |
 
 > **Migration and ADR numbering**:

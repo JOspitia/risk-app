@@ -58,6 +58,17 @@ Requirements:
 2. The ported migration keeps the upstream behavior exactly: the analyst read grant, the English activity text, and the immutable actor display name.
 3. The applied migrations are recorded in `supabase/migrations/` with English filenames.
 
+### S5 — English-only content, no Spanish compatibility aliases
+
+> "All project-maintained content must be written in English: source code, identifiers, comments, documentation, commit messages, UI text, API contracts, machine-readable error codes, and user-facing responses."
+> "Do not add Spanish prose, UI text, comments, examples, filenames, identifiers, or compatibility aliases. When Spanish legacy content is found, translate or migrate it to English instead of adding a second Spanish/English representation."
+
+The ported upstream deltas must not introduce Spanish, and the Spanish compatibility alias layer that the translation left in the frontend (`nombre_archivo`, `creado_en`, `ruta_archivo` over the canonical `file_name`, `created_at`, `file_path`) must be removed: the alias layer makes the components read fields the English API never emits, so the acceptance-file names and dates render empty.
+
+### S6 — Half-translated contract defects
+
+The document registration request schema declared `assessment_name` while the frontend, the database column (`documents.evaluation_name`) and the alias map all use `evaluation_name`; the API answered `422` to every document upload. The risk code was read from `data["codigo"]` while the English risk data carries `data["code"]`, so the pentest response exposed the raw risk key instead of the finding code. Both are fixed by the canonical English name.
+
 ### S4 — Verification
 
 1. `backend/`: `uv run pytest`, `uv run ruff check .`, `uv run mypy app`, `uv run lint-imports`.
@@ -71,6 +82,11 @@ Requirements:
 - T3 | S2 | delegated | in progress; four writers port the upstream deltas into the English files over disjoint surfaces.
 - T4 | S3 | delegated | pending; port migrations 039-041 to the English schema and apply them locally with `supabase db push --local`.
 - T5 | S4 | inline | pending; backend and frontend verification, then the manual History check.
+- T6 | S1 | delegated | done; ADR-67 to ADR-73 are recorded in English in `docs/ARCHITECTURE.md`, `docs/PENDING-DECISIONS.md` and the user stories were updated with the new analyst default.
+- T7 | S5 | delegated | pending; remove the frontend Spanish compatibility alias layer and migrate the consumers to the canonical English API field names.
+- T8 | S5 | delegated | pending; rename the Spanish identifiers and comments that this work introduced in the backend, the tests and the migrations.
+- T9 | S6 | inline | done; `assessment_name` renamed to `evaluation_name` across the domain entity, the use case, the HTTP schemas, the Supabase adapter and the unit test; the risk code now reads `data["code"]` in the router and in the use case.
+- T10 | S4 | inline | pending; regenerate the OpenAPI snapshot and the frontend types.
 
 ### Upstream deltas that must be ported into the English files
 

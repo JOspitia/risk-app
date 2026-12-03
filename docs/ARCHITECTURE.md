@@ -6,7 +6,7 @@
 > [../SKILL.md](../SKILL.md).
 
 - **Status:** current
-- **Last updated:** 2026-12-02
+- **Last updated:** 2026-12-03
 
 ---
 
@@ -290,6 +290,7 @@ way around.
 ```
 Risk-app/
 |-- backend/
+|   |-- vercel.json               # rewrites: Vercel uses `backend/` as Root Directory (ADR-73)
 |   |-- api/
 |   |-- app/
 |   |   |-- domain/
@@ -598,6 +599,7 @@ create table risk_history (
   id              uuid primary key default gen_random_uuid(),
   risk_id       uuid not null references risks(id) on delete cascade,
   user_id      uuid references auth.users(id) on delete set null,
+  user_name        text, -- immutable capture of the display name at the time of the event
   type            text not null,
   note            text,
   previous_status text,
@@ -1003,13 +1005,13 @@ changes.
 
 | Permission | admin | analyst | auditor |
 |---|:---:|:---:|:---:|
-| `documents.view` | yes | yes (own and shared) | yes (read-only) |
+| `documents.view` | yes | yes (whole organization) | yes (read-only) |
 | `documents.analyze` | yes | yes | no |
 | `documents.delete` | yes | own | no |
 | `documents.share` | yes | yes | no |
-| `files.download` | yes | own | yes (read-only) |
+| `files.download` | yes | whole organization | yes (read-only) |
 | `files.delete` | yes | own | no |
-| `analyses.view_all` | yes | **no** (by default) | yes (read-only) |
+| `analyses.view_all` | yes | yes (whole organization) | yes (read-only) |
 | `templates.view` | yes | yes | yes (read-only) |
 | `templates.edit` | yes | no | no |
 | `model_configuration.view` | yes | yes | yes (read-only) |
@@ -1018,10 +1020,12 @@ changes.
 | `organization.manage` | yes | no | no |
 | `audit_log.view` | yes | no | yes (read-only) |
 
-`[PROPOSED]` The `analyst` role does **not** receive `analyses.view_all` by default: it
-sees its own items and those explicitly shared with it. The permission exists as a row, so
-an organization that wants its team to see everything can simply grant it in the matrix,
-without changing code.
+`[DECIDED]` By request confirmed in a meeting, the `analyst` role receives
+`analyses.view_all` and `files.download`: it can view and download the documents and results
+of its organization. The listing opens in the organizational scope and keeps the
+`My documents` filter. The organization remains isolated by RLS and membership; these
+permissions do not enable access between organizations, nor grant write access over other
+people's documents.
 
 **Application rules:**
 
@@ -2052,7 +2056,7 @@ file, not a new project**.
 | ADR-14 | Tracking work on table `jobs`, with heartbeat to detect abandoned jobs | 2026-11-27 | Accepted | The analysis is long: progress, duration and log are needed. The queue is not from the server, but the state is from the server |
 | ADR-15 | The result is a JSON of block summaries + executive summary, delivered by DTO | 2026-11-27 | Accepted | It is the artifact that consumes the UI today and that will be the RAG index in the future |
 | ADR-16 | The default model can be changed from the engine configuration panel | 2026-11-27 | Accepted | A panel with model and parameter selector, with automatic detection of the equipment capacity as a suggestion |
-| ADR-17 | Visibility is determined by permission, not a fixed rule of "own" or "organization-wide" | 2026-11-27 | Accepted | The data matrix allows each organization to apply its own policy without changing code. The `analyst` sees their own by default |
+| ADR-17 | Visibility is determined by permission, not a fixed rule of "own" or "organization-wide" | 2026-11-27 | Accepted, updated by ADR-67 | The matrix in data allows the policy to be controlled. ADR-67 fixes that analysts and auditors see and download the whole portfolio of their organization; the isolation between organizations remains in RLS. The change comes from upstream commit `25e02a9` |
 | ADR-18 | User registration from the app, with auto-generated password sent by email and subsequent confirmation | 2026-11-27 | Accepted | Explicit user requirement. Requires a mail port and the limited exception of `service_role` already documented |
 | ADR-19 | No hosted mode in v1 | 2026-11-27 | Accepted | The target user is administrative staff: they are not going to install an LLM or have a GPU. Consequence: v1 does not need a GPU, nor a worker, nor a queue on the server |
 | ADR-20 | The documents are archived in Supabase Storage, in a private bucket, uploaded directly from the browser | 2026-11-27 | Accepted | Vercel cannot persist files (read-only file system, `/tmp` ephemeral) and its request body reaches 4.5 MB. Supabase Storage is already in the stack, it shares the JWT and the RLS, and makes the transition to S3 or SFTP from the client another adapter |
@@ -2103,6 +2107,13 @@ file, not a new project**.
 | ADR-66 | Temporary exception: try DeepSeek in Production only with the approved synthetic PDF | 2026-11-30 | Accepted | The user expressly authorized populating the demo and testing hosted inference. The exception is limited to `odd/tasks/docs/Synthetic_Vulnerability_Assessment.pdf`, the content of which is identified in the PDF itself as fictitious and not suitable for real decisions. Loading and persistence should use the normal authenticated flow (user JWT, Private Storage, and RLS); Seeder with `service_role` against the cloud or other documents is not allowed. The interface should display and require the DeepSeek sending warning. ADR-63 remains in force for any other document: DeepSeek is not enabled by default for real or confidential content. |
 | ADR-64 | Pentest metadata can be edited without changing individual vulnerability management | 2026-11-30 | Accepted | `PUT /api/v1/risks/pentest/{document_id}` protected by `risks.manage` is added. Updates document metadata (service, version, name, owner and dates) using the actor's JWT and RLS. Changing the primary owner does not reassign existing vulnerabilities, because each individual owner is an independent management decision. |
 | ADR-65 | PDF responses can be directly associated with the pentest or with a vulnerability | 2026-11-30 | Accepted | `risk_responses` and its existing flow are preserved; `pentest_responses`, endpoints and a different Storage folder per document are added. Both associations support multiple files and apply the same limit, `risks.manage` permission, inherited document visibility, and private access. A general response is not required to be linked to a specific follow-up. Migration 038. |
+| ADR-67 | Analysts and auditors can view and download the documents of their organization | 2026-11-30 | Accepted | Confirmed in a meeting and by the user: an analysis uploaded by an administrator must be visible to the analyst. The `analyses.view_all` and `files.download` permissions are granted to the `analyst` role, the RLS boundary by organization is kept, and the listing is opened in that scope. Write permissions over other people's documents are not granted. Migration 039, upstream commit `25e02a9` |
+| ADR-68 | The visible messages of the analysis and the follow-up are presented in English | 2026-11-30 | Accepted | In response to the inconsistency reported in the demo, the inference state and the follow-up stages are translated, and the closing log is written in English. Migration 040 also updates the activities already persisted |
+| ADR-69 | The management views prioritize the status and leave the main actions accessible without disclosures | 2026-11-30 | Accepted | At the user's request after the demonstration, reduce the visual load for any role, without removing data or actions, or adding unnecessary clicks to the main flows. Status, responsible people, due dates, and management actions stay in view; only exports, breakdowns, and secondary filters may collapse. Score/severity is not shown in the tables because the scale is not approved for prioritization |
+| ADR-70 | The history keeps the actor's display name and is presented as a read-only timeline | 2026-11-30 | Accepted | A UUID does not explain who made the change, and a label like "Status change" does not communicate the transition. `user_name` is captured on insert and remains an append-only snapshot, which avoids widening the profile read to all members of the organization and preserves the visible identity even if the profile later changes or is deleted. The interface presents previous status → new status, actor, date, and note; it does not enable history editing. Migration 041 |
+| ADR-71 | The summary highlights urgency by due date and shows severity only as reported data | 2026-11-30 | Accepted | The inbox is ordered by due date (overdue first, then the nearest date, and no date last), but the rows without a date do not explain urgency. The target date is highlighted with color and a countdown: red for overdue/today/7 days, amber up to 30 days, and neutral for more distant deadlines. The extracted severity can be shown as it was reported, but it does not order or color the priority until the customer approves its rubric (PP-13). The reports are grouped in an independent collapsible section, separate from the attention panel |
+| ADR-72 | The reports have their own route and the attention findings open their detail directly | 2026-11-30 | Accepted | The export in the summary distracts from the work inbox, and collapsing it adds a click without contributing to the flow. It moves to `/vulnerability/reports`, linked from the module navigation. The link of a finding includes `document_id` and `risk_id`; `/risks` opens the correct pentest and the detail of that vulnerability, avoiding searching for it manually. The API contract and the permissions do not change: it is still `documents.view`, and the detail is queried under RLS |
+| ADR-73 | The Vercel route configuration lives under the project Root Directory (`backend/`) | 2026-11-30 | Accepted | Vercel has `backend/` as Root Directory and therefore ignores the `vercel.json` in the monorepo root; the API rewrites and the SPA fallback must be declared in `backend/vercel.json`, which is the file Vercel loads when building. That file carries no build commands: the root directory and the build settings are configured in the Vercel dashboard. Its rewrites send `/api/v1/(.*)` to `/api` and everything else to the SPA fallback `/index.html` |
 | ADR-74 | Migrate all project-maintained content to English in one coordinated release | 2026-11-30 | Accepted; scope expanded 2026-12-01 | The customer requires one language across the project. Translate all source code, identifiers, module and file names, HTTP/OpenAPI contracts, SQL/RPC/RLS schema, seed data, UI copy, documentation, user stories, guides, checklists, commit messages, and user-facing responses. No Spanish-language exceptions remain. The only excluded path is `referencias/`, temporary third-party material scheduled for deletion. **Database strategy:** because this is a demo, the user authorizes rewriting existing migration files and recreating the database after the full translation; do not add a new migration or preserve demo data. Do not reset the database until backend, frontend, contracts, and every SQL file are coordinated. Deliver the complete migration in one PR so mixed contracts are never left as a permanent state. |
 | ADR-75 | Local analysis supports offline preparation and a durable queue per user | 2026-11-30 | Accepted | At the express request of the user, the HU-05 allows the archived PDF, the active template and the effective configuration to be prepared online in IndexedDB to later run the local engine without a network. The shell and static resources are cached with a Service Worker; API, Auth, and Storage responses are not cached. The results are saved in an IndexedDB outbox identified by user and document, and are forwarded when the connection is recovered; When the server accepts them, the result and the local packet are deleted. That sensitive data does not have additional encryption and the UI warns to use a private computer. The offline job does not write to `jobs`; the trace of that table only represents activity reported to the server. A template that is no longer active may cause the server to reject the resubmission; in that case, the outbox is preserved. There are no schema or API contract changes. |
 | ADR-76 | A retry may replace metadata and content only for a report whose PDF has not been archived | 2026-12-01 | Accepted | A failed or corrupt upload can require a repaired PDF whose hash, name, size, or page count differs. The retry endpoint updates the existing report metadata before uploading, preserving its `document_id`; it rejects a hash already owned by another live document and conditionally updates only while `file_path IS NULL`. Archived documents cannot be changed through this flow. The analysis is unchanged: the analysis UI requires an archived PDF before starting, so a pending report has no analysis to overwrite. No database migration is required; the update uses the actor JWT and existing RLS. |

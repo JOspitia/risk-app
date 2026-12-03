@@ -5,7 +5,7 @@
 > closed**, and **what it blocks**.
 
 - **Status:** current
-- **Last updated:** 2026-11-29
+- **Last updated:** 2026-12-03
 
 When a question is closed, record the answer here, add it as an ADR in
 [ARCHITECTURE.md](ARCHITECTURE.md#10-architecture-decision-records-adrs), and update the affected document.
@@ -166,7 +166,7 @@ already defined.
 ## DP-04 — Roles, permissions, and user creation — CLOSED
 
 **Decision.** `[DECIDED]` A system of **granular roles and permissions**, with the matrix in
-data, plus user administration within the application. ADR-12 and ADR-13.
+data, plus user administration within the application. ADR-12, ADR-13, and ADR-67.
 
 **Why.** The stated goal is for the system to know **what information each signed-in user
 can see**, beyond simple authentication. User administration (creating accounts and assigning
@@ -179,17 +179,19 @@ roles) is also in scope.
 - The permission is checked **in the use case**, not only in the router.
 - The visibility rule is **"users can see what their permissions authorize"**. There is no
   fixed rule that "users can see only their own data" or that "the team can see everything":
-  the `role_permissions` row decides. By default, `analyst` is **not** granted
-  `analyses.view_all` and can see their own analyses and those explicitly shared with them
-  (ADR-17).
+  the `role_permissions` row decides. By decision confirmed in a meeting, `analyst` is granted
+  `analyses.view_all` and `files.download`; it can view and download the whole portfolio of
+  its organization (ADR-67). RLS still prevents access to other organizations. The default
+  comes from upstream commit `25e02a9` and is materialized by the migration
+  `039_analyst_organization_read_permission.sql`.
 - User creation uses the Supabase Admin API through an **administration adapter**, the only
   module authorized to use `service_role`. This exception is documented, narrowly scoped,
   and audited.
 - The initial matrix by role (`admin`, `analyst`, `auditor`) is in section 5.5 of
   `ARCHITECTURE.md`.
 
-**Pending refinement.** Whether `analyst` can see other users' analyses, and whether
-`auditor` can also see raw chunks or only the consolidated summary.
+**Pending refinement.** Whether `auditor` can also see raw chunks or only the consolidated
+summary.
 
 ## DP-07 — What the LLM Does — CLOSED (for v1)
 

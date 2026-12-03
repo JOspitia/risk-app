@@ -6,7 +6,7 @@
 - **Date:** 2026-11-30
 - **Status:** Audited on 2026-12-02. Focused HU-13/dependency checks pass (101 backend unit tests, 5 backend integration tests, and 23 frontend tests). Full visual validation, email-failure coverage, transport-level export verification, and custom reusable templates (PP-27) remain pending. See section 10 for criterion-level evidence and gaps.
 - **Covers:** RF-26 through RF-31 (decided; PP-27 remains open for custom template administration)
-- **Related ADRs:** ADR-34 (editing a template creates a new version), ADR-25 (reanalysis preserves the previous analysis), ADR-15 (the result is JSON containing per-chunk summaries plus an executive summary, delivered through a DTO), ADR-30 (403 without permission, 404 when the row does not exist), ADR-54, ADR-61, and ADR-65 (reports, follow-ups, and attachments)
+- **Related ADRs:** ADR-34 (editing a template creates a new version), ADR-25 (reanalysis preserves the previous analysis), ADR-15 (the result is JSON containing per-chunk summaries plus an executive summary, delivered through a DTO), ADR-30 (403 without permission, 404 when the row does not exist), ADR-54, ADR-61, ADR-65, ADR-67, ADR-69, ADR-70, ADR-71, and ADR-72 (reports, follow-ups, attachments, organization-wide visibility, management views, the history timeline, and the summary prioritization)
 - **Closes:** PP-15 (whether analysis results have a lifecycle or are read-only) — **closed: they have a lifecycle**, by customer decision
 - **Based on:** `docs/VULNERABILITY-TRACKER-REFERENCE-ANALYSIS.md` (analysis of the reference prototype in `references/vulnerability-tracker/`)
 - **Blocks:** none
@@ -68,8 +68,9 @@ What it **does not** include, and why, is in section 2.
 | 12 | `/follow-ups` lists pentests requiring follow-up and allows selecting vulnerabilities and reviewing their response documents |
 | 13 | Acceptance inbox, with expiration date |
 | 14 | Create a new pentest or clone another as the next version (`n+1`) |
-| 15 | Download general or detailed reports in Excel, JSON, or CSV, limited to vulnerabilities visible to the account |
+| 15 | Download general or detailed reports from `/vulnerability/reports`, in Excel, JSON, or CSV, limited to vulnerabilities visible to the account |
 | 16 | Edit the selected pentest's metadata, including owner and dates |
+| 17 | Attach and consult private support PDFs for an acceptance from `/acceptances` |
 
 Score and severity are shown in the list if extracted by the template. They do not determine
 prioritization or metrics: the synthetic PDF's scale is not an approved rubric for prioritizing
@@ -95,7 +96,8 @@ real vulnerabilities.
 ### What BLOCKS this story
 
 - **HU-07** (analysis): without analysis, there are no risks to manage.
-- **HU-09** (results query): portfolio visibility rules are those of the document list (own by default, organization-wide with `analyses.view_all`).
+- **HU-09** (results query): portfolio visibility rules are those of the document list
+  (organization-wide by default; the own-documents filter remains available).
 - **HU-11** (template): the template defines the extracted fields, and that template is versioned. Management does not define extracted fields; it displays them.
 
 ### What this story BLOCKS
@@ -159,6 +161,10 @@ real vulnerabilities.
 8. **History is append-only.** Every status change, follow-up, and decision is recorded and
    **cannot be edited or deleted**. It is a log of human decisions about a result, distinct from
    `job_activities`, which logs the pipeline.
+   In the interface it is presented as an informative timeline, with the previous and new
+   statuses, the actor's visible display name, the date, and the note. The extracted severity
+   can be shown as reported data, but it does not determine priority without a rubric approved
+   by the customer (PP-13).
 
 9. **The initial status is `open`.** A newly detected risk is not accepted or closed and has no owner.
 
@@ -271,7 +277,7 @@ separate permission: document visibility is sufficient.
 1. The user opens `/risks`; the main list displays **pentests**, not standalone vulnerabilities.
 2. Each row identifies the report, service, version, owner, report date (optional), and expiration date (entered manually), respecting document scope and permissions.
 3. The user can create a pentest or start one from another; the latter creates the next version without copying vulnerabilities.
-4. Each pentest can expand inline to show its vulnerabilities. Selecting a vulnerability opens its management details directly, without requiring the user to enter the pentest and search for it.
+4. Each pentest can expand inline to show its vulnerabilities. Selecting a vulnerability opens its management details directly, without requiring the user to enter the pentest and search for it. The links carry `document_id` and `risk_id` and open the pentest and the detail of a vulnerability directly (ADR-72).
 5. The **Edit pentest details** action opens a form with service, version, report name, owner name and email, report date, and expiration date. Changing the owner does not change owners already assigned to individual vulnerabilities.
 5. The cloned pentest receives the next version, does not carry over vulnerabilities, and is ready to be associated with a new document. The exact metadata to copy is closed in PP-24.
 
@@ -304,6 +310,7 @@ separate permission: document visibility is sufficient.
 1. `/acceptances` contains risks with a recorded decision.
 2. As in the prototype, the screen says: “An expired acceptance requires follow-up again.”
 3. Each row displays the decision and its expiration date; expired ones are marked.
+4. A user with edit permission can attach one or several support PDFs to the accepted vulnerability and open them from the same row. It uses private storage and the per-vulnerability response mechanism already defined; attaching evidence does not change the status or the decision.
 
 ### 7.6 Upload a document and associate it with a pentest
 
@@ -506,6 +513,13 @@ separate permission: document visibility is sufficient.
 **And** individual owners of existing vulnerabilities do not change
 **PASS** — the use case validates permission, required fields, and email; the write uses the actor's JWT and RLS. Unit tests and the OpenAPI contract.
 
+### CA-21: Consult and attach acceptance evidence
+**Given** an accepted risk visible to the user
+**When** they open `/acceptances`
+**Then** they see the support PDFs associated with it, with their date, and can open them
+**And** a user with `risks.manage` can attach another PDF without leaving the inbox
+**PARTIAL** — the upstream frontend test verifies the acceptance PDF, its date, and the upload control in the row ("shows the acceptance PDF and offers to upload evidence without opening the detail"); its English counterpart in `frontend/src/components/RiskPortfolioList.spec.ts` is pending with the frontend upstream delta. The upload and the read use the existing private routes per vulnerability and the RLS of migration 035.
+
 ### HU-13 audit gaps and closure conditions
 
 - **CA-14 transport verification:** response headers and content types are checked on the route's returned `Response`, but no test sends an HTTP request through `TestClient`/ASGI. Add this before claiming full HTTP-level export verification.
@@ -513,6 +527,7 @@ separate permission: document visibility is sufficient.
 - **Follow-up screen coverage:** there is no `frontend/src/views/FollowUpsView.spec.ts`. Existing component/service tests do not verify the view's history search/status filters, resend/edit actions, or pentest/vulnerability PDF response presentation as a combined flow.
 - **Visual verification:** still requires manual browser validation, especially the risk, follow-up, and acceptance workflows.
 - **PP-27:** administration of custom reusable email templates remains unresolved and out of implementation scope until the pending decision is closed.
+- **CA-21 acceptance evidence:** the English `frontend/src/components/RiskPortfolioList.vue` does not yet render the acceptance PDF or offer the upload control, and the English test does not yet cover it. Both arrive with the frontend upstream delta (T3); the scope row 17 and section 7.5 already state the upstream behavior.
 
 These gaps do not negate the passing criteria above, but HU-13 must remain open until the required automated and manual evidence is supplied and PP-27 is resolved or explicitly excluded from the story's closure scope.
 

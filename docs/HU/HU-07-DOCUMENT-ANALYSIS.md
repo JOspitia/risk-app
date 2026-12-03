@@ -4,9 +4,10 @@
 
 - **HU ID:** `HU-07`
 - **Date:** 2026-11-28
+- **Language note:** The visible messages and states of the pipeline are presented in English (ADR-68).
 - **Status:** Implemented and audited on 2026-12-02. The temporary DeepSeek testing exception is documented and requires explicit opt-in; see CA-10, ADR-63, and ADR-66.
 - **Covers:** RF-04 (extract and clean text), RF-05 (split into chunks with derived size), RF-06 (analyze each chunk and extract valid fields), RF-07 (consolidate into an executive summary), RF-08 (persist document, chunks, and analysis, with batch insertion)
-- **Related ADRs:** ADR-06 (browser engine), ADR-08 (derived size), ADR-09 (hierarchical reduce), ADR-11 (digital documents only), ADR-15 (JSON artifact), ADR-23 (replaceable provider requires an ADR), ADR-29 (lifecycle), ADR-47 (work start), ADR-63 and ADR-66 (temporary DeepSeek testing exception)
+- **Related ADRs:** ADR-06 (browser engine), ADR-08 (derived size), ADR-09 (hierarchical reduce), ADR-11 (digital documents only), ADR-15 (JSON artifact), ADR-23 (replaceable provider requires an ADR), ADR-29 (lifecycle), ADR-47 (work start), ADR-63 and ADR-66 (temporary DeepSeek testing exception), ADR-68 (visible messages in English)
 - **Blocks:** HU-09 (view results)
 - **Blocked by:** HU-04 (configuration), HU-05 (model downloaded), HU-06 (document registered and local PDF), and the work start defined by HU-08 (only to correlate tracking)
 

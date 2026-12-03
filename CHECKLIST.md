@@ -600,7 +600,7 @@ gate closes when **no items remain unchecked**.
       migration to Cloudflare Workers is possible without code changes
 - [ ] PostgreSQL `security definer` functions check permissions **inside** the function and
       set `search_path = public`
-- [x] `vercel.json` explicitly sets `maxDuration` per route and excludes tests from the
+- [x] `backend/vercel.json` explicitly sets `maxDuration` per route and excludes tests from the
       bundle (`excludeFiles`). The **Python version is not declared in `vercel.json`**; it is
       defined by `requires-python` in `pyproject.toml` — configured and verified
 - [ ] No primary-path endpoint accepts a request body larger than 4.5 MB

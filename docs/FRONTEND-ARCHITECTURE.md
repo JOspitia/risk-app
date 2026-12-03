@@ -8,7 +8,7 @@
 > (all 9) are in [../SKILL.md](../SKILL.md), and section 11 covers the frontend.
 
 - **Status:** current
-- **Last updated:** 2026-11-29
+- **Last updated:** 2026-12-03
 
 ---
 
@@ -102,6 +102,7 @@ What **is** rounded, and **only** these:
 | Person avatar | Full (circle) | A circle is the universal convention for "this is a person." A square with initials reads as a document |
 | Switch knob | Full (circle) | A switch with a square knob is not recognized as a switch |
 | Status dot (6 px) | Full (circle) | It is a dot. A square dot is an artifact |
+| Timeline node (8 px) | Full (circle) | Distinguishes each event from the vertical line without adding a decorative icon |
 | Status badge | 2 px | Distinguishes the label from the rest of the cell. Without a radius, a badge is confused with another table cell |
 | Progress bar (ends) | 2 px | Communicates "bar." A sharply cut end reads as a block of color |
 
@@ -464,6 +465,10 @@ it. Public screens (sign-in, credential change) are displayed without the shell.
 >
 > Public screens (sign-in, credential change) **do** declare their own `<main>`: they do
 > not live inside the shell and have no inherited padding.
+>
+> On authenticated routes, the shell is fixed to the viewport and the `<main>` is the only
+> vertical scrolling container. The document must not grow when an inner view expands
+> content.
 
 ---
 
@@ -484,6 +489,7 @@ twice; at three uses, it becomes part of the system.
 | `SelectField` | Dropdown list | Same structure as `TextField` |
 | `TextAreaField` | Multiline field | For a template schema |
 | `Button` | Button with variants | See 10.2 |
+| `LinkButton` | Navigation link with a button appearance; keeps link semantics | Shares visual variants with `Button` |
 | `Toolbar` | Row of filters and actions for a table | Table header or toolbar above the table |
 | `Pagination` | Previous/next controls and total page count | Square 32 px controls |
 | `StatusBadge` | Status label with a dot | **2 px radius.** The only element with a small radius |
@@ -563,7 +569,7 @@ cannot be styled with the tokens, and the design system is the standard.
 | `/login` | Sign-in | HU-01 | -- | Complete |
 | `/change-password` | Credential change | HU-01 | -- | Complete |
 | `/` | Home | -- | Authenticated | Complete |
-| `/documents` | History grouped by service, version, and report | HU-09 / HU-13 | `documents.view` | Complete: groups reports by service/version and provides details, findings, reanalysis, and cloning |
+| `/documents` | History grouped by service, version, and report | HU-09 / HU-13 | `documents.view` | Complete: groups reports by service/version and provides details, findings, reanalysis, and cloning; `View PDF` opens a preview in a dialog without starting the download |
 | `/documents/:id` | Analysis details and results | HU-09 | `documents.view` | Skeleton |
 | `/documents/new` | Pentest/report modal, PDF upload, and local extraction | HU-06 / HU-13 | `documents.analyze` | Complete: captures metadata/owner and clones to a new version without copying findings |
 | `/documents/:id/analysis` | Live analysis tracking | HU-08 | `documents.analyze` | Complete: execution, reporting, and sequential progress for the local queue |
@@ -573,13 +579,20 @@ cannot be styled with the tokens, and the design system is the standard.
 | `/model` | Engine configuration | HU-04 | `model_configuration.view` | Complete |
 | `/users` | User administration | HU-03 | `users.manage` | Complete |
 | `/organization` | Roles, permissions, and members | HU-02 | `organization.manage` | Complete |
-| `/summary` | Vulnerability summary | HU-13 | `documents.view` | Complete: indicators, prioritized attention, counts by status, and grouping by pentest |
-| `/vulnerability/reports` | Vulnerability report downloads | HU-13 | `documents.view` | Complete: general/detailed XLSX/JSON/CSV exports |
-| `/risks` | Pentests grouped by service/version; each pentest expands inline to show vulnerabilities, which open directly in management details | HU-13 | `documents.view` | Complete: direct vulnerability access, multi-vulnerability follow-up, and PDF response uploads for the pentest or individual vulnerabilities |
-| `/follow-ups` | Pentest follow-ups, vulnerability selection, and response PDFs | HU-13 | `documents.view` | Complete: follow-up history and private PDFs; no automated cadence rule |
-| `/acceptances` | Acceptances and their due dates | HU-13 | `documents.view` | Complete: decision and due date |
+| `/reports` | Indicators and attention inbox | HU-13 | `documents.view` | Complete: quick indicators and the actionable inbox, with the pending items, status, responsible person, and due dates in view. Each finding opens its report and detail directly; no exports in the summary (ADR-72) |
+| `/portfolio-summary` | Portfolio breakdown | HU-13 | `documents.view` | Complete: pentests grouped by service/version, with the findings expandable inline by target date and no additional disclosure (ADR-69) |
+| `/vulnerability/reports` | General or detailed vulnerability export | HU-13 | `documents.view` | Complete: dedicated section to choose the scope and the format, with general/detailed XLSX/JSON/CSV exports (ADR-72) |
+| `/risks` | Pentests grouped by service/version; each pentest expands inline to show vulnerabilities, which open directly in management details | HU-13 | `documents.view` | Complete: pentests grouped by service/version; each report expands its findings inline by target date. Full management access and the direct links to the detail are preserved (ADR-72) |
+| `/follow-ups` | Pentest follow-ups, vulnerability selection, and response PDFs | HU-13 | `documents.view` | Complete: pending pentests and history visible; the vulnerability management is in `/risks` to avoid a duplicated table (ADR-69) |
+| `/acceptances` | Acceptances and their due dates | HU-13 | `documents.view` | Complete: compact table with status, responsible person, due date, and buttons to consult or upload associated PDF files (ADR-69) |
 
-HU-13 routes are internal tabs in a single module: the sidebar shows one **Vulnerability** link that opens `/summary` and remains active on `/summary`, `/risks`, `/follow-ups`, `/acceptances`, and `/vulnerability/reports`. The submenu contains Summary, All vulnerabilities, Follow-ups, Acceptances, and Reports. Exports are in the Reports tab; the summary retains portfolio indicators and status. Management actions are performed from the finding details; saving management updates its fields, and a follow-up adds a dated entry associated with the report and one or more vulnerabilities. Scores and severity are shown when available, but do not prioritize the summary until an approved rubric exists.
+HU-13 consultation routes are internal tabs in a single module: the sidebar shows one **Vulnerability** link that opens `/reports` and remains active on `/reports`, `/portfolio-summary`, `/risks`, `/follow-ups`, `/acceptances`, and `/vulnerability/reports`. The submenu contains Summary, All vulnerabilities, Follow-ups, Acceptances, and Reports. Exports live in their own route, `/vulnerability/reports`, outside the summary and the attention inbox; the summary retains portfolio indicators and status. Management actions are performed from the finding details; saving management updates its fields, and a follow-up adds a dated entry associated with the report and one or more vulnerabilities. The history is an informative and immutable timeline: status changes show previous status → new status, the actor's name, and the date. Scores and severity are shown when available, but do not prioritize the summary until an approved rubric exists. In “Needs attention”, the color communicates the due date (red for overdue, today, or within 7 days; amber up to 30 days), together with the date and the countdown; the items without a date stay at the end.
+
+In the module, the reading order is the portfolio breakdown, the quick indicators, and then the actionable inbox. In `/risks`, each pentest can expand inline and presents its vulnerabilities by due date; the access to the detail keeps `document_id` and `risk_id`. In `/follow-ups`, the history uses a timeline: each entry separates the date and the status of the email, the selected vulnerabilities, and the saved note, keeping the action to create a new follow-up from the original record.
+
+The history of the risk detail stays vertical to preserve the reading order on narrow screens and with many entries. The management changes of the same save are visually grouped using the existing actor, instant, and note; filters by type and an initial limit of five groups keep the history from taking over the dialog. Assignment or decision diffs are not shown, because those previous/new values are not part of the current record.
+
+**Presentation for management (ADR-69).** The simplification is visual, not per role: indicators, pending items, status, responsible person, and due dates are shown first. The main processes (status change, follow-up record, and PDF upload/consultation) must not stay behind disclosures; the complete detail of each vulnerability remains in its dialog. Only exports, breakdowns, and secondary filters may collapse. No information is removed, and score/severity is not used as a priority.
 
 The HU-13 interface is presented in English at the customer's request. Internationalization
 with a language selector is deferred to a later user story; until then, this section keeps its
