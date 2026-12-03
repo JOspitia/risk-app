@@ -240,6 +240,7 @@ When resuming work, verify whether any pinned version has changed against offici
 | `docs/PENDING-DECISIONS.md` | Open questions, impacts, and assumptions. |
 | `docs/HU/` | User stories: happy path, error paths, and acceptance criteria. |
 | `docs/STARTUP.md` | Local startup: requirements, commands, and workflow. |
+| `docs/CLOUD-DATABASE-OPERATIONS.md` | Standing runbook for any operation on the cloud Supabase database: target check, credentials, backup gate, reset, seeders, verification. |
 | `SKILL.md` | Method and code contracts (installable skill). |
 | `CHECKLIST.md` | Verification gates (19); checked items include evidence. |
 | `CONTRIBUTING.md` | Commit and pull-request conventions. |
