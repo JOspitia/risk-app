@@ -27,9 +27,9 @@ class Document:
     updated_at: datetime | None = None
     service: str | None = None
     service_version: str | None = None
-    assessment_name: str | None = None
+    evaluation_name: str | None = None
     default_owner_name: str | None = None
     default_owner_email: str | None = None
     report_date: date | None = None
-    expiration_date: date | None = None
+    due_date: date | None = None
     source_pentest_id: UUID | None = None

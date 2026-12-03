@@ -43,14 +43,14 @@ def test_document_is_archived_and_downloaded_as_attachment(
     user = test_user()
     file = b"%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\n%%EOF"
 
-    registro = _register(client, user, size_bytes=len(file))
+    registration = _register(client, user, size_bytes=len(file))
 
-    assert registro.status_code == 201
-    data = registro.json()["data"]
+    assert registration.status_code == 201
+    data = registration.json()["data"]
     document_id = data["document_id"]
     path = f"{user.organization_id}/{user.id}/{document_id}.pdf"
     assert data["path"] == path
-    subida = httpx.post(
+    upload = httpx.post(
         f"{local_config.supabase_url}/storage/v1/object/documents/{path}",
         content=file,
         headers={
@@ -60,7 +60,7 @@ def test_document_is_archived_and_downloaded_as_attachment(
         },
         timeout=30,
     )
-    assert subida.status_code in (200, 201), subida.text
+    assert upload.status_code in (200, 201), upload.text
 
     confirmation = client.post(
         f"/api/v1/documents/{document_id}/file",
@@ -74,18 +74,18 @@ def test_document_is_archived_and_downloaded_as_attachment(
     assert row["mime_type"] == "application/pdf"
     assert row["archived_at"] is not None
 
-    descarga = client.get(
+    download = client.get(
         f"/api/v1/documents/{document_id}/download",
         headers={"Authorization": f"Bearer {user.token}"},
     )
-    assert descarga.status_code == 200
-    data_descarga = descarga.json()["data"]
-    assert data_descarga["expires_in"] == 3600
-    respuesta_archivo = httpx.get(data_descarga["signed_url"], timeout=30)
-    assert respuesta_archivo.status_code == 200
-    assert respuesta_archivo.headers["content-type"].startswith("application/pdf")
-    assert respuesta_archivo.headers["content-disposition"].startswith("attachment")
-    assert respuesta_archivo.content == file
+    assert download.status_code == 200
+    download_data = download.json()["data"]
+    assert download_data["expires_in"] == 3600
+    file_response = httpx.get(download_data["signed_url"], timeout=30)
+    assert file_response.status_code == 200
+    assert file_response.headers["content-type"].startswith("application/pdf")
+    assert file_response.headers["content-disposition"].startswith("attachment")
+    assert file_response.content == file
 
 
 def test_duplicate_file_returns_reference_without_creating_another_document(
@@ -95,17 +95,17 @@ def test_duplicate_file_returns_reference_without_creating_another_document(
 ) -> None:
     """CA-05: the partial index handles races between concurrent registrations."""
     user = test_user()
-    hash_archivo = "b" * 64
+    file_hash = "b" * 64
 
-    first = _register(client, user, sha256=hash_archivo)
-    second = _register(client, user, sha256=hash_archivo)
+    first = _register(client, user, sha256=file_hash)
+    second = _register(client, user, sha256=file_hash)
 
     assert first.status_code == 201
     assert second.status_code == 409
     assert second.json()["data"]["documento_existente_id"] == first.json()["data"]["document_id"]
     rows = admin.rows(
         "documents",
-        {"user_id": f"eq.{user.id}", "sha256_hash": f"eq.{hash_archivo}"},
+        {"user_id": f"eq.{user.id}", "sha256_hash": f"eq.{file_hash}"},
     )
     assert len(rows) == 1
 
@@ -117,12 +117,12 @@ def test_file_over_limit_is_rejected_before_registration(
 ) -> None:
     """CA-03: the 413 rejection occurs before rows are created or URLs are signed."""
     user = test_user()
-    hash_archivo = "c" * 64
+    file_hash = "c" * 64
 
     response = _register(
         client,
         user,
-        sha256=hash_archivo,
+        sha256=file_hash,
         size_bytes=50 * 1024 * 1024 + 1,
     )
 
@@ -131,7 +131,7 @@ def test_file_over_limit_is_rejected_before_registration(
     assert (
         admin.rows(
             "documents",
-            {"user_id": f"eq.{user.id}", "sha256_hash": f"eq.{hash_archivo}"},
+            {"user_id": f"eq.{user.id}", "sha256_hash": f"eq.{file_hash}"},
         )
         == []
     )
@@ -144,15 +144,15 @@ def test_user_without_permission_cannot_register_documents(
 ) -> None:
     """A user without permission cannot register documents or create rows."""
     user = test_user(role="auditor")
-    hash_archivo = "d" * 64
+    file_hash = "d" * 64
 
-    response = _register(client, user, sha256=hash_archivo)
+    response = _register(client, user, sha256=file_hash)
 
     assert response.status_code == 403
     assert (
         admin.rows(
             "documents",
-            {"user_id": f"eq.{user.id}", "sha256_hash": f"eq.{hash_archivo}"},
+            {"user_id": f"eq.{user.id}", "sha256_hash": f"eq.{file_hash}"},
         )
         == []
     )
@@ -202,16 +202,16 @@ def test_user_from_another_organization_cannot_download_document(
 ) -> None:
     """A user from another organization cannot obtain a download URL."""
     owner = test_user()
-    otro_user = test_user()
-    registro = _register(client, owner, sha256="e" * 64)
-    document_id = registro.json()["data"]["document_id"]
+    other_user = test_user()
+    registration = _register(client, owner, sha256="e" * 64)
+    document_id = registration.json()["data"]["document_id"]
 
-    descarga = client.get(
+    download = client.get(
         f"/api/v1/documents/{document_id}/download",
-        headers={"Authorization": f"Bearer {otro_user.token}"},
+        headers={"Authorization": f"Bearer {other_user.token}"},
     )
 
-    assert descarga.status_code == 404
+    assert download.status_code == 404
 
 
 def test_direct_storage_requires_file_download_permission(
@@ -223,13 +223,13 @@ def test_direct_storage_requires_file_download_permission(
     """Direct reads and API downloads require download permission."""
     owner = test_user()
     reader = test_user(
-        role="auditor",
+        role="analyst",
         organization_id=owner.organization_id,
     )
     file = b"%PDF-1.4\n%%EOF"
-    registro = _register(client, owner, size_bytes=len(file))
-    data = registro.json()["data"]
-    subida = httpx.post(
+    registration = _register(client, owner, size_bytes=len(file))
+    data = registration.json()["data"]
+    upload = httpx.post(
         f"{local_config.supabase_url}/storage/v1/object/documents/{data['path']}",
         content=file,
         headers={
@@ -239,7 +239,7 @@ def test_direct_storage_requires_file_download_permission(
         },
         timeout=30,
     )
-    assert subida.status_code in (200, 201), subida.text
+    assert upload.status_code in (200, 201), upload.text
     document_id = data["document_id"]
     confirmation = client.post(
         f"/api/v1/documents/{document_id}/file",
@@ -247,17 +247,32 @@ def test_direct_storage_requires_file_download_permission(
     )
     assert confirmation.status_code == 200, confirmation.text
 
+    allowed_download = client.get(
+        f"/api/v1/documents/{document_id}/download",
+        headers={"Authorization": f"Bearer {reader.token}"},
+    )
+    assert allowed_download.status_code == 200, allowed_download.text
+    allowed_direct_read = httpx.get(
+        f"{local_config.supabase_url}/storage/v1/object/documents/{data['path']}",
+        headers={
+            "apikey": local_config.supabase_anon_key,
+            "Authorization": f"Bearer {reader.token}",
+        },
+        timeout=30,
+    )
+    assert allowed_direct_read.status_code == 200, allowed_direct_read.text
+
     admin.delete(
         "role_permissions",
-        {"role": "eq.auditor", "permission": "eq.files.download"},
+        {"role": "eq.analyst", "permission": "eq.files.download"},
     )
     try:
-        descarga_api = client.get(
+        api_download = client.get(
             f"/api/v1/documents/{document_id}/download",
             headers={"Authorization": f"Bearer {reader.token}"},
         )
-        assert descarga_api.status_code == 403, descarga_api.text
-        lectura_directa = httpx.get(
+        assert api_download.status_code == 403, api_download.text
+        direct_read = httpx.get(
             f"{local_config.supabase_url}/storage/v1/object/documents/{data['path']}",
             headers={
                 "apikey": local_config.supabase_anon_key,
@@ -267,12 +282,12 @@ def test_direct_storage_requires_file_download_permission(
         )
         # Storage responds with 400 and puts the actual status (404) in the body:
         # the object is not visible to the reader.
-        assert lectura_directa.status_code == 400, lectura_directa.text
-        assert lectura_directa.json().get("statusCode") == "404"
+        assert direct_read.status_code == 400, direct_read.text
+        assert direct_read.json().get("statusCode") == "404"
     finally:
         admin.insert(
             "role_permissions",
-            {"role": "auditor", "permission": "files.download"},
+            {"role": "analyst", "permission": "files.download"},
         )
 
 
@@ -288,21 +303,21 @@ def test_api_does_not_return_download_without_file_download_permission(
     no download takes place.
     """
     user = test_user()
-    registro = _register(client, user, sha256="3" * 64)
-    assert registro.status_code == 201, registro.text
-    document_id = registro.json()["data"]["document_id"]
+    registration = _register(client, user, sha256="3" * 64)
+    assert registration.status_code == 201, registration.text
+    document_id = registration.json()["data"]["document_id"]
 
     admin.delete(
         "role_permissions",
         {"role": "eq.analyst", "permission": "eq.files.download"},
     )
     try:
-        descarga = client.get(
+        download = client.get(
             f"/api/v1/documents/{document_id}/download",
             headers={"Authorization": f"Bearer {user.token}"},
         )
-        assert descarga.status_code == 403, descarga.text
-        assert descarga.json()["errors"][0]["codigo"] == "forbidden"
+        assert download.status_code == 403, download.text
+        assert download.json()["errors"][0]["codigo"] == "forbidden"
     finally:
         admin.insert(
             "role_permissions",
@@ -319,11 +334,11 @@ def test_failed_upload_keeps_document_and_retry_does_not_duplicate_it(
     """CA-10: without an object there is no archive, and retrying creates no duplicate."""
     user = test_user()
     file = b"%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\n%%EOF"
-    hash_archivo = "4" * 64
+    file_hash = "4" * 64
 
-    registro = _register(client, user, sha256=hash_archivo, size_bytes=len(file))
-    assert registro.status_code == 201, registro.text
-    data = registro.json()["data"]
+    registration = _register(client, user, sha256=file_hash, size_bytes=len(file))
+    assert registration.status_code == 201, registration.text
+    data = registration.json()["data"]
     document_id = data["document_id"]
     path = data["path"]
 
@@ -338,7 +353,7 @@ def test_failed_upload_keeps_document_and_retry_does_not_duplicate_it(
     assert row["file_path"] is None
 
     # Upload and confirm the object: the document is archived.
-    subida = httpx.post(
+    upload = httpx.post(
         f"{local_config.supabase_url}/storage/v1/object/documents/{path}",
         content=file,
         headers={
@@ -348,7 +363,7 @@ def test_failed_upload_keeps_document_and_retry_does_not_duplicate_it(
         },
         timeout=30,
     )
-    assert subida.status_code in (200, 201), subida.text
+    assert upload.status_code in (200, 201), upload.text
     confirmation = client.post(
         f"/api/v1/documents/{document_id}/file",
         headers={"Authorization": f"Bearer {user.token}"},
@@ -358,12 +373,12 @@ def test_failed_upload_keeps_document_and_retry_does_not_duplicate_it(
     assert row["file_path"] == path
 
     # Retrying does not create a duplicate: the same hash returns 409 with a reference.
-    second = _register(client, user, sha256=hash_archivo, size_bytes=len(file))
+    second = _register(client, user, sha256=file_hash, size_bytes=len(file))
     assert second.status_code == 409, second.text
     assert second.json()["data"]["documento_existente_id"] == document_id
     rows = admin.rows(
         "documents",
-        {"user_id": f"eq.{user.id}", "sha256_hash": f"eq.{hash_archivo}"},
+        {"user_id": f"eq.{user.id}", "sha256_hash": f"eq.{file_hash}"},
     )
     assert len(rows) == 1
 
@@ -378,15 +393,15 @@ def test_hostile_filename_is_sanitized_and_object_uses_document_id(
     user = test_user()
     file = b"%PDF-1.4\n%%EOF"
 
-    registro = _register(
+    registration = _register(
         client,
         user,
         file_name="../../etc/passwd.pdf",
         sha256="5" * 64,
         size_bytes=len(file),
     )
-    assert registro.status_code == 201, registro.text
-    data = registro.json()["data"]
+    assert registration.status_code == 201, registration.text
+    data = registration.json()["data"]
     document_id = data["document_id"]
     path = f"{user.organization_id}/{user.id}/{document_id}.pdf"
     assert data["path"] == path
@@ -398,7 +413,7 @@ def test_hostile_filename_is_sanitized_and_object_uses_document_id(
     assert ".." not in name
     assert name == "etcpasswd.pdf"
 
-    subida = httpx.post(
+    upload = httpx.post(
         f"{local_config.supabase_url}/storage/v1/object/documents/{path}",
         content=file,
         headers={
@@ -408,11 +423,11 @@ def test_hostile_filename_is_sanitized_and_object_uses_document_id(
         },
         timeout=30,
     )
-    assert subida.status_code in (200, 201), subida.text
+    assert upload.status_code in (200, 201), upload.text
 
     # The object stored in the bucket is named after the document, not the
     # filename sent by the client.
-    objeto = httpx.get(
+    stored_object = httpx.get(
         f"{local_config.supabase_url}/storage/v1/object/info/documents/{path}",
         headers={
             "apikey": local_config.supabase_service_role_key,
@@ -420,9 +435,9 @@ def test_hostile_filename_is_sanitized_and_object_uses_document_id(
         },
         timeout=30,
     )
-    assert objeto.status_code == 200, objeto.text
-    assert objeto.json()["name"] == path
-    assert "passwd" not in objeto.json()["name"]
+    assert stored_object.status_code == 200, stored_object.text
+    assert stored_object.json()["name"] == path
+    assert "passwd" not in stored_object.json()["name"]
 
     confirmation = client.post(
         f"/api/v1/documents/{document_id}/file",

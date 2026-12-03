@@ -113,6 +113,7 @@ def _to_history_dto(row: dict[str, Any]) -> RiskHistoryDTO:
     return RiskHistoryDTO(
         id=UUID(str(row["id"])),
         user_id=UUID(str(row["user_id"])) if row.get("user_id") else None,
+        user_name=row.get("user_name"),
         type=str(row["type"]),
         note=row.get("note"),
         previous_status=row.get("previous_status"),
@@ -150,7 +151,7 @@ class ListRisks:
             if text:
                 filters["or"] = (
                     f"(key.ilike.*{text}*,title.ilike.*{text}*,assignee.ilike.*{text}*,"
-                    f"data->>codigo.ilike.*{text}*)"
+                    f"data->>code.ilike.*{text}*)"
                 )
         clean_service = sanitize_search(service) if service else ""
         if clean_service:
@@ -553,7 +554,7 @@ class GenerateRiskReport:
                     "report": pentest.evaluation_name,
                     "document": pentest.document_name,
                     "owner": pentest.owner or "",
-                    "expiration_date": (pentest.due_date.isoformat() if pentest.due_date else ""),
+                    "due_date": (pentest.due_date.isoformat() if pentest.due_date else ""),
                     "vulnerabilities": pentest.total_vulnerabilities,
                     **{
                         f"status_{REPORT_STATUSES[status]}": count
@@ -576,7 +577,7 @@ class GenerateRiskReport:
 
 def _detailed_report(row: dict[str, Any], today: date) -> dict[str, Any]:
     dto = _to_risk_dto(row, today)
-    vulnerability_code = dto.data.get("codigo")
+    vulnerability_code = dto.data.get("code")
     visible_identifier = (
         str(vulnerability_code).strip()
         if isinstance(vulnerability_code, str) and vulnerability_code.strip()
@@ -591,7 +592,7 @@ def _detailed_report(row: dict[str, Any], today: date) -> dict[str, Any]:
         "report": dto.evaluation_name or dto.document_name,
         "document": dto.document_name,
         "owner": dto.default_owner_name or "",
-        "expiration_date": dto.pentest_due_date.isoformat() if dto.pentest_due_date else "",
+        "due_date": dto.pentest_due_date.isoformat() if dto.pentest_due_date else "",
         "vulnerability": visible_identifier,
         "title": dto.title,
         "description": dto.description or "",
@@ -603,9 +604,9 @@ def _detailed_report(row: dict[str, Any], today: date) -> dict[str, Any]:
         # XLSX readers localize boolean display (for example, FALSE in Spanish Excel).
         # Explicit English values keep the exported report language stable.
         "overdue": "Yes" if dto.overdue else "No",
-        "score": dto.data.get("puntaje", dto.data.get("score", "")),
-        "severity": dto.data.get("severidad", dto.data.get("severity", "")),
-        "recommendation": dto.data.get("recomendacion", dto.data.get("recommendation", "")),
+        "score": dto.data.get("score", dto.data.get("puntaje", "")),
+        "severity": dto.data.get("severity", dto.data.get("severidad", "")),
+        "recommendation": dto.data.get("recommendation", dto.data.get("recomendacion", "")),
         "evidence_pages": (dto.evidence or {}).get("paginas", []),
         "evidence_quote": (dto.evidence or {}).get("cita", ""),
     }

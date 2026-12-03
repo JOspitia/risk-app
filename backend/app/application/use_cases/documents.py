@@ -77,11 +77,11 @@ class RegistroDocumentoCommand:
     type_name_mime: str
     servicio: str
     version_servicio: str
-    assessment_name: str
+    evaluation_name: str
     owner_defecto_nombre: str
     owner_defecto_email: str
     report_date: str | None = None
-    expiration_date: str | None = None
+    due_date: str | None = None
     pentest_origen_id: UUID | None = None
 
     def __init__(
@@ -93,11 +93,11 @@ class RegistroDocumentoCommand:
         type_name_mime: str | None = None,
         servicio: str = "",
         version_servicio: str = "",
-        assessment_name: str = "",
+        evaluation_name: str = "",
         owner_defecto_nombre: str = "",
         owner_defecto_email: str = "",
         report_date: str | None = None,
-        expiration_date: str | None = None,
+        due_date: str | None = None,
         pentest_origen_id: UUID | None = None,
         *,
         total_paginas: int | None = None,
@@ -109,16 +109,16 @@ class RegistroDocumentoCommand:
             raise TypeError("total_pages and type_name_mime are required")
         values = locals()
         for name in (
-            "nombre_archivo",
+            "file_name",
             "hash_sha256",
             "tamano_bytes",
             "servicio",
             "version_servicio",
-            "nombre_evaluacion",
+            "evaluation_name",
             "owner_defecto_nombre",
             "owner_defecto_email",
-            "fecha_reporte",
-            "fecha_vencimiento",
+            "report_date",
+            "due_date",
             "pentest_origen_id",
         ):
             object.__setattr__(self, name, values[name])
@@ -237,7 +237,7 @@ class RegistrarDocumento:
         campos = {
             "Service": cmd.servicio,
             "Service version": cmd.version_servicio,
-            "Report name": cmd.assessment_name,
+            "Report name": cmd.evaluation_name,
             "Owner name": cmd.owner_defecto_nombre,
             "Owner email": cmd.owner_defecto_email,
         }
@@ -250,7 +250,7 @@ class RegistrarDocumento:
             raise ValidationError("Owner email must be a valid email address")
         for etiqueta, fecha_texto in (
             ("Report date", cmd.report_date),
-            ("Expiration date", cmd.expiration_date),
+            ("Expiration date", cmd.due_date),
         ):
             if fecha_texto is not None:
                 try:
@@ -276,19 +276,19 @@ class RegistrarDocumento:
             size_bytes=cmd.tamano_bytes,
             service=cmd.servicio.strip(),
             service_version=cmd.version_servicio.strip(),
-            assessment_name=cmd.assessment_name.strip(),
+            evaluation_name=cmd.evaluation_name.strip(),
             default_owner_name=cmd.owner_defecto_nombre.strip(),
             default_owner_email=cmd.owner_defecto_email.strip().lower(),
             report_date=date.fromisoformat(cmd.report_date) if cmd.report_date else None,
-            expiration_date=(
-                date.fromisoformat(cmd.expiration_date) if cmd.expiration_date else None
+            due_date=(
+                date.fromisoformat(cmd.due_date) if cmd.due_date else None
             ),
             source_pentest_id=cmd.pentest_origen_id,
         )
         try:
             await self.documents.create(document)
         except ConflictError as error:
-            # The unique indice is the final safeguard against concurrent records.
+            # The unique index is the final safeguard against concurrent records.
             existente = await self.documents.find_duplicate(user_id, document.hash_sha256)
             if existente is None:
                 raise error
@@ -386,10 +386,7 @@ class DescargarArchivoDocumento:
         ctx: AuditContext,
     ) -> DescargaDocumentoDTO:
         ctx.require(PERMISO_DESCARGAR)
-        document = await self.documents.get(
-            _requerir_uuid(ctx.user_id),
-            document_id,
-        )
+        document = await self.documents.get_visible(document_id)
         if document is None or document.storage_path is None:
             raise NotFoundError("This document has no archived file")
         url = await self.archivos.download_url(document.storage_path, URL_DESCARGA_TTL)
@@ -513,8 +510,8 @@ async def _eliminar_archivo_verificado(archivos: ArchivoPrivado, ruta: str) -> N
 class RegistrarAnalisisCommand:
     """The browser result in the form used for persistence.
 
-    `bloques` is a list of blocks with their `indice`, page range, `resumen`,
-    and `items_estructurados` (the block's risks). The input adapter maps the
+    `chunks` is a list of chunks with their `indice`, page range, `resumen`,
+    and `datos_estructurados` (the chunk's risks). The input adapter maps the
     names; it is the only layer that knows the browser JSON format.
     """
 
@@ -538,14 +535,14 @@ class RegistrarAnalisisCommand:
     ) -> None:
         summary = summary_ejecutivo if summary_ejecutivo is not None else resumen_ejecutivo
         if summary is None or risks is None or chunks is None:
-            raise TypeError("summary_ejecutivo, riesgos, and bloques are required")
+            raise TypeError("summary_ejecutivo, risks, and chunks are required")
         for name, value in (
-            ("documento_id", document_id),
+            ("document_id", document_id),
             ("plantilla_id", plantilla_id),
             ("plantilla_version", plantilla_version),
             ("summary_ejecutivo", summary),
-            ("riesgos", risks),
-            ("bloques", chunks),
+            ("risks", risks),
+            ("chunks", chunks),
         ):
             object.__setattr__(self, name, value)
 
@@ -581,20 +578,20 @@ class AnalisisRegistradoDTO:
 class RegistrarAnalisis:
     """Register and persist the analysis result.
 
-    **El cliente no es una frontera de confianza** (CA-05): aqui se revalida
-    todo lo que el navegador ya valido, y si algo no cumple, se rechaza el
-    conjunto entero y **no** se persiste nada (CA-04).
+    **The client is not a trust boundary** (CA-05): everything the browser
+    already validated is revalidated here, and if anything does not comply,
+    the whole set is rejected and **nothing** is persisted (CA-04).
 
-    El orden es fijo:
+    The order is fixed:
 
-    1. el permiso (`documentos.analizar`), antes de leer nada (ADR-30),
-    2. el documento, que tiene que ser del actor,
-    3. la plantilla elegida: tiene que ser visible para la organizacion
-       (o del sistema) y el resultado debe cumplir su esquema,
-    4. la configuracion efectiva, que dice cuantos bloques se esperan y con
-       que solapamiento (ADR-08),
-    5. la validacion completa,
-    6. la persistencia, en una sola transaccion (CA-08).
+    1. the permission (`documents.analyze`), before reading anything (ADR-30),
+    2. the document, which has to belong to the actor,
+    3. the chosen template: it has to be visible to the organization
+       (or to the system) and the result must comply with its schema,
+    4. the effective configuration, which states how many chunks are expected
+       and with what overlap (ADR-08),
+    5. the complete validation,
+    6. the persistence, in a single transaction (CA-08).
     """
 
     documents: DocumentoRepository
@@ -620,7 +617,7 @@ class RegistrarAnalisis:
         if document.storage_path is None:
             raise ConflictError("Archive the PDF before registering its analysis")
         if document.total_pages < 1:
-            raise InvalidAnalysisBlocksError("$document: the document has no paginas to analyze")
+            raise InvalidAnalysisBlocksError("$document: the document has no pages to analyze")
 
         # Only an active, visible version is allowed. Organization templates
         # take precedence; the system template is offered only when the
@@ -657,7 +654,7 @@ class RegistrarAnalisis:
             risks=cmd.risks,
         )
 
-        # One transaction for the document, bloques, analysis, and history
+        # One transaction for the document, blocks, analysis, and history
         # (CA-08). The document becomes `completed` inside it, so it is marked
         # complete only if the analysis was persisted successfully.
         #
@@ -707,9 +704,9 @@ class RegistrarAnalisis:
     ) -> tuple[int, int, str]:
         """Return chunking parameters and the model from effective configuration.
 
-        Precedence follows HU-04: `usuario > organizacion > default`. This
+        Precedence follows HU-04: `user > organization > default`. This
         logic is repeated here rather than calling the configuration use case,
-        because that use case requires `configuracion.ver`, which is not needed
+        because that use case requires `documents.view`, which is not needed
         to register an analysis. An analyst does not need permission to change
         engine configuration.
         """
@@ -802,7 +799,7 @@ def _requerir_uuid(value: UUID | None) -> UUID:
 # HU-09: querying results.
 #
 # The **DTO** is the security boundary: output must not include `user_id`,
-# `sha256_hash`, `file_path` (the private-bucket ruta), or the internal
+# `sha256_hash`, `file_path` (the private-bucket path), or the internal
 # `organization_id`.
 # ---------------------------------------------------------------------------
 
@@ -814,7 +811,7 @@ class FiltrosListado:
     page: int = 1
     size: int = TAMANO_PAGINA_POR_DEFECTO
     status: str = "todos"
-    scope: str = "mis_documentos"
+    scope: str = "organization"
     plantilla_id: UUID | None = None
 
 
@@ -832,11 +829,11 @@ class DocumentoListadoDTO:
     job: TrabajoDTO | None = None
     servicio: str | None = None
     version_servicio: str | None = None
-    assessment_name: str | None = None
+    evaluation_name: str | None = None
     owner_defecto_nombre: str | None = None
     owner_defecto_email: str | None = None
     report_date: date | None = None
-    expiration_date: date | None = None
+    due_date: date | None = None
     pentest_origen_id: UUID | None = None
 
 
@@ -889,11 +886,11 @@ class DocumentoDetalleDTO:
     job: TrabajoDTO | None = None
     servicio: str | None = None
     version_servicio: str | None = None
-    assessment_name: str | None = None
+    evaluation_name: str | None = None
     owner_defecto_nombre: str | None = None
     owner_defecto_email: str | None = None
     report_date: date | None = None
-    expiration_date: date | None = None
+    due_date: date | None = None
     pentest_origen_id: UUID | None = None
 
 
@@ -972,15 +969,15 @@ class ListarDocumentos:
 
         # The permission determines the scope: without `analyses.view_all`, an
         # organization request returns **the user's own list**, not an error (SP-04).
-        ambito_organizacion = filtros.scope == "organizacion" and ctx.permissions.allows(
+        organization_scope = filtros.scope == "organization" and ctx.permissions.allows(
             PERMISO_VER_TODOS
         )
         criterio = CriterioListado(
             page=page,
             size=size,
             status=None if filtros.status == "todos" else filtros.status,
-            user_id=None if ambito_organizacion else user_id,
-            organization_id=organization_id if ambito_organizacion else None,
+            user_id=None if organization_scope else user_id,
+            organization_id=organization_id if organization_scope else None,
             plantilla_id=filtros.plantilla_id,
         )
         result = await self.documents.list_page(criterio)
@@ -1010,11 +1007,11 @@ class ListarDocumentos:
                     job=job,
                     servicio=document.service,
                     version_servicio=document.service_version,
-                    assessment_name=document.assessment_name,
+                    evaluation_name=document.evaluation_name,
                     owner_defecto_nombre=document.default_owner_name,
                     owner_defecto_email=document.default_owner_email,
                     report_date=document.report_date,
-                    expiration_date=document.expiration_date,
+                    due_date=document.due_date,
                     pentest_origen_id=document.source_pentest_id,
                 )
             )
@@ -1067,11 +1064,11 @@ class ObtenerDetalleDocumento:
             job=job,
             servicio=document.service,
             version_servicio=document.service_version,
-            assessment_name=document.assessment_name,
+            evaluation_name=document.evaluation_name,
             owner_defecto_nombre=document.default_owner_name,
             owner_defecto_email=document.default_owner_email,
             report_date=document.report_date,
-            expiration_date=document.expiration_date,
+            due_date=document.due_date,
             pentest_origen_id=document.source_pentest_id,
         )
 
@@ -1165,7 +1162,7 @@ def _sanear_nombre(name: str) -> str:
     Remove control characters, path separators, and `..` sequences: a
     client-provided name may contain a path (`../../etc/passwd.pdf`), which
     must not be stored in the row (CE-01). The backend generates the object
-    name: `{documento_id}.pdf`.
+    name: `{document_id}.pdf`.
     """
     limpio = re.sub(r"[\x00-\x1f\x7f]+", "", name)
     limpio = re.sub(r"[/\\]+", "", limpio)

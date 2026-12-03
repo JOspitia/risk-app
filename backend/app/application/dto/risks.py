@@ -76,6 +76,7 @@ class RiskDTO:
 class RiskHistoryDTO:
     id: UUID
     user_id: UUID | None
+    user_name: str | None
     type: str
     note: str | None
     previous_status: str | None

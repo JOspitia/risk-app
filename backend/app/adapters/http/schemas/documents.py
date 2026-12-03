@@ -39,11 +39,11 @@ class RegistrarDocumentoRequest(ApiModel):
     tipo_mime: str = "application/pdf"
     servicio: str = Field(alias="service", min_length=1, max_length=255)
     version_servicio: str = Field(min_length=1, max_length=100)
-    assessment_name: str = Field(min_length=1, max_length=255)
+    evaluation_name: str = Field(min_length=1, max_length=255)
     owner_defecto_nombre: str = Field(min_length=1, max_length=255)
     owner_defecto_email: str = Field(min_length=3, max_length=255)
     report_date: date | None = None
-    expiration_date: date | None = None
+    due_date: date | None = None
     pentest_origen_id: UUID | None = None
 
     def to_command(self) -> RegistroDocumentoCommand:
@@ -55,12 +55,12 @@ class RegistrarDocumentoRequest(ApiModel):
             tipo_mime=self.tipo_mime,
             servicio=self.servicio,
             version_servicio=self.version_servicio,
-            assessment_name=self.assessment_name,
+            evaluation_name=self.evaluation_name,
             owner_defecto_nombre=self.owner_defecto_nombre,
             owner_defecto_email=self.owner_defecto_email,
             report_date=self.report_date.isoformat() if self.report_date else None,
-            expiration_date=(
-                self.expiration_date.isoformat() if self.expiration_date else None
+            due_date=(
+                self.due_date.isoformat() if self.due_date else None
             ),
             pentest_origen_id=self.pentest_origen_id,
         )
@@ -325,11 +325,11 @@ class DocumentoListadoResource(EnglishApiResource):
     job: TrabajoResource | None = None
     servicio: str | None = Field(default=None, alias="service")
     version_servicio: str | None = None
-    assessment_name: str | None = None
+    evaluation_name: str | None = None
     owner_defecto_nombre: str | None = None
     owner_defecto_email: str | None = None
     report_date: date | None = None
-    expiration_date: date | None = None
+    due_date: date | None = None
     pentest_origen_id: UUID | None = None
 
     @classmethod
@@ -345,11 +345,11 @@ class DocumentoListadoResource(EnglishApiResource):
             job=TrabajoResource.from_dto(dto.job),
             service=dto.servicio,
             version_servicio=dto.version_servicio,
-            assessment_name=dto.assessment_name,
+            evaluation_name=dto.evaluation_name,
             owner_defecto_nombre=dto.owner_defecto_nombre,
             owner_defecto_email=dto.owner_defecto_email,
             report_date=dto.report_date,
-            expiration_date=dto.expiration_date,
+            due_date=dto.due_date,
             pentest_origen_id=dto.pentest_origen_id,
         )
 
@@ -386,11 +386,11 @@ class DocumentoDetalleResource(EnglishApiResource):
     job: TrabajoResource | None = None
     servicio: str | None = Field(default=None, alias="service")
     version_servicio: str | None = None
-    assessment_name: str | None = None
+    evaluation_name: str | None = None
     owner_defecto_nombre: str | None = None
     owner_defecto_email: str | None = None
     report_date: date | None = None
-    expiration_date: date | None = None
+    due_date: date | None = None
     pentest_origen_id: UUID | None = None
 
     @classmethod
@@ -406,11 +406,11 @@ class DocumentoDetalleResource(EnglishApiResource):
             job=TrabajoResource.from_dto(dto.job),
             service=dto.servicio,
             version_servicio=dto.version_servicio,
-            assessment_name=dto.assessment_name,
+            evaluation_name=dto.evaluation_name,
             owner_defecto_nombre=dto.owner_defecto_nombre,
             owner_defecto_email=dto.owner_defecto_email,
             report_date=dto.report_date,
-            expiration_date=dto.expiration_date,
+            due_date=dto.due_date,
             pentest_origen_id=dto.pentest_origen_id,
         )
 

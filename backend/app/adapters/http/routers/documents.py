@@ -156,9 +156,9 @@ async def listar_documentos(
         description="en_proceso | completado | error | interrumpido | todos",
     ),
     document_scope: str = Query(
-        "mis_documentos",
+        "organization",
         alias="scope",
-        description="mis_documentos | organizacion",
+        description="my_documents | organization",
     ),
     template_id: UUID | None = Query(None),
     profile: ProfileDTO = Depends(requiere_perfil),
@@ -167,7 +167,7 @@ async def listar_documentos(
 ) -> RespuestaPaginada[PaginaDocumentosResource]:
     """List documents visible to the requester.
 
-    Scope is permission-controlled: requesting `organizacion` without
+    Scope is permission-controlled: requesting `organization` without
     `analyses.view_all` returns the requester's own list, not an error (SP-04).
     """
     result = await caso.execute(

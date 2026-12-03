@@ -77,14 +77,14 @@ class DocumentoRepositorySupabase:
                 "status": "in_progress",
                 "service": document.service,
                 "service_version": document.service_version,
-                "evaluation_name": document.assessment_name,
+                "evaluation_name": document.evaluation_name,
                 "default_owner_name": document.default_owner_name,
                 "default_owner_email": document.default_owner_email,
                 "report_date": document.report_date.isoformat()
                 if document.report_date
                 else None,
-                "due_date": document.expiration_date.isoformat()
-                if document.expiration_date
+                "due_date": document.due_date.isoformat()
+                if document.due_date
                 else None,
                 "source_pentest_id": str(document.source_pentest_id)
                 if document.source_pentest_id
@@ -501,7 +501,7 @@ def _map_document(row: dict[str, Any]) -> Document:
         updated_at=_parse_datetime(row.get("updated_at")),
         service=str(row["service"]) if row.get("service") else None,
         service_version=str(row["service_version"]) if row.get("service_version") else None,
-        assessment_name=str(row["evaluation_name"]) if row.get("evaluation_name") else None,
+        evaluation_name=str(row["evaluation_name"]) if row.get("evaluation_name") else None,
         default_owner_name=(
             str(row["default_owner_name"]) if row.get("default_owner_name") else None
         ),
@@ -509,7 +509,7 @@ def _map_document(row: dict[str, Any]) -> Document:
             str(row["default_owner_email"]) if row.get("default_owner_email") else None
         ),
         report_date=date.fromisoformat(str(row["report_date"])) if row.get("report_date") else None,
-        expiration_date=date.fromisoformat(str(row["due_date"])) if row.get("due_date") else None,
+        due_date=date.fromisoformat(str(row["due_date"])) if row.get("due_date") else None,
         source_pentest_id=(
             UUID(str(row["source_pentest_id"])) if row.get("source_pentest_id") else None
         ),

@@ -6,11 +6,13 @@ from app.adapters.http.routers.risks import (
     _csv_value,
     _report_filename,
     generate_risk_report,
+    get_risk,
 )
 from app.application.audit.context import AuditContext
 from app.application.dto.risks import ManageRiskCommand, PentestCommand
 from app.application.use_cases.risks import (
     GenerateRiskReport,
+    GetRisk,
     GetRiskSummary,
     ListRisks,
     UpdatePentest,
@@ -73,6 +75,7 @@ def risk(
 class FakeRiskRepository:
     def __init__(self, rows: list[dict] | None = None) -> None:
         self.rows = rows or []
+        self.history: list[dict] = []
         self.query_count = 0
         self.filters: dict = {}
         self.changes: dict | None = None
@@ -105,7 +108,7 @@ class FakeRiskRepository:
         return self.pentest
 
     async def get_history(self, risk_id: UUID):
-        return []
+        return self.history
 
     async def follow_ups_since(self, risk_ids: list[UUID], since: str):
         return {}
@@ -151,7 +154,7 @@ async def test_list_filters_by_status_service_and_search() -> None:
     assert page.page == 2
     assert page.size == 100
     assert page.data[0].document_name == "report.pdf"
-    assert "data->>codigo.ilike.*C.1*" in repo.filters["or"]
+    assert "data->>code.ilike.*C.1*" in repo.filters["or"]
     assert "key.ilike.*C.1*" in repo.filters["or"]
     assert repo.filters["status"] == "eq.open"
     assert repo.filters["documents.service"] == "eq.Billing API"
@@ -165,6 +168,39 @@ async def test_list_filters_by_database_document_id_column() -> None:
 
     assert repo.filters["document_id"] == f"eq.{document_id}"
     assert "documento_id" not in repo.filters
+
+
+@pytest.mark.asyncio
+async def test_history_response_exposes_the_actor_display_name() -> None:
+    """ADR-70: the history shows the actor's display name, never a raw UUID."""
+    repo = FakeRiskRepository([risk()])
+    repo.history = [
+        {
+            "id": "00000000-0000-0000-0000-000000000005",
+            "user_id": str(USER_ID),
+            "user_name": "Ana Integration Test",
+            "type": "status",
+            "note": "Remediation assigned",
+            "previous_status": "open",
+            "new_status": "in_remediation",
+            "created_at": "2026-11-29T10:00:00Z",
+        }
+    ]
+
+    response = await get_risk(
+        risk_id=RISK_ID,
+        profile=None,  # type: ignore[arg-type]
+        ctx=audit_context("documents.view"),
+        use_case=GetRisk(repo),
+    )
+
+    assert response.data is not None
+    assert len(response.data.history) == 1
+    event = response.data.history[0]
+    assert event.user_id == USER_ID
+    assert event.user_name == "Ana Integration Test"
+    payload = response.model_dump(by_alias=True)
+    assert payload["data"]["history"][0]["user_name"] == "Ana Integration Test"
 
 
 @pytest.mark.asyncio
@@ -241,7 +277,7 @@ async def test_summary_counts_overdue_risks_and_attention_order() -> None:
 
 @pytest.mark.asyncio
 async def test_general_report_groups_by_document_and_detailed_report_hides_internal_key() -> None:
-    first = risk(data={"codigo": "C.1", "severidad": "High"})
+    first = risk(data={"code": "C.1", "severity": "High"})
     first["decision"] = "acceptance"
     second = {**risk(), "id": "00000000-0000-0000-0000-000000000005"}
     third = {

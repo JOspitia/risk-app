@@ -155,7 +155,7 @@ def _report_fields(report_kind: str) -> list[str]:
             "report",
             "document",
             "owner",
-            "expiration_date",
+            "due_date",
             "vulnerabilities",
             "status_open",
             "status_in_remediation",
@@ -170,7 +170,7 @@ def _report_fields(report_kind: str) -> list[str]:
         "report",
         "document",
         "owner",
-        "expiration_date",
+        "due_date",
         "vulnerability",
         "title",
         "description",
@@ -327,7 +327,7 @@ async def list_pentest_follow_ups(
 def _visible_key(risk: dict[str, object]) -> str:
     data = risk.get("data", risk.get("data"))
     if isinstance(data, dict):
-        code = data.get("codigo")
+        code = data.get("code")
         if isinstance(code, str) and code.strip():
             return code
     key = str(risk.get("key", risk.get("key")) or "")

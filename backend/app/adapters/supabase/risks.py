@@ -15,7 +15,9 @@ RISK_COLUMNS = (
     "notes,created_at,updated_at,documents!inner(file_name,service,service_version,"
     "evaluation_name,default_owner_name,default_owner_email,due_date)"
 )
-RISK_HISTORY_COLUMNS = "id,risk_id,user_id,type,note,previous_status,new_status,created_at"
+RISK_HISTORY_COLUMNS = (
+    "id,risk_id,user_id,user_name,type,note,previous_status,new_status,created_at"
+)
 
 
 def _map_risk_row(row: dict[str, Any]) -> dict[str, Any]:

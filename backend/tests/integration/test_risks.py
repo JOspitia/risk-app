@@ -124,6 +124,7 @@ def test_risk_management_records_history_and_follow_up(
         "status",
     }
     assert all(event["user_id"] == analyst.id for event in history)
+    assert all(event["user_name"] == "Ana Integration Test" for event in history)
     assert all(event["created_at"] for event in history)
 
     accepted_risk_id = _create_risk(admin, analyst, key="risk-accepted-overdue")

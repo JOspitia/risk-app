@@ -33,11 +33,11 @@ def _register(client: TestClient, user: IntegrationUser, **changes: object):
     )
 
 
-def _listar(client: TestClient, user: IntegrationUser, **query: object):
-    parametros = {key: str(valor) for key, valor in query.items()}
+def _list(client: TestClient, user: IntegrationUser, **query: object):
+    parameters = {key: str(value) for key, value in query.items()}
     return client.get(
         "/api/v1/documents",
-        params=parametros,
+        params=parameters,
         headers={"Authorization": f"Bearer {user.token}"},
     )
 
@@ -51,7 +51,7 @@ def test_listing_returns_documents_and_page_metadata(
     assert _register(client, user).status_code == 201
     assert _register(client, user, file_name="otro.pdf").status_code == 201
 
-    response = _listar(client, user)
+    response = _list(client, user)
 
     assert response.status_code == 200, response.text
     body = response.json()
@@ -72,18 +72,18 @@ def test_pagination_is_clamped_instead_of_rejected(
     """SP-05, SP-06, and SP-07: out-of-range parameters are clamped."""
     user = test_user()
 
-    response = _listar(client, user, page=0, size=500)
+    response = _list(client, user, page=0, size=500)
 
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["page"] == 1
     assert body["size"] == 100
 
-    vacio = _listar(client, user, page=999, size=10)
-    assert vacio.status_code == 200, vacio.text
-    assert vacio.json()["data"]["documents"] == []
-    assert vacio.json()["totalPages"] == 0
-    assert vacio.json()["hasNext"] is False
+    empty = _list(client, user, page=999, size=10)
+    assert empty.status_code == 200, empty.text
+    assert empty.json()["data"]["documents"] == []
+    assert empty.json()["totalPages"] == 0
+    assert empty.json()["hasNext"] is False
 
 
 def test_listing_does_not_expose_bucket_path(
@@ -94,7 +94,7 @@ def test_listing_does_not_expose_bucket_path(
     user = test_user()
     assert _register(client, user).status_code == 201
 
-    response = _listar(client, user)
+    response = _list(client, user)
 
     assert response.status_code == 200, response.text
     assert "file_path" not in response.text
@@ -122,7 +122,7 @@ def test_personal_document_without_organization_is_listed(
         },
     )
 
-    response = _listar(client, user)
+    response = _list(client, user, scope="my_documents")
 
     assert response.status_code == 200, response.text
     assert [
@@ -130,23 +130,21 @@ def test_personal_document_without_organization_is_listed(
     ] == ["personal.pdf"]
 
 
-def test_analyst_without_view_all_permission_sees_only_own_documents_with_organization_filter(
+def test_analyst_sees_documents_of_their_whole_organization_by_default(
     client: TestClient,
     test_user,
 ) -> None:
-    """SP-04: without permission, the organization filter does not widen the query."""
-    user = test_user()
-    companero = test_user(organization_id=user.organization_id)
-    propio = _register(client, user, file_name="propio.pdf")
-    foreign_user = _register(client, companero, file_name="companero.pdf")
-    assert propio.status_code == 201, propio.text
-    assert foreign_user.status_code == 201, foreign_user.text
+    """An analyst sees a document uploaded by the administrator of their team."""
+    admin = test_user(role="admin")
+    analyst = test_user(role="analyst", organization_id=admin.organization_id)
+    registration = _register(client, admin, file_name="uploaded-by-admin.pdf")
+    assert registration.status_code == 201, registration.text
 
-    response = _listar(client, user, scope="organization")
+    response = _list(client, analyst)
 
     assert response.status_code == 200, response.text
     documents = response.json()["data"]["documents"]
-    assert [document["file_name"] for document in documents] == ["owned.pdf"]
+    assert [document["file_name"] for document in documents] == ["uploaded-by-admin.pdf"]
 
 
 def test_details_show_job_progress(
@@ -156,8 +154,8 @@ def test_details_show_job_progress(
 ) -> None:
     """CA-10: the details include the job's progress and current step."""
     user = test_user()
-    registro = _register(client, user)
-    document_id = registro.json()["data"]["document_id"]
+    registration = _register(client, user)
+    document_id = registration.json()["data"]["document_id"]
     admin.insert(
         "jobs",
         {
@@ -177,7 +175,7 @@ def test_details_show_job_progress(
     )
 
     assert response.status_code == 200, response.text
-    job = response.json()["data"]["trabajo"]
+    job = response.json()["data"]["job"]
     assert job["progress"] == 40
     assert job["current_step"] == "Analyzing chunk 7 of 34"
 
@@ -189,7 +187,7 @@ def test_status_filter_clamps_listing(
     user = test_user()
     assert _register(client, user).status_code == 201
 
-    response = _listar(client, user, status="completed")
+    response = _list(client, user, status="completed")
 
     assert response.status_code == 200, response.text
     assert response.json()["data"]["documents"] == []
@@ -201,16 +199,16 @@ def test_document_from_another_organization_returns_404(
 ) -> None:
     """SP-02: the response does not confirm that the identifier exists."""
     user = test_user()
-    otro_user = test_user()
-    registro = _register(client, otro_user)
-    otro_id = registro.json()["data"]["document_id"]
+    other_user = test_user()
+    registration = _register(client, other_user)
+    other_id = registration.json()["data"]["document_id"]
 
-    detalle = client.get(
-        f"/api/v1/documents/{otro_id}",
+    detail = client.get(
+        f"/api/v1/documents/{other_id}",
         headers={"Authorization": f"Bearer {user.token}"},
     )
 
-    assert detalle.status_code == 404, detalle.text
+    assert detail.status_code == 404, detail.text
 
 
 def test_missing_document_view_permission_returns_403(
@@ -222,7 +220,7 @@ def test_missing_document_view_permission_returns_403(
     user = test_user()
     admin.delete("role_permissions", {"role": "eq.analyst", "permission": "eq.documents.view"})
     try:
-        response = _listar(client, user)
+        response = _list(client, user)
 
         assert response.status_code == 403, response.text
         assert response.json()["errors"][0]["codigo"] == "forbidden"
@@ -237,8 +235,8 @@ def test_details_are_denied_before_lookup_without_document_view_permission(
 ) -> None:
     """CA-02: without read permission, details return 403 even when the document exists."""
     user = test_user()
-    registro = _register(client, user)
-    document_id = registro.json()["data"]["document_id"]
+    registration = _register(client, user)
+    document_id = registration.json()["data"]["document_id"]
     admin.delete("role_permissions", {"role": "eq.analyst", "permission": "eq.documents.view"})
     try:
         response = client.get(
@@ -258,8 +256,8 @@ def test_document_without_analysis_returns_404(
 ) -> None:
     """SP-11: never return an empty analysis."""
     user = test_user()
-    registro = _register(client, user)
-    document_id = registro.json()["data"]["document_id"]
+    registration = _register(client, user)
+    document_id = registration.json()["data"]["document_id"]
 
     response = client.get(
         f"/api/v1/documents/{document_id}/analysis",
@@ -276,8 +274,8 @@ def test_analysis_is_retrieved_without_exposing_bucket_path(
 ) -> None:
     """The analysis is returned through the DTO: our wrapper contains template-defined `data`."""
     user = test_user()
-    registro = _register(client, user)
-    document_id = registro.json()["data"]["document_id"]
+    registration = _register(client, user)
+    document_id = registration.json()["data"]["document_id"]
     admin.insert(
         "document_analyses",
         {
@@ -327,17 +325,17 @@ def test_chunks_identify_the_source_page_of_each_value(
 ) -> None:
     """CA-09: each chunk's details identify the page each piece of data came from."""
     user = test_user()
-    registro = _register(client, user)
-    document_id = registro.json()["data"]["document_id"]
-    for chunk_index, (inicio, fin) in enumerate(((1, 3), (3, 5))):
+    registration = _register(client, user)
+    document_id = registration.json()["data"]["document_id"]
+    for chunk_index, (start, end) in enumerate(((1, 3), (3, 5))):
         admin.insert(
             "chunks",
             {
                 "document_id": document_id,
                 "user_id": str(user.id),
                 "chunk_index": chunk_index,
-                "start_page": inicio,
-                "end_page": fin,
+                "start_page": start,
+                "end_page": end,
                 "summary": f"Chunk summary {chunk_index}.",
                 "structured_data": [],
             },
