@@ -1,5 +1,5 @@
-"""Casos de uso.
+"""Use cases.
 
-Un caso de uso **no conoce HTTP**: devuelve DTO, no entidades crudas. La
-traduccion a la respuesta HTTP la hace el adaptador de entrada.
+A use case **does not know about HTTP**: it returns a DTO, not a raw entity.
+The input adapter maps it to an HTTP response.
 """

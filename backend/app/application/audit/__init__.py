@@ -1,1 +1,1 @@
-"""Contexto y registro de auditoria."""
+"""Audit context and recording."""

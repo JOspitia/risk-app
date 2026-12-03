@@ -1,14 +1,13 @@
-"""DTO de salida del reanálisis (HU-10, T2).
+"""Output DTOs for reanalysis (HU-10, T2).
 
-Los DTOs son **datos puros**: no son modelos de Pydantic y no conocen HTTP.
-El adaptador de entrada los convierte en `Resource`, que si es el contrato
-de la API.
+DTOs are **plain data**: they are not Pydantic models and do not know about
+HTTP. The input adapter converts them into `Resource`, which is the API
+contract.
 
-Los dos mensajes que arma este modulo son **informativos** (CA-07 y CA-12):
-avisan, no bloquean y no revierten. El aviso dice que se detectaron menos
-campos que en el analisis anterior; la advertencia dice que las plantillas
-fueron distintas, asi que un riesgo desaparecido puede ser que la plantilla
-nueva no lo pida.
+The two messages built by this module are **informational** (CA-07 and CA-12):
+they notify but do not block or roll back. The notice reports fewer detected
+fields than in the previous analysis; the warning reports that the templates
+differ, so a missing risk may simply not be requested by the new template.
 """
 
 from __future__ import annotations
@@ -16,21 +15,21 @@ from __future__ import annotations
 from dataclasses import dataclass
 from uuid import UUID
 
-from app.domain.services.comparacion_analisis import Comparacion, RiesgoComparado
+from app.domain.services.analysis_comparison import Comparacion, RiesgoComparado
 
 
 @dataclass(frozen=True)
 class RiesgoComparadoDTO:
-    """Un riesgo de la comparacion."""
+    """A risk in the comparison."""
 
-    clave: str
+    key: str
     titulo: str
     datos_cambiaron: bool
 
 
 @dataclass(frozen=True)
 class ComparacionAnalisisDTO:
-    """La comparacion entre el analisis vigente y el anterior (CA-12)."""
+    """Comparison between the current and previous analyses (CA-12)."""
 
     campos_detectados_anterior: int
     campos_detectados_actual: int
@@ -45,24 +44,24 @@ class ComparacionAnalisisDTO:
 
 @dataclass(frozen=True)
 class ReanalisisDTO:
-    """El reanálisis abierto: el trabajo nuevo y la plantilla que se uso."""
+    """The opened reanalysis: the new job and the template used."""
 
     trabajo_id: UUID
-    documento_id: UUID
+    document_id: UUID
     plantilla_id: UUID
     plantilla_version: int
 
 
 @dataclass(frozen=True)
 class EstadoReanalisisDTO:
-    """Si el documento se puede reanalisar, y por que no (CA-04).
+    """Whether the document can be reanalyzed, and if not, why (CA-04).
 
-    `motivo` es `None` cuando se puede, y si no es uno de estos:
-    `documento_no_archivado`, `documento_en_proceso`, `sin_plantilla_activa`,
-    `documento_sin_analisis` o `plantilla_sin_cambio`.
+    `motivo` is `None` when it can; otherwise it is one of:
+    `document_not_archived`, `document_in_progress`, `active_template_not_found`,
+    `document_without_analysis`, or `template_unchanged`.
     """
 
-    documento_id: UUID
+    document_id: UUID
     se_puede_reanalizar: bool
     motivo: str | None
     plantilla_id_activa: UUID | None
@@ -72,10 +71,10 @@ class EstadoReanalisisDTO:
 
 
 def comparacion_a_dto(comparacion: Comparacion) -> ComparacionAnalisisDTO:
-    """La comparacion del dominio, al DTO de salida.
+    """Map the domain comparison to the output DTO.
 
-    Aqui se arman los dos mensajes informativos: el aviso de la caida de
-    campos (CA-07) y la advertencia de las plantillas distintas (CA-12).
+    Build the two informational messages here: the notice about fewer fields
+    (CA-07) and the warning about different templates (CA-12).
     """
     aviso: str | None = None
     if comparacion.campos_perdidos > 0:
@@ -96,19 +95,19 @@ def comparacion_a_dto(comparacion: Comparacion) -> ComparacionAnalisisDTO:
         campos_detectados_anterior=comparacion.campos_anterior,
         campos_detectados_actual=comparacion.campos_actual,
         campos_perdidos=comparacion.campos_perdidos,
-        persisten=tuple(_riesgo_a_dto(riesgo) for riesgo in comparacion.persisten),
-        nuevos=tuple(_riesgo_a_dto(riesgo) for riesgo in comparacion.nuevos),
-        desaparecidos=tuple(_riesgo_a_dto(riesgo) for riesgo in comparacion.desaparecidos),
+        persisten=tuple(_riesgo_a_dto(risk) for risk in comparacion.persisten),
+        nuevos=tuple(_riesgo_a_dto(risk) for risk in comparacion.nuevos),
+        desaparecidos=tuple(_riesgo_a_dto(risk) for risk in comparacion.desaparecidos),
         plantillas_distintas=comparacion.plantillas_distintas,
         aviso=aviso,
         advertencia_plantilla=advertencia,
     )
 
 
-def _riesgo_a_dto(riesgo: RiesgoComparado) -> RiesgoComparadoDTO:
-    """Un riesgo comparado, al DTO de salida."""
+def _riesgo_a_dto(risk: RiesgoComparado) -> RiesgoComparadoDTO:
+    """Map a compared risk to the output DTO."""
     return RiesgoComparadoDTO(
-        clave=riesgo.clave,
-        titulo=riesgo.titulo,
-        datos_cambiaron=riesgo.datos_cambiaron,
+        key=risk.key,
+        titulo=risk.titulo,
+        datos_cambiaron=risk.datos_cambiaron,
     )

@@ -1,1 +1,1 @@
-"""DTO de entrada y salida de los casos de uso."""
+"""Input and output DTOs for use cases."""

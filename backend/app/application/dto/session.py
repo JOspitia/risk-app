@@ -1,4 +1,4 @@
-"""DTO de salida de la sesion y del cambio de credencial."""
+"""Output DTOs for sessions and credential changes."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from uuid import UUID
 
 @dataclass(frozen=True)
 class CierreSesionDTO:
-    """Confirmacion de que la sesion quedo revocada."""
+    """Confirmation that the session was revoked."""
 
     session_id: str
     revocado: bool
@@ -16,11 +16,11 @@ class CierreSesionDTO:
 
 @dataclass(frozen=True)
 class CambioContrasenaDTO:
-    """Confirmacion de que el cambio de credencial quedo registrado.
+    """Confirmation that the credential change was recorded.
 
     `usuario_id` es el del actor: la credencial que cambio es la suya, y la
     bandera que se limpio es la de su fila.
     """
 
-    usuario_id: UUID
+    user_id: UUID
     confirmado: bool
