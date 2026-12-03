@@ -1,4 +1,4 @@
-# Dependencias
+# Dependencies
 node_modules/
 
 # Build
@@ -6,7 +6,7 @@ dist/
 dist-ssr/
 *.local
 
-# Secretos: el `.env` nunca se versiona
+# Secrets: the `.env` is never versioned
 .env
 .env.*
 !.env.example
@@ -17,7 +17,7 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
-# Editores
+# Editors
 .vscode/*
 !.vscode/extensions.json
 .idea/
@@ -27,10 +27,10 @@ pnpm-debug.log*
 *.sln
 *.sw?
 
-# Sistema
+# System
 .DS_Store
 Thumbs.db
 
-# Tipos generados de la API: se versionan a proposito (ARQUITECTURA.md 1.2),
-# pero su archivo local de cache no.
+# Generated API types: they are versioned on purpose (ARCHITECTURE.md 1.2),
+# but their local cache file is not.
 .tsbuildinfo
