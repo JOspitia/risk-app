@@ -24,7 +24,7 @@ class TestRequiredVariables:
     )
     def test_fails_when_required_variable_is_missing(self, variable: str) -> None:
         data = {
-            "supabase_url": "https://ejemplo.supabase.co",
+            "supabase_url": "https://example.supabase.co",
             "supabase_anon_key": "pub",
             "supabase_service_role_key": "srv",
         }
@@ -53,11 +53,11 @@ class TestTokenIssuer:
 
     def test_is_derived_from_url_when_not_configured(self) -> None:
         config = Config(
-            supabase_url="https://ejemplo.supabase.co",
+            supabase_url="https://example.supabase.co",
             supabase_anon_key="pub",
             supabase_service_role_key="srv",
         )
-        assert config.jwt_issuer == "https://ejemplo.supabase.co/auth/v1"
+        assert config.jwt_issuer == "https://example.supabase.co/auth/v1"
 
     def test_can_be_configured_separately(self) -> None:
         """The local setup with the backend running in Docker."""
@@ -87,7 +87,7 @@ class TestCorsOrigins:
 
     def test_splits_comma_separated_list(self) -> None:
         config = Config(
-            supabase_url="https://ejemplo.supabase.co",
+            supabase_url="https://example.supabase.co",
             supabase_anon_key="pub",
             supabase_service_role_key="srv",
             cors_origins="http://localhost:5173, http://127.0.0.1:5173",
@@ -100,7 +100,7 @@ class TestCorsOrigins:
     def test_rejects_wildcard(self) -> None:
         with pytest.raises(ValidationError, match="CORS_ORIGINS"):
             Config(
-                supabase_url="https://ejemplo.supabase.co",
+                supabase_url="https://example.supabase.co",
                 supabase_anon_key="pub",
                 supabase_service_role_key="srv",
                 cors_origins="*",
@@ -112,33 +112,33 @@ class TestDerivedUrls:
 
     def test_issuer_is_auth_v1(self) -> None:
         config = Config(
-            supabase_url="https://ejemplo.supabase.co",
+            supabase_url="https://example.supabase.co",
             supabase_anon_key="pub",
             supabase_service_role_key="srv",
         )
-        assert config.jwt_issuer == "https://ejemplo.supabase.co/auth/v1"
+        assert config.jwt_issuer == "https://example.supabase.co/auth/v1"
 
     def test_jwks_is_derived_when_not_provided(self) -> None:
         config = Config(
-            supabase_url="https://ejemplo.supabase.co",
+            supabase_url="https://example.supabase.co",
             supabase_anon_key="pub",
             supabase_service_role_key="srv",
         )
-        assert config.jwks_url == ("https://ejemplo.supabase.co/auth/v1/.well-known/jwks.json")
+        assert config.jwks_url == ("https://example.supabase.co/auth/v1/.well-known/jwks.json")
 
     def test_explicit_jwks_takes_precedence(self) -> None:
         config = Config(
-            supabase_url="https://ejemplo.supabase.co",
+            supabase_url="https://example.supabase.co",
             supabase_anon_key="pub",
             supabase_service_role_key="srv",
-            supabase_jwks_url="https://otro.supabase.co/jwks.json",
+            supabase_jwks_url="https://other.supabase.co/jwks.json",
         )
-        assert config.jwks_url == "https://otro.supabase.co/jwks.json"
+        assert config.jwks_url == "https://other.supabase.co/jwks.json"
 
     def test_trailing_slash_is_not_duplicated(self) -> None:
         config = Config(
-            supabase_url="https://ejemplo.supabase.co/",
+            supabase_url="https://example.supabase.co/",
             supabase_anon_key="pub",
             supabase_service_role_key="srv",
         )
-        assert config.jwt_issuer == "https://ejemplo.supabase.co/auth/v1"
+        assert config.jwt_issuer == "https://example.supabase.co/auth/v1"

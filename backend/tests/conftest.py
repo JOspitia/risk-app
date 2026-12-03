@@ -4,7 +4,7 @@ Unit tests exercise **logic**, not the developer's machine. If they read the loc
 `.env` file or shell environment variables, results depend on the machine: tests
 may pass on one computer and fail on another even though the code has not changed.
 
-This has happened before. With a `.env` file present, `Config(**datos)` did not fail
+This has happened before. With a `.env` file present, `Config(**data)` did not fail
 when a required variable was missing: pydantic-settings reads the file with priority
 over arguments, and the environment supplied the value. The test "there is no usable
 default" stopped checking what it was supposed to check.
@@ -22,7 +22,7 @@ from app.config import Config
 
 # Variables read by the application from the environment. Clear them before each test
 # so no local value leaks into the result.
-VARIABLES_DEL_ENTORNO = (
+ENVIRONMENT_VARIABLES = (
     "SUPABASE_URL",
     "SUPABASE_ANON_KEY",
     "SUPABASE_SERVICE_ROLE_KEY",
@@ -42,14 +42,14 @@ VARIABLES_DEL_ENTORNO = (
 
 
 @pytest.fixture(autouse=True)
-def entorno_limpio(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+def clean_environment(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """Remove environment variables before each test.
 
     Autouse applies to every test in the suite without requiring each test to
     request the fixture. A `.env` file in the working directory is also neutralized
     because `Config` reads it when instantiated.
     """
-    for variable in VARIABLES_DEL_ENTORNO:
+    for variable in ENVIRONMENT_VARIABLES:
         monkeypatch.delenv(variable, raising=False)
 
     # `Config` looks for `.env` in the working directory. Tell it not to read it:

@@ -32,12 +32,12 @@ from fastapi.testclient import TestClient
 
 from app.application.audit.context import AuditContext
 from app.application.dto.user import (
-    CrearUsuarioCommand,
-    ModificarUsuarioCommand,
+    CreateUserCommand,
+    UpdateUserCommand,
 )
-from app.application.use_cases.create_user import CrearUsuario
-from app.application.use_cases.update_user import ModificarUsuario
-from app.domain.entities.audit import EventoAuditoria
+from app.application.use_cases.create_user import CreateUser
+from app.application.use_cases.update_user import UpdateUser
+from app.domain.entities.audit import AuditEvent
 from app.domain.entities.profile import Membership, Profile
 from app.domain.entities.role import Role
 from app.domain.errors import (
@@ -52,34 +52,34 @@ from app.domain.services.permissions import Permissions
 
 pytestmark = pytest.mark.unit
 
-USUARIO_ADMIN = UUID("3ad2a179-04be-4023-86ff-9bfb0660adf7")
-USUARIO_ANALISTA = UUID("5c1b2a30-11bb-4c44-9a11-0f1e2d3c4b5a")
-USUARIO_EXTERNO = UUID("7e2c3b41-22cc-4d55-8b22-1a2b3c4d5e6f")
-ORGANIZACION_ID = UUID("c41a0000-0000-4000-8000-000000000001")
+ADMIN_USER_ID = UUID("3ad2a179-04be-4023-86ff-9bfb0660adf7")
+ANALYST_USER_ID = UUID("5c1b2a30-11bb-4c44-9a11-0f1e2d3c4b5a")
+EXTERNAL_USER_ID = UUID("7e2c3b41-22cc-4d55-8b22-1a2b3c4d5e6f")
+ORGANIZATION_ID = UUID("c41a0000-0000-4000-8000-000000000001")
 
-PERMISOS_ADMIN = ("users.manage", "documents.view", "documents.analyze")
-PERMISOS_ANALISTA = ("documents.view", "documents.analyze")
+ADMIN_PERMISSIONS = ("users.manage", "documents.view", "documents.analyze")
+ANALYST_PERMISSIONS = ("documents.view", "documents.analyze")
 
-CATALOGO = (
+CATALOG = (
     Role(
         key="admin",
         name="Administrator",
         description=None,
         is_system=True,
-        permissions=PERMISOS_ADMIN,
+        permissions=ADMIN_PERMISSIONS,
     ),
     Role(
         key="analyst",
         name="Analyst",
         description=None,
         is_system=True,
-        permissions=PERMISOS_ANALISTA,
+        permissions=ANALYST_PERMISSIONS,
     ),
 )
 
 
-def _perfil(
-    user_id: UUID = USUARIO_ANALISTA,
+def _profile(
+    user_id: UUID = ANALYST_USER_ID,
     role: str = "analyst",
     active: bool = True,
 ) -> Profile:
@@ -91,13 +91,13 @@ def _perfil(
         display_name="Ana Restrepo",
         email=f"{user_id.hex[:6]}@example.co",
         role=role,
-        organization_id=ORGANIZACION_ID,
+        organization_id=ORGANIZATION_ID,
         must_change_password=False,
         active=active,
     )
 
 
-class PerfilesEnMemoria:
+class InMemoryProfiles:
     """In-memory profile port."""
 
     def __init__(self, profiles: Sequence[Profile] = ()) -> None:
@@ -106,50 +106,48 @@ class PerfilesEnMemoria:
     async def get(self, user_id: UUID) -> Profile | None:
         return self.profiles.get(user_id)
 
-    async def membresia_actual(self, user_id: UUID) -> Membership | None:
+    async def current_membership(self, user_id: UUID) -> Membership | None:
         return None
 
-    async def confirmar_cambio_de_contrasena(self, user_id: UUID) -> None:
+    async def confirm_password_change(self, user_id: UUID) -> None:
         return None
 
-    async def list(self, usuario_ids: Sequence[UUID]) -> Sequence[Profile]:
-        return [
-            self.profiles[user_id] for user_id in usuario_ids if user_id in self.profiles
-        ]
+    async def list(self, user_ids: Sequence[UUID]) -> Sequence[Profile]:
+        return [self.profiles[user_id] for user_id in user_ids if user_id in self.profiles]
 
-    async def register(self, profile: Profile) -> None:
+    async def record(self, profile: Profile) -> None:
         self.profiles[profile.id] = profile
 
-    async def cambiar_rol(self, user_id: UUID, role: str) -> None:
+    async def change_role(self, user_id: UUID, role: str) -> None:
         self.profiles[user_id] = replace(self.profiles[user_id], role=role)
 
-    async def cambiar_estado(self, user_id: UUID, active: bool) -> None:
+    async def change_status(self, user_id: UUID, active: bool) -> None:
         self.profiles[user_id] = replace(self.profiles[user_id], active=active)
 
-    async def marcar_debe_cambiar_contrasena(self, user_id: UUID) -> None:
+    async def mark_must_change_password(self, user_id: UUID) -> None:
         return None
 
 
-class MembresiasEnMemoria:
+class InMemoryMemberships:
     """In-memory membership port."""
 
     def __init__(self, memberships: Sequence[Membership] = ()) -> None:
         self.memberships: list[Membership] = list(memberships)
 
-    async def register(self, organization_id: UUID, user_id: UUID, role: str) -> None:
+    async def record(self, organization_id: UUID, user_id: UUID, role: str) -> None:
         self.memberships.append(
             Membership(organization_id=organization_id, user_id=user_id, role=role),
         )
 
-    async def cambiar_rol(
+    async def change_role(
         self,
         organization_id: UUID,
         user_id: UUID,
         role: str,
     ) -> None:
-        for indice, membership in enumerate(self.memberships):
+        for index, membership in enumerate(self.memberships):
             if membership.organization_id == organization_id and membership.user_id == user_id:
-                self.memberships[indice] = Membership(
+                self.memberships[index] = Membership(
                     organization_id=organization_id,
                     user_id=user_id,
                     role=role,
@@ -173,99 +171,99 @@ class MembresiasEnMemoria:
         ]
 
 
-class CatalogoEnMemoria:
+class InMemoryCatalog:
     """In-memory role catalog port."""
 
-    def __init__(self, roles: Sequence[Role] = CATALOGO) -> None:
+    def __init__(self, roles: Sequence[Role] = CATALOG) -> None:
         self.roles: dict[str, Role] = {role.key: role for role in roles}
 
     async def list(self) -> Sequence[Role]:
         return list(self.roles.values())
 
-    async def get(self, clave: str) -> Role | None:
-        return self.roles.get(clave)
+    async def get(self, key: str) -> Role | None:
+        return self.roles.get(key)
 
 
 class InMemoryUserAdministrator:
     """In-memory provisioning port. Records calls."""
 
-    def __init__(self, existentes: Sequence[UUID] = ()) -> None:
-        self.llamadas: list[str] = []
-        self.creados: list[tuple[str, str]] = []
-        self.existentes: set[UUID] = set(existentes)
+    def __init__(self, existing: Sequence[UUID] = ()) -> None:
+        self.calls: list[str] = []
+        self.created: list[tuple[str, str]] = []
+        self.existing: set[UUID] = set(existing)
 
-    async def create_account(self, email: str, contrasena_temporal: str) -> UUID:
-        self.llamadas.append("crear")
-        self.creados.append((email, contrasena_temporal))
-        return USUARIO_ANALISTA
+    async def create_account(self, email: str, temporary_password: str) -> UUID:
+        self.calls.append("create")
+        self.created.append((email, temporary_password))
+        return ANALYST_USER_ID
 
     async def account_exists(self, user_id: UUID) -> bool:
-        self.llamadas.append("existe")
-        return user_id in self.existentes
+        self.calls.append("exists")
+        return user_id in self.existing
 
     async def generate_confirmation_link(self, email: str) -> str:
-        self.llamadas.append("enlace")
-        return f"https://ejemplo.co/confirmar?correo={email}"
+        self.calls.append("link")
+        return f"https://example.co/confirm?email={email}"
 
     async def set_password(self, user_id: UUID, password: str) -> None:
-        self.llamadas.append("establecer_contrasena")
+        self.calls.append("set_password")
 
     async def deactivate_account(self, user_id: UUID) -> None:
-        self.llamadas.append("desactivar")
+        self.calls.append("deactivate")
 
     async def reactivate_account(self, user_id: UUID) -> None:
-        self.llamadas.append("reactivar")
+        self.calls.append("reactivate")
 
     async def delete_account(self, user_id: UUID) -> None:
-        self.llamadas.append("eliminar")
+        self.calls.append("delete")
 
 
-class NotificadorEnMemoria:
+class InMemoryNotifier:
     """In-memory email port. It can fail like the real provider."""
 
-    def __init__(self, falla: bool = False) -> None:
-        self.falla = falla
-        self.enviados: list[tuple[str, str, str]] = []
+    def __init__(self, fails: bool = False) -> None:
+        self.fails = fails
+        self.sent: list[tuple[str, str, str]] = []
 
     async def send_temporary_credential(
         self,
         email: str,
-        contrasena_temporal: str,
-        enlace_confirmacion: str,
+        temporary_password: str,
+        confirmation_link: str,
     ) -> None:
-        if self.falla:
+        if self.fails:
             raise RuntimeError("The email provider is unavailable")
-        self.enviados.append((email, contrasena_temporal, enlace_confirmacion))
+        self.sent.append((email, temporary_password, confirmation_link))
 
 
-class AuditoriaEnMemoria:
+class InMemoryAudit:
     """In-memory audit log port."""
 
     def __init__(self) -> None:
-        self.eventos: list[EventoAuditoria] = []
+        self.events: list[AuditEvent] = []
 
-    async def register(self, evento: EventoAuditoria) -> None:
-        self.eventos.append(evento)
+    async def record(self, event: AuditEvent) -> None:
+        self.events.append(event)
 
 
-def _contexto(con_permiso: bool = True, user_id: UUID = USUARIO_ADMIN) -> AuditContext:
+def _context(with_permission: bool = True, user_id: UUID = ADMIN_USER_ID) -> AuditContext:
     """The actor's context."""
     return AuditContext(
         user_id=user_id,
-        name="Ana Prueba",
-        organization_id=ORGANIZACION_ID,
-        permissions=Permissions({"users.manage"}) if con_permiso else Permissions(),
+        name="Ana Test",
+        organization_id=ORGANIZATION_ID,
+        permissions=Permissions({"users.manage"}) if with_permission else Permissions(),
     )
 
 
-def _alta(role: str = "analyst") -> CrearUsuarioCommand:
-    return CrearUsuarioCommand(
-        nombres="Luis",
-        apellido_1="Ramirez",
-        apellido_2="Osorio",
-        email="Luis@Ejemplo.co",
+def _create_command(role: str = "analyst") -> CreateUserCommand:
+    return CreateUserCommand(
+        first_names="Luis",
+        last_name="Ramirez",
+        second_last_name="Osorio",
+        email="Luis@Example.co",
         role=role,
-        organization_id=ORGANIZACION_ID,
+        organization_id=ORGANIZATION_ID,
     )
 
 
@@ -273,181 +271,181 @@ class TestPermission:
     """CA-06 and SP-01: nothing is created without `users.manage`."""
 
     async def test_user_is_not_created_without_permission(self) -> None:
-        administrador = InMemoryUserAdministrator()
-        caso = CrearUsuario(
-            profiles=PerfilesEnMemoria(),
-            memberships=MembresiasEnMemoria(),
-            catalog=CatalogoEnMemoria(),
-            administrador=administrador,
-            notificador=NotificadorEnMemoria(),
-            audit=AuditoriaEnMemoria(),
+        administrator = InMemoryUserAdministrator()
+        use_case = CreateUser(
+            profiles=InMemoryProfiles(),
+            memberships=InMemoryMemberships(),
+            catalog=InMemoryCatalog(),
+            administrator=administrator,
+            notifier=InMemoryNotifier(),
+            audit=InMemoryAudit(),
         )
 
-        with pytest.raises(ForbiddenError) as excepcion:
-            await caso.execute(_alta(), _contexto(con_permiso=False))
+        with pytest.raises(ForbiddenError) as exception:
+            await use_case.execute(_create_command(), _context(with_permission=False))
 
-        assert excepcion.value.http_status == 403
-        assert excepcion.value.code == "forbidden"
-        assert administrador.llamadas == []
+        assert exception.value.http_status == 403
+        assert exception.value.code == "forbidden"
+        assert administrator.calls == []
 
 
 class TestUnknownRole:
     """SP-06: an unknown role returns 422 and the user is not created."""
 
     async def test_unknown_role_does_not_create_user(self) -> None:
-        administrador = InMemoryUserAdministrator()
-        caso = CrearUsuario(
-            profiles=PerfilesEnMemoria(),
-            memberships=MembresiasEnMemoria(),
-            catalog=CatalogoEnMemoria(),
-            administrador=administrador,
-            notificador=NotificadorEnMemoria(),
-            audit=AuditoriaEnMemoria(),
+        administrator = InMemoryUserAdministrator()
+        use_case = CreateUser(
+            profiles=InMemoryProfiles(),
+            memberships=InMemoryMemberships(),
+            catalog=InMemoryCatalog(),
+            administrator=administrator,
+            notifier=InMemoryNotifier(),
+            audit=InMemoryAudit(),
         )
 
-        with pytest.raises(UnknownRoleError) as excepcion:
-            await caso.execute(_alta(role="superadmin"), _contexto())
+        with pytest.raises(UnknownRoleError) as exception:
+            await use_case.execute(_create_command(role="superadmin"), _context())
 
-        assert excepcion.value.http_status == 422
-        assert excepcion.value.code == "unknown_role"
-        assert administrador.llamadas == []
+        assert exception.value.http_status == 422
+        assert exception.value.code == "unknown_role"
+        assert administrator.calls == []
 
 
 class TestEmailFailure:
     """SP-08 and CA-14: the account remains created and the response reports it."""
 
     async def test_email_failure_leaves_account_created(self) -> None:
-        administrador = InMemoryUserAdministrator()
-        audit = AuditoriaEnMemoria()
-        caso = CrearUsuario(
-            profiles=PerfilesEnMemoria(),
-            memberships=MembresiasEnMemoria(),
-            catalog=CatalogoEnMemoria(),
-            administrador=administrador,
-            notificador=NotificadorEnMemoria(falla=True),
+        administrator = InMemoryUserAdministrator()
+        audit = InMemoryAudit()
+        use_case = CreateUser(
+            profiles=InMemoryProfiles(),
+            memberships=InMemoryMemberships(),
+            catalog=InMemoryCatalog(),
+            administrator=administrator,
+            notifier=InMemoryNotifier(fails=True),
             audit=audit,
         )
 
-        with pytest.raises(NotificationFailedError) as excepcion:
-            await caso.execute(_alta(), _contexto())
+        with pytest.raises(NotificationFailedError) as exception:
+            await use_case.execute(_create_command(), _context())
 
-        assert excepcion.value.http_status == 500
-        assert excepcion.value.code == "notification_failed"
+        assert exception.value.http_status == 500
+        assert exception.value.code == "notification_failed"
         # The account was created and is **not deleted**: resend the credential.
-        assert len(administrador.creados) == 1
-        assert "eliminar" not in administrador.llamadas
-        assert "resend" in str(excepcion.value).lower()
+        assert len(administrator.created) == 1
+        assert "delete" not in administrator.calls
+        assert "resend" in str(exception.value).lower()
         # The creation is also recorded in the audit log: it happened.
-        assert [evento.action for evento in audit.eventos] == ["user.created"]
+        assert [event.action for event in audit.events] == ["user.created"]
 
 
 class TestLastAdministrator:
     """SP-09 and CA-10: the organization cannot be left without an administrator."""
 
     async def test_last_administrator_cannot_be_deactivated(self) -> None:
-        profiles = PerfilesEnMemoria([_perfil(USUARIO_ADMIN, role="admin")])
-        memberships = MembresiasEnMemoria(
-            [Membership(organization_id=ORGANIZACION_ID, user_id=USUARIO_ADMIN, role="admin")],
+        profiles = InMemoryProfiles([_profile(ADMIN_USER_ID, role="admin")])
+        memberships = InMemoryMemberships(
+            [Membership(organization_id=ORGANIZATION_ID, user_id=ADMIN_USER_ID, role="admin")],
         )
-        administrador = InMemoryUserAdministrator()
-        caso = ModificarUsuario(
+        administrator = InMemoryUserAdministrator()
+        use_case = UpdateUser(
             profiles=profiles,
             memberships=memberships,
-            catalog=CatalogoEnMemoria(),
-            administrador=administrador,
-            audit=AuditoriaEnMemoria(),
+            catalog=InMemoryCatalog(),
+            administrator=administrator,
+            audit=InMemoryAudit(),
         )
 
-        with pytest.raises(LastAdministratorError) as excepcion:
-            await caso.execute(
-                ModificarUsuarioCommand(user_id=USUARIO_ADMIN, active=False),
-                _contexto(),
+        with pytest.raises(LastAdministratorError) as exception:
+            await use_case.execute(
+                UpdateUserCommand(user_id=ADMIN_USER_ID, active=False),
+                _context(),
             )
 
-        assert excepcion.value.http_status == 422
-        assert excepcion.value.code == "last_administrator"
-        assert "desactivar" not in administrador.llamadas
+        assert exception.value.http_status == 422
+        assert exception.value.code == "last_administrator"
+        assert "deactivate" not in administrator.calls
 
 
 class TestSelfRoleChange:
     """SP-10: an administrator cannot revoke their own permissions."""
 
     async def test_cannot_assign_self_a_role_with_fewer_permissions(self) -> None:
-        profiles = PerfilesEnMemoria([_perfil(USUARIO_ADMIN, role="admin")])
-        memberships = MembresiasEnMemoria(
-            [Membership(organization_id=ORGANIZACION_ID, user_id=USUARIO_ADMIN, role="admin")],
+        profiles = InMemoryProfiles([_profile(ADMIN_USER_ID, role="admin")])
+        memberships = InMemoryMemberships(
+            [Membership(organization_id=ORGANIZATION_ID, user_id=ADMIN_USER_ID, role="admin")],
         )
-        caso = ModificarUsuario(
+        use_case = UpdateUser(
             profiles=profiles,
             memberships=memberships,
-            catalog=CatalogoEnMemoria(),
-            administrador=InMemoryUserAdministrator(),
-            audit=AuditoriaEnMemoria(),
+            catalog=InMemoryCatalog(),
+            administrator=InMemoryUserAdministrator(),
+            audit=InMemoryAudit(),
         )
 
-        with pytest.raises(OwnRoleChangeError) as excepcion:
-            await caso.execute(
-                ModificarUsuarioCommand(user_id=USUARIO_ADMIN, role="analyst"),
-                _contexto(),
+        with pytest.raises(OwnRoleChangeError) as exception:
+            await use_case.execute(
+                UpdateUserCommand(user_id=ADMIN_USER_ID, role="analyst"),
+                _context(),
             )
 
-        assert excepcion.value.http_status == 422
-        assert excepcion.value.code == "self_role_change"
+        assert exception.value.http_status == 422
+        assert exception.value.code == "self_role_change"
 
 
 class TestDeactivatedUser:
     """SP-12: a deactivated user cannot be edited without reactivation."""
 
     async def test_deactivated_users_role_is_not_changed(self) -> None:
-        profiles = PerfilesEnMemoria([_perfil(USUARIO_ANALISTA, active=False)])
-        memberships = MembresiasEnMemoria(
+        profiles = InMemoryProfiles([_profile(ANALYST_USER_ID, active=False)])
+        memberships = InMemoryMemberships(
             [
                 Membership(
-                    organization_id=ORGANIZACION_ID,
-                    user_id=USUARIO_ANALISTA,
+                    organization_id=ORGANIZATION_ID,
+                    user_id=ANALYST_USER_ID,
                     role="analyst",
                 ),
             ],
         )
-        caso = ModificarUsuario(
+        use_case = UpdateUser(
             profiles=profiles,
             memberships=memberships,
-            catalog=CatalogoEnMemoria(),
-            administrador=InMemoryUserAdministrator(),
-            audit=AuditoriaEnMemoria(),
+            catalog=InMemoryCatalog(),
+            administrator=InMemoryUserAdministrator(),
+            audit=InMemoryAudit(),
         )
 
-        with pytest.raises(DeactivatedUserError) as excepcion:
-            await caso.execute(
-                ModificarUsuarioCommand(user_id=USUARIO_ANALISTA, role="admin"),
-                _contexto(),
+        with pytest.raises(DeactivatedUserError) as exception:
+            await use_case.execute(
+                UpdateUserCommand(user_id=ANALYST_USER_ID, role="admin"),
+                _context(),
             )
 
-        assert excepcion.value.http_status == 422
-        assert excepcion.value.code == "user_deactivated"
+        assert exception.value.http_status == 422
+        assert exception.value.code == "user_deactivated"
 
 
 class TestOrganizationIsolation:
     """SP-11 and CA-09: a user from another organization receives 403."""
 
     async def test_user_from_another_organization_gets_403(self) -> None:
-        administrador = InMemoryUserAdministrator(existentes=[USUARIO_EXTERNO])
-        caso = ModificarUsuario(
-            profiles=PerfilesEnMemoria(),
-            memberships=MembresiasEnMemoria(),
-            catalog=CatalogoEnMemoria(),
-            administrador=administrador,
-            audit=AuditoriaEnMemoria(),
+        administrator = InMemoryUserAdministrator(existing=[EXTERNAL_USER_ID])
+        use_case = UpdateUser(
+            profiles=InMemoryProfiles(),
+            memberships=InMemoryMemberships(),
+            catalog=InMemoryCatalog(),
+            administrator=administrator,
+            audit=InMemoryAudit(),
         )
 
-        with pytest.raises(ForbiddenError) as excepcion:
-            await caso.execute(
-                ModificarUsuarioCommand(user_id=USUARIO_EXTERNO, role="analyst"),
-                _contexto(),
+        with pytest.raises(ForbiddenError) as exception:
+            await use_case.execute(
+                UpdateUserCommand(user_id=EXTERNAL_USER_ID, role="analyst"),
+                _context(),
             )
 
-        assert excepcion.value.http_status == 403
-        assert excepcion.value.code == "forbidden"
+        assert exception.value.http_status == 403
+        assert exception.value.code == "forbidden"
 
 
 class TestRequestValidation:
@@ -455,42 +453,42 @@ class TestRequestValidation:
 
     def test_missing_required_field_returns_422(
         self,
-        cliente: TestClient,
-        token_de_prueba: Any,
+        client: TestClient,
+        test_token: Any,
     ) -> None:
-        response = cliente.post(
+        response = client.post(
             "/api/v1/users",
-            headers={"Authorization": f"Bearer {token_de_prueba()}"},
+            headers={"Authorization": f"Bearer {test_token()}"},
             json={
                 "last_name": "Ramirez",
-                "email": "luis@ejemplo.co",
+                "email": "luis@example.co",
                 "role": "analyst",
-                "organization_id": str(ORGANIZACION_ID),
+                "organization_id": str(ORGANIZATION_ID),
             },
         )
 
         assert response.status_code == 422
-        assert response.json()["errors"][0]["codigo"] == "request_validation_error"
+        assert response.json()["errors"][0]["code"] == "request_validation_error"
 
     def test_invalid_email_format_returns_422(
         self,
-        cliente: TestClient,
-        token_de_prueba: Any,
+        client: TestClient,
+        test_token: Any,
     ) -> None:
-        response = cliente.post(
+        response = client.post(
             "/api/v1/users",
-            headers={"Authorization": f"Bearer {token_de_prueba()}"},
+            headers={"Authorization": f"Bearer {test_token()}"},
             json={
                 "first_name": "Luis",
                 "last_name": "Ramirez",
-                "email": "esto-no-es-un-correo",
+                "email": "this-is-not-an-email",
                 "role": "analyst",
-                "organization_id": str(ORGANIZACION_ID),
+                "organization_id": str(ORGANIZATION_ID),
             },
         )
 
         assert response.status_code == 422
-        assert response.json()["errors"][0]["codigo"] == "request_validation_error"
+        assert response.json()["errors"][0]["code"] == "request_validation_error"
 
 
 class TestTemporaryPassword:
@@ -519,44 +517,44 @@ class TestServiceRole:
         from app.adapters.supabase.admin import SupabaseUserAdministrator
         from app.config import Config
 
-        peticiones: list[httpx.Request] = []
+        requests: list[httpx.Request] = []
 
-        def manejar(peticion: httpx.Request) -> httpx.Response:
-            peticiones.append(peticion)
-            return httpx.Response(200, json={"id": str(USUARIO_ANALISTA)})
+        def handle(request: httpx.Request) -> httpx.Response:
+            requests.append(request)
+            return httpx.Response(200, json={"id": str(ANALYST_USER_ID)})
 
         config = Config(
-            supabase_url="https://ejemplo.supabase.co",
+            supabase_url="https://example.supabase.co",
             supabase_anon_key="pub",
-            supabase_service_role_key="llave-de-servicio",
+            supabase_service_role_key="service-key",
         )
-        http = httpx.AsyncClient(transport=httpx.MockTransport(manejar))
-        adaptador = SupabaseUserAdministrator(http, config)
+        http = httpx.AsyncClient(transport=httpx.MockTransport(handle))
+        adapter = SupabaseUserAdministrator(http, config)
 
-        await adaptador.create_account("luis@ejemplo.co", "ClaveTemporal1")
+        await adapter.create_account("luis@example.co", "TemporaryPassword1")
 
-        assert peticiones
-        for peticion in peticiones:
+        assert requests
+        for request in requests:
             # The service key does not reach business data: the adapter only
             # communicates with the Auth Admin API.
-            assert "/rest/v1/" not in str(peticion.url)
-            assert peticion.headers["apikey"] == "llave-de-servicio"
+            assert "/rest/v1/" not in str(request.url)
+            assert request.headers["apikey"] == "service-key"
 
     def test_service_role_is_not_named_in_any_other_module(self) -> None:
         import app
 
-        raiz = Path(app.__file__).parent
-        con_llave = {
+        root = Path(app.__file__).parent
+        with_key = {
             path
-            for path in raiz.rglob("*.py")
+            for path in root.rglob("*.py")
             if "supabase_service_role_key" in path.read_text(encoding="utf-8")
         }
 
         # Exactly three locations: where the variable is declared, where it
         # reports whether it is configured (the health probe does not send it) and
         # is sent (the administration adapter).
-        assert con_llave <= {
-            raiz / "config.py",
-            raiz / "adapters" / "http" / "health.py",
-            raiz / "adapters" / "supabase" / "admin.py",
+        assert with_key <= {
+            root / "config.py",
+            root / "adapters" / "http" / "health.py",
+            root / "adapters" / "supabase" / "admin.py",
         }

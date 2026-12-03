@@ -33,20 +33,20 @@ import httpx
 import pytest
 
 from app.adapters.supabase.client import DataClient
-from app.adapters.supabase.documents import DocumentoRepositorySupabase
+from app.adapters.supabase.documents import DocumentRepositorySupabase
 from app.application.audit.context import AuditContext
 from app.application.use_cases.documents import (
-    ConfirmarArchivoDocumento,
-    DescargarArchivoDocumento,
-    FiltrosListado,
-    ListarDocumentos,
-    RegistrarAnalisis,
-    RegistrarAnalisisCommand,
-    RegistrarDocumento,
-    RegistroDocumentoCommand,
-    VerificarReintentoDocumento,
+    ConfirmDocumentFile,
+    DownloadDocumentFile,
+    ListDocuments,
+    ListingFilters,
+    RegisterAnalysis,
+    RegisterAnalysisCommand,
+    RegisterDocument,
+    RegisterDocumentCommand,
+    VerifyDocumentRetry,
 )
-from app.domain.entities.audit import EventoAuditoria
+from app.domain.entities.audit import AuditEvent
 from app.domain.entities.document import Document
 from app.domain.errors import (
     ConflictError,
@@ -55,17 +55,17 @@ from app.domain.errors import (
     NotFoundError,
 )
 from app.domain.ports.documents import (
-    AnalisisAPersistir,
-    CriterioListado,
-    PaginaDocumentos,
+    AnalysisToPersist,
+    DocumentPage,
+    ListCriteria,
 )
-from app.domain.ports.reanalysis import AnalisisVigente
-from app.domain.ports.templates import PlantillaExtraccion
+from app.domain.ports.reanalysis import CurrentAnalysis
+from app.domain.ports.templates import ExtractionTemplate
 from app.domain.services.permissions import Permissions
 
 pytestmark = pytest.mark.unit
 
-URL = "https://ejemplo.supabase.co/rest/v1/"
+URL = "https://example.supabase.co/rest/v1/"
 USER_ID = UUID("3ad2a179-04be-4023-86ff-9bfb0660adf7")
 ORGANIZATION_ID = UUID("c41a0000-0000-4000-8000-000000000001")
 DOCUMENT_ID = UUID("d81a0000-0000-4000-8000-000000000002")
@@ -87,7 +87,7 @@ class InMemoryStorage:
 
     async def download_url(self, path: str, expires_in: int) -> str:
         self.signed_url_calls.append((path, expires_in))
-        return f"https://ejemplo.supabase.co/storage/v1/object/sign/documentos/{path}"
+        return f"https://example.supabase.co/storage/v1/object/sign/documents/{path}"
 
 
 class InMemoryDocuments:
@@ -106,12 +106,12 @@ class InMemoryDocuments:
         self.confirmations: list[str] = []
         self.reads: list[UUID] = []
         self.visible_reads: list[UUID] = []
-        self.listing_criteria: list[CriterioListado] = []
+        self.listing_criteria: list[ListCriteria] = []
         self.duplicate: UUID | None = None
         self.analysis_exists = False
         self.create_error: Exception | None = None
 
-    async def find_duplicate(self, user_id: UUID, hash_sha256: str) -> UUID | None:
+    async def find_duplicate(self, user_id: UUID, sha256_hash: str) -> UUID | None:
         return self.duplicate
 
     async def create(self, document: Document) -> None:
@@ -129,8 +129,14 @@ class InMemoryDocuments:
         return self.document
 
     async def update_pending_metadata(
-        self, user_id: UUID, document_id: UUID, file_name: str, sha256: str,
-        total_pages: int, size_bytes: int, mime_type: str,
+        self,
+        user_id: UUID,
+        document_id: UUID,
+        file_name: str,
+        sha256: str,
+        total_pages: int,
+        size_bytes: int,
+        mime_type: str,
     ) -> None:
         if self.document is None or self.document.storage_path is not None:
             raise ConflictError("The document is no longer pending upload")
@@ -146,26 +152,26 @@ class InMemoryDocuments:
     async def has_analysis(self, document_id: UUID) -> bool:
         return self.analysis_exists
 
-    async def list_page(self, criteria: CriterioListado) -> PaginaDocumentos:
+    async def list_page(self, criteria: ListCriteria) -> DocumentPage:
         self.listing_criteria.append(criteria)
-        return PaginaDocumentos(documentos=[], total=0)
+        return DocumentPage(documents=[], total=0)
 
     async def confirm_file(
         self,
         user_id: UUID,
         document_id: UUID,
-        path: str,
+        file_path: str,
         size_bytes: int,
         mime_type: str,
     ) -> None:
-        self.confirmations.append(path)
+        self.confirmations.append(file_path)
         if self.disappears_on_confirmation:
             self.document = None
             return
         if self.persists and self.document is not None:
             self.document = replace(
                 self.document,
-                storage_path=path,
+                storage_path=file_path,
                 size_bytes=size_bytes,
                 mime_type=mime_type,
                 archived_at=datetime.now(UTC),
@@ -176,9 +182,9 @@ class InMemoryAudit:
     """In-memory audit-log port."""
 
     def __init__(self) -> None:
-        self.events: list[EventoAuditoria] = []
+        self.events: list[AuditEvent] = []
 
-    async def record(self, event: EventoAuditoria) -> None:
+    async def record(self, event: AuditEvent) -> None:
         self.events.append(event)
 
 
@@ -208,7 +214,7 @@ def _context(*permissions: str) -> AuditContext:
     """The actor's context with the supplied permissions."""
     return AuditContext(
         user_id=USER_ID,
-        name="Ana Prueba",
+        name="Ana Test",
         organization_id=ORGANIZATION_ID,
         permissions=Permissions(permissions),
     )
@@ -217,18 +223,18 @@ def _context(*permissions: str) -> AuditContext:
 def _registration(
     name: str = "report.pdf",
     hash_sha256: str = "a" * 64,
-) -> RegistroDocumentoCommand:
-    return RegistroDocumentoCommand(
+) -> RegisterDocumentCommand:
+    return RegisterDocumentCommand(
         file_name=name,
         hash_sha256=hash_sha256,
         total_pages=1,
-        tamano_bytes=256,
+        size_bytes=256,
         type_name_mime="application/pdf",
-        servicio="Example service",
-        version_servicio="1.0",
+        service="Example service",
+        service_version="1.0",
         evaluation_name="Example report",
-        owner_defecto_nombre="Test Owner",
-        owner_defecto_email="owner@example.com",
+        default_owner_name="Test Owner",
+        default_owner_email="owner@example.com",
     )
 
 
@@ -239,9 +245,9 @@ class TestDownloadWithoutPermission:
         """The permission is checked before requesting a signed URL."""
         storage = InMemoryStorage()
         documents = InMemoryDocuments(_document())
-        use_case = DescargarArchivoDocumento(
+        use_case = DownloadDocumentFile(
             documents=documents,
-            archivos=storage,
+            files=storage,
             audit=InMemoryAudit(),
         )
 
@@ -255,9 +261,9 @@ class TestDownloadWithoutPermission:
     async def test_document_is_not_queried_without_permission(self) -> None:
         """ADR-30 order: check the permission first, then query the row."""
         documents = InMemoryDocuments(_document())
-        use_case = DescargarArchivoDocumento(
+        use_case = DownloadDocumentFile(
             documents=documents,
-            archivos=InMemoryStorage(),
+            files=InMemoryStorage(),
             audit=InMemoryAudit(),
         )
 
@@ -272,9 +278,9 @@ class TestDownloadWithoutPermission:
         document = _document(storage_path="documents/organization/report.pdf")
         documents = InMemoryDocuments(document)
         files = InMemoryStorage()
-        use_case = DescargarArchivoDocumento(
+        use_case = DownloadDocumentFile(
             documents=documents,
-            archivos=files,
+            files=files,
             audit=InMemoryAudit(),
         )
 
@@ -291,10 +297,10 @@ class TestDefaultListingScope:
     async def test_default_scope_lists_the_whole_organization(self) -> None:
         """Without an explicit scope, the listing covers the organization."""
         documents = InMemoryDocuments()
-        use_case = ListarDocumentos(documents=documents, jobs=InMemoryJobs())
+        use_case = ListDocuments(documents=documents, jobs=InMemoryJobs())
 
         await use_case.execute(
-            FiltrosListado(),
+            ListingFilters(),
             _context("documents.view", "analyses.view_all"),
         )
 
@@ -304,9 +310,9 @@ class TestDefaultListingScope:
     async def test_scope_without_view_all_permission_lists_only_own_documents(self) -> None:
         """Without `analyses.view_all`, the scope narrows to the requester (SP-04)."""
         documents = InMemoryDocuments()
-        use_case = ListarDocumentos(documents=documents, jobs=InMemoryJobs())
+        use_case = ListDocuments(documents=documents, jobs=InMemoryJobs())
 
-        await use_case.execute(FiltrosListado(), _context("documents.view"))
+        await use_case.execute(ListingFilters(), _context("documents.view"))
 
         assert documents.listing_criteria[0].user_id == USER_ID
         assert documents.listing_criteria[0].organization_id is None
@@ -319,9 +325,9 @@ class TestDuplicateRace:
         """The unique index rejects the second registration as a conflict."""
         documents = InMemoryDocuments()
         documents.create_error = ConflictError(
-            'duplicate key value violates unique constraint "documentos_hash_unico"',
+            'duplicate key value violates unique constraint "documents_hash_unique"',
         )
-        use_case = RegistrarDocumento(
+        use_case = RegisterDocument(
             documents=documents,
             audit=InMemoryAudit(),
             maximum_bytes=MAX_BYTES,
@@ -337,7 +343,7 @@ class TestDuplicateRace:
         documents = InMemoryDocuments()
         documents.duplicate = DOCUMENT_ID
         documents.create_error = ConflictError("duplicate key value violates unique constraint")
-        use_case = RegistrarDocumento(
+        use_case = RegisterDocument(
             documents=documents,
             audit=InMemoryAudit(),
             maximum_bytes=MAX_BYTES,
@@ -364,7 +370,7 @@ class TestDuplicateRace:
                     json={
                         "code": "23505",
                         "message": (
-                            'duplicate key value violates unique constraint "documentos_hash_unico"'
+                            'duplicate key value violates unique constraint "documents_hash_unique"'
                         ),
                     },
                 )
@@ -375,8 +381,8 @@ class TestDuplicateRace:
             headers={"apikey": "pub"},
             transport=httpx.MockTransport(_handler),
         )
-        use_case = RegistrarDocumento(
-            documents=DocumentoRepositorySupabase(DataClient(http=http, token="el-jwt")),
+        use_case = RegisterDocument(
+            documents=DocumentRepositorySupabase(DataClient(http=http, token="the-jwt")),
             audit=InMemoryAudit(),
             maximum_bytes=MAX_BYTES,
         )
@@ -392,14 +398,19 @@ class TestPendingUploadRetry:
     async def test_repaired_pdf_updates_metadata_without_touching_analysis(self) -> None:
         original = _document()
         documents = InMemoryDocuments(original)
-        use_case = VerificarReintentoDocumento(documents)
+        use_case = VerifyDocumentRetry(documents)
 
         result = await use_case.execute(
-            DOCUMENT_ID, "repaired.pdf", "b" * 64, 2, 512,
-            "application/pdf", _context("documents.analyze"),
+            DOCUMENT_ID,
+            "repaired.pdf",
+            "b" * 64,
+            2,
+            512,
+            "application/pdf",
+            _context("documents.analyze"),
         )
 
-        assert result.actualizado is True
+        assert result.updated is True
         assert documents.document is not None
         assert documents.document.id == original.id
         assert documents.document.hash_sha256 == "b" * 64
@@ -411,12 +422,17 @@ class TestPendingUploadRetry:
     async def test_archived_document_cannot_have_retry_metadata_replaced(self) -> None:
         archived = _document(storage_path="org/user/document.pdf")
         documents = InMemoryDocuments(archived)
-        use_case = VerificarReintentoDocumento(documents)
+        use_case = VerifyDocumentRetry(documents)
 
         with pytest.raises(ConflictError):
             await use_case.execute(
-                DOCUMENT_ID, "repaired.pdf", "b" * 64, 2, 512,
-                "application/pdf", _context("documents.analyze"),
+                DOCUMENT_ID,
+                "repaired.pdf",
+                "b" * 64,
+                2,
+                512,
+                "application/pdf",
+                _context("documents.analyze"),
             )
 
         assert documents.document == archived
@@ -424,12 +440,17 @@ class TestPendingUploadRetry:
     async def test_retry_hash_registered_on_another_document_is_rejected(self) -> None:
         documents = InMemoryDocuments(_document())
         documents.duplicate = uuid4()
-        use_case = VerificarReintentoDocumento(documents)
+        use_case = VerifyDocumentRetry(documents)
 
         with pytest.raises(DuplicateDocumentError):
             await use_case.execute(
-                DOCUMENT_ID, "repaired.pdf", "b" * 64, 2, 512,
-                "application/pdf", _context("documents.analyze"),
+                DOCUMENT_ID,
+                "repaired.pdf",
+                "b" * 64,
+                2,
+                512,
+                "application/pdf",
+                _context("documents.analyze"),
             )
 
         assert documents.document == _document()
@@ -437,12 +458,17 @@ class TestPendingUploadRetry:
     async def test_retry_cannot_replace_a_pending_document_that_has_an_analysis(self) -> None:
         documents = InMemoryDocuments(_document())
         documents.analysis_exists = True
-        use_case = VerificarReintentoDocumento(documents)
+        use_case = VerifyDocumentRetry(documents)
 
         with pytest.raises(ConflictError, match="analysis"):
             await use_case.execute(
-                DOCUMENT_ID, "repaired.pdf", "b" * 64, 2, 512,
-                "application/pdf", _context("documents.analyze"),
+                DOCUMENT_ID,
+                "repaired.pdf",
+                "b" * 64,
+                2,
+                512,
+                "application/pdf",
+                _context("documents.analyze"),
             )
 
         assert documents.document == _document()
@@ -457,15 +483,15 @@ class TestFileConfirmation:
         documents = InMemoryDocuments(_document(storage_path=path))
         storage = InMemoryStorage()
         audit = InMemoryAudit()
-        use_case = ConfirmarArchivoDocumento(
+        use_case = ConfirmDocumentFile(
             documents=documents,
-            archivos=storage,
+            files=storage,
             audit=audit,
         )
 
         result = await use_case.execute(DOCUMENT_ID, _context("documents.analyze"))
 
-        assert result.ruta == path
+        assert result.path == path
         assert documents.confirmations == []
         assert storage.metadata_calls == []
         assert audit.events == []
@@ -473,9 +499,9 @@ class TestFileConfirmation:
     async def test_unsaved_write_is_not_reported_as_archived(self) -> None:
         """A `PATCH` that affects no rows is not an archive; it is a conflict."""
         documents = InMemoryDocuments(_document(), persists=False)
-        use_case = ConfirmarArchivoDocumento(
+        use_case = ConfirmDocumentFile(
             documents=documents,
-            archivos=InMemoryStorage(),
+            files=InMemoryStorage(),
             audit=InMemoryAudit(),
         )
 
@@ -487,9 +513,9 @@ class TestFileConfirmation:
     async def test_disappearing_document_is_not_reported_as_archived(self) -> None:
         """Concurrent deletion: the document no longer exists (404)."""
         documents = InMemoryDocuments(_document(), disappears_on_confirmation=True)
-        use_case = ConfirmarArchivoDocumento(
+        use_case = ConfirmDocumentFile(
             documents=documents,
-            archivos=InMemoryStorage(),
+            files=InMemoryStorage(),
             audit=InMemoryAudit(),
         )
 
@@ -505,7 +531,7 @@ class TestClientFilename:
     async def test_hostile_filename_is_sanitized_when_saved(self) -> None:
         """`../../etc/passwd.pdf` leaves no separators or `..` in the row."""
         documents = InMemoryDocuments()
-        use_case = RegistrarDocumento(
+        use_case = RegisterDocument(
             documents=documents,
             audit=InMemoryAudit(),
             maximum_bytes=MAX_BYTES,
@@ -525,7 +551,7 @@ class TestClientFilename:
     async def test_client_filename_is_not_used_as_object_name(self) -> None:
         """The object is named `{document_id}.pdf`, using the document UUID."""
         documents = InMemoryDocuments()
-        use_case = RegistrarDocumento(
+        use_case = RegisterDocument(
             documents=documents,
             audit=InMemoryAudit(),
             maximum_bytes=MAX_BYTES,
@@ -536,8 +562,8 @@ class TestClientFilename:
             _context("documents.analyze"),
         )
 
-        assert result.ruta == f"{ORGANIZATION_ID}/{USER_ID}/{result.document_id}.pdf"
-        assert "passwd" not in result.ruta
+        assert result.path == f"{ORGANIZATION_ID}/{USER_ID}/{result.document_id}.pdf"
+        assert "passwd" not in result.path
 
 
 # -----------------------------------------------------------------------------
@@ -556,8 +582,8 @@ ANALYSIS_ID = UUID("b21a0000-0000-4000-8000-000000000004")
 SCHEMA = {
     "type": "object",
     "properties": {
-        "severidad": {"type": ["string", "null"]},
-        "categoria": {"type": ["string", "null"]},
+        "severity": {"type": ["string", "null"]},
+        "category": {"type": ["string", "null"]},
     },
     "required": [],
     "additionalProperties": False,
@@ -567,26 +593,26 @@ SCHEMA = {
 class InMemoryTemplates:
     """In-memory template port."""
 
-    def __init__(self, templates: list[PlantillaExtraccion] | None = None) -> None:
+    def __init__(self, templates: list[ExtractionTemplate] | None = None) -> None:
         self.templates = templates if templates is not None else [_template()]
 
-    async def listar_activas(self) -> list[PlantillaExtraccion]:
+    async def list_active(self) -> list[ExtractionTemplate]:
         return self.templates
 
-    async def listar_visibles(self) -> list[PlantillaExtraccion]:
+    async def list_visible(self) -> list[ExtractionTemplate]:
         return self.templates
 
-    async def obtener_por_id(self, template_id: UUID) -> PlantillaExtraccion | None:
+    async def get_by_id(self, template_id: UUID) -> ExtractionTemplate | None:
         return next((row for row in self.templates if row.id == template_id), None)
 
 
 class InMemoryConfiguration:
     """In-memory model-configuration port with no rows."""
 
-    async def obtener_por_usuario(self, user_id: UUID) -> None:
+    async def get_by_user(self, user_id: UUID) -> None:
         return None
 
-    async def obtener_por_organizacion(self, organization_id: UUID) -> None:
+    async def get_by_organization(self, organization_id: UUID) -> None:
         return None
 
 
@@ -594,9 +620,9 @@ class InMemoryAnalyses:
     """In-memory analysis port that records persisted analyses."""
 
     def __init__(self) -> None:
-        self.saved: list[AnalisisAPersistir] = []
+        self.saved: list[AnalysisToPersist] = []
 
-    async def save(self, analysis: AnalisisAPersistir) -> UUID:
+    async def save(self, analysis: AnalysisToPersist) -> UUID:
         self.saved.append(analysis)
         return ANALYSIS_ID
 
@@ -608,39 +634,39 @@ class InMemoryAnalysisQuery:
     current analysis is the comparison's "previous" result.
     """
 
-    def __init__(self, current: AnalisisVigente | None = None) -> None:
+    def __init__(self, current: CurrentAnalysis | None = None) -> None:
         self.current = current
         self.reads = 0
 
-    async def get_current_analysis(self, document_id: UUID) -> AnalisisVigente | None:
+    async def get_current_analysis(self, document_id: UUID) -> CurrentAnalysis | None:
         self.reads += 1
         return self.current
 
-    async def get_previous_analysis(self, document_id: UUID) -> AnalisisVigente | None:
+    async def get_previous_analysis(self, document_id: UUID) -> CurrentAnalysis | None:
         return None
 
 
-def _template(version: int = 2) -> PlantillaExtraccion:
+def _template(version: int = 2) -> ExtractionTemplate:
     """The organization's active template."""
-    return PlantillaExtraccion(
+    return ExtractionTemplate(
         id=TEMPLATE_ID,
         organization_id=ORGANIZATION_ID,
         name="Generic analysis",
         version=version,
-        instruccion="Extract verifiable risks from the document.",
-        esquema=SCHEMA,
+        instruction="Extract verifiable risks from the document.",
+        schema=SCHEMA,
     )
 
 
 def _risk(key: str = "r-1", **data: Any) -> dict[str, Any]:
     """A risk that conforms to the result contract."""
     risk: dict[str, Any] = {
-        "clave": key,
-        "titulo": "Unencrypted credential handling",
-        "descripcion": "Credentials appear in plain text.",
-        "datos": dict(data),
-        "evidencia": {"paginas": [2], "cita": "The keys appear in plain text."},
-        "confianza": "alta",
+        "key": key,
+        "title": "Unencrypted credential handling",
+        "description": "Credentials appear in plain text.",
+        "data": dict(data),
+        "evidence": {"pages": [2], "quote": "The keys appear in plain text."},
+        "confidence": "high",
     }
     return risk
 
@@ -649,29 +675,29 @@ def _chunks(risks: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The two default chunks (3 pages, 1-page overlap)."""
     return [
         {
-            "indice": 0,
-            "pagina_inicio": 1,
-            "pagina_fin": 3,
-            "resumen": "The first chunk discusses access.",
-            "datos_estructurados": risks,
+            "index": 0,
+            "start_page": 1,
+            "end_page": 3,
+            "summary": "The first chunk discusses access.",
+            "structured_data": risks,
         },
         {
-            "indice": 1,
-            "pagina_inicio": 3,
-            "pagina_fin": 5,
-            "resumen": "The second chunk concludes the document.",
-            "datos_estructurados": [],
+            "index": 1,
+            "start_page": 3,
+            "end_page": 5,
+            "summary": "The second chunk concludes the document.",
+            "structured_data": [],
         },
     ]
 
 
-def _analysis_command(risks: list[dict[str, Any]]) -> RegistrarAnalisisCommand:
+def _analysis_command(risks: list[dict[str, Any]]) -> RegisterAnalysisCommand:
     """The browser result in its persisted shape."""
-    return RegistrarAnalisisCommand(
+    return RegisterAnalysisCommand(
         document_id=DOCUMENT_ID,
-        plantilla_id=TEMPLATE_ID,
-        plantilla_version=2,
-        summary_ejecutivo="The document exposes credentials in plain text.",
+        template_id=TEMPLATE_ID,
+        template_version=2,
+        executive_summary="The document exposes credentials in plain text.",
         risks=risks,
         chunks=_chunks(risks),
     )
@@ -680,16 +706,16 @@ def _analysis_command(risks: list[dict[str, Any]]) -> RegistrarAnalisisCommand:
 def _registration_case(
     query: InMemoryAnalysisQuery,
     analysis: InMemoryAnalyses,
-) -> RegistrarAnalisis:
+) -> RegisterAnalysis:
     """The registration use case with in-memory ports."""
-    return RegistrarAnalisis(
+    return RegisterAnalysis(
         documents=InMemoryDocuments(
             _document(total_pages=5, storage_path="org/user/document.pdf"),
         ),
         templates=InMemoryTemplates(),
         configuration=InMemoryConfiguration(),
         analysis=analysis,
-        consulta=query,
+        query=query,
         audit=InMemoryAudit(),
     )
 
@@ -699,33 +725,33 @@ class TestComparisonInResponse:
 
     async def test_response_includes_comparison_with_previous_analysis(self) -> None:
         """The previous analysis detected more fields, so the response warns."""
-        previous = AnalisisVigente(
+        previous = CurrentAnalysis(
             id=ANALYSIS_ID,
             document_id=DOCUMENT_ID,
-            plantilla_id=TEMPLATE_ID,
-            plantilla_version=1,
-            risks=[_risk("r-a", severidad="Alta", categoria="Seguridad")],
+            template_id=TEMPLATE_ID,
+            template_version=1,
+            risks=[_risk("r-a", severity="High", category="Security")],
         )
         query = InMemoryAnalysisQuery(previous)
         analysis = InMemoryAnalyses()
         use_case = _registration_case(query, analysis)
 
         result = await use_case.execute(
-            _analysis_command([_risk("r-a", severidad="Baja")]),
+            _analysis_command([_risk("r-a", severity="Low")]),
             _context("documents.analyze"),
         )
 
-        assert result.comparacion is not None
-        comparacion = result.comparacion
-        assert comparacion.campos_detectados_anterior == 2
-        assert comparacion.campos_detectados_actual == 1
-        assert comparacion.campos_perdidos == 1
-        assert comparacion.aviso is not None
-        assert "1 fewer fields" in comparacion.aviso
-        assert [risk.key for risk in comparacion.persisten] == ["r-a"]
-        assert comparacion.persisten[0].datos_cambiaron is True
-        assert comparacion.plantillas_distintas is True
-        assert comparacion.advertencia_plantilla is not None
+        assert result.comparison is not None
+        comparison = result.comparison
+        assert comparison.previous_fields == 2
+        assert comparison.current_fields == 1
+        assert comparison.lost_fields == 1
+        assert comparison.notice is not None
+        assert "1 fewer fields" in comparison.notice
+        assert [risk.key for risk in comparison.persisting] == ["r-a"]
+        assert comparison.persisting[0].data_changed is True
+        assert comparison.different_templates is True
+        assert comparison.template_warning is not None
 
     async def test_no_previous_analysis_means_no_comparison(self) -> None:
         """A document's first analysis has nothing to compare against."""
@@ -733,9 +759,9 @@ class TestComparisonInResponse:
         use_case = _registration_case(query, InMemoryAnalyses())
 
         result = await use_case.execute(
-            _analysis_command([_risk("r-a", severidad="Alta")]),
+            _analysis_command([_risk("r-a", severity="High")]),
             _context("documents.analyze"),
         )
 
-        assert result.comparacion is None
+        assert result.comparison is None
         assert query.reads == 1

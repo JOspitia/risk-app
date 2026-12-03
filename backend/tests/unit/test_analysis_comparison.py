@@ -24,7 +24,7 @@ from app.domain.errors import CrossDocumentComparisonError
 from app.domain.services.analysis_comparison import (
     ComparableAnalysis,
     compare_analyses,
-    contar_campos_detectados,
+    count_detected_fields,
 )
 
 DOCUMENT_ID = UUID("d81a0000-0000-4000-8000-000000000002")
@@ -33,30 +33,30 @@ TEMPLATE_ID = UUID("e91a0000-0000-4000-8000-000000000003")
 OTHER_TEMPLATE_ID = UUID("e91a0000-0000-4000-8000-000000000008")
 
 
-def _risk(clave: str, titulo: str = "Credential handling", **data: Any) -> dict[str, Any]:
+def _risk(key: str, title: str = "Credential handling", **data: Any) -> dict[str, Any]:
     """Build a risk matching the result contract."""
     return {
-        "clave": clave,
-        "titulo": titulo,
-        "descripcion": "Credentials appear in plain text.",
-        "datos": dict(data),
-        "evidencia": {"paginas": [2], "cita": "The keys appear in plain text."},
-        "confianza": "alta",
+        "key": key,
+        "title": title,
+        "description": "Credentials appear in plain text.",
+        "data": dict(data),
+        "evidence": {"pages": [2], "quote": "The keys appear in plain text."},
+        "confidence": "high",
     }
 
 
 def _analysis(
     risks: list[dict[str, Any]],
     *,
-    documento_id: UUID = DOCUMENT_ID,
-    plantilla_id: UUID = TEMPLATE_ID,
-    plantilla_version: int = 1,
+    document_id: UUID = DOCUMENT_ID,
+    template_id: UUID = TEMPLATE_ID,
+    template_version: int = 1,
 ) -> ComparableAnalysis:
     """Build an analysis with only the fields required for comparison."""
     return ComparableAnalysis(
-        document_id=documento_id,
-        plantilla_id=plantilla_id,
-        plantilla_version=plantilla_version,
+        document_id=document_id,
+        template_id=template_id,
+        template_version=template_version,
         risks=risks,
     )
 
@@ -71,80 +71,80 @@ class TestMatchingByKey:
 
         comparison = compare_analyses(previous, current)
 
-        assert [risk.key for risk in comparison.persisten] == ["r-a", "r-b"]
-        assert [risk.key for risk in comparison.nuevos] == ["r-c"]
-        assert [risk.key for risk in comparison.desaparecidos] == ["r-d"]
+        assert [risk.key for risk in comparison.persisting] == ["r-a", "r-b"]
+        assert [risk.key for risk in comparison.new] == ["r-c"]
+        assert [risk.key for risk in comparison.disappeared] == ["r-d"]
 
     def test_persistent_risk_reports_whether_its_data_changed(self) -> None:
-        """`datos_cambiaron` compares the contents of `datos`, not the key."""
-        previous = _analysis([_risk("r-a", severidad="Alta")])
-        current = _analysis([_risk("r-a", severidad="Baja")])
+        """`data_changed` compares the contents of `data`, not the key."""
+        previous = _analysis([_risk("r-a", severity="High")])
+        current = _analysis([_risk("r-a", severity="Low")])
 
         comparison = compare_analyses(previous, current)
 
-        assert len(comparison.persisten) == 1
-        assert comparison.persisten[0].datos_cambiaron is True
+        assert len(comparison.persisting) == 1
+        assert comparison.persisting[0].data_changed is True
 
     def test_unchanged_risk_does_not_report_data_changes(self) -> None:
         """The same risk with the same data is not a change."""
-        previous = _analysis([_risk("r-a", severidad="Alta")])
-        current = _analysis([_risk("r-a", severidad="Alta")])
+        previous = _analysis([_risk("r-a", severity="High")])
+        current = _analysis([_risk("r-a", severity="High")])
 
         comparison = compare_analyses(previous, current)
 
-        assert comparison.persisten[0].datos_cambiaron is False
+        assert comparison.persisting[0].data_changed is False
 
     def test_persistent_risk_uses_the_current_analysis_title(self) -> None:
         """The title identifies the risk in its current state."""
-        previous = _analysis([_risk("r-a", titulo="Titulo viejo")])
-        current = _analysis([_risk("r-a", titulo="New title")])
+        previous = _analysis([_risk("r-a", title="Old title")])
+        current = _analysis([_risk("r-a", title="New title")])
 
         comparison = compare_analyses(previous, current)
 
-        assert comparison.persisten[0].titulo == "New title"
+        assert comparison.persisting[0].title == "New title"
 
 
 class TestDetectedFields:
-    """S15: detected fields are keys in `datos` with non-null values."""
+    """S15: detected fields are keys in `data` with non-null values."""
 
     def test_detected_fields_are_keys_with_values(self) -> None:
         """A key without a value (`null`) does not count as a detected field."""
         risks = [
-            _risk("r-a", severidad="Alta", categoria="Seguridad"),
-            _risk("r-b", severidad=None, categoria="Seguridad"),
-            _risk("r-c", severidad="Baja"),
+            _risk("r-a", severity="High", category="Security"),
+            _risk("r-b", severity=None, category="Security"),
+            _risk("r-c", severity="Low"),
         ]
 
-        assert contar_campos_detectados(risks) == 2
+        assert count_detected_fields(risks) == 2
 
     def test_analysis_without_risks_has_no_detected_fields(self) -> None:
         """No risks means no fields: the count is zero, not an error."""
-        assert contar_campos_detectados([]) == 0
+        assert count_detected_fields([]) == 0
 
     def test_lost_fields_are_the_difference(self) -> None:
-        """`campos_perdidos` is the number of fields missing from the new analysis."""
+        """`lost_fields` is the number of fields missing from the new analysis."""
         previous = _analysis(
             [
-                _risk("r-a", severidad="Alta", categoria="Seguridad", impacto="Alto"),
-                _risk("r-b", severidad="Baja", categoria="Proceso"),
+                _risk("r-a", severity="High", category="Security", impact="High"),
+                _risk("r-b", severity="Low", category="Process"),
             ]
         )
-        current = _analysis([_risk("r-a", severidad="Alta", categoria="Seguridad")])
+        current = _analysis([_risk("r-a", severity="High", category="Security")])
 
         comparison = compare_analyses(previous, current)
 
-        assert comparison.campos_anterior == 3
-        assert comparison.campos_actual == 2
-        assert comparison.campos_perdidos == 1
+        assert comparison.previous_fields == 3
+        assert comparison.current_fields == 2
+        assert comparison.lost_fields == 1
 
     def test_new_analysis_with_more_fields_reports_no_lost_fields(self) -> None:
         """EC-04: if the new result has more fields, none were lost."""
-        previous = _analysis([_risk("r-a", severidad="Alta")])
-        current = _analysis([_risk("r-a", severidad="Alta", categoria="Seguridad")])
+        previous = _analysis([_risk("r-a", severity="High")])
+        current = _analysis([_risk("r-a", severity="High", category="Security")])
 
         comparison = compare_analyses(previous, current)
 
-        assert comparison.campos_perdidos == 0
+        assert comparison.lost_fields == 0
 
 
 class TestDifferentTemplates:
@@ -152,21 +152,21 @@ class TestDifferentTemplates:
 
     def test_different_templates_are_reported(self) -> None:
         """A different template ID means the extraction criteria changed."""
-        previous = _analysis([_risk("r-a")], plantilla_id=TEMPLATE_ID)
-        current = _analysis([_risk("r-a")], plantilla_id=OTHER_TEMPLATE_ID)
+        previous = _analysis([_risk("r-a")], template_id=TEMPLATE_ID)
+        current = _analysis([_risk("r-a")], template_id=OTHER_TEMPLATE_ID)
 
         comparison = compare_analyses(previous, current)
 
-        assert comparison.plantillas_distintas is True
+        assert comparison.different_templates is True
 
     def test_changing_only_the_version_counts_as_a_different_template(self) -> None:
         """The version is part of the template, so a new version is different."""
-        previous = _analysis([_risk("r-a")], plantilla_version=1)
-        current = _analysis([_risk("r-a")], plantilla_version=2)
+        previous = _analysis([_risk("r-a")], template_version=1)
+        current = _analysis([_risk("r-a")], template_version=2)
 
         comparison = compare_analyses(previous, current)
 
-        assert comparison.plantillas_distintas is True
+        assert comparison.different_templates is True
 
     def test_same_template_is_not_reported_as_different(self) -> None:
         """The same template and version require no warning."""
@@ -175,7 +175,7 @@ class TestDifferentTemplates:
 
         comparison = compare_analyses(previous, current)
 
-        assert comparison.plantillas_distintas is False
+        assert comparison.different_templates is False
 
 
 class TestKeysAcrossDocuments:
@@ -183,8 +183,8 @@ class TestKeysAcrossDocuments:
 
     def test_analyses_from_different_documents_are_not_compared(self) -> None:
         """Comparing analyses from two documents is an error, not a diff."""
-        previous = _analysis([_risk("r-a")], documento_id=DOCUMENT_ID)
-        current = _analysis([_risk("r-a")], documento_id=OTHER_DOCUMENT_ID)
+        previous = _analysis([_risk("r-a")], document_id=DOCUMENT_ID)
+        current = _analysis([_risk("r-a")], document_id=OTHER_DOCUMENT_ID)
 
         with pytest.raises(CrossDocumentComparisonError) as exception:
             compare_analyses(previous, current)

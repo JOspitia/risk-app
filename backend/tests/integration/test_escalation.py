@@ -1,6 +1,6 @@
 """Tests for closing the privilege-escalation path in `profiles`.
 
-The `profiles_actualizacion` policy (migration 002) did not inspect the
+The `profiles_update` policy (migration 002) did not inspect the
 columns: its `with check` only checked which row was being updated. An
 authenticated user could `UPDATE` their own row and manually change `role`,
 `active`, or `organization_id`. Migration 014 closes this path with a
@@ -24,7 +24,7 @@ pytestmark = pytest.mark.integration
 
 
 @pytest.fixture
-def user_normal(test_user: Any) -> IntegrationUser:
+def regular_user(test_user: Any) -> IntegrationUser:
     """A team user without the `users.manage` permission."""
     return test_user(role="analyst")
 
@@ -56,13 +56,13 @@ class TestPrivilegeEscalation:
     def test_user_cannot_change_own_role(
         self,
         local_config: Config,
-        user_normal: IntegrationUser,
+        regular_user: IntegrationUser,
     ) -> None:
         """Under the old policy, a user could make themselves an `admin`."""
         response = _update(
             local_config,
-            user_normal.token,
-            user_normal.id,
+            regular_user.token,
+            regular_user.id,
             {"role": "admin"},
         )
         assert response.status_code == 403
@@ -76,15 +76,15 @@ class TestPrivilegeEscalation:
         """A deactiveted user cannot reactivete their own account.
 
         `active` determines whether the user exists for
-        `security.es_user_active()`: setting it to `true` would restore
+        `security.is_user_active()`: setting it to `true` would restore
         access without anyone's permission.
 
         The response is **not** 403, and this is not a trigger defect: a
         deactiveted user cannot read their own row either. The
-        `profiles_lectura` policy requires `es_user_active()` in both
+        `profiles_read` policy requires `es_user_active()` in both
         branches, so the `PATCH` matches no rows and PostgREST responds 204
         with zero affected rows. What matters is that the row remains
-        unchanged, which `test_su_status_no_cambio` verifies.
+        unchanged, which `test_status_remains_unchanged` verifies.
         """
         deactivated_user = test_user(active=False)
         response = _update(
@@ -100,12 +100,12 @@ class TestPrivilegeEscalation:
     def test_user_cannot_change_own_organization(
         self,
         local_config: Config,
-        user_normal: IntegrationUser,
+        regular_user: IntegrationUser,
     ) -> None:
         response = _update(
             local_config,
-            user_normal.token,
-            user_normal.id,
+            regular_user.token,
+            regular_user.id,
             {"organization_id": "00000000-0000-4000-8000-000000000000"},
         )
         assert response.status_code == 403
@@ -114,32 +114,32 @@ class TestPrivilegeEscalation:
         self,
         local_config: Config,
         admin: SupabaseAdmin,
-        user_normal: IntegrationUser,
+        regular_user: IntegrationUser,
     ) -> None:
         """The row stayed unchanged, confirming that the update was rejected."""
         _update(
             local_config,
-            user_normal.token,
-            user_normal.id,
+            regular_user.token,
+            regular_user.id,
             {"role": "admin"},
         )
-        rows = admin.rows("profiles", {"id": f"eq.{user_normal.id}"})
+        rows = admin.rows("profiles", {"id": f"eq.{regular_user.id}"})
         assert rows[0]["role"] == "analyst"
 
     def test_organization_remains_unchanged(
         self,
         local_config: Config,
         admin: SupabaseAdmin,
-        user_normal: IntegrationUser,
+        regular_user: IntegrationUser,
     ) -> None:
         _update(
             local_config,
-            user_normal.token,
-            user_normal.id,
+            regular_user.token,
+            regular_user.id,
             {"organization_id": "00000000-0000-4000-8000-000000000000"},
         )
-        rows = admin.rows("profiles", {"id": f"eq.{user_normal.id}"})
-        assert str(rows[0]["organization_id"]) == user_normal.organization_id
+        rows = admin.rows("profiles", {"id": f"eq.{regular_user.id}"})
+        assert str(rows[0]["organization_id"]) == regular_user.organization_id
 
     def test_status_remains_unchanged(
         self,
@@ -171,18 +171,18 @@ class TestUserAdministration:
         an administrator could view and edit a user's profile in another
         organization.
         """
-        user_normal = test_user(
+        regular_user = test_user(
             role="analyst",
             organization_id=administrator.organization_id,
         )
         response = _update(
             local_config,
             administrator.token,
-            user_normal.id,
+            regular_user.id,
             {"role": "auditor"},
         )
         assert response.status_code in (200, 204)
-        rows = admin.rows("profiles", {"id": f"eq.{user_normal.id}"})
+        rows = admin.rows("profiles", {"id": f"eq.{regular_user.id}"})
         assert rows[0]["role"] == "auditor"
 
     def test_administrator_can_deactivate_user(
@@ -193,18 +193,18 @@ class TestUserAdministration:
         test_user: Any,
     ) -> None:
         """The administrator deactivetes a member of their own organization."""
-        user_normal = test_user(
+        regular_user = test_user(
             role="analyst",
             organization_id=administrator.organization_id,
         )
         response = _update(
             local_config,
             administrator.token,
-            user_normal.id,
+            regular_user.id,
             {"active": False},
         )
         assert response.status_code in (200, 204)
-        rows = admin.rows("profiles", {"id": f"eq.{user_normal.id}"})
+        rows = admin.rows("profiles", {"id": f"eq.{regular_user.id}"})
         assert rows[0]["active"] is False
 
 
@@ -215,15 +215,15 @@ class TestAllowedUserActions:
         self,
         local_config: Config,
         admin: SupabaseAdmin,
-        user_normal: IntegrationUser,
+        regular_user: IntegrationUser,
     ) -> None:
         """The policy has always allowed users to edit their own name."""
         response = _update(
             local_config,
-            user_normal.token,
-            user_normal.id,
+            regular_user.token,
+            regular_user.id,
             {"first_name": "Ana Maria"},
         )
         assert response.status_code in (200, 204)
-        rows = admin.rows("profiles", {"id": f"eq.{user_normal.id}"})
+        rows = admin.rows("profiles", {"id": f"eq.{regular_user.id}"})
         assert rows[0]["first_name"] == "Ana Maria"

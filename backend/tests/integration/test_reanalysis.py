@@ -3,7 +3,7 @@
 There are no doubles here: the request enters over HTTP, the use case makes the
 decision, and the database persists it. These tests verify the contract requirements:
 
-- reanalysis opens a job with `type = 'reanalisis'` and sets the document to
+- reanalysis opens a job with `type = 'reanalysis'` and sets the document to
   `in_progress` (CA-03, HU assumption 9),
 - rejections include their error code (SP-01, SP-02, SP-03),
 - when the result is registered, the previous analysis is saved in
@@ -32,7 +32,7 @@ TOTAL_PAGES = 5
 PAGE_RANGES = [(1, 3), (3, 5)]
 
 
-def _plantilla_active(client: TestClient, user: IntegrationUser) -> dict[str, Any]:
+def _active_template(client: TestClient, user: IntegrationUser) -> dict[str, Any]:
     """Return the active template visible to the user."""
     response = client.get(
         "/api/v1/templates/active",
@@ -45,7 +45,7 @@ def _plantilla_active(client: TestClient, user: IntegrationUser) -> dict[str, An
 def _create_template_v2(
     admin: SupabaseAdmin,
     user: IntegrationUser,
-    plantilla_v1: dict[str, Any],
+    template_v1: dict[str, Any],
 ) -> dict[str, Any]:
     """Create active template version 2, representing the updated current version."""
     return admin.insert(
@@ -54,8 +54,8 @@ def _create_template_v2(
             "organization_id": user.organization_id,
             "name": "Generic v2",
             "version": 2,
-            "schema": plantilla_v1["schema"],
-            "instruction": plantilla_v1["instruction"],
+            "schema": template_v1["schema"],
+            "instruction": template_v1["instruction"],
             "active": True,
         },
     )
@@ -69,16 +69,16 @@ def current_template_v2(admin: SupabaseAdmin):
     an organization template prevents the test organization from being deleted,
     so it is removed here.
     """
-    creadas: list[str] = []
+    created: list[str] = []
 
-    def _create(user: IntegrationUser, plantilla_v1: dict[str, Any]) -> dict[str, Any]:
-        template = _create_template_v2(admin, user, plantilla_v1)
-        creadas.append(str(template["id"]))
+    def _create(user: IntegrationUser, template_v1: dict[str, Any]) -> dict[str, Any]:
+        template = _create_template_v2(admin, user, template_v1)
+        created.append(str(template["id"]))
         return template
 
     yield _create
 
-    for template_id in creadas:
+    for template_id in created:
         # The current analysis and history reference the template, and those
         # references do not allow `on delete cascade`: delete them first.
         #
@@ -121,7 +121,7 @@ def _create_document(
     user: IntegrationUser,
     local_config: Config,
     status: str = "completed",
-    archivado: bool = True,
+    archived: bool = True,
 ) -> str:
     """Create an already analyzed document, with or without an archived file."""
     document = admin.insert(
@@ -138,7 +138,7 @@ def _create_document(
         },
     )
     document_id = str(document["id"])
-    if archivado:
+    if archived:
         path = f"{user.organization_id}/{user.id}/{document_id}.pdf"
         _upload_file(local_config, path)
         admin.update(
@@ -182,8 +182,8 @@ def _risk(key: str, **data: Any) -> dict[str, Any]:
         "title": "Unencrypted credential handling",
         "description": "Credentials appear in plain text.",
         "data": {},
-        "evidence": {"paginas": [2], "cita": "The keys appear in plain text."},
-        "confidence": "alta",
+        "evidence": {"pages": [2], "quote": "The keys appear in plain text."},
+        "confidence": "high",
     }
     risk.update(data)
     return risk
@@ -197,16 +197,16 @@ def _chunks(risks: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
             "chunk_index": 0,
             "start_page": 1,
             "end_page": 3,
-            "texto": "The first chunk text.",
-            "resumen": "The first chunk discusses access.",
+            "text": "The first chunk text.",
+            "summary": "The first chunk discusses access.",
             "risks": risks,
         },
         {
             "chunk_index": 1,
             "start_page": 3,
             "end_page": 5,
-            "texto": "The second chunk text.",
-            "resumen": "The second chunk concludes the document.",
+            "text": "The second chunk text.",
+            "summary": "The second chunk concludes the document.",
             "risks": [],
         },
     ]
@@ -223,9 +223,9 @@ def _submit_analysis(
     return client.post(
         f"/api/v1/documents/{document_id}/analysis",
         json={
-            "plantillaId": template["template_id"],
-            "plantillaVersion": template["version"],
-            "resumenEjecutivo": "Reanalysis exposes credentials in plain text.",
+            "template_id": template["template_id"],
+            "template_version": template["version"],
+            "executive_summary": "Reanalysis exposes credentials in plain text.",
             "risks": risks if risks is not None else [_risk("r-c")],
             "chunks": _chunks(risks),
         },
@@ -250,15 +250,15 @@ def test_reanalysis_opens_a_reanalysis_job(
 ) -> None:
     """CA-03: reanalysis is another job, with its own type."""
     user = test_user()
-    plantilla_v1 = _plantilla_active(client, user)
-    plantilla_v2 = current_template_v2(user, plantilla_v1)
+    template_v1 = _active_template(client, user)
+    template_v2 = current_template_v2(user, template_v1)
     document_id = _create_document(admin, user, local_config)
     _create_analysis(
         admin,
         user,
         document_id,
-        plantilla_v1["template_id"],
-        plantilla_v1["version"],
+        template_v1["template_id"],
+        template_v1["version"],
     )
 
     response = _request_reanalysis(client, user, document_id)
@@ -266,10 +266,10 @@ def test_reanalysis_opens_a_reanalysis_job(
     assert response.status_code == 201, response.text
     data = response.json()["data"]
     assert data["document_id"] == document_id
-    assert data["template_id"] == plantilla_v2["id"]
+    assert data["template_id"] == template_v2["id"]
     assert data["template_version"] == 2
 
-    job = admin.rows("jobs", {"id": f"eq.{data['trabajo_id']}", "select": "*"})[0]
+    job = admin.rows("jobs", {"id": f"eq.{data['job_id']}", "select": "*"})[0]
     assert job["type"] == "reanalysis"
     assert job["document_id"] == document_id
 
@@ -286,21 +286,21 @@ def test_unarchived_document_cannot_be_reanalyzed(
 ) -> None:
     """SP-01: reanalysis requires the file, and the document state remains unchanged."""
     user = test_user()
-    plantilla_v1 = _plantilla_active(client, user)
-    current_template_v2(user, plantilla_v1)
-    document_id = _create_document(admin, user, local_config, archivado=False)
+    template_v1 = _active_template(client, user)
+    current_template_v2(user, template_v1)
+    document_id = _create_document(admin, user, local_config, archived=False)
     _create_analysis(
         admin,
         user,
         document_id,
-        plantilla_v1["template_id"],
-        plantilla_v1["version"],
+        template_v1["template_id"],
+        template_v1["version"],
     )
 
     response = _request_reanalysis(client, user, document_id)
 
     assert response.status_code == 409, response.text
-    assert response.json()["errors"][0]["codigo"] == "document_not_archived"
+    assert response.json()["errors"][0]["code"] == "document_not_archived"
     assert admin.rows("jobs", {"document_id": f"eq.{document_id}"}) == []
 
 
@@ -313,21 +313,21 @@ def test_document_in_progress_cannot_be_reanalyzed(
 ) -> None:
     """SP-03: a document that is already being analyzed cannot be reanalyzed."""
     user = test_user()
-    plantilla_v1 = _plantilla_active(client, user)
-    current_template_v2(user, plantilla_v1)
+    template_v1 = _active_template(client, user)
+    current_template_v2(user, template_v1)
     document_id = _create_document(admin, user, local_config, status="in_progress")
     _create_analysis(
         admin,
         user,
         document_id,
-        plantilla_v1["template_id"],
-        plantilla_v1["version"],
+        template_v1["template_id"],
+        template_v1["version"],
     )
 
     response = _request_reanalysis(client, user, document_id)
 
     assert response.status_code == 409, response.text
-    assert response.json()["errors"][0]["codigo"] == "document_in_progress"
+    assert response.json()["errors"][0]["code"] == "document_in_progress"
     assert admin.rows("jobs", {"document_id": f"eq.{document_id}"}) == []
 
 
@@ -340,22 +340,22 @@ def test_unchanged_template_does_not_trigger_reanalysis(
 ) -> None:
     """SP-02: if the template has not changed, there is nothing to update."""
     user = test_user()
-    plantilla_v1 = _plantilla_active(client, user)
-    plantilla_v2 = current_template_v2(user, plantilla_v1)
+    template_v1 = _active_template(client, user)
+    template_v2 = current_template_v2(user, template_v1)
     document_id = _create_document(admin, user, local_config)
     # The original analysis used the active version; there is nothing to update.
     _create_analysis(
         admin,
         user,
         document_id,
-        plantilla_v2["id"],
-        plantilla_v2["version"],
+        template_v2["id"],
+        template_v2["version"],
     )
 
     response = _request_reanalysis(client, user, document_id)
 
     assert response.status_code == 409, response.text
-    assert response.json()["errors"][0]["codigo"] == "template_unchanged"
+    assert response.json()["errors"][0]["code"] == "template_unchanged"
     assert admin.rows("jobs", {"document_id": f"eq.{document_id}"}) == []
 
 
@@ -369,15 +369,15 @@ def test_another_users_document_cannot_be_reanalyzed(
     """SP-10: the document belongs to its owner, and permission is checked here."""
     owner = test_user()
     other = test_user()
-    plantilla_v1 = _plantilla_active(client, owner)
-    current_template_v2(owner, plantilla_v1)
+    template_v1 = _active_template(client, owner)
+    current_template_v2(owner, template_v1)
     document_id = _create_document(admin, owner, local_config)
     _create_analysis(
         admin,
         owner,
         document_id,
-        plantilla_v1["template_id"],
-        plantilla_v1["version"],
+        template_v1["template_id"],
+        template_v1["version"],
     )
 
     response = _request_reanalysis(client, other, document_id)
@@ -395,15 +395,15 @@ def test_registering_result_moves_previous_analysis_to_history(
 ) -> None:
     """CA-02 and CA-11: preserve the previous analysis and make the new one current."""
     user = test_user()
-    plantilla_v1 = _plantilla_active(client, user)
-    plantilla_v2 = current_template_v2(user, plantilla_v1)
+    template_v1 = _active_template(client, user)
+    template_v2 = current_template_v2(user, template_v1)
     document_id = _create_document(admin, user, local_config)
-    analisis_anterior = _create_analysis(
+    previous_analysis = _create_analysis(
         admin,
         user,
         document_id,
-        plantilla_v1["template_id"],
-        plantilla_v1["version"],
+        template_v1["template_id"],
+        template_v1["version"],
         risks=[_risk("r-a"), _risk("r-d")],
     )
 
@@ -411,7 +411,7 @@ def test_registering_result_moves_previous_analysis_to_history(
         client,
         user,
         document_id,
-        {"template_id": plantilla_v2["id"], "version": 2},
+        {"template_id": template_v2["id"], "version": 2},
         risks=[_risk("r-a"), _risk("r-c")],
     )
 
@@ -424,7 +424,7 @@ def test_registering_result_moves_previous_analysis_to_history(
     assert len(current) == 1
     assert current[0]["document_id"] == document_id
     assert current[0]["template_version"] == 2
-    assert current[0]["template_id"] == plantilla_v2["id"]
+    assert current[0]["template_id"] == template_v2["id"]
 
     history = admin.rows(
         "analysis_history",
@@ -433,7 +433,7 @@ def test_registering_result_moves_previous_analysis_to_history(
     assert len(history) == 1
     assert history[0]["template_version"] == 1
     assert history[0]["replaced_by"] == current[0]["id"]
-    assert history[0]["id"] != analisis_anterior
+    assert history[0]["id"] != previous_analysis
 
 
 def test_reanalysis_updates_findings_and_preserves_management_fields(
@@ -445,40 +445,40 @@ def test_reanalysis_updates_findings_and_preserves_management_fields(
 ) -> None:
     """HU-13: syncing extracted results does not overwrite human decisions."""
     user = test_user(role="analyst")
-    plantilla_v1 = _plantilla_active(client, user)
-    plantilla_v2 = current_template_v2(user, plantilla_v1)
+    template_v1 = _active_template(client, user)
+    template_v2 = current_template_v2(user, template_v1)
     document_id = _create_document(admin, user, local_config)
-    analisis_id = _create_analysis(
+    analysis_id = _create_analysis(
         admin,
         user,
         document_id,
-        plantilla_v1["template_id"],
-        plantilla_v1["version"],
+        template_v1["template_id"],
+        template_v1["version"],
         risks=[_risk("r-a"), _risk("r-d")],
     )
-    riesgo_gestionado = admin.insert(
+    managed_risk = admin.insert(
         "risks",
         {
             "document_id": document_id,
-            "analysis_id": analisis_id,
+            "analysis_id": analysis_id,
             "key": "r-a",
             "title": "Previous finding",
-            "data": {"service": "API anterior"},
+            "data": {"service": "Previous API"},
             "status": "in_remediation",
-            "assignee": "remediador@ejemplo.co",
-            "notes": "Conservar esta gestion",
+            "assignee": "remediator@example.co",
+            "notes": "Keep this management",
         },
     )
-    riesgo_ausente = admin.insert(
+    absent_risk = admin.insert(
         "risks",
         {
             "document_id": document_id,
-            "analysis_id": analisis_id,
+            "analysis_id": analysis_id,
             "key": "r-d",
             "title": "Finding that will disappear",
             "data": {},
             "status": "closed",
-            "notes": "Conservar cierre aunque desaparezca",
+            "notes": "Keep the closure even if it disappears",
         },
     )
 
@@ -487,7 +487,7 @@ def test_reanalysis_updates_findings_and_preserves_management_fields(
         client,
         user,
         document_id,
-        {"template_id": plantilla_v2["id"], "version": 2},
+        {"template_id": template_v2["id"], "version": 2},
         risks=[new],
     )
 
@@ -496,19 +496,19 @@ def test_reanalysis_updates_findings_and_preserves_management_fields(
         "risks",
         {"document_id": f"eq.{document_id}", "select": "*"},
     )
-    por_key = {row["key"]: row for row in rows}
-    updated = por_key["r-a"]
-    assert updated["id"] == riesgo_gestionado["id"]
+    by_key = {row["key"]: row for row in rows}
+    updated = by_key["r-a"]
+    assert updated["id"] == managed_risk["id"]
     assert updated["title"] == "Updated finding"
     assert updated["data"] == {}
     assert updated["status"] == "in_remediation"
-    assert updated["assignee"] == "remediador@ejemplo.co"
-    assert updated["notes"] == "Conservar esta gestion"
-    desaparecido = por_key["r-d"]
-    assert desaparecido["id"] == riesgo_ausente["id"]
-    assert desaparecido["detected_in_analysis"] is False
-    assert desaparecido["status"] == "closed"
-    assert desaparecido["notes"] == "Conservar cierre aunque desaparezca"
+    assert updated["assignee"] == "remediator@example.co"
+    assert updated["notes"] == "Keep this management"
+    disappeared_risk = by_key["r-d"]
+    assert disappeared_risk["id"] == absent_risk["id"]
+    assert disappeared_risk["detected_in_analysis"] is False
+    assert disappeared_risk["status"] == "closed"
+    assert disappeared_risk["notes"] == "Keep the closure even if it disappears"
 
 
 def test_comparison_reports_all_three_groups(
@@ -520,22 +520,22 @@ def test_comparison_reports_all_three_groups(
 ) -> None:
     """CA-12: compare risks individually, not only by count."""
     user = test_user()
-    plantilla_v1 = _plantilla_active(client, user)
-    plantilla_v2 = current_template_v2(user, plantilla_v1)
+    template_v1 = _active_template(client, user)
+    template_v2 = current_template_v2(user, template_v1)
     document_id = _create_document(admin, user, local_config)
     _create_analysis(
         admin,
         user,
         document_id,
-        plantilla_v1["template_id"],
-        plantilla_v1["version"],
+        template_v1["template_id"],
+        template_v1["version"],
         risks=[_risk("r-a"), _risk("r-d")],
     )
     _submit_analysis(
         client,
         user,
         document_id,
-        {"template_id": plantilla_v2["id"], "version": 2},
+        {"template_id": template_v2["id"], "version": 2},
         risks=[_risk("r-a"), _risk("r-c")],
     )
 
@@ -546,10 +546,10 @@ def test_comparison_reports_all_three_groups(
 
     assert response.status_code == 200, response.text
     data = response.json()["data"]
-    assert [risk["key"] for risk in data["persisten"]] == ["r-a"]
-    assert [risk["key"] for risk in data["nuevos"]] == ["r-c"]
-    assert [risk["key"] for risk in data["desaparecidos"]] == ["r-d"]
-    assert data["templates_differ"] is True
+    assert [risk["key"] for risk in data["persisting"]] == ["r-a"]
+    assert [risk["key"] for risk in data["new"]] == ["r-c"]
+    assert [risk["key"] for risk in data["disappeared"]] == ["r-d"]
+    assert data["different_templates"] is True
     assert data["template_warning"]
 
 
@@ -562,15 +562,15 @@ def test_reanalysis_status_reports_whether_it_is_allowed(
 ) -> None:
     """CA-04: the UI checks this state before offering the action."""
     user = test_user()
-    plantilla_v1 = _plantilla_active(client, user)
-    current_template_v2(user, plantilla_v1)
+    template_v1 = _active_template(client, user)
+    current_template_v2(user, template_v1)
     document_id = _create_document(admin, user, local_config)
     _create_analysis(
         admin,
         user,
         document_id,
-        plantilla_v1["template_id"],
-        plantilla_v1["version"],
+        template_v1["template_id"],
+        template_v1["version"],
     )
 
     response = client.get(
@@ -581,7 +581,7 @@ def test_reanalysis_status_reports_whether_it_is_allowed(
     assert response.status_code == 200, response.text
     data = response.json()["data"]
     assert data["can_reanalyze"] is True
-    assert data["motivo"] is None
+    assert data["reason"] is None
     assert data["active_template_version"] == 2
     assert data["analysis_template_version"] == 1
 
@@ -595,31 +595,31 @@ def test_failed_reanalysis_keeps_previous_analysis_current(
 ) -> None:
     """SP-08 and CA-06: if reanalysis fails midway, the previous analysis remains current."""
     user = test_user()
-    plantilla_v1 = _plantilla_active(client, user)
+    template_v1 = _active_template(client, user)
     # Version 2 becomes active, enabling reanalysis.
-    current_template_v2(user, plantilla_v1)
+    current_template_v2(user, template_v1)
     document_id = _create_document(admin, user, local_config)
     _create_analysis(
         admin,
         user,
         document_id,
-        plantilla_v1["template_id"],
-        plantilla_v1["version"],
+        template_v1["template_id"],
+        template_v1["version"],
         risks=[_risk("r-a")],
     )
 
     response = _request_reanalysis(client, user, document_id)
     assert response.status_code == 201, response.text
-    job_id = response.json()["data"]["trabajo_id"]
+    job_id = response.json()["data"]["job_id"]
 
     # The engine stops midway: the client reports the failure.
-    fallo_mensaje = "Analysis failed in the browser."
-    fallo = client.post(
+    failure_message = "Analysis failed in the browser."
+    failure = client.post(
         f"/api/v1/jobs/{job_id}/progress",
-        json={"status": "error", "progress": 40, "error_message": fallo_mensaje},
+        json={"status": "error", "progress": 40, "error_message": failure_message},
         headers={"Authorization": f"Bearer {user.token}"},
     )
-    assert fallo.status_code == 200, fallo.text
+    assert failure.status_code == 200, failure.text
 
     # The document is left in `error`...
     documents = admin.rows("documents", {"id": f"eq.{document_id}", "select": "status"})
@@ -631,9 +631,9 @@ def test_failed_reanalysis_keeps_previous_analysis_current(
         {"document_id": f"eq.{document_id}", "select": "*"},
     )
     assert len(current) == 1
-    assert current[0]["template_version"] == plantilla_v1["version"]
+    assert current[0]["template_version"] == template_v1["version"]
     assert current[0]["risks"][0]["key"] == "r-a"
 
     # Reanalysis can be retried: a document in `error` is not analyzed automatically.
-    reintento = _request_reanalysis(client, user, document_id)
-    assert reintento.status_code == 201, reintento.text
+    retry = _request_reanalysis(client, user, document_id)
+    assert retry.status_code == 201, retry.text

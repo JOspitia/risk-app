@@ -41,22 +41,22 @@ PROFILE_ROUTE = "/api/v1/auth/me"
 LOGOUT_ROUTE = "/api/v1/auth/logout"
 
 
-def _autorizado(token: str) -> dict[str, str]:
+def _authorized(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
-def _token_firmado(
+def _signed_token(
     local_config: Config,
     **claims: Any,
 ) -> str:
     """A token signed with the local project's secret."""
-    ahora = int(time.time())
+    now = int(time.time())
     base: dict[str, Any] = {
         "iss": local_config.jwt_issuer,
         "sub": "3ad2a179-04be-4023-86ff-9bfb0660adf7",
         "aud": "authenticated",
-        "exp": ahora + 3600,
-        "iat": ahora,
+        "exp": now + 3600,
+        "iat": now,
         "session_id": "e5f0cc4f-024f-4b97-aae6-3764ccc4c0cd",
     }
     base.update(claims)
@@ -72,7 +72,7 @@ class TestAuthenticatedRequest:
         test_user: Callable[..., IntegrationUser],
     ) -> None:
         user = test_user()
-        response = client.get(PROFILE_ROUTE, headers=_autorizado(user.token))
+        response = client.get(PROFILE_ROUTE, headers=_authorized(user.token))
         assert response.status_code == 200
 
     def test_profile_belongs_to_authenticated_user(
@@ -81,7 +81,7 @@ class TestAuthenticatedRequest:
         test_user: Callable[..., IntegrationUser],
     ) -> None:
         user = test_user(first_name="Camila")
-        body = client.get(PROFILE_ROUTE, headers=_autorizado(user.token)).json()
+        body = client.get(PROFILE_ROUTE, headers=_authorized(user.token)).json()
         assert body["data"]["id"] == user.id
         assert body["data"]["first_name"] == "Camila"
         assert body["data"]["role"] == "analyst"
@@ -94,10 +94,10 @@ class TestRequestWithoutCredentials:
     def test_missing_token_returns_401(self, client: TestClient) -> None:
         response = client.get(PROFILE_ROUTE)
         assert response.status_code == 401
-        assert response.json()["errors"][0]["codigo"] == "unauthenticated"
+        assert response.json()["errors"][0]["code"] == "unauthenticated"
 
     def test_malformed_token_returns_401(self, client: TestClient) -> None:
-        response = client.get(PROFILE_ROUTE, headers=_autorizado("not-a-jwt"))
+        response = client.get(PROFILE_ROUTE, headers=_authorized("not-a-jwt"))
         assert response.status_code == 401
 
     def test_tampered_signature_returns_401(
@@ -107,8 +107,8 @@ class TestRequestWithoutCredentials:
     ) -> None:
         user = test_user()
         token = user.token
-        adulterado = token[:-4] + ("aaaa" if not token.endswith("aaaa") else "bbbb")
-        response = client.get(PROFILE_ROUTE, headers=_autorizado(adulterado))
+        tampered = token[:-4] + ("aaaa" if not token.endswith("aaaa") else "bbbb")
+        response = client.get(PROFILE_ROUTE, headers=_authorized(tampered))
         assert response.status_code == 401
 
     def test_token_from_another_project_returns_401(
@@ -117,8 +117,8 @@ class TestRequestWithoutCredentials:
         local_config: Config,
     ) -> None:
         """SP-09: a token from another project does not verify."""
-        token = _token_firmado(local_config, iss="https://otro-proyecto.supabase.co/auth/v1")
-        response = client.get(PROFILE_ROUTE, headers=_autorizado(token))
+        token = _signed_token(local_config, iss="https://other-project.supabase.co/auth/v1")
+        response = client.get(PROFILE_ROUTE, headers=_authorized(token))
         assert response.status_code == 401
 
     def test_incorrect_audience_returns_401(
@@ -126,8 +126,8 @@ class TestRequestWithoutCredentials:
         client: TestClient,
         local_config: Config,
     ) -> None:
-        token = _token_firmado(local_config, aud="otra-audiencia")
-        response = client.get(PROFILE_ROUTE, headers=_autorizado(token))
+        token = _signed_token(local_config, aud="other-audience")
+        response = client.get(PROFILE_ROUTE, headers=_authorized(token))
         assert response.status_code == 401
 
     def test_incorrect_issuer_returns_401(
@@ -135,8 +135,8 @@ class TestRequestWithoutCredentials:
         client: TestClient,
         local_config: Config,
     ) -> None:
-        token = _token_firmado(local_config, iss="https://otro-proyecto.supabase.co/auth/v1")
-        response = client.get(PROFILE_ROUTE, headers=_autorizado(token))
+        token = _signed_token(local_config, iss="https://other-project.supabase.co/auth/v1")
+        response = client.get(PROFILE_ROUTE, headers=_authorized(token))
         assert response.status_code == 401
 
     def test_expired_token_returns_401(
@@ -144,9 +144,9 @@ class TestRequestWithoutCredentials:
         client: TestClient,
         local_config: Config,
     ) -> None:
-        ahora = int(time.time())
-        token = _token_firmado(local_config, exp=ahora - 60, iat=ahora - 3600)
-        response = client.get(PROFILE_ROUTE, headers=_autorizado(token))
+        now = int(time.time())
+        token = _signed_token(local_config, exp=now - 60, iat=now - 3600)
+        response = client.get(PROFILE_ROUTE, headers=_authorized(token))
         assert response.status_code == 401
 
 
@@ -160,15 +160,15 @@ class TestMultipleSessions:
         local_config: Config,
     ) -> None:
         user = test_user()
-        segundo_token = sign_in(
+        second_token = sign_in(
             local_config.supabase_url,
             local_config.supabase_anon_key,
             user.email,
         )
-        assert segundo_token != user.token
+        assert second_token != user.token
 
-        assert client.get(PROFILE_ROUTE, headers=_autorizado(user.token)).status_code == 200
-        assert client.get(PROFILE_ROUTE, headers=_autorizado(segundo_token)).status_code == 200
+        assert client.get(PROFILE_ROUTE, headers=_authorized(user.token)).status_code == 200
+        assert client.get(PROFILE_ROUTE, headers=_authorized(second_token)).status_code == 200
 
     def test_signing_out_one_session_does_not_affect_the_other(
         self,
@@ -177,17 +177,17 @@ class TestMultipleSessions:
         local_config: Config,
     ) -> None:
         user = test_user()
-        segundo_token = sign_in(
+        second_token = sign_in(
             local_config.supabase_url,
             local_config.supabase_anon_key,
             user.email,
         )
 
-        response = client.post(LOGOUT_ROUTE, headers=_autorizado(user.token))
+        response = client.post(LOGOUT_ROUTE, headers=_authorized(user.token))
         assert response.status_code == 200
 
-        assert client.get(PROFILE_ROUTE, headers=_autorizado(user.token)).status_code == 401
-        assert client.get(PROFILE_ROUTE, headers=_autorizado(segundo_token)).status_code == 200
+        assert client.get(PROFILE_ROUTE, headers=_authorized(user.token)).status_code == 401
+        assert client.get(PROFILE_ROUTE, headers=_authorized(second_token)).status_code == 200
 
 
 class TestSignOut:
@@ -199,7 +199,7 @@ class TestSignOut:
         test_user: Callable[..., IntegrationUser],
     ) -> None:
         user = test_user()
-        response = client.post(LOGOUT_ROUTE, headers=_autorizado(user.token))
+        response = client.post(LOGOUT_ROUTE, headers=_authorized(user.token))
         assert response.status_code == 200
 
     def test_token_is_invalidated_immediately(
@@ -208,9 +208,9 @@ class TestSignOut:
         test_user: Callable[..., IntegrationUser],
     ) -> None:
         user = test_user()
-        assert client.get(PROFILE_ROUTE, headers=_autorizado(user.token)).status_code == 200
-        assert client.post(LOGOUT_ROUTE, headers=_autorizado(user.token)).status_code == 200
-        assert client.get(PROFILE_ROUTE, headers=_autorizado(user.token)).status_code == 401
+        assert client.get(PROFILE_ROUTE, headers=_authorized(user.token)).status_code == 200
+        assert client.post(LOGOUT_ROUTE, headers=_authorized(user.token)).status_code == 200
+        assert client.get(PROFILE_ROUTE, headers=_authorized(user.token)).status_code == 401
 
     def test_session_is_recorded_as_revoked(
         self,
@@ -219,14 +219,14 @@ class TestSignOut:
         test_user: Callable[..., IntegrationUser],
     ) -> None:
         user = test_user()
-        client.post(LOGOUT_ROUTE, headers=_autorizado(user.token))
+        client.post(LOGOUT_ROUTE, headers=_authorized(user.token))
 
-        revocadas = admin.rows(
+        revoked = admin.rows(
             "revoked_sessions",
             {"select": "session_id,user_id", "session_id": f"eq.{user.session_id}"},
         )
-        assert len(revocadas) == 1
-        assert revocadas[0]["user_id"] == user.id
+        assert len(revoked) == 1
+        assert revoked[0]["user_id"] == user.id
 
     def test_event_is_recorded_in_audit_log(
         self,
@@ -235,9 +235,9 @@ class TestSignOut:
         test_user: Callable[..., IntegrationUser],
     ) -> None:
         user = test_user()
-        client.post(LOGOUT_ROUTE, headers=_autorizado(user.token))
+        client.post(LOGOUT_ROUTE, headers=_authorized(user.token))
 
-        eventos = admin.rows(
+        events = admin.rows(
             "audit_log",
             {
                 "select": "action,user_id",
@@ -245,7 +245,7 @@ class TestSignOut:
                 "user_id": f"eq.{user.id}",
             },
         )
-        assert len(eventos) == 1
+        assert len(events) == 1
 
     def test_sign_out_without_token_returns_401(self, client: TestClient) -> None:
         assert client.post(LOGOUT_ROUTE).status_code == 401
@@ -318,13 +318,13 @@ class TestUnusableAccount:
         requires 403 with the `profile_not_found` code.
         """
         user = test_user()
-        assert client.get(PROFILE_ROUTE, headers=_autorizado(user.token)).status_code == 200
+        assert client.get(PROFILE_ROUTE, headers=_authorized(user.token)).status_code == 200
 
         admin.delete_auth_user(user.id)
 
-        response = client.get(PROFILE_ROUTE, headers=_autorizado(user.token))
+        response = client.get(PROFILE_ROUTE, headers=_authorized(user.token))
         assert response.status_code != 200
-        assert response.json()["errors"][0]["codigo"] == "profile_not_found"
+        assert response.json()["errors"][0]["code"] == "profile_not_found"
 
 
 class TestMissingProfile:
@@ -335,10 +335,10 @@ class TestMissingProfile:
         client: TestClient,
         test_user: Callable[..., IntegrationUser],
     ) -> None:
-        user = test_user(con_perfil=False)
-        response = client.get(PROFILE_ROUTE, headers=_autorizado(user.token))
+        user = test_user(with_profile=False)
+        response = client.get(PROFILE_ROUTE, headers=_authorized(user.token))
         assert response.status_code == 403
-        assert response.json()["errors"][0]["codigo"] == "profile_not_found"
+        assert response.json()["errors"][0]["code"] == "profile_not_found"
 
 
 class TestIsolation:
@@ -353,7 +353,7 @@ class TestIsolation:
         other = test_user(first_name="Beto")
         assert user.organization_id != other.organization_id
 
-        body = client.get(PROFILE_ROUTE, headers=_autorizado(user.token)).json()
+        body = client.get(PROFILE_ROUTE, headers=_authorized(user.token)).json()
         assert body["data"]["id"] == user.id
         assert body["data"]["organization_id"] == user.organization_id
 

@@ -6,22 +6,22 @@ shown here:
 
 | Test | Covers |
 |---|---|
-| `test_sin_configuracion_devuelve_los_defaults` | CA-08, SP-07 |
-| `test_la_configuracion_del_usuario_pisa_la_de_la_organizacion` | CA-01 |
-| `test_el_tamano_de_bloque_es_el_derivado_y_no_el_del_cliente` | CA-02 |
-| `test_una_ventana_incompatible_con_el_modelo_es_422` | CA-02, SP-06 |
-| `test_un_modelo_inexistente_es_422_y_no_se_guarda_nada` | CA-03, SP-02 |
-| `test_borrar_la_personal_deja_la_de_la_organizacion` | CA-04 |
-| `test_el_ambito_de_organizacion_exige_permiso` | CA-05, SP-01 |
-| `test_la_sugerencia_no_se_guarda_sola` | CA-06 |
-| `test_un_modelo_que_no_cabe_en_el_equipo_se_guarda` | CA-07, SP-03 |
-| `test_la_configuracion_guardada_se_aplica_sin_reiniciar` | CA-09 |
-| `test_el_cambio_de_organizacion_queda_auditado` | CA-10 |
-| `test_el_modo_servidor_no_existe` | CA-11 |
-| `test_una_temperature_out_of_range_es_422` | SP-04 |
-| `test_un_solapamiento_mayor_que_el_bloque_es_422` | SP-05 |
-| `test_un_modelo_retirado_se_sigue_leyendo_pero_no_se_guarda` | SP-08 |
-| `test_con_dos_organizaciones_se_usa_la_del_contexto_activo` | SP-09 |
+| `test_missing_configuration_returns_defaults` | CA-08, SP-07 |
+| `test_user_configuration_overrides_organization_configuration` | CA-01 |
+| `test_chunk_size_is_derived_not_supplied_by_client` | CA-02 |
+| `test_context_window_incompatible_with_model_returns_422` | CA-02, SP-06 |
+| `test_missing_model_returns_422_without_saving` | CA-03, SP-02 |
+| `test_deleting_personal_configuration_preserves_organization_configuration` | CA-04 |
+| `test_organization_scope_requires_permission` | CA-05, SP-01 |
+| `test_suggestion_is_not_saved_automatically` | CA-06 |
+| `test_model_that_does_not_fit_device_is_saved` | CA-07, SP-03 |
+| `test_saved_configuration_applies_without_restart` | CA-09 |
+| `test_organization_change_is_audited` | CA-10 |
+| `test_server_mode_does_not_exist` | CA-11 |
+| `test_temperature_out_of_range_returns_422` | SP-04 |
+| `test_overlap_larger_than_chunk_returns_422` | SP-05 |
+| `test_retired_model_remains_readable_but_cannot_be_saved` | SP-08 |
+| `test_active_context_organization_is_used` | SP-09 |
 
 The database is fake, but it is **not a repository mock**: it mocks the HTTP
 transport. The repository, row mapping, and queries run for real against the
@@ -40,107 +40,81 @@ import pytest
 from fastapi.testclient import TestClient
 
 from .conftest import (
-    MEMBRESIA_DE_PRUEBA,
-    ORGANIZACION_ID,
-    PERFIL_DE_PRUEBA,
-    USUARIO_ID,
+    ORGANIZATION_ID,
+    TEST_MEMBERSHIP,
+    TEST_PROFILE,
+    USER_ID,
 )
 
 pytestmark = pytest.mark.unit
 
 # The other recommended model for structured extraction.
-MODELO_LIGERO = "Llama-3.2-3B-Instruct-q4f16_1-MLC"
-MODELO_FUERTE = "Phi-4-mini-instruct-q4f16_1-MLC"
+LIGHT_MODEL = "Llama-3.2-3B-Instruct-q4f16_1-MLC"
+STRONG_MODEL = "Phi-4-mini-instruct-q4f16_1-MLC"
 # The heaviest model in the catalog: estimated 3400 MB of VRAM.
-MODELO_PESADO = "Qwen3-4B-q4f16_1-MLC"
+HEAVY_MODEL = "Qwen3-4B-q4f16_1-MLC"
 # A model no longer in the catalog: it was removed in a newer version.
-MODELO_RETIRADO = "modelo-retirado-q4f16_1-MLC"
+RETIRED_MODEL = "retired-model-q4f16_1-MLC"
 
-OTRA_ORGANIZACION_ID = "c41a0000-0000-4000-8000-000000000002"
+OTHER_ORGANIZATION_ID = "c41a0000-0000-4000-8000-000000000002"
 
 
-def _fila(
+def _row(
     *,
-    ambito: str = "usuario",
-    modelo: str = MODELO_LIGERO,
+    scope: str = "user",
+    model: str = LIGHT_MODEL,
     user_id: str | None = None,
     organization_id: str | None = None,
-    tamano_chunk_paginas: int = 3,
-    overlap_paginas: int = 1,
-    ventana_contexto: int = 4096,
-    temperatura: float = 0.1,
+    chunk_size_pages: int = 3,
+    overlap_pages: int = 1,
+    context_window: int = 4096,
+    temperature: float = 0.1,
 ) -> dict[str, Any]:
-    """A `configuracion_motor` row as returned by the database."""
+    """A `model_configurations` row as returned by the database."""
     return {
-        "user_id": user_id if ambito == "usuario" else None,
-        "organization_id": organization_id if ambito == "organizacion" else None,
-        "scope": {"usuario": "user", "organizacion": "organization"}.get(
-            ambito, ambito
-        ),
-        "model": modelo,
+        "user_id": user_id if scope == "user" else None,
+        "organization_id": organization_id if scope == "organization" else None,
+        "scope": scope,
+        "model": model,
         "execution_mode": "browser_local",
-        "chunk_size_pages": tamano_chunk_paginas,
-        "overlap_pages": overlap_paginas,
-        "context_window": ventana_contexto,
-        "temperature": temperatura,
+        "chunk_size_pages": chunk_size_pages,
+        "overlap_pages": overlap_pages,
+        "context_window": context_window,
+        "temperature": temperature,
     }
 
 
-def _cuerpo(**changes: Any) -> dict[str, Any]:
+def _body(**changes: Any) -> dict[str, Any]:
     """A save request body with the fields expected by the use case."""
-    cuerpo: dict[str, Any] = {
+    body: dict[str, Any] = {
         "scope": "user",
-        "model": MODELO_LIGERO,
+        "model": LIGHT_MODEL,
         "execution_mode": "browser_local",
         "context_window": 4096,
         "overlap_pages": 1,
         "temperature": 0.1,
     }
-    nombres_publicos = {
-        "ambito": "scope",
-        "modelo": "model",
-        "modo_ejecucion": "execution_mode",
-        "ventana_contexto": "context_window",
-        "overlap_paginas": "overlap_pages",
-        "temperatura": "temperature",
-        "tamano_chunk_paginas": "chunk_size_pages",
-    }
-    valores_publicos = {
-        "ambito": {"usuario": "user", "organizacion": "organization"},
-        "modo_ejecucion": {
-            "navegador_local": "browser_local",
-            "servidor_python": "server_python",
-        },
-    }
-    cuerpo.update(
-        {
-            nombres_publicos.get(clave, clave): valores_publicos.get(clave, {}).get(
-                valor, valor
-            )
-            for clave, valor in changes.items()
-        }
-    )
-    return cuerpo
+    body.update(changes)
+    return body
 
 
-def _guardar(cliente: TestClient, token: str, **changes: Any) -> Any:
+def _save(client: TestClient, token: str, **changes: Any) -> Any:
     """A configuration `PUT` request."""
-    return cliente.put(
+    return client.put(
         "/api/v1/configuration/model",
-        json=_cuerpo(**changes),
+        json=_body(**changes),
         headers={"Authorization": f"Bearer {token}"},
     )
 
 
-def _consultar(
-    cliente: TestClient,
+def _query(
+    client: TestClient,
     token: str,
-    ambito: str | None = None,
+    scope: str | None = None,
 ) -> Any:
     """A `GET` request for the effective configuration or a specific scope."""
-    scope = {"usuario": "user", "organizacion": "organization"}.get(ambito, ambito)
     params = {} if scope is None else {"scope": scope}
-    return cliente.get(
+    return client.get(
         "/api/v1/configuration/model",
         params=params,
         headers={"Authorization": f"Bearer {token}"},
@@ -152,17 +126,17 @@ class TestEffectiveConfiguration:
 
     def test_missing_configuration_returns_defaults(
         self,
-        cliente: TestClient,
-        base_de_datos: Any,
-        token_de_prueba: Any,
+        client: TestClient,
+        database: Any,
+        test_token: Any,
     ) -> None:
-        """CA-08 and SP-07: defaults with `origen_modelo = default`."""
-        token = token_de_prueba()
-        response = _consultar(cliente, token)
+        """CA-08 and SP-07: defaults with `model_source = default`."""
+        token = test_token()
+        response = _query(client, token)
 
         assert response.status_code == 200
         data = response.json()["data"]
-        assert data["model"] == MODELO_FUERTE
+        assert data["model"] == STRONG_MODEL
         assert data["model_source"] == "default"
         assert data["execution_mode"] == "browser_local"
         assert data["context_window"] == 4096
@@ -170,30 +144,30 @@ class TestEffectiveConfiguration:
         assert data["chunk_size_pages_derived"] is True
         assert data["overlap_pages"] == 1
         assert data["temperature"] == 0.10
-        assert base_de_datos.configuraciones == []
+        assert database.configurations == []
 
     def test_user_configuration_overrides_organization_configuration(
         self,
-        cliente: TestClient,
-        base_de_datos: Any,
-        token_de_prueba: Any,
+        client: TestClient,
+        database: Any,
+        test_token: Any,
     ) -> None:
         """CA-01: the user configuration takes precedence, and the response
         identifies its source."""
-        base_de_datos.configuraciones = [
-            _fila(
-                ambito="organizacion",
-                modelo=MODELO_FUERTE,
-                organization_id=ORGANIZACION_ID,
+        database.configurations = [
+            _row(
+                scope="organization",
+                model=STRONG_MODEL,
+                organization_id=ORGANIZATION_ID,
             ),
-            _fila(ambito="usuario", modelo=MODELO_LIGERO, user_id=USUARIO_ID),
+            _row(scope="user", model=LIGHT_MODEL, user_id=USER_ID),
         ]
 
-        response = _consultar(cliente, token_de_prueba())
+        response = _query(client, test_token())
 
         assert response.status_code == 200
         data = response.json()["data"]
-        assert data["model"] == MODELO_LIGERO
+        assert data["model"] == LIGHT_MODEL
         assert data["model_source"] == "user"
 
 
@@ -202,34 +176,34 @@ class TestChunkSize:
 
     def test_chunk_size_is_derived_not_supplied_by_client(
         self,
-        cliente: TestClient,
-        base_de_datos: Any,
-        token_de_prueba: Any,
+        client: TestClient,
+        database: Any,
+        test_token: Any,
     ) -> None:
         """CA-02: the client-provided value is ignored (CE-01)."""
-        response = _guardar(
-            cliente,
-            token_de_prueba(),
-            tamano_chunk_paginas=10,
+        response = _save(
+            client,
+            test_token(),
+            chunk_size_pages=10,
         )
 
         assert response.status_code == 200
         assert response.json()["data"]["chunk_size_pages"] == 3
-        guardada = base_de_datos.configuraciones[0]
-        assert guardada["chunk_size_pages"] == 3
+        saved = database.configurations[0]
+        assert saved["chunk_size_pages"] == 3
 
     def test_context_window_incompatible_with_model_returns_422(
         self,
-        cliente: TestClient,
-        base_de_datos: Any,
-        token_de_prueba: Any,
+        client: TestClient,
+        database: Any,
+        test_token: Any,
     ) -> None:
         """CA-02 and SP-06: the context window cannot exceed the model's limit."""
-        response = _guardar(cliente, token_de_prueba(), ventana_contexto=200_000)
+        response = _save(client, test_token(), context_window=200_000)
 
         assert response.status_code == 422
-        assert response.json()["errors"][0]["codigo"] == "invalid_context_window"
-        assert base_de_datos.guardados_de_configuracion == []
+        assert response.json()["errors"][0]["code"] == "invalid_context_window"
+        assert database.configuration_saves == []
 
 
 class TestSaveValidation:
@@ -237,55 +211,55 @@ class TestSaveValidation:
 
     def test_missing_model_returns_422_without_saving(
         self,
-        cliente: TestClient,
-        base_de_datos: Any,
-        token_de_prueba: Any,
+        client: TestClient,
+        database: Any,
+        test_token: Any,
     ) -> None:
         """CA-03 and SP-02: the model is validated against the closed list."""
-        response = _guardar(cliente, token_de_prueba(), modelo="../../etc/passwd")
+        response = _save(client, test_token(), model="../../etc/passwd")
 
         assert response.status_code == 422
-        assert response.json()["errors"][0]["codigo"] == "unknown_model"
-        assert base_de_datos.guardados_de_configuracion == []
+        assert response.json()["errors"][0]["code"] == "unknown_model"
+        assert database.configuration_saves == []
 
     def test_temperature_out_of_range_returns_422(
         self,
-        cliente: TestClient,
-        base_de_datos: Any,
-        token_de_prueba: Any,
+        client: TestClient,
+        database: Any,
+        test_token: Any,
     ) -> None:
         """SP-04: temperature is outside the allowed range."""
-        response = _guardar(cliente, token_de_prueba(), temperatura=1.5)
+        response = _save(client, test_token(), temperature=1.5)
 
         assert response.status_code == 422
-        assert response.json()["errors"][0]["codigo"] == "temperature_out_of_range"
-        assert base_de_datos.guardados_de_configuracion == []
+        assert response.json()["errors"][0]["code"] == "temperature_out_of_range"
+        assert database.configuration_saves == []
 
     def test_overlap_larger_than_chunk_returns_422(
         self,
-        cliente: TestClient,
-        base_de_datos: Any,
-        token_de_prueba: Any,
+        client: TestClient,
+        database: Any,
+        test_token: Any,
     ) -> None:
         """SP-05: overlap must be smaller than the derived chunk size."""
-        response = _guardar(cliente, token_de_prueba(), overlap_paginas=3)
+        response = _save(client, test_token(), overlap_pages=3)
 
         assert response.status_code == 422
-        assert response.json()["errors"][0]["codigo"] == "invalid_overlap"
-        assert base_de_datos.guardados_de_configuracion == []
+        assert response.json()["errors"][0]["code"] == "invalid_overlap"
+        assert database.configuration_saves == []
 
     def test_server_mode_does_not_exist(
         self,
-        cliente: TestClient,
-        base_de_datos: Any,
-        token_de_prueba: Any,
+        client: TestClient,
+        database: Any,
+        test_token: Any,
     ) -> None:
-        """CA-11: `servidor_python` does not describe a real v1 mode."""
-        response = _guardar(cliente, token_de_prueba(), modo_ejecucion="servidor_python")
+        """CA-11: `server_python` does not describe a real v1 mode."""
+        response = _save(client, test_token(), execution_mode="server_python")
 
         assert response.status_code == 422
-        assert response.json()["errors"][0]["codigo"] == "invalid_execution_mode"
-        assert base_de_datos.guardados_de_configuracion == []
+        assert response.json()["errors"][0]["code"] == "invalid_execution_mode"
+        assert database.configuration_saves == []
 
 
 class TestOrganizationScope:
@@ -293,95 +267,93 @@ class TestOrganizationScope:
 
     def test_organization_scope_requires_permission(
         self,
-        cliente: TestClient,
-        base_de_datos: Any,
-        token_de_prueba: Any,
+        client: TestClient,
+        database: Any,
+        test_token: Any,
     ) -> None:
         """CA-05 and SP-01: without `model_configuration.edit`, return 403 and change nothing."""
-        base_de_datos.permissions = [
-            permiso
-            for permiso in base_de_datos.permissions
-            if permiso != "model_configuration.edit"
+        database.permissions = [
+            permission
+            for permission in database.permissions
+            if permission != "model_configuration.edit"
         ]
-        base_de_datos.configuraciones = [
-            _fila(ambito="usuario", modelo=MODELO_LIGERO, user_id=USUARIO_ID)
-        ]
+        database.configurations = [_row(scope="user", model=LIGHT_MODEL, user_id=USER_ID)]
 
-        response = _guardar(
-            cliente,
-            token_de_prueba(),
-            ambito="organizacion",
-            modelo=MODELO_PESADO,
+        response = _save(
+            client,
+            test_token(),
+            scope="organization",
+            model=HEAVY_MODEL,
         )
 
         assert response.status_code == 403
-        assert response.json()["errors"][0]["codigo"] == "forbidden"
-        assert base_de_datos.guardados_de_configuracion == []
+        assert response.json()["errors"][0]["code"] == "forbidden"
+        assert database.configuration_saves == []
         # Personal configuration is unaffected.
-        assert base_de_datos.configuraciones[0]["model"] == MODELO_LIGERO
+        assert database.configurations[0]["model"] == LIGHT_MODEL
 
     def test_deleting_personal_configuration_preserves_organization_configuration(
         self,
-        cliente: TestClient,
-        base_de_datos: Any,
-        token_de_prueba: Any,
+        client: TestClient,
+        database: Any,
+        test_token: Any,
     ) -> None:
         """CA-04: deleting the user setting makes the organization setting effective again."""
-        base_de_datos.configuraciones = [
-            _fila(
-                ambito="organizacion",
-                modelo=MODELO_FUERTE,
-                organization_id=ORGANIZACION_ID,
+        database.configurations = [
+            _row(
+                scope="organization",
+                model=STRONG_MODEL,
+                organization_id=ORGANIZATION_ID,
             )
         ]
-        token = token_de_prueba()
-        assert _guardar(cliente, token).status_code == 200
+        token = test_token()
+        assert _save(client, token).status_code == 200
 
-        borrado = cliente.delete(
+        deletion = client.delete(
             "/api/v1/configuration/model",
             headers={"Authorization": f"Bearer {token}"},
         )
 
-        assert borrado.status_code == 200
-        assert borrado.json()["data"]["model"] == MODELO_FUERTE
-        assert borrado.json()["data"]["model_source"] == "organization"
+        assert deletion.status_code == 200
+        assert deletion.json()["data"]["model"] == STRONG_MODEL
+        assert deletion.json()["data"]["model_source"] == "organization"
 
-        consulta = _consultar(cliente, token)
-        assert consulta.json()["data"]["model"] == MODELO_FUERTE
-        assert consulta.json()["data"]["model_source"] == "organization"
+        query = _query(client, token)
+        assert query.json()["data"]["model"] == STRONG_MODEL
+        assert query.json()["data"]["model_source"] == "organization"
 
     def test_active_context_organization_is_used(
         self,
-        cliente: TestClient,
-        base_de_datos: Any,
-        token_de_prueba: Any,
+        client: TestClient,
+        database: Any,
+        test_token: Any,
     ) -> None:
         """SP-09: the active context's organization takes precedence."""
         # The effective organization comes from **membership** (ADR-33): the
         # audit context carries it, and it determines the scope.
-        base_de_datos.membership = {
-            **MEMBRESIA_DE_PRUEBA,
-            "organization_id": OTRA_ORGANIZACION_ID,
+        database.membership = {
+            **TEST_MEMBERSHIP,
+            "organization_id": OTHER_ORGANIZATION_ID,
         }
-        base_de_datos.profile = {**PERFIL_DE_PRUEBA, "organization_id": OTRA_ORGANIZACION_ID}
-        base_de_datos.configuraciones = [
-            _fila(
-                ambito="organizacion",
-                modelo=MODELO_FUERTE,
-                organization_id=ORGANIZACION_ID,
+        database.profile = {**TEST_PROFILE, "organization_id": OTHER_ORGANIZATION_ID}
+        database.configurations = [
+            _row(
+                scope="organization",
+                model=STRONG_MODEL,
+                organization_id=ORGANIZATION_ID,
             ),
-            _fila(
-                ambito="organizacion",
-                modelo=MODELO_LIGERO,
-                organization_id=OTRA_ORGANIZACION_ID,
+            _row(
+                scope="organization",
+                model=LIGHT_MODEL,
+                organization_id=OTHER_ORGANIZATION_ID,
             ),
         ]
 
-        response = _consultar(cliente, token_de_prueba())
+        response = _query(client, test_token())
 
         assert response.status_code == 200
         data = response.json()["data"]
-        assert data["model"] == MODELO_LIGERO
+        assert data["model"] == LIGHT_MODEL
         assert data["model_source"] == "organization"
 
 
@@ -390,25 +362,25 @@ class TestSuggestionAndDevice:
 
     def test_suggestion_is_not_saved_automatically(
         self,
-        cliente: TestClient,
-        base_de_datos: Any,
-        token_de_prueba: Any,
+        client: TestClient,
+        database: Any,
+        test_token: Any,
     ) -> None:
         """CA-06: the system suggests a model but does not save it automatically."""
-        response = _consultar(cliente, token_de_prueba())
+        response = _query(client, test_token())
 
         assert response.status_code == 200
         data = response.json()["data"]
         assert data["suggested_model"] != ""
-    # Querying does not write: the user confirms the suggestion.
-        assert base_de_datos.guardados_de_configuracion == []
-        assert base_de_datos.configuraciones == []
+        # Querying does not write: the user confirms the suggestion.
+        assert database.configuration_saves == []
+        assert database.configurations == []
 
     def test_model_that_does_not_fit_device_is_saved(
         self,
-        cliente: TestClient,
-        base_de_datos: Any,
-        token_de_prueba: Any,
+        client: TestClient,
+        database: Any,
+        test_token: Any,
     ) -> None:
         """CA-07 and SP-03: device VRAM is a suggestion, not an error.
 
@@ -416,11 +388,11 @@ class TestSuggestionAndDevice:
         backend cannot refuse to save a model because the device cannot run it.
         The interface displays the warning and estimate.
         """
-        response = _guardar(cliente, token_de_prueba(), modelo=MODELO_PESADO)
+        response = _save(client, test_token(), model=HEAVY_MODEL)
 
         assert response.status_code == 200
-        assert response.json()["data"]["model"] == MODELO_PESADO
-        assert base_de_datos.configuraciones[0]["model"] == MODELO_PESADO
+        assert response.json()["data"]["model"] == HEAVY_MODEL
+        assert database.configurations[0]["model"] == HEAVY_MODEL
 
 
 class TestSavedConfigurationAndAudit:
@@ -428,51 +400,51 @@ class TestSavedConfigurationAndAudit:
 
     def test_saved_configuration_applies_without_restart(
         self,
-        cliente: TestClient,
-        token_de_prueba: Any,
+        client: TestClient,
+        test_token: Any,
     ) -> None:
         """CA-09: the next read returns the updated values."""
-        token = token_de_prueba()
-        assert _guardar(cliente, token, modelo=MODELO_PESADO, temperatura=0.2).status_code == 200
+        token = test_token()
+        assert _save(client, token, model=HEAVY_MODEL, temperature=0.2).status_code == 200
 
-        data = _consultar(cliente, token).json()["data"]
+        data = _query(client, token).json()["data"]
 
-        assert data["model"] == MODELO_PESADO
+        assert data["model"] == HEAVY_MODEL
         assert data["temperature"] == 0.2
         assert data["model_source"] == "user"
 
     def test_organization_change_is_audited(
         self,
-        cliente: TestClient,
-        base_de_datos: Any,
-        token_de_prueba: Any,
+        client: TestClient,
+        database: Any,
+        test_token: Any,
     ) -> None:
         """CA-10: record the parameter, previous value, new value, and actor."""
-        base_de_datos.configuraciones = [
-            _fila(
-                ambito="organizacion",
-                modelo=MODELO_FUERTE,
-                organization_id=ORGANIZACION_ID,
+        database.configurations = [
+            _row(
+                scope="organization",
+                model=STRONG_MODEL,
+                organization_id=ORGANIZATION_ID,
             )
         ]
 
-        response = _guardar(
-            cliente,
-            token_de_prueba(),
-            ambito="organizacion",
-            modelo=MODELO_LIGERO,
+        response = _save(
+            client,
+            test_token(),
+            scope="organization",
+            model=LIGHT_MODEL,
         )
 
         assert response.status_code == 200
-        assert len(base_de_datos.audit) == 1
-        evento = base_de_datos.audit[0]
-        assert evento["action"] == "model_configuration.saved"
-        assert evento["user_id"] == USUARIO_ID
-        assert evento["organization_id"] == ORGANIZACION_ID
-        assert evento["details"]["ambito"] == "organizacion"
-        changes = {cambio["parametro"]: cambio for cambio in evento["details"]["parametros"]}
-        assert changes["modelo"]["valor_anterior"] == MODELO_FUERTE
-        assert changes["modelo"]["valor_nuevo"] == MODELO_LIGERO
+        assert len(database.audit) == 1
+        event = database.audit[0]
+        assert event["action"] == "model_configuration.saved"
+        assert event["user_id"] == USER_ID
+        assert event["organization_id"] == ORGANIZATION_ID
+        assert event["details"]["scope"] == "organization"
+        changes = {change["parameter"]: change for change in event["details"]["parameters"]}
+        assert changes["model"]["previous_value"] == STRONG_MODEL
+        assert changes["model"]["new_value"] == LIGHT_MODEL
 
 
 class TestRetiredModel:
@@ -480,23 +452,21 @@ class TestRetiredModel:
 
     def test_retired_model_remains_readable_but_cannot_be_saved(
         self,
-        cliente: TestClient,
-        base_de_datos: Any,
-        token_de_prueba: Any,
+        client: TestClient,
+        database: Any,
+        test_token: Any,
     ) -> None:
         """SP-08: the saved configuration remains valid for reads."""
-        base_de_datos.configuraciones = [
-            _fila(ambito="usuario", modelo=MODELO_RETIRADO, user_id=USUARIO_ID)
-        ]
-        token = token_de_prueba()
+        database.configurations = [_row(scope="user", model=RETIRED_MODEL, user_id=USER_ID)]
+        token = test_token()
 
-        consulta = _consultar(cliente, token)
+        query = _query(client, token)
 
-        assert consulta.status_code == 200
-        assert consulta.json()["data"]["model"] == MODELO_RETIRADO
-        assert consulta.json()["data"]["model_available"] is False
+        assert query.status_code == 200
+        assert query.json()["data"]["model"] == RETIRED_MODEL
+        assert query.json()["data"]["model_available"] is False
 
-        guardado = _guardar(cliente, token, modelo=MODELO_RETIRADO)
+        save = _save(client, token, model=RETIRED_MODEL)
 
-        assert guardado.status_code == 422
-        assert guardado.json()["errors"][0]["codigo"] == "unknown_model"
+        assert save.status_code == 422
+        assert save.json()["errors"][0]["code"] == "unknown_model"

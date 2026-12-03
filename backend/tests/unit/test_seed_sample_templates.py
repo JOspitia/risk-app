@@ -19,10 +19,10 @@ def test_fields_match_the_findings_summary() -> None:
     fields = {field for template in TEMPLATES for field in template.fields}
 
     assert fields == {
-        "codigo",
-        "titulo",
-        "puntaje",
-        "severidad",
-        "descripcion",
-        "recomendacion",
+        "code",
+        "title",
+        "score",
+        "severity",
+        "description",
+        "recommendation",
     }

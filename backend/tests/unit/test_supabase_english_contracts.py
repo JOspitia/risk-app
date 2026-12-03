@@ -12,7 +12,7 @@ from app.adapters.supabase.documents import _map_function_error as map_document_
 from app.adapters.supabase.jobs import SupabaseJobRepository
 from app.adapters.supabase.reanalysis import _map_function_error as map_reanalysis_function_error
 from app.adapters.supabase.risks import RiskRepositorySupabase
-from app.adapters.supabase.templates import PlantillaRepositorySupabase
+from app.adapters.supabase.templates import TemplateRepositorySupabase
 from app.domain.errors import (
     ConflictError,
     DocumentNotArchivedError,
@@ -30,11 +30,11 @@ class FakeDataClient:
         self.queries: list[tuple[str, dict[str, str]]] = []
         self.rpc_calls: list[tuple[str, dict[str, Any]]] = []
 
-    async def call_rpc(self, funcion: str, cuerpo: dict[str, Any]) -> Any:
-        self.rpc_calls.append((funcion, cuerpo))
+    async def call_rpc(self, function: str, body: dict[str, Any]) -> Any:
+        self.rpc_calls.append((function, body))
         if self.error:
             raise UnexpectedError(detail=self.error)
-        if funcion in {"list_risk_responses", "list_pentest_response_files"}:
+        if function in {"list_risk_responses", "list_pentest_response_files"}:
             return [
                 {
                     "id": "response-id",
@@ -112,7 +112,7 @@ async def test_template_rpc_markers_match_english_sql(
     marker: str, expected: type[Exception]
 ) -> None:
     with pytest.raises(expected):
-        await PlantillaRepositorySupabase(FakeDataClient(marker))._llamar("edit_template", {})
+        await TemplateRepositorySupabase(FakeDataClient(marker))._call("edit_template", {})
 
 
 def test_analysis_rpc_rejections_match_english_sql() -> None:

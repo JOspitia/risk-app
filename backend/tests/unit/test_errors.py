@@ -12,6 +12,7 @@ import pytest
 from app.domain.errors import (
     ConflictError,
     DomainError,
+    DomainValidationError,
     DuplicateRoleError,
     ForbiddenError,
     NotFoundError,
@@ -20,7 +21,6 @@ from app.domain.errors import (
     SystemRoleError,
     UnauthenticatedError,
     UnexpectedError,
-    ValidationError,
 )
 
 pytestmark = pytest.mark.unit
@@ -32,7 +32,7 @@ class TestHttpSemantics:
     @pytest.mark.parametrize(
         ("error", "expected_status"),
         [
-            (ValidationError(), 400),
+            (DomainValidationError(), 400),
             (UnauthenticatedError(), 401),
             (ForbiddenError(), 403),
             (ProfileNotFoundError(), 403),
@@ -55,7 +55,7 @@ class TestHttpSemantics:
         assert UnauthenticatedError().code == "unauthenticated"
         assert ProfileNotFoundError().code == "profile_not_found"
         assert ForbiddenError().code == "forbidden"
-        assert ValidationError().code == "validation_error"
+        assert DomainValidationError().code == "validation_error"
         assert ConflictError().code == "conflict"
         assert DuplicateRoleError().code == "duplicate_role"
         assert SystemRoleError().code == "system_role"
@@ -63,7 +63,7 @@ class TestHttpSemantics:
 
     def test_all_inherit_from_base_error(self) -> None:
         for error in (
-            ValidationError(),
+            DomainValidationError(),
             UnauthenticatedError(),
             ForbiddenError(),
             ProfileNotFoundError(),

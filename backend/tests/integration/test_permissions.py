@@ -31,13 +31,13 @@ PERMISSIONS_ROUTE = "/api/v1/permissions"
 ROLE_CATALOG_ROUTE = "/api/v1/roles"
 
 
-def _autorizado(token: str) -> dict[str, str]:
+def _authorized(token: str) -> dict[str, str]:
     """Return headers for an authenticated request."""
     return {"Authorization": f"Bearer {token}"}
 
 
 @pytest.fixture
-def user_con_role(
+def user_with_role(
     admin: SupabaseAdmin,
     test_user: Callable[..., IntegrationUser],
 ) -> Iterator[Callable[[Sequence[str]], IntegrationUser]]:
@@ -49,20 +49,20 @@ def user_con_role(
     Delete the membership, profile, and role afterward, in that order, because
     the profile and membership reference them.
     """
-    creados: list[tuple[IntegrationUser, str]] = []
+    created: list[tuple[IntegrationUser, str]] = []
 
     def _create(permissions: Sequence[str]) -> IntegrationUser:
-        key = f"role_prueba_{uuid.uuid4().hex[:8]}"
+        key = f"test_role_{uuid.uuid4().hex[:8]}"
         admin.insert("roles", {"key": key, "name": "Test role"})
         for permission in permissions:
             admin.insert("role_permissions", {"role": key, "permission": permission})
         user = test_user(role=key)
-        creados.append((user, key))
+        created.append((user, key))
         return user
 
     yield _create
 
-    for user, key in creados:
+    for user, key in created:
         admin.delete("organization_members", {"user_id": f"eq.{user.id}"})
         admin.delete("profiles", {"id": f"eq.{user.id}"})
         admin.delete("role_permissions", {"role": f"eq.{key}"})
@@ -86,7 +86,7 @@ class TestUserPermissions:
 
         response = client.get(
             f"{PERMISSIONS_ROUTE}?role=admin",
-            headers={**_autorizado(user.token), "X-Role": "admin"},
+            headers={**_authorized(user.token), "X-Role": "admin"},
         )
 
         assert response.status_code == 200
@@ -106,16 +106,16 @@ class TestUserPermissions:
         """
         deactivated_user = test_user(role="admin", active=False)
 
-        permissions = client.get(PERMISSIONS_ROUTE, headers=_autorizado(deactivated_user.token))
+        permissions = client.get(PERMISSIONS_ROUTE, headers=_authorized(deactivated_user.token))
         assert permissions.status_code == 403
 
-        catalog = client.get(ROLE_CATALOG_ROUTE, headers=_autorizado(deactivated_user.token))
+        catalog = client.get(ROLE_CATALOG_ROUTE, headers=_authorized(deactivated_user.token))
         assert catalog.status_code == 403
 
     def test_role_without_permissions_is_denied_without_500(
         self,
         client: TestClient,
-        user_con_role: Callable[[Sequence[str]], IntegrationUser],
+        user_with_role: Callable[[Sequence[str]], IntegrationUser],
     ) -> None:
         """CA-08 and SP-04: a role that grants nothing is denied with 403.
 
@@ -125,29 +125,29 @@ class TestUserPermissions:
         For the resolver, these are **equivalent**: the join with
         `role_permissions` returns no rows, so the set is empty. Never return 500.
         """
-        user = user_con_role([])
+        user = user_with_role([])
 
-        permissions = client.get(PERMISSIONS_ROUTE, headers=_autorizado(user.token))
+        permissions = client.get(PERMISSIONS_ROUTE, headers=_authorized(user.token))
         assert permissions.status_code == 200
         assert permissions.json()["data"]["permissions"] == []
 
-        catalog = client.get(ROLE_CATALOG_ROUTE, headers=_autorizado(user.token))
+        catalog = client.get(ROLE_CATALOG_ROUTE, headers=_authorized(user.token))
         assert catalog.status_code == 403
-        assert catalog.json()["errors"][0]["codigo"] == "forbidden"
+        assert catalog.json()["errors"][0]["code"] == "forbidden"
 
     def test_new_role_is_resolved_without_deployment(
         self,
         client: TestClient,
-        user_con_role: Callable[[Sequence[str]], IntegrationUser],
+        user_with_role: Callable[[Sequence[str]], IntegrationUser],
     ) -> None:
         """CA-13: a role added to the matrix resolves without deployment.
 
         Grant `templates.edit` to a new role in the matrix; the user receives
         the permission without changing any application code.
         """
-        user = user_con_role(["templates.edit"])
+        user = user_with_role(["templates.edit"])
 
-        response = client.get(PERMISSIONS_ROUTE, headers=_autorizado(user.token))
+        response = client.get(PERMISSIONS_ROUTE, headers=_authorized(user.token))
 
         assert response.status_code == 200
         assert response.json()["data"]["permissions"] == ["templates.edit"]

@@ -47,7 +47,7 @@ pytestmark = pytest.mark.integration
 USER_ROUTE = "/api/v1/users"
 
 
-def _autorizado(token: str) -> dict[str, str]:
+def _authorized(token: str) -> dict[str, str]:
     """Headers for an authenticated request."""
     return {"Authorization": f"Bearer {token}"}
 
@@ -57,7 +57,7 @@ def _email() -> str:
     return f"hu03-{uuid.uuid4().hex[:10]}@example.test"
 
 
-def _alta(organization_id: str, email: str, role: str = "analyst") -> dict[str, str]:
+def _create_body(organization_id: str, email: str, role: str = "analyst") -> dict[str, str]:
     """The user-creation request body."""
     return {
         "first_name": "Luis",
@@ -69,35 +69,35 @@ def _alta(organization_id: str, email: str, role: str = "analyst") -> dict[str, 
     }
 
 
-def _cuerpo_del_email(message: str) -> str:
+def _email_body(message: str) -> str:
     """The decoded email body.
 
     The message uses quoted-printable encoding, so lines are folded; parse it
     with the standard library to read the actual text.
     """
-    analisado = email.message_from_string(message)
-    carga = analisado.get_payload(decode=True)
-    assert carga is not None
-    return carga.decode("utf-8")
+    parsed = email.message_from_string(message)
+    payload = parsed.get_payload(decode=True)
+    assert payload is not None
+    return payload.decode("utf-8")
 
 
-def _credencial_del_email(message: str) -> str:
+def _email_credential(message: str) -> str:
     """The temporary credential included in the email.
 
     The adapter uses a fixed line for it, so extract it from the message.
     """
-    for linea in _cuerpo_del_email(message).splitlines():
-        if linea.startswith("Temporary password:"):
-            return linea.split(":", 1)[1].strip()
+    for line in _email_body(message).splitlines():
+        if line.startswith("Temporary password:"):
+            return line.split(":", 1)[1].strip()
     raise AssertionError("The email did not contain the temporary credential")
 
 
 @pytest.fixture
-def users_creados(admin: SupabaseAdmin) -> Iterator[list[str]]:
+def created_users(admin: SupabaseAdmin) -> Iterator[list[str]]:
     """Clean up users created by the tests."""
-    creados: list[str] = []
-    yield creados
-    for user_id in creados:
+    created: list[str] = []
+    yield created
+    for user_id in created:
         admin.clean_user(user_id)
 
 
@@ -109,7 +109,7 @@ class TestUserCreation:
         client: TestClient,
         local_config: Config,
         test_user: Callable[..., IntegrationUser],
-        users_creados: list[str],
+        created_users: list[str],
         smtp_server: SMTPTestServer,
     ) -> None:
         """CA-01: 201 with the resource, and the account exists in Supabase.
@@ -126,8 +126,8 @@ class TestUserCreation:
 
         response = client.post(
             USER_ROUTE,
-            headers=_autorizado(administrator.token),
-            json=_alta(administrator.organization_id, email),
+            headers=_authorized(administrator.token),
+            json=_create_body(administrator.organization_id, email),
         )
 
         assert response.status_code == 201
@@ -143,23 +143,23 @@ class TestUserCreation:
         assert body["data"]["active"] is True
         # CA-05: the credential is one-time and must be changed.
         assert body["data"]["must_change_password"] is True
-        users_creados.append(body["data"]["id"])
+        created_users.append(body["data"]["id"])
 
         # The account exists: authenticate with the temporary credential.
-        credencial = _credencial_del_email(smtp_server.latest_message())
-        inicio = attempt_sign_in(
+        credential = _email_credential(smtp_server.latest_message())
+        sign_in = attempt_sign_in(
             local_config.supabase_url,
             local_config.supabase_anon_key,
             email,
-            credencial,
+            credential,
         )
-        assert inicio.status_code == 200
+        assert sign_in.status_code == 200
 
     def test_response_does_not_include_the_credential(
         self,
         client: TestClient,
         test_user: Callable[..., IntegrationUser],
-        users_creados: list[str],
+        created_users: list[str],
         smtp_server: SMTPTestServer,
     ) -> None:
         """CA-02: the temporary password never leaves the server.
@@ -173,13 +173,13 @@ class TestUserCreation:
 
         response = client.post(
             USER_ROUTE,
-            headers=_autorizado(administrator.token),
-            json=_alta(administrator.organization_id, email),
+            headers=_authorized(administrator.token),
+            json=_create_body(administrator.organization_id, email),
         )
 
-        credencial = _credencial_del_email(smtp_server.latest_message())
+        credential = _email_credential(smtp_server.latest_message())
         assert response.status_code == 201
-        assert credencial not in response.text
+        assert credential not in response.text
         assert set(response.json()["data"]) == {
             "id",
             "first_name",
@@ -192,13 +192,13 @@ class TestUserCreation:
             "must_change_password",
             "active",
         }
-        users_creados.append(response.json()["data"]["id"])
+        created_users.append(response.json()["data"]["id"])
 
     def test_email_contains_the_credential_and_link(
         self,
         client: TestClient,
         test_user: Callable[..., IntegrationUser],
-        users_creados: list[str],
+        created_users: list[str],
         smtp_server: SMTPTestServer,
         caplog: pytest.LogCaptureFixture,
     ) -> None:
@@ -213,29 +213,29 @@ class TestUserCreation:
         with caplog.at_level(logging.INFO):
             response = client.post(
                 USER_ROUTE,
-                headers=_autorizado(administrator.token),
-                json=_alta(administrator.organization_id, email),
+                headers=_authorized(administrator.token),
+                json=_create_body(administrator.organization_id, email),
             )
 
         assert response.status_code == 201
-        users_creados.append(response.json()["data"]["id"])
+        created_users.append(response.json()["data"]["id"])
 
         message = smtp_server.latest_message()
-        body = _cuerpo_del_email(message)
-        credencial = _credencial_del_email(message)
-        assert credencial in body
+        body = _email_body(message)
+        credential = _email_credential(message)
+        assert credential in body
         assert "type=recovery" in body
 
-        registros = "\n".join(registro.getMessage() for registro in caplog.records)
-        assert credencial not in registros
-        assert "type=recovery" not in registros
+        logs = "\n".join(record.getMessage() for record in caplog.records)
+        assert credential not in logs
+        assert "type=recovery" not in logs
 
     def test_user_creation_is_recorded_in_the_audit_log(
         self,
         client: TestClient,
         admin: SupabaseAdmin,
         test_user: Callable[..., IntegrationUser],
-        users_creados: list[str],
+        created_users: list[str],
     ) -> None:
         """CA-13: the audit log records the actor, action, and affected user."""
         administrator = test_user(role="admin")
@@ -243,20 +243,20 @@ class TestUserCreation:
 
         response = client.post(
             USER_ROUTE,
-            headers=_autorizado(administrator.token),
-            json=_alta(administrator.organization_id, email),
+            headers=_authorized(administrator.token),
+            json=_create_body(administrator.organization_id, email),
         )
         assert response.status_code == 201
         user_id = response.json()["data"]["id"]
-        users_creados.append(user_id)
+        created_users.append(user_id)
 
-        eventos = admin.rows("audit_log", {"entity_id": f"eq.{user_id}"})
-        assert len(eventos) == 1
-        evento = eventos[0]
-        assert evento["action"] == "user.created"
-        assert evento["entity"] == "user"
-        assert evento["user_id"] == administrator.id
-        assert evento["entity_id"] == user_id
+        events = admin.rows("audit_log", {"entity_id": f"eq.{user_id}"})
+        assert len(events) == 1
+        event = events[0]
+        assert event["action"] == "user.created"
+        assert event["entity"] == "user"
+        assert event["user_id"] == administrator.id
+        assert event["entity_id"] == user_id
 
 
 class TestUserListing:
@@ -269,26 +269,26 @@ class TestUserListing:
     ) -> None:
         """The list includes members, their roles, and their status."""
         administrator = test_user(role="admin")
-        miembro = test_user(
+        member = test_user(
             role="analyst",
             organization_id=administrator.organization_id,
         )
         other = test_user(role="auditor")
 
-        response = client.get(USER_ROUTE, headers=_autorizado(administrator.token))
+        response = client.get(USER_ROUTE, headers=_authorized(administrator.token))
 
         assert response.status_code == 200
         users = response.json()["data"]
         ids = [user["id"] for user in users]
-        assert miembro.id in ids
+        assert member.id in ids
         assert administrator.id in ids
         # A user from another organization is not returned.
         assert other.id not in ids
 
-        encontrado = next(user for user in users if user["id"] == miembro.id)
-        assert encontrado["role"] == "analyst"
-        assert encontrado["active"] is True
-        assert encontrado["must_change_password"] is False
+        found = next(user for user in users if user["id"] == member.id)
+        assert found["role"] == "analyst"
+        assert found["active"] is True
+        assert found["must_change_password"] is False
 
 
 class TestDuplicateEmail:
@@ -298,7 +298,7 @@ class TestDuplicateEmail:
         self,
         client: TestClient,
         test_user: Callable[..., IntegrationUser],
-        users_creados: list[str],
+        created_users: list[str],
     ) -> None:
         """CA-07: 409, and the second user is not created."""
         administrator = test_user(role="admin")
@@ -306,33 +306,31 @@ class TestDuplicateEmail:
 
         first = client.post(
             USER_ROUTE,
-            headers=_autorizado(administrator.token),
-            json=_alta(administrator.organization_id, email),
+            headers=_authorized(administrator.token),
+            json=_create_body(administrator.organization_id, email),
         )
         assert first.status_code == 201
-        users_creados.append(first.json()["data"]["id"])
+        created_users.append(first.json()["data"]["id"])
 
         second = client.post(
             USER_ROUTE,
-            headers=_autorizado(administrator.token),
-            json=_alta(administrator.organization_id, email),
+            headers=_authorized(administrator.token),
+            json=_create_body(administrator.organization_id, email),
         )
 
         assert second.status_code == 409
-        assert second.json()["errors"][0]["codigo"] == "duplicate_email"
+        assert second.json()["errors"][0]["code"] == "duplicate_email"
         assert second.json()["data"] is None
 
-        listado = client.get(USER_ROUTE, headers=_autorizado(administrator.token))
-        con_ese_email = [
-            user for user in listado.json()["data"] if user["email"] == email
-        ]
-        assert len(con_ese_email) == 1
+        listing = client.get(USER_ROUTE, headers=_authorized(administrator.token))
+        with_that_email = [user for user in listing.json()["data"] if user["email"] == email]
+        assert len(with_that_email) == 1
 
     def test_email_from_another_organization_returns_409_without_revealing_it(
         self,
         client: TestClient,
         test_user: Callable[..., IntegrationUser],
-        users_creados: list[str],
+        created_users: list[str],
     ) -> None:
         """SP-03: the message is the same and does not reveal the organization.
 
@@ -345,21 +343,21 @@ class TestDuplicateEmail:
 
         first = client.post(
             USER_ROUTE,
-            headers=_autorizado(administrator.token),
-            json=_alta(administrator.organization_id, email),
+            headers=_authorized(administrator.token),
+            json=_create_body(administrator.organization_id, email),
         )
         assert first.status_code == 201
-        users_creados.append(first.json()["data"]["id"])
+        created_users.append(first.json()["data"]["id"])
 
         second = client.post(
             USER_ROUTE,
-            headers=_autorizado(other.token),
-            json=_alta(other.organization_id, email),
+            headers=_authorized(other.token),
+            json=_create_body(other.organization_id, email),
         )
 
         assert second.status_code == 409
         message = second.json()["message"]
-        assert "otra" not in message.lower()
+        assert "another organization" not in message.lower()
 
 
 class TestActorOrganization:
@@ -376,12 +374,12 @@ class TestActorOrganization:
 
         response = client.post(
             USER_ROUTE,
-            headers=_autorizado(administrator.token),
-            json=_alta(other.organization_id, _email()),
+            headers=_authorized(administrator.token),
+            json=_create_body(other.organization_id, _email()),
         )
 
         assert response.status_code == 403
-        assert response.json()["errors"][0]["codigo"] == "forbidden"
+        assert response.json()["errors"][0]["code"] == "forbidden"
 
 
 class TestStatusAndRoleChanges:
@@ -400,46 +398,46 @@ class TestStatusAndRoleChanges:
         and the user can sign in again after reactivation.
         """
         administrator = test_user(role="admin")
-        miembro = test_user(
+        member = test_user(
             role="analyst",
             organization_id=administrator.organization_id,
         )
 
         deactivation = client.patch(
-            f"{USER_ROUTE}/{miembro.id}",
-            headers=_autorizado(administrator.token),
+            f"{USER_ROUTE}/{member.id}",
+            headers=_authorized(administrator.token),
             json={"active": False},
         )
         assert deactivation.status_code == 200
         assert deactivation.json()["data"]["active"] is False
 
         # The deactivated user cannot sign in.
-        bloqueado = attempt_sign_in(
+        blocked = attempt_sign_in(
             local_config.supabase_url,
             local_config.supabase_anon_key,
-            miembro.email,
+            member.email,
         )
-        assert bloqueado.status_code != 200
+        assert blocked.status_code != 200
 
         reactivation = client.patch(
-            f"{USER_ROUTE}/{miembro.id}",
-            headers=_autorizado(administrator.token),
+            f"{USER_ROUTE}/{member.id}",
+            headers=_authorized(administrator.token),
             json={"active": True},
         )
         assert reactivation.status_code == 200
         assert reactivation.json()["data"]["active"] is True
         # The profile row and its data remain: deactivation is a status
         # flag, not a deletion.
-        rows = admin.rows("profiles", {"id": f"eq.{miembro.id}"})
+        rows = admin.rows("profiles", {"id": f"eq.{member.id}"})
         assert len(rows) == 1
         assert rows[0]["first_name"] == "Ana"
 
-        inicio = attempt_sign_in(
+        sign_in = attempt_sign_in(
             local_config.supabase_url,
             local_config.supabase_anon_key,
-            miembro.email,
+            member.email,
         )
-        assert inicio.status_code == 200
+        assert sign_in.status_code == 200
 
     def test_role_change_takes_effect_immediately(
         self,
@@ -452,24 +450,24 @@ class TestStatusAndRoleChanges:
         token no longer has the permission on the next request.
         """
         administrator = test_user(role="admin")
-        miembro = test_user(
+        member = test_user(
             role="analyst",
             organization_id=administrator.organization_id,
         )
 
-        antes = client.get("/api/v1/permissions", headers=_autorizado(miembro.token))
-        assert "documents.analyze" in antes.json()["data"]["permissions"]
+        before = client.get("/api/v1/permissions", headers=_authorized(member.token))
+        assert "documents.analyze" in before.json()["data"]["permissions"]
 
-        cambio = client.patch(
-            f"{USER_ROUTE}/{miembro.id}",
-            headers=_autorizado(administrator.token),
+        change = client.patch(
+            f"{USER_ROUTE}/{member.id}",
+            headers=_authorized(administrator.token),
             json={"role": "auditor"},
         )
-        assert cambio.status_code == 200
-        assert cambio.json()["data"]["role"] == "auditor"
+        assert change.status_code == 200
+        assert change.json()["data"]["role"] == "auditor"
 
-        despues = client.get("/api/v1/permissions", headers=_autorizado(miembro.token))
-        assert "documents.analyze" not in despues.json()["data"]["permissions"]
+        after = client.get("/api/v1/permissions", headers=_authorized(member.token))
+        assert "documents.analyze" not in after.json()["data"]["permissions"]
 
 
 class TestCredentialResend:
@@ -479,7 +477,7 @@ class TestCredentialResend:
         self,
         client: TestClient,
         test_user: Callable[..., IntegrationUser],
-        users_creados: list[str],
+        created_users: list[str],
         smtp_server: SMTPTestServer,
     ) -> None:
         """The credential is regenerated and sent again.
@@ -490,24 +488,24 @@ class TestCredentialResend:
         administrator = test_user(role="admin")
         email = _email()
 
-        alta = client.post(
+        creation = client.post(
             USER_ROUTE,
-            headers=_autorizado(administrator.token),
-            json=_alta(administrator.organization_id, email),
+            headers=_authorized(administrator.token),
+            json=_create_body(administrator.organization_id, email),
         )
-        assert alta.status_code == 201
-        user_id = alta.json()["data"]["id"]
-        users_creados.append(user_id)
-        first = _credencial_del_email(smtp_server.latest_message())
+        assert creation.status_code == 201
+        user_id = creation.json()["data"]["id"]
+        created_users.append(user_id)
+        first = _email_credential(smtp_server.latest_message())
 
-        reenvio = client.post(
+        resend = client.post(
             f"{USER_ROUTE}/{user_id}/credentials",
-            headers=_autorizado(administrator.token),
+            headers=_authorized(administrator.token),
         )
 
-        assert reenvio.status_code == 200
-        assert reenvio.json()["data"]["must_change_password"] is True
-        second = _credencial_del_email(smtp_server.latest_message())
+        assert resend.status_code == 200
+        assert resend.json()["data"]["must_change_password"] is True
+        second = _email_credential(smtp_server.latest_message())
         assert second != first
 
 
@@ -530,12 +528,14 @@ class TestUnconfirmedAccount:
         from our endpoint.
         """
         email = _email()
-        user_id = admin.create_user(email, "ClaveSegura123!", confirm=False)
+        password = "SecurePassword123!"
+        user_id = admin.create_user(email, password, confirm=False)
 
         response = attempt_sign_in(
             local_config.supabase_url,
             local_config.supabase_anon_key,
             email,
+            password,
         )
 
         assert response.status_code == 400

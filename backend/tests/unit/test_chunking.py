@@ -4,33 +4,33 @@ from pathlib import Path
 import pytest
 
 from app.domain.errors import (
+    DomainValidationError,
     InsufficientContextWindowError,
     InvalidOverlapError,
-    ValidationError,
 )
 from app.domain.services.chunking import page_ranges
 
 pytestmark = pytest.mark.unit
 
-CASOS = json.loads(
-    (Path(__file__).parents[3] / "shared" / "chunking-casos.json").read_text(encoding="utf-8"),
+CASES = json.loads(
+    (Path(__file__).parents[3] / "shared" / "chunking-cases.json").read_text(encoding="utf-8"),
 )
 
 
-@pytest.mark.parametrize("caso", CASOS, ids=lambda caso: caso["nombre"])
-def test_ranges_match_golden_cases(caso: dict[str, object]) -> None:
-    rangos = page_ranges(
-        int(caso["total_paginas"]),
-        int(caso["paginas_por_bloque"]),
-        int(caso["solapamiento"]),
+@pytest.mark.parametrize("case", CASES, ids=lambda case: case["name"])
+def test_ranges_match_golden_cases(case: dict[str, object]) -> None:
+    ranges = page_ranges(
+        int(case["total_pages"]),
+        int(case["pages_per_chunk"]),
+        int(case["overlap"]),
     )
-    assert [list(rango) for rango in rangos] == caso["rangos"]
+    assert [list(page_range) for page_range in ranges] == case["ranges"]
 
 
 @pytest.mark.parametrize(
     ("pages", "chunk", "overlap", "expected_error"),
     [
-        (0, 3, 1, ValidationError),
+        (0, 3, 1, DomainValidationError),
         (2, 0, 0, InsufficientContextWindowError),
         (4, 3, 3, InvalidOverlapError),
         (4, 3, -1, InvalidOverlapError),
@@ -49,8 +49,8 @@ def test_rejects_impossible_configuration(
 
 def test_insufficient_context_window_error_is_422() -> None:
     """EC-05: this is a configuration error, not a formatting error."""
-    with pytest.raises(InsufficientContextWindowError) as excepcion:
+    with pytest.raises(InsufficientContextWindowError) as exception:
         page_ranges(2, 0, 0)
 
-    assert excepcion.value.http_status == 422
-    assert excepcion.value.code == "insufficient_context_window"
+    assert exception.value.http_status == 422
+    assert exception.value.code == "insufficient_context_window"

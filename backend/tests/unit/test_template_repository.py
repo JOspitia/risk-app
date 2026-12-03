@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from app.adapters.supabase.templates import PlantillaRepositorySupabase
+from app.adapters.supabase.templates import TemplateRepositorySupabase
 from app.domain.errors import ForbiddenError, NotFoundError, UnexpectedError
 
 
@@ -32,18 +32,18 @@ async def test_rpc_markers_map_to_domain_errors(
     marker: str,
     expected_error: type[Exception],
 ) -> None:
-    repository = PlantillaRepositorySupabase(RpcClient(UnexpectedError(detail=marker)))
+    repository = TemplateRepositorySupabase(RpcClient(UnexpectedError(detail=marker)))
 
     with pytest.raises(expected_error):
-        await repository._llamar("edit_template", {})
+        await repository._call("edit_template", {})
 
 
 @pytest.mark.asyncio
 async def test_unrecognized_rpc_error_is_propagated() -> None:
     rpc_error = UnexpectedError(detail="unrecognized_database_failure")
-    repository = PlantillaRepositorySupabase(RpcClient(rpc_error))
+    repository = TemplateRepositorySupabase(RpcClient(rpc_error))
 
     with pytest.raises(UnexpectedError) as raised:
-        await repository._llamar("edit_template", {})
+        await repository._call("edit_template", {})
 
     assert raised.value is rpc_error

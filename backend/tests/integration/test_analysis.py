@@ -25,17 +25,17 @@ pytestmark = pytest.mark.integration
 
 # Default chunking (3 pages per block, 1-page overlap) produces
 # these ranges for a five-page document.
-TOTAL_PAGINAS = 5
-RANGOS = [(1, 3), (3, 5)]
+TOTAL_PAGES = 5
+RANGES = [(1, 3), (3, 5)]
 
 
 def _register(client: TestClient, user: IntegrationUser, **changes: object) -> str:
     """Register and archive the test PDF, then return its document identifier."""
     pdf_bytes = b"%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\n%%EOF"
     body: dict[str, object] = {
-            "file_name": "report.pdf",
+        "file_name": "report.pdf",
         "sha256": "a" * 64,
-        "total_pages": TOTAL_PAGINAS,
+        "total_pages": TOTAL_PAGES,
         "size_bytes": len(pdf_bytes),
         "mime_type": "application/pdf",
         "service": "Example service",
@@ -94,13 +94,13 @@ def _risk(key: str = "r-1", pages: list[int] | None = None, **changes: Any) -> d
         "description": "Credentials appear in plain text in section 4.2.",
         "data": {},
         "evidence": {"pages": pages or [2], "quote": "The keys appear in plain text."},
-        "confidence": "alta",
+        "confidence": "high",
     }
     risk.update(changes)
     return risk
 
 
-def _chunks_de_la_peticion() -> list[dict[str, Any]]:
+def _request_chunks() -> list[dict[str, Any]]:
     """Return chunks using the public English HTTP contract."""
     return [
         {
@@ -128,13 +128,13 @@ def _analysis(template: dict[str, Any], **changes: Any) -> dict[str, Any]:
         "total_chunks": 2,
         "executive_summary": "The document exposes credentials in plain text.",
         "risks": [_risk()],
-        "chunks": _chunks_de_la_peticion(),
+        "chunks": _request_chunks(),
     }
     body.update(changes)
     return body
 
 
-def _analisis_de_la_peticion(template: dict[str, Any], **changes: Any) -> dict[str, Any]:
+def _request_analysis(template: dict[str, Any], **changes: Any) -> dict[str, Any]:
     """Return the same result under the request-specific helper name."""
     return _analysis(template, **changes)
 
@@ -244,10 +244,10 @@ def test_another_visible_active_organization_template_can_be_used(
         },
     )
     document_id = _register(client, user)
-    elegida = {**active, "template_id": template_id}
+    chosen = {**active, "template_id": template_id}
 
     try:
-        response = _submit(client, user, document_id, _analysis(elegida))
+        response = _submit(client, user, document_id, _analysis(chosen))
 
         assert response.status_code == 201, response.text
         saved = admin.rows(
@@ -273,7 +273,7 @@ def test_result_is_also_persisted_using_the_request_shape(
     template = _template(client, user)
     document_id = _register(client, user)
 
-    response = _submit(client, user, document_id, _analisis_de_la_peticion(template))
+    response = _submit(client, user, document_id, _request_analysis(template))
 
     assert response.status_code == 201, response.text
     chunks = admin.rows(
@@ -310,7 +310,7 @@ def test_analysis_completes_the_job_when_present(
             "type": "analysis",
             "status": "in_progress",
             "progress": 50,
-            "current_step": "reduciendo",
+            "current_step": "reducing",
             "mode": "browser_local",
             "started_at": "2026-01-01T00:00:00Z",
         },
@@ -339,20 +339,20 @@ def test_analysis_completes_the_job_when_present(
             {"risks": [_risk("r-1", [9])]},
             "invalid_analysis_risk",
         ),
-        ("too_few_chunks", {"chunks": _chunks_de_la_peticion()[:1]}, "invalid_analysis_chunks"),
+        ("too_few_chunks", {"chunks": _request_chunks()[:1]}, "invalid_analysis_chunks"),
         (
             "inconsistent_ranges",
-            {"chunks": [{**_chunks_de_la_peticion()[0], "start_page": 2}]},
+            {"chunks": [{**_request_chunks()[0], "start_page": 2}]},
             "invalid_analysis_chunks",
         ),
         (
             "invalid_confidence",
-            {"risks": [_risk(confidence="altisima")]},
+            {"risks": [_risk(confidence="very_high")]},
             "invalid_analysis_risk",
         ),
         (
             "template_schema_violation",
-            {"risks": [_risk(data={"campo_inventado": "x"})]},
+            {"risks": [_risk(data={"invented_field": "x"})]},
             "invalid_analysis_schema",
         ),
         (
@@ -396,7 +396,7 @@ def test_invalid_analysis_persists_nothing(
     assert response.json()["success"] is False
     # Each failure has its own code, confirming rejection for the intended
     # reason rather than for a different rule.
-    assert response.json()["errors"][0]["codigo"] == error_code, name
+    assert response.json()["errors"][0]["code"] == error_code, name
     _nothing_persisted(admin, document_id)
 
 

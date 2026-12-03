@@ -135,10 +135,14 @@ def test_seed_creates_matrix_and_anonymous_inactive_and_blocked_accounts(monkeyp
     monkeypatch.setattr(
         seed_users,
         "get_config",
-        lambda: type("Config", (), {
-            "supabase_url": "https://example.test",
-            "supabase_service_role_key": "service",
-        })(),
+        lambda: type(
+            "Config",
+            (),
+            {
+                "supabase_url": "https://example.test",
+                "supabase_service_role_key": "service",
+            },
+        )(),
     )
 
     seeded = seed_users.run("Validation Team", "temporary")
@@ -150,7 +154,11 @@ def test_seed_creates_matrix_and_anonymous_inactive_and_blocked_accounts(monkeyp
         if request.url.path.endswith("/profiles") and request.method == "POST"
     ]
     assert [row["role"] for row in profile_writes] == [
-        "admin", "analyst", "auditor", "analyst", "analyst"
+        "admin",
+        "analyst",
+        "auditor",
+        "analyst",
+        "analyst",
     ]
     assert [row["email"] for row in profile_writes[-2:]] == [
         seed_users.INACTIVE_EMAIL,
@@ -160,12 +168,10 @@ def test_seed_creates_matrix_and_anonymous_inactive_and_blocked_accounts(monkeyp
     assert profile_writes[-1]["active"] is True
     assert all(row["organization_id"] == ORG_ID for row in profile_writes)
     assert any(
-        request.method == "DELETE" and request.url.path.endswith("/profiles")
-        for request in seen
+        request.method == "DELETE" and request.url.path.endswith("/profiles") for request in seen
     )
     assert any(
-        request.method == "PUT"
-        and json.loads(request.content) == {"ban_duration": "876000h"}
+        request.method == "PUT" and json.loads(request.content) == {"ban_duration": "876000h"}
         for request in seen
     )
     assert {user.email for user in seeded} >= {

@@ -27,7 +27,7 @@ pytestmark = pytest.mark.integration
 ROLE_CATALOG_ROUTE = "/api/v1/roles"
 
 
-def _autorizado(token: str) -> dict[str, str]:
+def _authorized(token: str) -> dict[str, str]:
     """Build headers for an authenticated request."""
     return {"Authorization": f"Bearer {token}"}
 
@@ -50,7 +50,7 @@ def role_key(
     """
     key = f"test_role_{uuid.uuid4().hex[:8]}"
     yield key
-    client.delete(f"{ROLE_CATALOG_ROUTE}/{key}", headers=_autorizado(administrator.token))
+    client.delete(f"{ROLE_CATALOG_ROUTE}/{key}", headers=_authorized(administrator.token))
 
 
 class TestRoleCatalogRead:
@@ -62,7 +62,7 @@ class TestRoleCatalogRead:
         administrator: IntegrationUser,
     ) -> None:
         """Return the catalog and the user's effective permissions."""
-        response = client.get(ROLE_CATALOG_ROUTE, headers=_autorizado(administrator.token))
+        response = client.get(ROLE_CATALOG_ROUTE, headers=_authorized(administrator.token))
 
         assert response.status_code == 200
         body = response.json()["data"]
@@ -91,13 +91,13 @@ class TestRoleCatalogWrites:
                 "name": "Test role",
                 "permissions": ["templates.edit"],
             },
-            headers=_autorizado(administrator.token),
+            headers=_authorized(administrator.token),
         )
 
         assert response.status_code == 201
         assert response.json()["data"]["permissions"] == ["templates.edit"]
 
-        catalog = client.get(ROLE_CATALOG_ROUTE, headers=_autorizado(administrator.token)).json()
+        catalog = client.get(ROLE_CATALOG_ROUTE, headers=_authorized(administrator.token)).json()
         roles = {role["key"]: role for role in catalog["data"]["roles"]}
         assert roles[role_key]["permissions"] == ["templates.edit"]
 
@@ -112,18 +112,18 @@ class TestRoleCatalogWrites:
         first = client.post(
             ROLE_CATALOG_ROUTE,
             json=body,
-            headers=_autorizado(administrator.token),
+            headers=_authorized(administrator.token),
         )
         assert first.status_code == 201
 
         second = client.post(
             ROLE_CATALOG_ROUTE,
             json=body,
-            headers=_autorizado(administrator.token),
+            headers=_authorized(administrator.token),
         )
 
         assert second.status_code == 409
-        assert second.json()["errors"][0]["codigo"] == "duplicate_role"
+        assert second.json()["errors"][0]["code"] == "duplicate_role"
 
     def test_update_role_replaces_its_permission_matrix(
         self,
@@ -132,26 +132,26 @@ class TestRoleCatalogWrites:
         role_key: str,
     ) -> None:
         """Updating a role **replaces** its permission matrix; it does not merge it."""
-        creado = client.post(
+        created = client.post(
             ROLE_CATALOG_ROUTE,
             json={
                 "key": role_key,
                 "name": "Test role",
                 "permissions": ["templates.edit"],
             },
-            headers=_autorizado(administrator.token),
+            headers=_authorized(administrator.token),
         )
-        assert creado.status_code == 201
+        assert created.status_code == 201
 
-        modificado = client.patch(
+        modified = client.patch(
             f"{ROLE_CATALOG_ROUTE}/{role_key}",
             json={"name": "Other name", "permissions": ["documents.view"]},
-            headers=_autorizado(administrator.token),
+            headers=_authorized(administrator.token),
         )
 
-        assert modificado.status_code == 200
-        assert modificado.json()["data"]["name"] == "Other name"
-        assert modificado.json()["data"]["permissions"] == ["documents.view"]
+        assert modified.status_code == 200
+        assert modified.json()["data"]["name"] == "Other name"
+        assert modified.json()["data"]["permissions"] == ["documents.view"]
 
     def test_delete_role_removes_it_from_catalog(
         self,
@@ -160,20 +160,20 @@ class TestRoleCatalogWrites:
         role_key: str,
     ) -> None:
         """The role and its permission matrix are removed from the catalog."""
-        creado = client.post(
+        created = client.post(
             ROLE_CATALOG_ROUTE,
             json={"key": role_key, "name": "Test role"},
-            headers=_autorizado(administrator.token),
+            headers=_authorized(administrator.token),
         )
-        assert creado.status_code == 201
+        assert created.status_code == 201
 
-        eliminado = client.delete(
+        deleted = client.delete(
             f"{ROLE_CATALOG_ROUTE}/{role_key}",
-            headers=_autorizado(administrator.token),
+            headers=_authorized(administrator.token),
         )
-        assert eliminado.status_code == 200
+        assert deleted.status_code == 200
 
-        catalog = client.get(ROLE_CATALOG_ROUTE, headers=_autorizado(administrator.token)).json()
+        catalog = client.get(ROLE_CATALOG_ROUTE, headers=_authorized(administrator.token)).json()
         keys = {role["key"] for role in catalog["data"]["roles"]}
         assert role_key not in keys
 
@@ -190,11 +190,11 @@ class TestBuiltInRoles:
         response = client.patch(
             f"{ROLE_CATALOG_ROUTE}/admin",
             json={"name": "Modified administrator", "permissions": ["documents.view"]},
-            headers=_autorizado(administrator.token),
+            headers=_authorized(administrator.token),
         )
 
         assert response.status_code == 422
-        assert response.json()["errors"][0]["codigo"] == "system_role"
+        assert response.json()["errors"][0]["code"] == "system_role"
 
     def test_deleting_a_built_in_role_returns_422(
         self,
@@ -204,8 +204,8 @@ class TestBuiltInRoles:
         """SP-06: a built-in role cannot be deleted."""
         response = client.delete(
             f"{ROLE_CATALOG_ROUTE}/admin",
-            headers=_autorizado(administrator.token),
+            headers=_authorized(administrator.token),
         )
 
         assert response.status_code == 422
-        assert response.json()["errors"][0]["codigo"] == "system_role"
+        assert response.json()["errors"][0]["code"] == "system_role"

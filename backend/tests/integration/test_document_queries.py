@@ -49,7 +49,7 @@ def test_listing_returns_documents_and_page_metadata(
     """CA-03: the page includes the metadata required by the UI."""
     user = test_user()
     assert _register(client, user).status_code == 201
-    assert _register(client, user, file_name="otro.pdf").status_code == 201
+    assert _register(client, user, file_name="other.pdf").status_code == 201
 
     response = _list(client, user)
 
@@ -125,9 +125,9 @@ def test_personal_document_without_organization_is_listed(
     response = _list(client, user, scope="my_documents")
 
     assert response.status_code == 200, response.text
-    assert [
-        document["file_name"] for document in response.json()["data"]["documents"]
-    ] == ["personal.pdf"]
+    assert [document["file_name"] for document in response.json()["data"]["documents"]] == [
+        "personal.pdf"
+    ]
 
 
 def test_analyst_sees_documents_of_their_whole_organization_by_default(
@@ -223,7 +223,7 @@ def test_missing_document_view_permission_returns_403(
         response = _list(client, user)
 
         assert response.status_code == 403, response.text
-        assert response.json()["errors"][0]["codigo"] == "forbidden"
+        assert response.json()["errors"][0]["code"] == "forbidden"
     finally:
         admin.insert("role_permissions", {"role": "analyst", "permission": "documents.view"})
 
@@ -245,7 +245,7 @@ def test_details_are_denied_before_lookup_without_document_view_permission(
         )
 
         assert response.status_code == 403, response.text
-        assert response.json()["errors"][0]["codigo"] == "forbidden"
+        assert response.json()["errors"][0]["code"] == "forbidden"
     finally:
         admin.insert("role_permissions", {"role": "analyst", "permission": "documents.view"})
 
@@ -283,7 +283,7 @@ def test_analysis_is_retrieved_without_exposing_bucket_path(
             "user_id": str(user.id),
             "template_id": None,
             "template_version": 1,
-            "model": "prueba",
+            "model": "test-model",
             "total_chunks": 1,
             "executive_summary": "Test executive summary.",
             "risks": [
@@ -291,15 +291,15 @@ def test_analysis_is_retrieved_without_exposing_bucket_path(
                     "key": "r-1",
                     "title": "Finding",
                     "description": "Verifiable description.",
-                    "data": {"categoria": "operativo"},
-                    "evidence": {"paginas": [1], "cita": "Literal quote"},
-                    "confidence": "alta",
+                    "data": {"category": "operational"},
+                    "evidence": {"pages": [1], "quote": "Literal quote"},
+                    "confidence": "high",
                     "user_id": str(user.id),
-                    "sha256_hash": "no-debe-salir",
-                    "file_path": "organizations/privado/documento.pdf",
+                    "sha256_hash": "must-not-leak",
+                    "file_path": "organizations/private/document.pdf",
                 }
             ],
-            "summaries": [{"chunk_index": 0, "paginas": "1-3", "resumen": "Chunk summary."}],
+            "summaries": [{"index": 0, "pages": "1-3", "summary": "Chunk summary."}],
         },
     )
 

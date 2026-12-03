@@ -11,13 +11,13 @@ from .conftest import IntegrationUser, SupabaseAdmin
 pytestmark = pytest.mark.integration
 
 
-def _register(client: TestClient, user: IntegrationUser, hash_archivo: str) -> dict[str, str]:
+def _register(client: TestClient, user: IntegrationUser, file_hash: str) -> dict[str, str]:
     """Register a document and return its response data."""
     response = client.post(
         "/api/v1/documents",
         json={
-            "file_name": "informe-eliminable.pdf",
-            "sha256": hash_archivo,
+            "file_name": "deletable-report.pdf",
+            "sha256": file_hash,
             "total_pages": 1,
             "size_bytes": 14,
             "mime_type": "application/pdf",
@@ -41,7 +41,7 @@ def _upload_and_confirm(
 ) -> None:
     """Upload the test PDF and confirm its archival through the API."""
     file = b"%PDF-1.4\n%%EOF"
-    subida = httpx.post(
+    upload = httpx.post(
         f"{local_config.supabase_url}/storage/v1/object/documents/{data['path']}",
         content=file,
         headers={
@@ -51,7 +51,7 @@ def _upload_and_confirm(
         },
         timeout=30,
     )
-    assert subida.status_code in (200, 201), subida.text
+    assert upload.status_code in (200, 201), upload.text
     confirmation = client.post(
         f"/api/v1/documents/{data['document_id']}/file",
         headers={"Authorization": f"Bearer {user.token}"},
@@ -68,14 +68,14 @@ def test_deletion_removes_file_and_dependents_and_preserves_tombstone_and_audit_
     """Deletion removes the file and dependencies while preserving the audit record."""
     owner = test_user()
     reader = test_user(organization_id=owner.organization_id)
-    otra_organization = test_user()
+    other_organization = test_user()
     data = _register(client, owner, "a" * 64)
     _upload_and_confirm(client, owner, data, local_config)
     document_id = data["document_id"]
 
     foreign_user = client.delete(
         f"/api/v1/documents/{document_id}",
-        headers={"Authorization": f"Bearer {otra_organization.token}"},
+        headers={"Authorization": f"Bearer {other_organization.token}"},
     )
     assert foreign_user.status_code == 404, foreign_user.text
 
@@ -114,19 +114,19 @@ def test_deletion_removes_file_and_dependents_and_preserves_tombstone_and_audit_
     )
     admin.insert(
         "job_activities",
-        {"job_id": job["id"], "report_id": "paso-1", "type": "bloque"},
+        {"job_id": job["id"], "report_id": "step-1", "type": "chunk"},
     )
     admin.insert(
         "shared_documents",
         {"document_id": document_id, "user_id": reader.id, "shared_by_user_id": owner.id},
     )
 
-    enlace = client.get(
+    link = client.get(
         f"/api/v1/documents/{document_id}/download",
         headers={"Authorization": f"Bearer {owner.token}"},
     )
-    assert enlace.status_code == 200, enlace.text
-    signed_url = enlace.json()["data"]["signed_url"]
+    assert link.status_code == 200, link.text
+    signed_url = link.json()["data"]["signed_url"]
 
     deletion = client.delete(
         f"/api/v1/documents/{document_id}",
@@ -182,28 +182,28 @@ def test_deletion_removes_file_and_dependents_and_preserves_tombstone_and_audit_
     )
     assert info.status_code == 400
     assert info.json().get("statusCode") == "404"
-    url_vieja = httpx.get(signed_url, timeout=30)
-    assert url_vieja.status_code == 400
-    assert url_vieja.json().get("statusCode") == "404"
+    old_url = httpx.get(signed_url, timeout=30)
+    assert old_url.status_code == 400
+    assert old_url.json().get("statusCode") == "404"
 
-    segundo_borrado = client.delete(
+    second_deletion = client.delete(
         f"/api/v1/documents/{document_id}",
         headers={"Authorization": f"Bearer {owner.token}"},
     )
-    assert segundo_borrado.status_code == 404, segundo_borrado.text
-    listado = client.get(
+    assert second_deletion.status_code == 404, second_deletion.text
+    listing = client.get(
         "/api/v1/documents",
         params={"scope": "my_documents"},
         headers={"Authorization": f"Bearer {owner.token}"},
     )
-    assert listado.status_code == 200, listado.text
+    assert listing.status_code == 200, listing.text
     assert document_id not in {
-        document["document_id"] for document in listado.json()["data"]["documents"]
+        document["document_id"] for document in listing.json()["data"]["documents"]
     }
 
     # The partial index releases the hash when the tombstone is set.
-    nueva_carga = _register(client, owner, "a" * 64)
-    assert nueva_carga["document_id"] != document_id
+    new_upload = _register(client, owner, "a" * 64)
+    assert new_upload["document_id"] != document_id
 
 
 def test_shared_user_cannot_delete_but_administrator_can(
@@ -242,8 +242,8 @@ def test_shared_user_cannot_delete_but_administrator_can(
     assert row["deleted_at"] is None
     assert row["file_path"] == data["path"]
 
-    borrado_admin = client.delete(
+    admin_deletion = client.delete(
         f"/api/v1/documents/{data['document_id']}",
         headers={"Authorization": f"Bearer {administrator.token}"},
     )
-    assert borrado_admin.status_code == 200, borrado_admin.text
+    assert admin_deletion.status_code == 200, admin_deletion.text

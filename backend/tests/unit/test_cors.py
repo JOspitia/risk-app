@@ -16,42 +16,42 @@ pytestmark = pytest.mark.unit
 _ENV_EXAMPLE = Path(__file__).resolve().parents[2] / ".env.example"
 
 
-def _cliente(monkeypatch: pytest.MonkeyPatch) -> TestClient:
+def _client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
     monkeypatch.delenv("CORS_ORIGINS", raising=False)
     config = Config(_env_file=_ENV_EXAMPLE, _env_file_encoding="utf-8")
-    return TestClient(create_app(config=config, cliente_http=httpx.AsyncClient()))
+    return TestClient(create_app(config=config, http_client=httpx.AsyncClient()))
 
 
 @pytest.mark.parametrize(
-    "origen",
+    "origin",
     ["http://localhost:5173", "http://127.0.0.1:5173"],
 )
 def test_preflight_allows_local_origins(
-    origen: str,
+    origin: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    with _cliente(monkeypatch) as cliente:
-        response = cliente.options(
-            "/salud",
+    with _client(monkeypatch) as client:
+        response = client.options(
+            "/health",
             headers={
-                "Origin": origen,
+                "Origin": origin,
                 "Access-Control-Request-Method": "GET",
             },
         )
 
     assert response.status_code == 200
-    assert response.headers["access-control-allow-origin"] == origen
+    assert response.headers["access-control-allow-origin"] == origin
     assert response.headers["access-control-allow-credentials"] == "true"
 
 
 def test_preflight_rejects_unexpected_origin(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    with _cliente(monkeypatch) as cliente:
-        response = cliente.options(
-            "/salud",
+    with _client(monkeypatch) as client:
+        response = client.options(
+            "/health",
             headers={
-                "Origin": "https://atacante.example",
+                "Origin": "https://attacker.example",
                 "Access-Control-Request-Method": "GET",
             },
         )

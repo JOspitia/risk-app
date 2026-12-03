@@ -24,18 +24,18 @@ from .conftest import IntegrationUser, SupabaseAdmin
 
 pytestmark = pytest.mark.integration
 
-RUTA_MOTOR = "/api/v1/configuration/model"
+ENGINE_ROUTE = "/api/v1/configuration/model"
 
-MODELO_A = "Llama-3.2-3B-Instruct-q4f16_1-MLC"
-MODELO_B = "Phi-4-mini-instruct-q4f16_1-MLC"
+MODEL_A = "Llama-3.2-3B-Instruct-q4f16_1-MLC"
+MODEL_B = "Phi-4-mini-instruct-q4f16_1-MLC"
 
 
-def _autorizado(token: str) -> dict[str, str]:
+def _authorized(token: str) -> dict[str, str]:
     """Headers for an authenticated request."""
     return {"Authorization": f"Bearer {token}"}
 
 
-def _cuerpo(model: str, scope: str = "user") -> dict[str, object]:
+def _body(model: str, scope: str = "user") -> dict[str, object]:
     """The request body for a save operation."""
     return {
         "scope": scope,
@@ -55,17 +55,17 @@ def test_saving_twice_does_not_create_two_rows(
     """One personal configuration per user: the second save updates the first."""
     user = test_user(role="analyst")
 
-    for model in (MODELO_A, MODELO_B):
+    for model in (MODEL_A, MODEL_B):
         response = client.put(
-            RUTA_MOTOR,
-            json=_cuerpo(model),
-            headers=_autorizado(user.token),
+            ENGINE_ROUTE,
+            json=_body(model),
+            headers=_authorized(user.token),
         )
         assert response.status_code == 200, response.text
 
     rows = admin.rows("model_configurations", {"user_id": f"eq.{user.id}"})
     assert len(rows) == 1
-    assert rows[0]["model"] == MODELO_B
+    assert rows[0]["model"] == MODEL_B
     assert rows[0]["chunk_size_pages"] == 3
 
 
@@ -78,16 +78,16 @@ def test_organization_scope_requires_permission(
     auditor = test_user(role="auditor")
 
     personal = client.put(
-        RUTA_MOTOR,
-        json=_cuerpo(MODELO_A),
-        headers=_autorizado(auditor.token),
+        ENGINE_ROUTE,
+        json=_body(MODEL_A),
+        headers=_authorized(auditor.token),
     )
     assert personal.status_code == 200, personal.text
 
     organization = client.put(
-        RUTA_MOTOR,
-        json=_cuerpo(MODELO_A, scope="organization"),
-        headers=_autorizado(auditor.token),
+        ENGINE_ROUTE,
+        json=_body(MODEL_A, scope="organization"),
+        headers=_authorized(auditor.token),
     )
     assert organization.status_code == 403
-    assert organization.json()["errors"][0]["codigo"] == "forbidden"
+    assert organization.json()["errors"][0]["code"] == "forbidden"

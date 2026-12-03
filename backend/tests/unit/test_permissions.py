@@ -1,7 +1,7 @@
 """Tests for effective permission sets and permission checks.
 
 Permissions are checked **in the use case** (`SKILL.md` 9.1), and a failed
-check raises `ForbiddenError`: HTTP 403 with the `prohibido` code.
+check raises `ForbiddenError`: HTTP 403 with the `forbidden` code.
 
 Three rules:
 
@@ -25,8 +25,8 @@ from app.domain.services.permissions import Permissions
 
 pytestmark = pytest.mark.unit
 
-USUARIO_ID = UUID("3ad2a179-04be-4023-86ff-9bfb0660adf7")
-ORGANIZACION_ID = UUID("c41a0000-0000-4000-8000-000000000001")
+USER_ID = UUID("3ad2a179-04be-4023-86ff-9bfb0660adf7")
+ORGANIZATION_ID = UUID("c41a0000-0000-4000-8000-000000000001")
 
 
 class TestPermissions:
@@ -40,11 +40,11 @@ class TestPermissions:
         permissions.require("documents.view")
 
         # A missing permission is denied.
-        with pytest.raises(ForbiddenError) as excepcion:
+        with pytest.raises(ForbiddenError) as exception:
             permissions.require("users.manage")
 
-        assert excepcion.value.http_status == 403
-        assert excepcion.value.code == "forbidden"
+        assert exception.value.http_status == 403
+        assert exception.value.code == "forbidden"
 
     def test_unknown_permission_is_not_granted(self) -> None:
         """SP-09: a permission missing from the catalog is denied.
@@ -69,10 +69,10 @@ class TestAuditContext:
         "Missing permission" would not explain the problem: the user does not
         belong to an organization.
         """
-        context = AuditContext(user_id=USUARIO_ID, permissions=Permissions({"documents.view"}))
+        context = AuditContext(user_id=USER_ID, permissions=Permissions({"documents.view"}))
 
-        with pytest.raises(ForbiddenError) as excepcion:
+        with pytest.raises(ForbiddenError) as exception:
             context.require("documents.view")
 
-        assert excepcion.value.http_status == 403
-        assert "organization" in str(excepcion.value)
+        assert exception.value.http_status == 403
+        assert "organization" in str(exception.value)

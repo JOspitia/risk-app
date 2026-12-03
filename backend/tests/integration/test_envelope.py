@@ -28,7 +28,7 @@ pytestmark = pytest.mark.integration
 
 PROFILE_ROUTE = "/api/v1/auth/me"
 
-CAMPOS_DEL_ENVELOPE = {"success", "message", "data", "errors", "timestamp"}
+ENVELOPE_FIELDS = {"success", "message", "data", "errors", "timestamp"}
 
 # RFC 3339: a date, a `T`, a time, and an offset (`Z` or `+hh:mm`).
 RFC_3339 = re.compile(
@@ -83,9 +83,9 @@ class TestTimestamps:
             PROFILE_ROUTE,
             headers={"Authorization": f"Bearer {test_user().token}"},
         ).json()
-        instante = datetime.fromisoformat(body["timestamp"].replace("Z", "+00:00"))
-        assert instante.year == datetime.now(UTC).year
-        assert instante.tzinfo is not None
+        instant = datetime.fromisoformat(body["timestamp"].replace("Z", "+00:00"))
+        assert instant.year == datetime.now(UTC).year
+        assert instant.tzinfo is not None
 
     def test_error_uses_the_same_timestamp_format(self, client: TestClient) -> None:
         body = client.get(PROFILE_ROUTE).json()
@@ -104,11 +104,11 @@ class TestEnvelopeShape:
             PROFILE_ROUTE,
             headers={"Authorization": f"Bearer {test_user().token}"},
         ).json()
-        assert set(body) == CAMPOS_DEL_ENVELOPE
+        assert set(body) == ENVELOPE_FIELDS
 
     def test_error_has_the_same_five_fields(self, client: TestClient) -> None:
         body = client.get(PROFILE_ROUTE).json()
-        assert set(body) == CAMPOS_DEL_ENVELOPE
+        assert set(body) == ENVELOPE_FIELDS
 
     def test_errors_are_null_on_success(
         self,
@@ -130,8 +130,8 @@ class TestEnvelopeShape:
     def test_error_contains_a_machine_readable_identifier(self, client: TestClient) -> None:
         body = client.get(PROFILE_ROUTE).json()
         assert isinstance(body["errors"], list)
-        assert body["errors"][0]["codigo"] == "unauthenticated"
-        assert body["errors"][0]["detalle"]
+        assert body["errors"][0]["code"] == "unauthenticated"
+        assert body["errors"][0]["detail"]
 
 
 class TestTypes:

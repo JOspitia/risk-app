@@ -102,7 +102,7 @@ def test_duplicate_file_returns_reference_without_creating_another_document(
 
     assert first.status_code == 201
     assert second.status_code == 409
-    assert second.json()["data"]["documento_existente_id"] == first.json()["data"]["document_id"]
+    assert second.json()["data"]["existing_document_id"] == first.json()["data"]["document_id"]
     rows = admin.rows(
         "documents",
         {"user_id": f"eq.{user.id}", "sha256_hash": f"eq.{file_hash}"},
@@ -317,7 +317,7 @@ def test_api_does_not_return_download_without_file_download_permission(
             headers={"Authorization": f"Bearer {user.token}"},
         )
         assert download.status_code == 403, download.text
-        assert download.json()["errors"][0]["codigo"] == "forbidden"
+        assert download.json()["errors"][0]["code"] == "forbidden"
     finally:
         admin.insert(
             "role_permissions",
@@ -375,7 +375,7 @@ def test_failed_upload_keeps_document_and_retry_does_not_duplicate_it(
     # Retrying does not create a duplicate: the same hash returns 409 with a reference.
     second = _register(client, user, sha256=file_hash, size_bytes=len(file))
     assert second.status_code == 409, second.text
-    assert second.json()["data"]["documento_existente_id"] == document_id
+    assert second.json()["data"]["existing_document_id"] == document_id
     rows = admin.rows(
         "documents",
         {"user_id": f"eq.{user.id}", "sha256_hash": f"eq.{file_hash}"},

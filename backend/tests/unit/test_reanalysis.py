@@ -7,18 +7,18 @@ that count calls, because a test that only checks the result cannot distinguish
 
 | Test | Covers |
 |---|---|
-| `test_sin_el_permiso_no_se_consulta_nada` | CA-09, ADR-30 |
-| `test_sin_el_permiso_el_estado_no_se_consulta` | CA-09, ADR-30 |
-| `test_sin_el_permiso_no_se_compara` | CA-09, ADR-30 |
-| `test_el_documento_de_otro_usuario_no_se_reanaliza` | SP-10 |
-| `test_un_documento_no_archivado_no_se_reanaliza` | SP-01 |
-| `test_un_documento_en_proceso_no_se_reanaliza` | SP-03 |
-| `test_un_documento_sin_analisis_no_se_reanaliza` | S5, CA-12 |
-| `test_una_plantilla_sin_cambio_no_se_reanaliza` | SP-02, CA-04 |
-| `test_sin_plantilla_activa_no_se_reanaliza` | SP-07 |
-| `test_el_reanalisis_abre_un_trabajo_suyo` | CA-03, CA-10 |
-| `test_el_estado_dice_que_se_puede_reanalizar` | CA-04 |
-| `test_el_estado_dice_por_que_no_se_puede_reanalizar` | CA-04, SP-01, SP-03 |
+| `test_nothing_is_queried_without_permission` | CA-09, ADR-30 |
+| `test_status_is_not_queried_without_permission` | CA-09, ADR-30 |
+| `test_comparison_is_not_performed_without_permission` | CA-09, ADR-30 |
+| `test_another_users_document_is_not_reanalyzed` | SP-10 |
+| `test_unarchived_document_is_not_reanalyzed` | SP-01 |
+| `test_document_in_progress_is_not_reanalyzed` | SP-03 |
+| `test_document_without_analysis_is_not_reanalyzed` | S5, CA-12 |
+| `test_unchanged_template_does_not_trigger_reanalysis` | SP-02, CA-04 |
+| `test_missing_active_template_prevents_reanalysis` | SP-07 |
+| `test_reanalysis_opens_a_job_for_the_document` | CA-03, CA-10 |
+| `test_status_reports_reanalysis_is_available` | CA-04 |
+| `test_status_explains_why_reanalysis_is_unavailable` | CA-04, SP-01, SP-03 |
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ from app.application.use_cases.reanalysis import (
     OpenReanalysis,
     QueryReanalysisStatus,
 )
-from app.domain.entities.audit import EventoAuditoria
+from app.domain.entities.audit import AuditEvent
 from app.domain.entities.document import Document
 from app.domain.errors import (
     ActiveTemplateNotFoundError,
@@ -45,190 +45,188 @@ from app.domain.errors import (
     UnchangedTemplateError,
 )
 from app.domain.ports.reanalysis import (
-    AnalisisVigente,
-    DocumentoParaReanalisis,
-    TrabajoReanalisis,
+    CurrentAnalysis,
+    DocumentForReanalysis,
+    ReanalysisJob,
 )
-from app.domain.ports.templates import PlantillaExtraccion
+from app.domain.ports.templates import ExtractionTemplate
 from app.domain.services.permissions import Permissions
 
 pytestmark = pytest.mark.unit
 
-USUARIO_ID = UUID("3ad2a179-04be-4023-86ff-9bfb0660adf7")
-ORGANIZACION_ID = UUID("c41a0000-0000-4000-8000-000000000001")
-DOCUMENTO_ID = UUID("d81a0000-0000-4000-8000-000000000002")
-PLANTILLA_ID = UUID("e91a0000-0000-4000-8000-000000000003")
-ANALISIS_ID = UUID("b21a0000-0000-4000-8000-000000000004")
-TRABAJO_ID = UUID("f31a0000-0000-4000-8000-000000000005")
-RUTA = f"{ORGANIZACION_ID}/{USUARIO_ID}/{DOCUMENTO_ID}.pdf"
+USER_ID = UUID("3ad2a179-04be-4023-86ff-9bfb0660adf7")
+ORGANIZATION_ID = UUID("c41a0000-0000-4000-8000-000000000001")
+DOCUMENT_ID = UUID("d81a0000-0000-4000-8000-000000000002")
+TEMPLATE_ID = UUID("e91a0000-0000-4000-8000-000000000003")
+ANALYSIS_ID = UUID("b21a0000-0000-4000-8000-000000000004")
+JOB_ID = UUID("f31a0000-0000-4000-8000-000000000005")
+PATH = f"{ORGANIZATION_ID}/{USER_ID}/{DOCUMENT_ID}.pdf"
 
 
-class DocumentoEnMemoria:
+class InMemoryDocument:
     """In-memory document port."""
 
     def __init__(self, document: Document | None) -> None:
         self.document = document
-        self.lecturas: list[UUID] = []
+        self.reads: list[UUID] = []
 
     async def find_duplicate(self, user_id: UUID, hash_sha256: str) -> UUID | None:
         return None
 
-    async def create(self, document: Document) -> None:  # pragma: no cover - no se usa
+    async def create(self, document: Document) -> None:  # pragma: no cover - not used
         return None
 
-    async def get(self, user_id: UUID, documento_id: UUID) -> Document | None:
-        self.lecturas.append(documento_id)
+    async def get(self, user_id: UUID, document_id: UUID) -> Document | None:
+        self.reads.append(document_id)
         return self.document
 
     async def confirm_file(
         self,
         user_id: UUID,
-        documento_id: UUID,
+        document_id: UUID,
         path: str,
         size_bytes: int,
-        tipo_mime: str,
-    ) -> None:  # pragma: no cover - no se usa
+        mime_type: str,
+    ) -> None:  # pragma: no cover - not used
         return None
 
 
-class PlantillasEnMemoria:
+class InMemoryTemplates:
     """In-memory template port."""
 
-    def __init__(self, templates: list[PlantillaExtraccion] | None = None) -> None:
-        self.templates = templates if templates is not None else [_plantilla()]
-        self.lecturas = 0
+    def __init__(self, templates: list[ExtractionTemplate] | None = None) -> None:
+        self.templates = templates if templates is not None else [_template()]
+        self.reads = 0
 
-    async def listar_activas(self) -> list[PlantillaExtraccion]:
-        self.lecturas += 1
+    async def list_active(self) -> list[ExtractionTemplate]:
+        self.reads += 1
         return self.templates
 
 
-class ReanalisisEnMemoria:
+class InMemoryReanalysis:
     """In-memory reanalysis port. Tracks opened jobs."""
 
     def __init__(
         self,
-        document: DocumentoParaReanalisis | None = None,
-        vigente: AnalisisVigente | None = None,
-        previous: AnalisisVigente | None = None,
+        document: DocumentForReanalysis | None = None,
+        current: CurrentAnalysis | None = None,
+        previous: CurrentAnalysis | None = None,
     ) -> None:
-        self.documento_actual = document
-        self.vigente = vigente
+        self.current_document = document
+        self.current = current
         self.previous = previous
         self.jobs: list[tuple[UUID, UUID, int]] = []
-        self.documentos_leidos = 0
-        self.analisis_leidos = 0
+        self.documents_read = 0
+        self.analyses_read = 0
 
-    async def get_document(
-        self, user_id: UUID, documento_id: UUID
-    ) -> DocumentoParaReanalisis | None:
-        self.documentos_leidos += 1
-        return self.documento_actual
+    async def get_document(self, user_id: UUID, document_id: UUID) -> DocumentForReanalysis | None:
+        self.documents_read += 1
+        return self.current_document
 
-    async def get_current_analysis(self, documento_id: UUID) -> AnalisisVigente | None:
-        self.analisis_leidos += 1
-        return self.vigente
+    async def get_current_analysis(self, document_id: UUID) -> CurrentAnalysis | None:
+        self.analyses_read += 1
+        return self.current
 
-    async def get_previous_analysis(self, documento_id: UUID) -> AnalisisVigente | None:
-        self.analisis_leidos += 1
+    async def get_previous_analysis(self, document_id: UUID) -> CurrentAnalysis | None:
+        self.analyses_read += 1
         return self.previous
 
     async def open_job(
-        self, documento_id: UUID, plantilla_id: UUID, plantilla_version: int
-    ) -> TrabajoReanalisis:
-        self.jobs.append((documento_id, plantilla_id, plantilla_version))
-        return TrabajoReanalisis(
-            id=TRABAJO_ID,
-            documento_id=documento_id,
-            type="reanalisis",
-            status="en_cola",
+        self, document_id: UUID, template_id: UUID, template_version: int
+    ) -> ReanalysisJob:
+        self.jobs.append((document_id, template_id, template_version))
+        return ReanalysisJob(
+            id=JOB_ID,
+            document_id=document_id,
+            type="reanalysis",
+            status="queued",
         )
 
 
-class AuditoriaEnMemoria:
+class InMemoryAudit:
     """In-memory audit log port."""
 
     def __init__(self) -> None:
-        self.eventos: list[EventoAuditoria] = []
+        self.events: list[AuditEvent] = []
 
-    async def register(self, evento: EventoAuditoria) -> None:
-        self.eventos.append(evento)
+    async def record(self, event: AuditEvent) -> None:
+        self.events.append(event)
 
 
-def _plantilla(
-    version: int = 2, organization_id: UUID | None = ORGANIZACION_ID
-) -> PlantillaExtraccion:
+def _template(
+    version: int = 2, organization_id: UUID | None = ORGANIZATION_ID
+) -> ExtractionTemplate:
     """The organization's active template."""
-    return PlantillaExtraccion(
-        id=PLANTILLA_ID,
+    return ExtractionTemplate(
+        id=TEMPLATE_ID,
         organization_id=organization_id,
         name="Generic analysis",
         version=version,
-        instruccion="Extract verifiable risks from the document.",
-        esquema={"type": "object", "properties": {}, "required": []},
+        instruction="Extract verifiable risks from the document.",
+        schema={"type": "object", "properties": {}, "required": []},
     )
 
 
-def _documento(archivado: bool = True) -> Document:
+def _document(archived: bool = True) -> Document:
     """The actor's document, archived or not."""
     return Document(
-        id=DOCUMENTO_ID,
-        user_id=USUARIO_ID,
-        organization_id=ORGANIZACION_ID,
+        id=DOCUMENT_ID,
+        user_id=USER_ID,
+        organization_id=ORGANIZATION_ID,
         file_name="report.pdf",
         hash_sha256="a" * 64,
         total_pages=5,
         size_bytes=1024,
-        storage_path=RUTA if archivado else None,
+        storage_path=PATH if archived else None,
     )
 
 
-def _estado(status: str = "completed", archivado: bool = True) -> DocumentoParaReanalisis:
+def _state(status: str = "completed", archived: bool = True) -> DocumentForReanalysis:
     """The document as seen by the reanalysis port."""
-    return DocumentoParaReanalisis(
-        id=DOCUMENTO_ID,
-        user_id=USUARIO_ID,
-        organization_id=ORGANIZACION_ID,
+    return DocumentForReanalysis(
+        id=DOCUMENT_ID,
+        user_id=USER_ID,
+        organization_id=ORGANIZATION_ID,
         status=status,
-        ruta_archivo=RUTA if archivado else None,
+        file_path=PATH if archived else None,
     )
 
 
-def _analisis(plantilla_version: int = 1) -> AnalisisVigente:
+def _analysis(template_version: int = 1) -> CurrentAnalysis:
     """The document's current analysis."""
-    return AnalisisVigente(
-        id=ANALISIS_ID,
-        documento_id=DOCUMENTO_ID,
-        plantilla_id=PLANTILLA_ID,
-        plantilla_version=plantilla_version,
+    return CurrentAnalysis(
+        id=ANALYSIS_ID,
+        document_id=DOCUMENT_ID,
+        template_id=TEMPLATE_ID,
+        template_version=template_version,
         risks=[
             {
-                "clave": "r-a",
-                "titulo": "Unencrypted credential handling",
-                "descripcion": "Credentials appear in plain text.",
-                "datos": {"severidad": "Alta"},
-                "evidencia": {"paginas": [2], "cita": "The keys appear in plain text."},
-                "confianza": "alta",
+                "key": "r-a",
+                "title": "Unencrypted credential handling",
+                "description": "Credentials appear in plain text.",
+                "data": {"severity": "High"},
+                "evidence": {"pages": [2], "quote": "The keys appear in plain text."},
+                "confidence": "high",
             }
         ],
     )
 
 
-def _contexto(*permissions: str) -> AuditContext:
+def _context(*permissions: str) -> AuditContext:
     """The actor's context with the granted permissions."""
     return AuditContext(
-        user_id=USUARIO_ID,
-        name="Ana Prueba",
-        organization_id=ORGANIZACION_ID,
+        user_id=USER_ID,
+        name="Ana Test",
+        organization_id=ORGANIZATION_ID,
         permissions=Permissions(permissions),
     )
 
 
-def _caso(
-    documents: DocumentoEnMemoria,
-    templates: PlantillasEnMemoria,
-    reanalysis: ReanalisisEnMemoria,
-    audit: AuditoriaEnMemoria,
+def _use_case(
+    documents: InMemoryDocument,
+    templates: InMemoryTemplates,
+    reanalysis: InMemoryReanalysis,
+    audit: InMemoryAudit,
 ) -> OpenReanalysis:
     """The use case with in-memory ports."""
     return OpenReanalysis(
@@ -244,29 +242,29 @@ class TestPermissionAndOwnership:
 
     async def test_nothing_is_queried_without_permission(self) -> None:
         """Without `documents.analyze`, neither the document nor template is read."""
-        documents = DocumentoEnMemoria(_documento())
-        templates = PlantillasEnMemoria()
-        reanalysis = ReanalisisEnMemoria(_estado())
-        caso = _caso(documents, templates, reanalysis, AuditoriaEnMemoria())
+        documents = InMemoryDocument(_document())
+        templates = InMemoryTemplates()
+        reanalysis = InMemoryReanalysis(_state())
+        use_case = _use_case(documents, templates, reanalysis, InMemoryAudit())
 
-        with pytest.raises(ForbiddenError) as excepcion:
-            await caso.execute(DOCUMENTO_ID, _contexto("documents.view"))
+        with pytest.raises(ForbiddenError) as exception:
+            await use_case.execute(DOCUMENT_ID, _context("documents.view"))
 
-        assert excepcion.value.http_status == 403
-        assert documents.lecturas == []
-        assert templates.lecturas == 0
+        assert exception.value.http_status == 403
+        assert documents.reads == []
+        assert templates.reads == 0
         assert reanalysis.jobs == []
 
     async def test_another_users_document_is_not_reanalyzed(self) -> None:
         """The document does not belong to the actor: 404, and no job is opened."""
-        documents = DocumentoEnMemoria(None)
-        reanalysis = ReanalisisEnMemoria(None)
-        caso = _caso(documents, PlantillasEnMemoria(), reanalysis, AuditoriaEnMemoria())
+        documents = InMemoryDocument(None)
+        reanalysis = InMemoryReanalysis(None)
+        use_case = _use_case(documents, InMemoryTemplates(), reanalysis, InMemoryAudit())
 
-        with pytest.raises(NotFoundError) as excepcion:
-            await caso.execute(DOCUMENTO_ID, _contexto("documents.analyze"))
+        with pytest.raises(NotFoundError) as exception:
+            await use_case.execute(DOCUMENT_ID, _context("documents.analyze"))
 
-        assert excepcion.value.http_status == 404
+        assert exception.value.http_status == 404
         assert reanalysis.jobs == []
 
 
@@ -275,76 +273,76 @@ class TestFailurePaths:
 
     async def test_unarchived_document_is_not_reanalyzed(self) -> None:
         """Reanalysis is unavailable without the file in the private bucket (SP-01)."""
-        documents = DocumentoEnMemoria(_documento(archivado=False))
-        reanalysis = ReanalisisEnMemoria(_estado(archivado=False))
-        caso = _caso(documents, PlantillasEnMemoria(), reanalysis, AuditoriaEnMemoria())
+        documents = InMemoryDocument(_document(archived=False))
+        reanalysis = InMemoryReanalysis(_state(archived=False))
+        use_case = _use_case(documents, InMemoryTemplates(), reanalysis, InMemoryAudit())
 
-        with pytest.raises(DocumentNotArchivedError) as excepcion:
-            await caso.execute(DOCUMENTO_ID, _contexto("documents.analyze"))
+        with pytest.raises(DocumentNotArchivedError) as exception:
+            await use_case.execute(DOCUMENT_ID, _context("documents.analyze"))
 
-        assert excepcion.value.http_status == 409
-        assert excepcion.value.code == "document_not_archived"
+        assert exception.value.http_status == 409
+        assert exception.value.code == "document_not_archived"
         assert reanalysis.jobs == []
 
     async def test_document_in_progress_is_not_reanalyzed(self) -> None:
         """A document that is already being analyzed cannot be reanalyzed (SP-03)."""
-        documents = DocumentoEnMemoria(_documento())
-        reanalysis = ReanalisisEnMemoria(_estado(status="en_proceso"))
-        caso = _caso(documents, PlantillasEnMemoria(), reanalysis, AuditoriaEnMemoria())
+        documents = InMemoryDocument(_document())
+        reanalysis = InMemoryReanalysis(_state(status="in_progress"))
+        use_case = _use_case(documents, InMemoryTemplates(), reanalysis, InMemoryAudit())
 
-        with pytest.raises(DocumentInProgressError) as excepcion:
-            await caso.execute(DOCUMENTO_ID, _contexto("documents.analyze"))
+        with pytest.raises(DocumentInProgressError) as exception:
+            await use_case.execute(DOCUMENT_ID, _context("documents.analyze"))
 
-        assert excepcion.value.http_status == 409
-        assert excepcion.value.code == "document_in_progress"
+        assert exception.value.http_status == 409
+        assert exception.value.code == "document_in_progress"
         assert reanalysis.jobs == []
 
     async def test_document_without_analysis_is_not_reanalyzed(self) -> None:
         """Without a previous analysis, there is nothing to compare against."""
-        documents = DocumentoEnMemoria(_documento())
-        reanalysis = ReanalisisEnMemoria(_estado(), vigente=None)
-        caso = _caso(documents, PlantillasEnMemoria(), reanalysis, AuditoriaEnMemoria())
+        documents = InMemoryDocument(_document())
+        reanalysis = InMemoryReanalysis(_state(), current=None)
+        use_case = _use_case(documents, InMemoryTemplates(), reanalysis, InMemoryAudit())
 
-        with pytest.raises(ConflictError) as excepcion:
-            await caso.execute(DOCUMENTO_ID, _contexto("documents.analyze"))
+        with pytest.raises(ConflictError) as exception:
+            await use_case.execute(DOCUMENT_ID, _context("documents.analyze"))
 
-        assert excepcion.value.http_status == 409
+        assert exception.value.http_status == 409
         assert reanalysis.jobs == []
 
     async def test_unchanged_template_does_not_trigger_reanalysis(self) -> None:
         """If the template has not changed, there is nothing to update (SP-02)."""
-        documents = DocumentoEnMemoria(_documento())
+        documents = InMemoryDocument(_document())
         # Version 2 is active, and the analysis used version 2.
-        reanalysis = ReanalisisEnMemoria(_estado(), vigente=_analisis(plantilla_version=2))
-        caso = _caso(
+        reanalysis = InMemoryReanalysis(_state(), current=_analysis(template_version=2))
+        use_case = _use_case(
             documents,
-            PlantillasEnMemoria([_plantilla(version=2)]),
+            InMemoryTemplates([_template(version=2)]),
             reanalysis,
-            AuditoriaEnMemoria(),
+            InMemoryAudit(),
         )
 
-        with pytest.raises(UnchangedTemplateError) as excepcion:
-            await caso.execute(DOCUMENTO_ID, _contexto("documents.analyze"))
+        with pytest.raises(UnchangedTemplateError) as exception:
+            await use_case.execute(DOCUMENT_ID, _context("documents.analyze"))
 
-        assert excepcion.value.http_status == 409
-        assert excepcion.value.code == "template_unchanged"
+        assert exception.value.http_status == 409
+        assert exception.value.code == "template_unchanged"
         assert reanalysis.jobs == []
 
     async def test_missing_active_template_prevents_reanalysis(self) -> None:
         """There is no current template to reanalyze against (SP-07)."""
-        documents = DocumentoEnMemoria(_documento())
-        reanalysis = ReanalisisEnMemoria(_estado(), vigente=_analisis())
-        caso = _caso(
+        documents = InMemoryDocument(_document())
+        reanalysis = InMemoryReanalysis(_state(), current=_analysis())
+        use_case = _use_case(
             documents,
-            PlantillasEnMemoria([]),
+            InMemoryTemplates([]),
             reanalysis,
-            AuditoriaEnMemoria(),
+            InMemoryAudit(),
         )
 
-        with pytest.raises(ActiveTemplateNotFoundError) as excepcion:
-            await caso.execute(DOCUMENTO_ID, _contexto("documents.analyze"))
+        with pytest.raises(ActiveTemplateNotFoundError) as exception:
+            await use_case.execute(DOCUMENT_ID, _context("documents.analyze"))
 
-        assert excepcion.value.http_status == 404
+        assert exception.value.http_status == 404
         assert reanalysis.jobs == []
 
 
@@ -353,32 +351,32 @@ class TestSuccessfulReanalysis:
 
     async def test_reanalysis_opens_a_job_for_the_document(self) -> None:
         """The job is of type `reanalysis` and uses the current template."""
-        documents = DocumentoEnMemoria(_documento())
-        templates = PlantillasEnMemoria([_plantilla(version=2)])
-        reanalysis = ReanalisisEnMemoria(_estado(), vigente=_analisis(plantilla_version=1))
-        audit = AuditoriaEnMemoria()
-        caso = _caso(documents, templates, reanalysis, audit)
+        documents = InMemoryDocument(_document())
+        templates = InMemoryTemplates([_template(version=2)])
+        reanalysis = InMemoryReanalysis(_state(), current=_analysis(template_version=1))
+        audit = InMemoryAudit()
+        use_case = _use_case(documents, templates, reanalysis, audit)
 
-        result = await caso.execute(DOCUMENTO_ID, _contexto("documents.analyze"))
+        result = await use_case.execute(DOCUMENT_ID, _context("documents.analyze"))
 
-        assert result.trabajo_id == TRABAJO_ID
-        assert result.documento_id == DOCUMENTO_ID
-        assert result.plantilla_id == PLANTILLA_ID
-        assert result.plantilla_version == 2
-        assert reanalysis.jobs == [(DOCUMENTO_ID, PLANTILLA_ID, 2)]
+        assert result.job_id == JOB_ID
+        assert result.document_id == DOCUMENT_ID
+        assert result.template_id == TEMPLATE_ID
+        assert result.template_version == 2
+        assert reanalysis.jobs == [(DOCUMENT_ID, TEMPLATE_ID, 2)]
 
     async def test_reanalysis_is_audited(self) -> None:
         """The audit log records that a document was reanalyzed."""
-        documents = DocumentoEnMemoria(_documento())
-        templates = PlantillasEnMemoria([_plantilla(version=2)])
-        reanalysis = ReanalisisEnMemoria(_estado(), vigente=_analisis(plantilla_version=1))
-        audit = AuditoriaEnMemoria()
-        caso = _caso(documents, templates, reanalysis, audit)
+        documents = InMemoryDocument(_document())
+        templates = InMemoryTemplates([_template(version=2)])
+        reanalysis = InMemoryReanalysis(_state(), current=_analysis(template_version=1))
+        audit = InMemoryAudit()
+        use_case = _use_case(documents, templates, reanalysis, audit)
 
-        await caso.execute(DOCUMENTO_ID, _contexto("documents.analyze"))
+        await use_case.execute(DOCUMENT_ID, _context("documents.analyze"))
 
-        assert [evento.action for evento in audit.eventos] == ["documento.reanalizado"]
-        assert audit.eventos[0].entidad_id == DOCUMENTO_ID
+        assert [event.action for event in audit.events] == ["document.reanalyzed"]
+        assert audit.events[0].entity_id == DOCUMENT_ID
 
 
 class TestReanalysisStatus:
@@ -386,88 +384,88 @@ class TestReanalysisStatus:
 
     async def test_status_is_not_queried_without_permission(self) -> None:
         """Without `documents.analyze`, the status is not returned (ADR-30)."""
-        templates = PlantillasEnMemoria()
-        reanalysis = ReanalisisEnMemoria(_estado(), vigente=_analisis(plantilla_version=1))
-        caso = QueryReanalysisStatus(templates=templates, reanalysis=reanalysis)
+        templates = InMemoryTemplates()
+        reanalysis = InMemoryReanalysis(_state(), current=_analysis(template_version=1))
+        use_case = QueryReanalysisStatus(templates=templates, reanalysis=reanalysis)
 
-        with pytest.raises(ForbiddenError) as excepcion:
-            await caso.execute(DOCUMENTO_ID, _contexto("documents.view"))
+        with pytest.raises(ForbiddenError) as exception:
+            await use_case.execute(DOCUMENT_ID, _context("documents.view"))
 
-        assert excepcion.value.http_status == 403
-        assert reanalysis.documentos_leidos == 0
-        assert reanalysis.analisis_leidos == 0
-        assert templates.lecturas == 0
+        assert exception.value.http_status == 403
+        assert reanalysis.documents_read == 0
+        assert reanalysis.analyses_read == 0
+        assert templates.reads == 0
 
     async def test_status_reports_reanalysis_is_available(self) -> None:
         """Reanalysis can be requested when the template has changed."""
-        reanalysis = ReanalisisEnMemoria(_estado(), vigente=_analisis(plantilla_version=1))
-        caso = QueryReanalysisStatus(
-            templates=PlantillasEnMemoria([_plantilla(version=2)]),
+        reanalysis = InMemoryReanalysis(_state(), current=_analysis(template_version=1))
+        use_case = QueryReanalysisStatus(
+            templates=InMemoryTemplates([_template(version=2)]),
             reanalysis=reanalysis,
         )
 
-        result = await caso.execute(DOCUMENTO_ID, _contexto("documents.analyze"))
+        result = await use_case.execute(DOCUMENT_ID, _context("documents.analyze"))
 
-        assert result.se_puede_reanalizar is True
-        assert result.motivo is None
-        assert result.plantilla_id_activa == PLANTILLA_ID
-        assert result.plantilla_version_activa == 2
-        assert result.plantilla_id_analisis == PLANTILLA_ID
-        assert result.plantilla_version_analisis == 1
+        assert result.can_reanalyze is True
+        assert result.reason is None
+        assert result.active_template_id == TEMPLATE_ID
+        assert result.active_template_version == 2
+        assert result.analysis_template_id == TEMPLATE_ID
+        assert result.analysis_template_version == 1
 
     async def test_status_explains_why_reanalysis_is_unavailable(self) -> None:
         """Each reason explains what is missing without raising the creation flow's 409."""
-        reanalysis = ReanalisisEnMemoria(
-            _estado(status="en_proceso"),
-            vigente=_analisis(plantilla_version=1),
+        reanalysis = InMemoryReanalysis(
+            _state(status="in_progress"),
+            current=_analysis(template_version=1),
         )
-        caso = QueryReanalysisStatus(
-            templates=PlantillasEnMemoria([_plantilla(version=2)]),
+        use_case = QueryReanalysisStatus(
+            templates=InMemoryTemplates([_template(version=2)]),
             reanalysis=reanalysis,
         )
 
-        result = await caso.execute(DOCUMENTO_ID, _contexto("documents.analyze"))
+        result = await use_case.execute(DOCUMENT_ID, _context("documents.analyze"))
 
-        assert result.se_puede_reanalizar is False
-        assert result.motivo == "document_in_progress"
+        assert result.can_reanalyze is False
+        assert result.reason == "document_in_progress"
 
     async def test_another_users_document_status_is_404(self) -> None:
         """Another user's document is not queried."""
-        caso = QueryReanalysisStatus(
-            templates=PlantillasEnMemoria(),
-            reanalysis=ReanalisisEnMemoria(None),
+        use_case = QueryReanalysisStatus(
+            templates=InMemoryTemplates(),
+            reanalysis=InMemoryReanalysis(None),
         )
 
-        with pytest.raises(NotFoundError) as excepcion:
-            await caso.execute(DOCUMENTO_ID, _contexto("documents.analyze"))
+        with pytest.raises(NotFoundError) as exception:
+            await use_case.execute(DOCUMENT_ID, _context("documents.analyze"))
 
-        assert excepcion.value.http_status == 404
+        assert exception.value.http_status == 404
 
     async def test_status_without_analysis_reports_no_analysis(self) -> None:
         """Without a previous analysis, reanalysis is unavailable, and the status says so."""
-        reanalysis = ReanalisisEnMemoria(_estado(), vigente=None)
-        caso = QueryReanalysisStatus(
-            templates=PlantillasEnMemoria([_plantilla(version=2)]),
+        reanalysis = InMemoryReanalysis(_state(), current=None)
+        use_case = QueryReanalysisStatus(
+            templates=InMemoryTemplates([_template(version=2)]),
             reanalysis=reanalysis,
         )
 
-        result = await caso.execute(DOCUMENTO_ID, _contexto("documents.analyze"))
+        result = await use_case.execute(DOCUMENT_ID, _context("documents.analyze"))
 
-        assert result.se_puede_reanalizar is False
-        assert result.motivo == "document_without_analysis"
+        assert result.can_reanalyze is False
+        assert result.reason == "document_without_analysis"
 
     async def test_status_with_same_template_reports_no_change(self) -> None:
         """With the same template and version, there is nothing to update."""
-        reanalysis = ReanalisisEnMemoria(_estado(), vigente=_analisis(plantilla_version=2))
-        caso = QueryReanalysisStatus(
-            templates=PlantillasEnMemoria([_plantilla(version=2)]),
+        reanalysis = InMemoryReanalysis(_state(), current=_analysis(template_version=2))
+        use_case = QueryReanalysisStatus(
+            templates=InMemoryTemplates([_template(version=2)]),
             reanalysis=reanalysis,
         )
 
-        result = await caso.execute(DOCUMENTO_ID, _contexto("documents.analyze"))
+        result = await use_case.execute(DOCUMENT_ID, _context("documents.analyze"))
 
-        assert result.se_puede_reanalizar is False
-        assert result.motivo == "template_unchanged"
+        assert result.can_reanalyze is False
+        assert result.reason == "template_unchanged"
 
 
 class TestDocumentComparison:
@@ -475,82 +473,82 @@ class TestDocumentComparison:
 
     async def test_comparison_is_not_performed_without_permission(self) -> None:
         """Without `documents.analyze`, the comparison is not returned (ADR-30)."""
-        reanalysis = ReanalisisEnMemoria(_estado(), vigente=_analisis())
-        caso = CompareDocumentAnalyses(reanalysis=reanalysis)
+        reanalysis = InMemoryReanalysis(_state(), current=_analysis())
+        use_case = CompareDocumentAnalyses(reanalysis=reanalysis)
 
-        with pytest.raises(ForbiddenError) as excepcion:
-            await caso.execute(DOCUMENTO_ID, _contexto("documents.view"))
+        with pytest.raises(ForbiddenError) as exception:
+            await use_case.execute(DOCUMENT_ID, _context("documents.view"))
 
-        assert excepcion.value.http_status == 403
-        assert reanalysis.documentos_leidos == 0
-        assert reanalysis.analisis_leidos == 0
+        assert exception.value.http_status == 403
+        assert reanalysis.documents_read == 0
+        assert reanalysis.analyses_read == 0
 
     async def test_comparison_returns_three_groups(self) -> None:
         """Risks are classified as persisting, new, or removed, with field counts."""
-        previous = AnalisisVigente(
-            id=ANALISIS_ID,
-            documento_id=DOCUMENTO_ID,
-            plantilla_id=PLANTILLA_ID,
-            plantilla_version=1,
+        previous = CurrentAnalysis(
+            id=ANALYSIS_ID,
+            document_id=DOCUMENT_ID,
+            template_id=TEMPLATE_ID,
+            template_version=1,
             risks=[
                 {
-                    "clave": "r-a",
-                    "titulo": "Credentials",
-                    "datos": {"severidad": "Alta"},
+                    "key": "r-a",
+                    "title": "Credentials",
+                    "data": {"severity": "High"},
                 },
                 {
-                    "clave": "r-d",
-                    "titulo": "Personal data",
-                    "datos": {"severidad": "Media"},
+                    "key": "r-d",
+                    "title": "Personal data",
+                    "data": {"severity": "Medium"},
                 },
             ],
         )
-        vigente = AnalisisVigente(
-            id=ANALISIS_ID,
-            documento_id=DOCUMENTO_ID,
-            plantilla_id=PLANTILLA_ID,
-            plantilla_version=2,
+        current = CurrentAnalysis(
+            id=ANALYSIS_ID,
+            document_id=DOCUMENT_ID,
+            template_id=TEMPLATE_ID,
+            template_version=2,
             risks=[
                 {
-                    "clave": "r-a",
-                    "titulo": "Credentials",
-                    "datos": {"severidad": "Baja"},
+                    "key": "r-a",
+                    "title": "Credentials",
+                    "data": {"severity": "Low"},
                 },
                 {
-                    "clave": "r-c",
-                    "titulo": "Servicios abiertos",
-                    "datos": {"severidad": "Baja"},
+                    "key": "r-c",
+                    "title": "Open services",
+                    "data": {"severity": "Low"},
                 },
             ],
         )
-        caso = CompareDocumentAnalyses(
-            reanalysis=ReanalisisEnMemoria(_estado(), vigente=vigente, previous=previous)
+        use_case = CompareDocumentAnalyses(
+            reanalysis=InMemoryReanalysis(_state(), current=current, previous=previous)
         )
 
-        result = await caso.execute(DOCUMENTO_ID, _contexto("documents.analyze"))
+        result = await use_case.execute(DOCUMENT_ID, _context("documents.analyze"))
 
         assert result is not None
-        assert [risk.clave for risk in result.persisten] == ["r-a"]
-        assert result.persisten[0].datos_cambiaron is True
-        assert [risk.clave for risk in result.nuevos] == ["r-c"]
-        assert [risk.clave for risk in result.desaparecidos] == ["r-d"]
-        assert result.plantillas_distintas is True
+        assert [risk.key for risk in result.persisting] == ["r-a"]
+        assert result.persisting[0].data_changed is True
+        assert [risk.key for risk in result.new] == ["r-c"]
+        assert [risk.key for risk in result.disappeared] == ["r-d"]
+        assert result.different_templates is True
 
     async def test_no_previous_analysis_means_no_comparison(self) -> None:
         """A document without history has nothing to compare against."""
-        caso = CompareDocumentAnalyses(
-            reanalysis=ReanalisisEnMemoria(_estado(), vigente=_analisis(), previous=None)
+        use_case = CompareDocumentAnalyses(
+            reanalysis=InMemoryReanalysis(_state(), current=_analysis(), previous=None)
         )
 
-        result = await caso.execute(DOCUMENTO_ID, _contexto("documents.analyze"))
+        result = await use_case.execute(DOCUMENT_ID, _context("documents.analyze"))
 
         assert result is None
 
     async def test_another_users_document_is_not_compared(self) -> None:
         """Another user's document returns 404, not an empty comparison."""
-        caso = CompareDocumentAnalyses(reanalysis=ReanalisisEnMemoria(None))
+        use_case = CompareDocumentAnalyses(reanalysis=InMemoryReanalysis(None))
 
-        with pytest.raises(NotFoundError) as excepcion:
-            await caso.execute(DOCUMENTO_ID, _contexto("documents.analyze"))
+        with pytest.raises(NotFoundError) as exception:
+            await use_case.execute(DOCUMENT_ID, _context("documents.analyze"))
 
-        assert excepcion.value.http_status == 404
+        assert exception.value.http_status == 404

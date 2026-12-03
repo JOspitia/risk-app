@@ -207,7 +207,7 @@ def test_direct_postgrest_requests_use_current_english_schema(
         "risks",
         "summaries",
     } <= set(analysis)
-    assert set(analysis["summaries"][0]) == {"chunk_index", "pages", "summary", "items"}
+    assert set(analysis["summaries"][0]) == {"index", "pages", "summary", "structured_data"}
     assert {
         "document_id",
         "user_id",

@@ -30,7 +30,7 @@ def create_document(admin: SupabaseAdmin, user: IntegrationUser) -> str:
     return str(document["id"])
 
 
-def abrir(client: TestClient, user: IntegrationUser, document_id: str) -> dict:
+def open_job(client: TestClient, user: IntegrationUser, document_id: str) -> dict:
     response = client.post(
         "/api/v1/jobs",
         json={"document_id": document_id},
@@ -44,7 +44,7 @@ def test_report_is_monotonic_and_activity_is_idempotent(
     client: TestClient, test_user, admin: SupabaseAdmin
 ) -> None:
     user = test_user()
-    job = abrir(client, user, create_document(admin, user))
+    job = open_job(client, user, create_document(admin, user))
     headers = {"Authorization": f"Bearer {user.token}"}
     activity = {
         "report_id": "chunk-1",
@@ -86,7 +86,7 @@ def test_another_user_cannot_report_job(
     client: TestClient, test_user, admin: SupabaseAdmin
 ) -> None:
     owner, other = test_user(), test_user()
-    job = abrir(client, owner, create_document(admin, owner))
+    job = open_job(client, owner, create_document(admin, owner))
     response = client.post(
         f"/api/v1/jobs/{job['id']}/progress",
         json={"progress": 50, "activities": []},
@@ -100,7 +100,7 @@ def test_activity_rejects_document_text(
     client: TestClient, test_user, admin: SupabaseAdmin
 ) -> None:
     user = test_user()
-    job = abrir(client, user, create_document(admin, user))
+    job = open_job(client, user, create_document(admin, user))
     response = client.post(
         f"/api/v1/jobs/{job['id']}/progress",
         json={
@@ -117,22 +117,18 @@ def test_expiration_and_retry_create_new_job(
 ) -> None:
     user = test_user()
     document_id = create_document(admin, user)
-    job = abrir(client, user, document_id)
-    admin.update(
-        "jobs", {"id": f"eq.{job['id']}"}, {"last_heartbeat_at": "2000-01-01T00:00:00Z"}
-    )
+    job = open_job(client, user, document_id)
+    admin.update("jobs", {"id": f"eq.{job['id']}"}, {"last_heartbeat_at": "2000-01-01T00:00:00Z"})
     result = client.get(
         f"/api/v1/jobs/{job['id']}", headers={"Authorization": f"Bearer {user.token}"}
     )
     assert result.status_code == 200
     assert result.json()["data"]["status"] == "interrupted"
     assert any(item["type"] == "persistence" for item in result.json()["data"]["activities"])
-    assert abrir(client, user, document_id)["id"] != job["id"]
+    assert open_job(client, user, document_id)["id"] != job["id"]
 
 
-def test_retry_limit_is_enforced(
-    client: TestClient, test_user, admin: SupabaseAdmin
-) -> None:
+def test_retry_limit_is_enforced(client: TestClient, test_user, admin: SupabaseAdmin) -> None:
     user = test_user()
     document_id = create_document(admin, user)
     for _ in range(3):
@@ -156,11 +152,9 @@ def test_retry_limit_is_enforced(
     assert "retry limit" in response.json()["message"].lower()
 
 
-def test_closed_job_rejects_progress(
-    client: TestClient, test_user, admin: SupabaseAdmin
-) -> None:
+def test_closed_job_rejects_progress(client: TestClient, test_user, admin: SupabaseAdmin) -> None:
     user = test_user()
-    job = abrir(client, user, create_document(admin, user))
+    job = open_job(client, user, create_document(admin, user))
     admin.update("jobs", {"id": f"eq.{job['id']}"}, {"status": "completed", "progress": 100})
     response = client.post(
         f"/api/v1/jobs/{job['id']}/progress",
@@ -174,7 +168,7 @@ def test_server_calculates_duration_and_rejects_client_duration(
     client: TestClient, test_user, admin: SupabaseAdmin
 ) -> None:
     user = test_user()
-    job = abrir(client, user, create_document(admin, user))
+    job = open_job(client, user, create_document(admin, user))
     headers = {"Authorization": f"Bearer {user.token}"}
     client.post(
         f"/api/v1/jobs/{job['id']}/progress",
@@ -210,7 +204,7 @@ def test_user_cannot_insert_activity_directly(
     client: TestClient, test_user, admin: SupabaseAdmin, local_config
 ) -> None:
     user = test_user()
-    job = abrir(client, user, create_document(admin, user))
+    job = open_job(client, user, create_document(admin, user))
     response = httpx.post(
         f"{local_config.supabase_url}/rest/v1/job_activities",
         headers={"apikey": local_config.supabase_anon_key, "Authorization": f"Bearer {user.token}"},
@@ -230,8 +224,8 @@ def test_list_jobs_only_returns_current_user_jobs(
 ) -> None:
     user, other = test_user(), test_user()
     document_id = create_document(admin, user)
-    abrir(client, user, document_id)
-    abrir(client, other, create_document(admin, other))
+    open_job(client, user, document_id)
+    open_job(client, other, create_document(admin, other))
     response = client.get(
         "/api/v1/jobs?limit=10", headers={"Authorization": f"Bearer {user.token}"}
     )

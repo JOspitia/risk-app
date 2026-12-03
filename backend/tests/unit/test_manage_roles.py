@@ -20,65 +20,65 @@ from uuid import UUID
 import pytest
 
 from app.application.audit.context import AuditContext
-from app.application.dto.catalog import CrearRolCommand
-from app.application.use_cases.manage_roles import CrearRol, EliminarRol
-from app.application.use_cases.query_catalog import ConsultarCatalogo
-from app.domain.entities.audit import EventoAuditoria
+from app.application.dto.catalog import CreateRoleCommand
+from app.application.use_cases.manage_roles import CreateRole, DeleteRole
+from app.application.use_cases.query_catalog import QueryCatalog
+from app.domain.entities.audit import AuditEvent
 from app.domain.entities.role import Role
 from app.domain.errors import ForbiddenError, NotFoundError
 from app.domain.services.permissions import Permissions
 
 pytestmark = pytest.mark.unit
 
-USUARIO_ID = UUID("3ad2a179-04be-4023-86ff-9bfb0660adf7")
-ORGANIZACION_ID = UUID("c41a0000-0000-4000-8000-000000000001")
+USER_ID = UUID("3ad2a179-04be-4023-86ff-9bfb0660adf7")
+ORGANIZATION_ID = UUID("c41a0000-0000-4000-8000-000000000001")
 
 
-class CatalogoEnMemoria:
+class InMemoryCatalog:
     """In-memory role-catalog port that records calls."""
 
     def __init__(self, roles: Sequence[Role] = ()) -> None:
         self.roles: dict[str, Role] = {role.key: role for role in roles}
-        self.llamadas: list[str] = []
+        self.calls: list[str] = []
 
     async def list(self) -> Sequence[Role]:
-        self.llamadas.append("listar")
+        self.calls.append("list")
         return list(self.roles.values())
 
-    async def get(self, clave: str) -> Role | None:
-        self.llamadas.append("obtener")
-        return self.roles.get(clave)
+    async def get(self, key: str) -> Role | None:
+        self.calls.append("get")
+        return self.roles.get(key)
 
     async def create(self, role: Role) -> None:
-        self.llamadas.append("crear")
+        self.calls.append("create")
         self.roles[role.key] = role
 
     async def update(self, role: Role) -> None:
-        self.llamadas.append("actualizar")
+        self.calls.append("update")
         self.roles[role.key] = role
 
-    async def delete(self, clave: str) -> None:
-        self.llamadas.append("eliminar")
-        self.roles.pop(clave, None)
+    async def delete(self, key: str) -> None:
+        self.calls.append("delete")
+        self.roles.pop(key, None)
 
 
-class AuditoriaEnMemoria:
+class InMemoryAudit:
     """In-memory audit-log port."""
 
     def __init__(self) -> None:
-        self.eventos: list[EventoAuditoria] = []
+        self.events: list[AuditEvent] = []
 
-    async def register(self, evento: EventoAuditoria) -> None:
-        self.eventos.append(evento)
+    async def record(self, event: AuditEvent) -> None:
+        self.events.append(event)
 
 
-def _contexto(con_permiso: bool = True) -> AuditContext:
+def _context(with_permission: bool = True) -> AuditContext:
     """The actor's context, with or without `users.manage`."""
     return AuditContext(
-        user_id=USUARIO_ID,
-        name="Ana Prueba",
-        organization_id=ORGANIZACION_ID,
-        permissions=Permissions({"users.manage"}) if con_permiso else Permissions(),
+        user_id=USER_ID,
+        name="Ana Test",
+        organization_id=ORGANIZATION_ID,
+        permissions=Permissions({"users.manage"}) if with_permission else Permissions(),
     )
 
 
@@ -91,18 +91,18 @@ class TestPermissionCheck:
         ADR-30 order: if permission is missing, return 403 **without querying
         anything**. Therefore, the row is not exposed even through an error.
         """
-        catalog = CatalogoEnMemoria()
-        caso = CrearRol(catalog=catalog, audit=AuditoriaEnMemoria())
+        catalog = InMemoryCatalog()
+        use_case = CreateRole(catalog=catalog, audit=InMemoryAudit())
 
-        with pytest.raises(ForbiddenError) as excepcion:
-            await caso.execute(
-                CrearRolCommand(clave="nuevo", name="Nuevo"),
-                _contexto(con_permiso=False),
+        with pytest.raises(ForbiddenError) as exception:
+            await use_case.execute(
+                CreateRoleCommand(key="new", name="New"),
+                _context(with_permission=False),
             )
 
-        assert excepcion.value.http_status == 403
-        assert excepcion.value.code == "forbidden"
-        assert catalog.llamadas == []
+        assert exception.value.http_status == 403
+        assert exception.value.code == "forbidden"
+        assert catalog.calls == []
 
 
 class TestCatalogRead:
@@ -114,36 +114,36 @@ class TestCatalogRead:
     """
 
     async def test_user_administrator_can_also_read_catalog(self) -> None:
-        catalog = CatalogoEnMemoria()
-        caso = ConsultarCatalogo(catalog=catalog)
+        catalog = InMemoryCatalog()
+        use_case = QueryCatalog(catalog=catalog)
 
-        result = await caso.execute(_contexto(con_permiso=True))
+        result = await use_case.execute(_context(with_permission=True))
 
         assert result.roles == ()
-        assert catalog.llamadas == ["listar"]
+        assert catalog.calls == ["list"]
 
     async def test_catalog_is_not_queried_without_either_permission(self) -> None:
         """Without either permission: 403, and the catalog is not accessed."""
-        catalog = CatalogoEnMemoria()
-        caso = ConsultarCatalogo(catalog=catalog)
+        catalog = InMemoryCatalog()
+        use_case = QueryCatalog(catalog=catalog)
 
-        with pytest.raises(ForbiddenError) as excepcion:
-            await caso.execute(_contexto(con_permiso=False))
+        with pytest.raises(ForbiddenError) as exception:
+            await use_case.execute(_context(with_permission=False))
 
-        assert excepcion.value.http_status == 403
-        assert catalog.llamadas == []
+        assert exception.value.http_status == 403
+        assert catalog.calls == []
 
 
 class TestMissingRole:
     """The 404 case: permission was granted, but the row was missing."""
 
     async def test_missing_role_returns_404(self) -> None:
-        catalog = CatalogoEnMemoria()
-        caso = EliminarRol(catalog=catalog, audit=AuditoriaEnMemoria())
+        catalog = InMemoryCatalog()
+        use_case = DeleteRole(catalog=catalog, audit=InMemoryAudit())
 
-        with pytest.raises(NotFoundError) as excepcion:
-            await caso.execute("fantasma", _contexto())
+        with pytest.raises(NotFoundError) as exception:
+            await use_case.execute("ghost", _context())
 
-        assert excepcion.value.http_status == 404
-        assert excepcion.value.code == "not_found"
-        assert "eliminar" not in catalog.llamadas
+        assert exception.value.http_status == 404
+        assert exception.value.code == "not_found"
+        assert "delete" not in catalog.calls

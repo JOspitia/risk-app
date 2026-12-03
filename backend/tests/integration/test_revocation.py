@@ -22,10 +22,10 @@ from .conftest import IntegrationUser
 pytestmark = pytest.mark.integration
 
 PROFILE_ROUTE = "/api/v1/auth/me"
-EXPIRA_EN_LEJANO = "2099-01-01T00:00:00+00:00"
+FAR_FUTURE_EXPIRY = "2099-01-01T00:00:00+00:00"
 
 
-def _autorizado(token: str) -> dict[str, str]:
+def _authorized(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
@@ -37,8 +37,8 @@ class TestRevokingAnotherUsersSession:
         local_config: Config,
         test_user: Callable[..., IntegrationUser],
     ) -> None:
-        atacante = test_user(first_name="Atacante")
-        victima = test_user(first_name="Victima")
+        attacker = test_user(first_name="Attacker")
+        victim = test_user(first_name="Victim")
 
         with httpx.Client(
             base_url=f"{local_config.supabase_url}/rest/v1/",
@@ -47,10 +47,10 @@ class TestRevokingAnotherUsersSession:
             response = http.post(
                 "rpc/revoke_session",
                 json={
-                    "p_session_id": victima.session_id,
-                    "p_expires_at": EXPIRA_EN_LEJANO,
+                    "p_session_id": victim.session_id,
+                    "p_expires_at": FAR_FUTURE_EXPIRY,
                 },
-                headers=_autorizado(atacante.token),
+                headers=_authorized(attacker.token),
             )
 
         assert response.status_code == 403
@@ -62,8 +62,8 @@ class TestRevokingAnotherUsersSession:
         local_config: Config,
         test_user: Callable[..., IntegrationUser],
     ) -> None:
-        atacante = test_user(first_name="Atacante")
-        victima = test_user(first_name="Victima")
+        attacker = test_user(first_name="Attacker")
+        victim = test_user(first_name="Victim")
 
         with httpx.Client(
             base_url=f"{local_config.supabase_url}/rest/v1/",
@@ -72,13 +72,13 @@ class TestRevokingAnotherUsersSession:
             http.post(
                 "rpc/revoke_session",
                 json={
-                    "p_session_id": victima.session_id,
-                    "p_expires_at": EXPIRA_EN_LEJANO,
+                    "p_session_id": victim.session_id,
+                    "p_expires_at": FAR_FUTURE_EXPIRY,
                 },
-                headers=_autorizado(atacante.token),
+                headers=_authorized(attacker.token),
             )
 
-        assert client.get(PROFILE_ROUTE, headers=_autorizado(victima.token)).status_code == 200
+        assert client.get(PROFILE_ROUTE, headers=_authorized(victim.token)).status_code == 200
 
     def test_unknown_session_id_is_rejected(
         self,
@@ -86,7 +86,7 @@ class TestRevokingAnotherUsersSession:
         test_user: Callable[..., IntegrationUser],
     ) -> None:
         """A session that belongs to no one is not revoked."""
-        atacante = test_user(first_name="Atacante")
+        attacker = test_user(first_name="Attacker")
 
         with httpx.Client(
             base_url=f"{local_config.supabase_url}/rest/v1/",
@@ -96,9 +96,9 @@ class TestRevokingAnotherUsersSession:
                 "rpc/revoke_session",
                 json={
                     "p_session_id": "00000000-0000-4000-8000-000000000000",
-                    "p_expires_at": EXPIRA_EN_LEJANO,
+                    "p_expires_at": FAR_FUTURE_EXPIRY,
                 },
-                headers=_autorizado(atacante.token),
+                headers=_authorized(attacker.token),
             )
 
         assert response.status_code == 403
@@ -120,7 +120,7 @@ class TestRevokingAnotherUsersSession:
                 "rpc/revoke_session",
                 json={
                     "p_session_id": user.session_id,
-                    "p_expires_at": EXPIRA_EN_LEJANO,
+                    "p_expires_at": FAR_FUTURE_EXPIRY,
                 },
             )
 
@@ -136,8 +136,8 @@ class TestDirectInsertion:
         test_user: Callable[..., IntegrationUser],
     ) -> None:
         """Without this guard, a user could invalidate someone else's token."""
-        atacante = test_user(first_name="Atacante")
-        victima = test_user(first_name="Victima")
+        attacker = test_user(first_name="Attacker")
+        victim = test_user(first_name="Victim")
 
         with httpx.Client(
             base_url=f"{local_config.supabase_url}/rest/v1/",
@@ -146,11 +146,11 @@ class TestDirectInsertion:
             response = http.post(
                 "revoked_sessions",
                 json={
-                    "session_id": victima.session_id,
-                    "user_id": atacante.id,
-                    "expires_at": EXPIRA_EN_LEJANO,
+                    "session_id": victim.session_id,
+                    "user_id": attacker.id,
+                    "expires_at": FAR_FUTURE_EXPIRY,
                 },
-                headers=_autorizado(atacante.token),
+                headers=_authorized(attacker.token),
             )
 
         assert response.status_code == 403
@@ -161,8 +161,8 @@ class TestDirectInsertion:
         local_config: Config,
         test_user: Callable[..., IntegrationUser],
     ) -> None:
-        atacante = test_user(first_name="Atacante")
-        victima = test_user(first_name="Victima")
+        attacker = test_user(first_name="Attacker")
+        victim = test_user(first_name="Victim")
 
         with httpx.Client(
             base_url=f"{local_config.supabase_url}/rest/v1/",
@@ -171,11 +171,11 @@ class TestDirectInsertion:
             http.post(
                 "revoked_sessions",
                 json={
-                    "session_id": victima.session_id,
-                    "user_id": atacante.id,
-                    "expires_at": EXPIRA_EN_LEJANO,
+                    "session_id": victim.session_id,
+                    "user_id": attacker.id,
+                    "expires_at": FAR_FUTURE_EXPIRY,
                 },
-                headers=_autorizado(atacante.token),
+                headers=_authorized(attacker.token),
             )
 
-        assert client.get(PROFILE_ROUTE, headers=_autorizado(victima.token)).status_code == 200
+        assert client.get(PROFILE_ROUTE, headers=_authorized(victim.token)).status_code == 200

@@ -26,55 +26,55 @@ from app.main import create_app
 
 pytestmark = pytest.mark.contract
 
-RUTA_DEL_SNAPSHOT = Path(__file__).parent / "openapi.json"
-VARIABLE_PARA_REGENERAR = "UPDATE_OPENAPI_SNAPSHOT"
+SNAPSHOT_PATH = Path(__file__).parent / "openapi.json"
+REGENERATE_VARIABLE = "UPDATE_OPENAPI_SNAPSHOT"
 
 
 @pytest.fixture
-def cliente() -> TestClient:
+def client() -> TestClient:
     """The real application; the contract does not depend on a database."""
     config = Config(
-        supabase_url="https://ejemplo.supabase.co",
+        supabase_url="https://example.supabase.co",
         supabase_anon_key="pub",
         supabase_service_role_key="srv",
     )
-    with TestClient(create_app(config=config)) as cliente_http:
-        yield cliente_http
+    with TestClient(create_app(config=config)) as http_client:
+        yield http_client
 
 
-def _serializar(document: dict[str, object]) -> str:
+def _serialize(document: dict[str, object]) -> str:
     """Serialize the snapshot stably, independent of key order."""
     return json.dumps(document, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
 
 
-def test_openapi_contract_has_not_changed(cliente: TestClient) -> None:
+def test_openapi_contract_has_not_changed(client: TestClient) -> None:
     """The API contract is stable (`CHECKLIST.md`, Gate 9)."""
-    current = _serializar(cliente.get("/openapi.json").json())
+    current = _serialize(client.get("/openapi.json").json())
 
-    regenerar = os.environ.get(VARIABLE_PARA_REGENERAR) == "1"
-    if regenerar or not RUTA_DEL_SNAPSHOT.exists():
-        RUTA_DEL_SNAPSHOT.write_text(current, encoding="utf-8")
+    regenerate = os.environ.get(REGENERATE_VARIABLE) == "1"
+    if regenerate or not SNAPSHOT_PATH.exists():
+        SNAPSHOT_PATH.write_text(current, encoding="utf-8")
 
-    esperado = RUTA_DEL_SNAPSHOT.read_text(encoding="utf-8")
-    assert esperado == current, (
+    expected = SNAPSHOT_PATH.read_text(encoding="utf-8")
+    assert expected == current, (
         "The OpenAPI contract changed. If intentional, regenerate the "
-        f"snapshot with {VARIABLE_PARA_REGENERAR}=1 and review the diff."
+        f"snapshot with {REGENERATE_VARIABLE}=1 and review the diff."
     )
 
 
-def test_snapshot_declares_authentication_routes(cliente: TestClient) -> None:
+def test_snapshot_declares_authentication_routes(client: TestClient) -> None:
     """The contract includes the routes required by the frontend."""
-    rutas = cliente.get("/openapi.json").json()["paths"]
-    assert "/api/v1/auth/me" in rutas
-    assert "/api/v1/auth/logout" in rutas
-    assert "/api/v1/auth/login" not in rutas
+    routes = client.get("/openapi.json").json()["paths"]
+    assert "/api/v1/auth/me" in routes
+    assert "/api/v1/auth/logout" in routes
+    assert "/api/v1/auth/login" not in routes
 
 
-def test_snapshot_describes_the_response_envelope(cliente: TestClient) -> None:
+def test_snapshot_describes_the_response_envelope(client: TestClient) -> None:
     """The response envelope is documented and shared by success and errors."""
-    schemas = cliente.get("/openapi.json").json()["components"]["schemas"]
-    assert "Respuesta_ProfileResource_" in schemas
-    envelope = schemas["Respuesta_ProfileResource_"]
+    schemas = client.get("/openapi.json").json()["components"]["schemas"]
+    assert "ApiResponse_ProfileResource_" in schemas
+    envelope = schemas["ApiResponse_ProfileResource_"]
     assert set(envelope["properties"]) == {
         "success",
         "message",
@@ -84,9 +84,9 @@ def test_snapshot_describes_the_response_envelope(cliente: TestClient) -> None:
     }
 
 
-def test_profile_resource_uses_english_contract_fields(cliente: TestClient) -> None:
+def test_profile_resource_uses_english_contract_fields(client: TestClient) -> None:
     """Profile fields exposed by the API follow the English contract."""
-    schemas = cliente.get("/openapi.json").json()["components"]["schemas"]
+    schemas = client.get("/openapi.json").json()["components"]["schemas"]
     profile = schemas["ProfileResource"]
     assert set(profile["properties"]) == {
         "id",
@@ -100,9 +100,9 @@ def test_profile_resource_uses_english_contract_fields(cliente: TestClient) -> N
     }
 
 
-def test_role_api_schemas_use_english_contract_fields(cliente: TestClient) -> None:
+def test_role_api_schemas_use_english_contract_fields(client: TestClient) -> None:
     """Role resources and requests expose English field names."""
-    schemas = cliente.get("/openapi.json").json()["components"]["schemas"]
+    schemas = client.get("/openapi.json").json()["components"]["schemas"]
     assert set(schemas["RoleResource"]["properties"]) == {
         "key",
         "name",
@@ -127,9 +127,9 @@ def test_role_api_schemas_use_english_contract_fields(cliente: TestClient) -> No
     }
 
 
-def test_user_api_uses_english_paths_and_fields(cliente: TestClient) -> None:
+def test_user_api_uses_english_paths_and_fields(client: TestClient) -> None:
     """User administration routes and schemas follow the English contract."""
-    document = cliente.get("/openapi.json").json()
+    document = client.get("/openapi.json").json()
     paths = document["paths"]
     assert "/api/v1/users" in paths
     assert "/api/v1/users/{user_id}" in paths
@@ -164,9 +164,9 @@ def test_user_api_uses_english_paths_and_fields(cliente: TestClient) -> None:
     }
 
 
-def test_business_routes_and_operation_ids_use_english(cliente: TestClient) -> None:
+def test_business_routes_and_operation_ids_use_english(client: TestClient) -> None:
     """Business endpoints expose English route and operation names."""
-    document = cliente.get("/openapi.json").json()
+    document = client.get("/openapi.json").json()
     paths = document["paths"]
     assert "/api/v1/documents" in paths
     assert "/api/v1/templates" in paths

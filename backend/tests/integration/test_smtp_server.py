@@ -2,7 +2,7 @@
 
 Integration tests need email to **actually be sent**: the adapter speaks SMTP
 using `smtplib`, and the test checks the message that arrives. A
-`NotificadorCorreo` port double would not test this; it would only test that
+`EmailNotifier` port double would not test this; it would only test that
 the use case calls the port, which the unit suite already covers.
 
 This server implements enough of the protocol for `smtplib` to deliver a

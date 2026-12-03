@@ -16,7 +16,7 @@ import pytest
 
 from app.application.audit.context import AuditContext
 from app.application.use_cases.sign_out import SESSION_SIGNED_OUT_ACTION, SignOut
-from app.domain.entities.audit import EventoAuditoria
+from app.domain.entities.audit import AuditEvent
 from app.domain.entities.credential import SessionCredential
 from app.domain.errors import SessionNotRevocableError
 
@@ -47,10 +47,10 @@ class InMemoryAuditRepository:
     """In-memory implementation of the audit port."""
 
     def __init__(self) -> None:
-        self.eventos: list[EventoAuditoria] = []
+        self.events: list[AuditEvent] = []
 
-    async def register(self, evento: EventoAuditoria) -> None:
-        self.eventos.append(evento)
+    async def record(self, event: AuditEvent) -> None:
+        self.events.append(event)
 
 
 def _credential() -> SessionCredential:
@@ -58,7 +58,7 @@ def _credential() -> SessionCredential:
         user_id=USER_ID,
         session_id=SESSION_ID,
         expires_at=datetime.now(UTC) + timedelta(hours=1),
-        email="ana@ejemplo.co",
+        email="ana@example.co",
     )
 
 
@@ -67,7 +67,7 @@ def _context() -> AuditContext:
         user_id=USER_ID,
         name="Ana Restrepo Duque",
         session_id=SESSION_ID,
-        role="analista",
+        role="analyst",
         organization_id=ORGANIZATION_ID,
         ip="127.0.0.1",
     )
@@ -78,8 +78,8 @@ class TestRevocation:
 
     async def test_revokes_the_token_session(self) -> None:
         sessions = InMemorySessionRepository()
-        caso = SignOut(sessions=sessions, audit=InMemoryAuditRepository())
-        await caso.execute(_credential(), _context())
+        use_case = SignOut(sessions=sessions, audit=InMemoryAuditRepository())
+        await use_case.execute(_credential(), _context())
         assert len(sessions.revocations) == 1
         session_id, user_id, _ = sessions.revocations[0]
         assert session_id == SESSION_ID
@@ -89,16 +89,16 @@ class TestRevocation:
         """Revocation expires with the token, so its `exp` is recorded."""
         sessions = InMemorySessionRepository()
         credential = _credential()
-        caso = SignOut(sessions=sessions, audit=InMemoryAuditRepository())
-        await caso.execute(credential, _context())
+        use_case = SignOut(sessions=sessions, audit=InMemoryAuditRepository())
+        await use_case.execute(credential, _context())
         _, _, expires_at = sessions.revocations[0]
         assert expires_at == credential.expires_at
 
     async def test_returns_the_sign_out_dto(self) -> None:
-        caso = SignOut(sessions=InMemorySessionRepository(), audit=InMemoryAuditRepository())
-        result = await caso.execute(_credential(), _context())
+        use_case = SignOut(sessions=InMemorySessionRepository(), audit=InMemoryAuditRepository())
+        result = await use_case.execute(_credential(), _context())
         assert result.session_id == SESSION_ID
-        assert result.revocado is True
+        assert result.revoked is True
 
 
 class TestAudit:
@@ -106,21 +106,21 @@ class TestAudit:
 
     async def test_records_the_event(self) -> None:
         audit = InMemoryAuditRepository()
-        caso = SignOut(sessions=InMemorySessionRepository(), audit=audit)
-        await caso.execute(_credential(), _context())
-        assert len(audit.eventos) == 1
-        evento = audit.eventos[0]
-        assert evento.action == SESSION_SIGNED_OUT_ACTION
-        assert evento.user_id == USER_ID
-        assert evento.organization_id == ORGANIZATION_ID
-        assert evento.ip == "127.0.0.1"
-        assert evento.detalles == {"session_id": SESSION_ID}
+        use_case = SignOut(sessions=InMemorySessionRepository(), audit=audit)
+        await use_case.execute(_credential(), _context())
+        assert len(audit.events) == 1
+        event = audit.events[0]
+        assert event.action == SESSION_SIGNED_OUT_ACTION
+        assert event.user_id == USER_ID
+        assert event.organization_id == ORGANIZATION_ID
+        assert event.ip == "127.0.0.1"
+        assert event.details == {"session_id": SESSION_ID}
 
     async def test_actor_comes_from_the_context_name(self) -> None:
         audit = InMemoryAuditRepository()
-        caso = SignOut(sessions=InMemorySessionRepository(), audit=audit)
-        await caso.execute(_credential(), _context())
-        assert audit.eventos[0].actor == "Ana Restrepo Duque"
+        use_case = SignOut(sessions=InMemorySessionRepository(), audit=audit)
+        await use_case.execute(_credential(), _context())
+        assert audit.events[0].actor == "Ana Restrepo Duque"
 
 
 class TestErrors:
@@ -129,16 +129,16 @@ class TestErrors:
     async def test_database_error_propagates_without_wrapping(self) -> None:
         """Wrapping the error would turn 403 into 500."""
         sessions = InMemorySessionRepository(error=SessionNotRevocableError())
-        caso = SignOut(sessions=sessions, audit=InMemoryAuditRepository())
+        use_case = SignOut(sessions=sessions, audit=InMemoryAuditRepository())
         with pytest.raises(SessionNotRevocableError) as error:
-            await caso.execute(_credential(), _context())
+            await use_case.execute(_credential(), _context())
         assert error.value.http_status == 403
 
     async def test_audit_is_not_written_when_revocation_fails(self) -> None:
         """Revocation happens first; if it fails, do not report sign-out."""
         audit = InMemoryAuditRepository()
         sessions = InMemorySessionRepository(error=SessionNotRevocableError())
-        caso = SignOut(sessions=sessions, audit=audit)
+        use_case = SignOut(sessions=sessions, audit=audit)
         with pytest.raises(SessionNotRevocableError):
-            await caso.execute(_credential(), _context())
-        assert audit.eventos == []
+            await use_case.execute(_credential(), _context())
+        assert audit.events == []

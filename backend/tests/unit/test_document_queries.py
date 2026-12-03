@@ -4,24 +4,24 @@ from __future__ import annotations
 
 import pytest
 
-from app.adapters.http.schemas.documents import RiesgoResource
+from app.adapters.http.schemas.documents import AnalysisRiskResource
 from app.adapters.supabase.documents import _map_document
 
 pytestmark = pytest.mark.unit
 
 
 def test_risk_dto_discards_internal_fields() -> None:
-    risk = RiesgoResource.model_validate(
+    risk = AnalysisRiskResource.model_validate(
         {
-            "clave": "r-1",
-            "titulo": "Finding",
-            "descripcion": "Verifiable description.",
-            "datos": {"categoria": "operativo"},
-            "evidencia": {"paginas": [1], "cita": "Literal quote"},
-            "confianza": "alta",
-            "usuario_id": "interno",
-            "hash_sha256": "interno",
-            "ruta_archivo": "interno",
+            "key": "r-1",
+            "title": "Finding",
+            "description": "Verifiable description.",
+            "data": {"category": "operational"},
+            "evidence": {"pages": [1], "quote": "Literal quote"},
+            "confidence": "high",
+            "user_id": "internal",
+            "sha256_hash": "internal",
+            "file_path": "internal",
         },
     )
 
@@ -33,17 +33,17 @@ def test_risk_dto_discards_internal_fields() -> None:
 
 
 def test_missing_confidence_does_not_invalidate_manually_transcribed_findings() -> None:
-    risk = RiesgoResource.model_validate(
+    risk = AnalysisRiskResource.model_validate(
         {
-            "clave": "C.1",
-            "titulo": "Broken authorization",
-            "descripcion": "A synthetic finding.",
-            "datos": {"codigo": "C.1"},
-            "evidencia": {"paginas": [4], "cita": "Source quote"},
-            "confianza": None,
+            "key": "C.1",
+            "title": "Broken authorization",
+            "description": "A synthetic finding.",
+            "data": {"code": "C.1"},
+            "evidence": {"pages": [4], "quote": "Source quote"},
+            "confidence": None,
         },
     )
-    assert risk.confianza is None
+    assert risk.confidence is None
 
 
 def test_document_without_organization_maps_to_personal_scope() -> None:

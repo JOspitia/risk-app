@@ -14,12 +14,12 @@ class FakeDataClient:
     def __init__(self) -> None:
         self.queries: list[tuple[str, str, dict[str, str]]] = []
 
-    async def seleccionar(
+    async def select(
         self,
         table: str,
         columns: str,
         filters: dict[str, str],
-        orden: str | None = None,
+        order: str | None = None,
         limit: int | None = None,
         timeout: float | None = None,
     ) -> list[dict[str, Any]]:

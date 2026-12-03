@@ -45,31 +45,31 @@ def _register(
     )
 
 
-def _subir(
+def _upload(
     local_config,
     user: IntegrationUser,
     path: str,
-    contenido: bytes,
+    content: bytes,
     *,
-    sobrescribir: bool = False,
+    overwrite: bool = False,
 ) -> httpx.Response:
     """Upload the file and optionally request an explicit overwrite."""
-    cabeceras = {
+    headers = {
         "apikey": local_config.supabase_anon_key,
         "Authorization": f"Bearer {user.token}",
         "Content-Type": "application/pdf",
     }
-    if sobrescribir:
-        cabeceras["x-upsert"] = "true"
+    if overwrite:
+        headers["x-upsert"] = "true"
     return httpx.post(
         f"{local_config.supabase_url}/storage/v1/object/documents/{path}",
-        content=contenido,
-        headers=cabeceras,
+        content=content,
+        headers=headers,
         timeout=30,
     )
 
 
-def _leer(
+def _read(
     local_config,
     user: IntegrationUser,
     path: str,
@@ -93,18 +93,18 @@ def test_retry_rewrites_the_object_without_duplicating_the_document(
     """CA-10: retry repeats the upload without creating another document."""
     user = test_user()
 
-    registro = _register(client, user, sha256="c" * 64)
-    assert registro.status_code == 201, registro.text
-    data = registro.json()["data"]
+    registration = _register(client, user, sha256="c" * 64)
+    assert registration.status_code == 201, registration.text
+    data = registration.json()["data"]
     document_id = data["document_id"]
     path = f"{user.organization_id}/{user.id}/{document_id}.pdf"
 
     # Upload succeeds, but confirmation has not arrived yet.
-    first = _subir(local_config, user, path, FILE_CONTENT)
+    first = _upload(local_config, user, path, FILE_CONTENT)
     assert first.status_code in (200, 201), first.text
 
     # Retry: the object already exists and must be writable again.
-    second = _subir(local_config, user, path, FILE_CONTENT, sobrescribir=True)
+    second = _upload(local_config, user, path, FILE_CONTENT, overwrite=True)
     assert second.status_code in (200, 201), second.text
 
     # Confirmation now finds the object.
@@ -116,9 +116,9 @@ def test_retry_rewrites_the_object_without_duplicating_the_document(
     assert confirmation.status_code == 200, confirmation.text
 
     # The document was not duplicated: the same hash again returns 409.
-    duplicado = _register(client, user, sha256="c" * 64)
-    assert duplicado.status_code == 409, duplicado.text
-    assert duplicado.json()["data"]["documento_existente_id"] == document_id
+    duplicate = _register(client, user, sha256="c" * 64)
+    assert duplicate.status_code == 409, duplicate.text
+    assert duplicate.json()["data"]["existing_document_id"] == document_id
 
 
 def test_download_is_recorded_in_the_audit_log(
@@ -130,13 +130,13 @@ def test_download_is_recorded_in_the_audit_log(
     """Registration, archival, and download are recorded in the audit log."""
     user = test_user()
 
-    registro = _register(client, user, sha256="e" * 64)
-    assert registro.status_code == 201, registro.text
-    document_id = registro.json()["data"]["document_id"]
+    registration = _register(client, user, sha256="e" * 64)
+    assert registration.status_code == 201, registration.text
+    document_id = registration.json()["data"]["document_id"]
     path = f"{user.organization_id}/{user.id}/{document_id}.pdf"
 
-    subida = _subir(local_config, user, path, FILE_CONTENT)
-    assert subida.status_code in (200, 201), subida.text
+    upload = _upload(local_config, user, path, FILE_CONTENT)
+    assert upload.status_code in (200, 201), upload.text
 
     confirmation = client.post(
         f"/api/v1/documents/{document_id}/file",
@@ -145,22 +145,22 @@ def test_download_is_recorded_in_the_audit_log(
     )
     assert confirmation.status_code == 200, confirmation.text
 
-    descarga = client.get(
+    download = client.get(
         f"/api/v1/documents/{document_id}/download",
         headers={"Authorization": f"Bearer {user.token}"},
     )
-    assert descarga.status_code == 200, descarga.text
+    assert download.status_code == 200, download.text
 
-    eventos = admin.rows(
+    events = admin.rows(
         "audit_log",
         {"user_id": f"eq.{user.id}", "select": "action,entity,entity_id"},
     )
-    actiones = [evento["action"] for evento in eventos]
-    assert "documento.registrado" in actiones
-    assert "documento.archivado" in actiones
-    assert "documento.descargado" in actiones
-    descargados = [evento for evento in eventos if evento["action"] == "documento.descargado"]
-    assert descargados[0]["entity_id"] == document_id
+    actions = [event["action"] for event in events]
+    assert "document.registered" in actions
+    assert "document.archived" in actions
+    assert "document.downloaded" in actions
+    downloaded = [event for event in events if event["action"] == "document.downloaded"]
+    assert downloaded[0]["entity_id"] == document_id
 
 
 def test_unarchived_object_cannot_be_read_without_active_organization(
@@ -177,17 +177,17 @@ def test_unarchived_object_cannot_be_read_without_active_organization(
     """
     user = test_user()
 
-    registro = _register(client, user, sha256="f" * 64)
-    assert registro.status_code == 201, registro.text
-    document_id = registro.json()["data"]["document_id"]
+    registration = _register(client, user, sha256="f" * 64)
+    assert registration.status_code == 201, registration.text
+    document_id = registration.json()["data"]["document_id"]
     path = f"{user.organization_id}/{user.id}/{document_id}.pdf"
 
-    subida = _subir(local_config, user, path, FILE_CONTENT)
-    assert subida.status_code in (200, 201), subida.text
+    upload = _upload(local_config, user, path, FILE_CONTENT)
+    assert upload.status_code in (200, 201), upload.text
 
     # With membership, the user's own object can be read.
-    lectura = _leer(local_config, user, path)
-    assert lectura.status_code == 200, lectura.text
+    read = _read(local_config, user, path)
+    assert read.status_code == 200, read.text
 
     memberships = admin.rows(
         "organization_members",
@@ -204,8 +204,10 @@ def test_unarchived_object_cannot_be_read_without_active_organization(
                 },
             )
         # Without an active organization, the read branch is denied.
-        lectura_sin_org = _leer(local_config, user, path)
-        assert lectura_sin_org.status_code not in (200, 204), lectura_sin_org.text
+        read_without_organization = _read(local_config, user, path)
+        assert read_without_organization.status_code not in (200, 204), (
+            read_without_organization.text
+        )
     finally:
         for membership in memberships:
             admin.insert(
@@ -227,13 +229,13 @@ def test_archived_document_cannot_be_overwritten(
     """Archived files are immutable: attempting to overwrite one is an error."""
     user = test_user()
 
-    registro = _register(client, user, sha256="d" * 64)
-    assert registro.status_code == 201, registro.text
-    document_id = registro.json()["data"]["document_id"]
+    registration = _register(client, user, sha256="d" * 64)
+    assert registration.status_code == 201, registration.text
+    document_id = registration.json()["data"]["document_id"]
     path = f"{user.organization_id}/{user.id}/{document_id}.pdf"
 
-    subida = _subir(local_config, user, path, FILE_CONTENT)
-    assert subida.status_code in (200, 201), subida.text
+    upload = _upload(local_config, user, path, FILE_CONTENT)
+    assert upload.status_code in (200, 201), upload.text
 
     confirmation = client.post(
         f"/api/v1/documents/{document_id}/file",
@@ -246,5 +248,5 @@ def test_archived_document_cannot_be_overwritten(
 
     # Once the document is archived, the rewrite policy no longer applies:
     # `file_path IS NULL` is its condition.
-    reescritura = _subir(local_config, user, path, FILE_CONTENT, sobrescribir=True)
-    assert reescritura.status_code not in (200, 201), reescritura.text
+    rewrite = _upload(local_config, user, path, FILE_CONTENT, overwrite=True)
+    assert rewrite.status_code not in (200, 201), rewrite.text

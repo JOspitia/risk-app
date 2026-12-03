@@ -3,8 +3,8 @@
 This use case supports `GET /api/v1/auth/me`. Its rules are:
 
 1. No profile -> `ProfileNotFoundError` (403), not 404 or 500.
-2. The effective organization and role come from `organizaciones_miembros`
-   (ADR-33), not `perfiles`.
+2. The effective organization and role come from `organization_members`
+   (ADR-33), not `profiles`.
 """
 
 from __future__ import annotations
@@ -37,11 +37,11 @@ class InMemoryProfileRepository:
         self.queries: list[str] = []
 
     async def get(self, user_id: UUID) -> Profile | None:
-        self.queries.append("obtener")
+        self.queries.append("get")
         return self.profile
 
-    async def membresia_actual(self, user_id: UUID) -> Membership | None:
-        self.queries.append("membresia_actual")
+    async def current_membership(self, user_id: UUID) -> Membership | None:
+        self.queries.append("current_membership")
         return self.membership
 
 
@@ -66,38 +66,38 @@ class TestExistingProfile:
     """The successful path."""
 
     async def test_returns_dto_with_user_profile_fields(self) -> None:
-        caso = GetProfile(InMemoryProfileRepository(_profile()))
-        result = await caso.execute(USER_ID)
+        use_case = GetProfile(InMemoryProfileRepository(_profile()))
+        result = await use_case.execute(USER_ID)
         assert result.id == USER_ID
-        assert result.nombres == "Ana"
-        assert result.apellido_1 == "Restrepo"
-        assert result.apellido_2 == "Duque"
+        assert result.first_names == "Ana"
+        assert result.last_name == "Restrepo"
+        assert result.second_last_name == "Duque"
         assert result.display_name == "Ana Restrepo Duque"
-        assert result.debe_cambiar_contrasena is False
+        assert result.must_change_password is False
 
     async def test_does_not_return_the_raw_entity(self) -> None:
         """The use case returns a DTO, not the domain entity."""
-        caso = GetProfile(InMemoryProfileRepository(_profile()))
-        result = await caso.execute(USER_ID)
+        use_case = GetProfile(InMemoryProfileRepository(_profile()))
+        result = await use_case.execute(USER_ID)
         assert not isinstance(result, Profile)
-        assert not hasattr(result, "correo")
-        assert not hasattr(result, "activo")
+        assert not hasattr(result, "email")
+        assert not hasattr(result, "active")
 
 
 class TestMissingProfile:
-    """SP-07: authenticated user without a row in `perfiles`."""
+    """SP-07: authenticated user without a row in `profiles`."""
 
     async def test_raises_profile_not_found(self) -> None:
-        caso = GetProfile(InMemoryProfileRepository(None))
+        use_case = GetProfile(InMemoryProfileRepository(None))
         with pytest.raises(ProfileNotFoundError):
-            await caso.execute(USER_ID)
+            await use_case.execute(USER_ID)
 
     async def test_error_is_403_with_specific_code(self) -> None:
-        caso = GetProfile(InMemoryProfileRepository(None))
-        with pytest.raises(ProfileNotFoundError) as excepcion:
-            await caso.execute(USER_ID)
-        assert excepcion.value.http_status == 403
-        assert excepcion.value.code == "profile_not_found"
+        use_case = GetProfile(InMemoryProfileRepository(None))
+        with pytest.raises(ProfileNotFoundError) as exception:
+            await use_case.execute(USER_ID)
+        assert exception.value.http_status == 403
+        assert exception.value.code == "profile_not_found"
 
 
 class TestEffectiveOrganizationAndRole:
@@ -110,18 +110,18 @@ class TestEffectiveOrganizationAndRole:
             user_id=USER_ID,
             role="admin",
         )
-        caso = GetProfile(InMemoryProfileRepository(profile, membership))
-        result = await caso.execute(USER_ID)
+        use_case = GetProfile(InMemoryProfileRepository(profile, membership))
+        result = await use_case.execute(USER_ID)
         assert result.organization_id == OTHER_ORGANIZATION_ID
         assert result.role == "admin"
 
     async def test_profile_is_used_without_membership(self) -> None:
-        caso = GetProfile(InMemoryProfileRepository(_profile(), None))
-        result = await caso.execute(USER_ID)
+        use_case = GetProfile(InMemoryProfileRepository(_profile(), None))
+        result = await use_case.execute(USER_ID)
         assert result.organization_id == ORGANIZATION_ID
         assert result.role == "analyst"
 
     async def test_organization_is_null_without_membership_or_profile_organization(self) -> None:
-        caso = GetProfile(InMemoryProfileRepository(_profile(organization_id=None), None))
-        result = await caso.execute(USER_ID)
+        use_case = GetProfile(InMemoryProfileRepository(_profile(organization_id=None), None))
+        result = await use_case.execute(USER_ID)
         assert result.organization_id is None

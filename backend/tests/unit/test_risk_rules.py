@@ -10,9 +10,7 @@ from app.domain.services.risk_rules import (
 
 
 def test_open_risk_with_yesterdays_due_date_is_overdue() -> None:
-    assert is_overdue(
-        {"status": "in_remediation", "target_date": "2026-11-28"}, date(2026, 11, 29)
-    )
+    assert is_overdue({"status": "in_remediation", "target_date": "2026-11-28"}, date(2026, 11, 29))
 
 
 def test_due_today_is_not_overdue_and_closed_risk_never_expires() -> None:
