@@ -73,10 +73,17 @@ DOCUMENT_QUERY_COLUMNS = (
     "default_owner_name,default_owner_email,report_date,due_date,source_pentest_id"
 )
 
-# `document_analyses`: only fields exposed through the analysis response DTO.
+# `document_analyses`: the fields exposed through the analysis response DTO,
+# plus `template_id` and `created_at`, which are read only to resolve the
+# template name and the analysis timestamp and are **not** exposed by the API.
 DOCUMENT_ANALYSIS_QUERY_COLUMNS = (
-    "document_id,total_chunks,executive_summary,risks,summaries,template_version"
+    "document_id,total_chunks,executive_summary,risks,summaries,"
+    "template_version,template_id,created_at"
 )
+
+# `extraction_templates`: the minimum projection needed to name the template
+# that produced an analysis. RLS decides which rows the actor can see.
+TEMPLATE_NAME_COLUMNS = "id,name"
 
 CHUNK_QUERY_COLUMNS = "chunk_index,start_page,end_page,summary,structured_data"
 JOB_DOCUMENT_QUERY_COLUMNS = (

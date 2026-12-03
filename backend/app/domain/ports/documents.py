@@ -127,7 +127,12 @@ class BlockSummary:
 
 @dataclass(frozen=True)
 class SavedAnalysis:
-    """Persisted result before mapping it to the public DTO."""
+    """Persisted result before mapping it to the public DTO.
+
+    `template_name` is `None` when the template that produced the analysis is
+    not visible to the actor or no longer exists; `analyzed_at` is `None` when
+    the timestamp is unknown.
+    """
 
     document_id: UUID
     total_blocks: int
@@ -135,6 +140,8 @@ class SavedAnalysis:
     risks: list[dict[str, Any]]
     summaries: list[BlockSummary]
     template_version: int | None
+    template_name: str | None = None
+    analyzed_at: datetime | None = None
 
 
 @dataclass(frozen=True)

@@ -872,6 +872,8 @@ class DocumentAnalysisDTO:
     risks: list[dict[str, Any]]
     summaries: list[BlockSummaryDTO]
     template_version: int | None
+    template_name: str | None = None
+    analyzed_at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -1067,6 +1069,8 @@ class GetDocumentAnalysis:
                 for summary in stored.summaries
             ],
             template_version=stored.template_version,
+            template_name=stored.template_name,
+            analyzed_at=stored.analyzed_at,
         )
 
 

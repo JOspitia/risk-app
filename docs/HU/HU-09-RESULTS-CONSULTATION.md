@@ -6,7 +6,7 @@
 - **Date:** 2026-11-27
 - **Status:** Implemented and audited on 2026-12-02. CA-01–CA-15 were checked against current routes, implementation, and focused tests.
 - **Covers:** RF-09 (list and view documents and results, with pagination and scope filtering), RF-19 (deliver the result as JSON of block summaries plus the executive summary, mapped by DTO), RF-23 (download the document through a temporary link, only for users with permission), RF-10 (apply the agreed visibility policies)
-- **Related ADRs:** ADR-15 (the result is JSON of block summaries + executive summary, delivered by DTO), ADR-17 (visibility is determined by permission), ADR-20 (the file is in private storage)
+- **Related ADRs:** ADR-15 (the result is JSON of block summaries + executive summary, delivered by DTO), ADR-17 (visibility is determined by permission), ADR-20 (the file is in private storage), ADR-83 (the analysis states the template name and the analysis timestamp)
 - **Blocks:** HU-10 (reanalysis)
 - **Blocked by:** HU-01 (session), HU-02 (permissions), HU-07 (the result exists)
 
@@ -155,8 +155,10 @@ class AnalysisResource(BaseModel):
     total_chunks: int
     executive_summary: str | None
     risks: list[dict]
-    summaries: list[ChunkSummaryResource]
+    summaries: list[BlockSummaryResource]
     template_version: int | None
+    template_name: str | None
+    analyzed_at: datetime | None
 ```
 
 **Not returned:** `user_id`, `sha256_hash`, `file_path`, internal `organization_id`, or
@@ -203,7 +205,7 @@ the private bucket, and although it is useless by itself, it does not need to be
 
 1. The frontend calls `GET /api/v1/documents/{document_id}/analysis`.
 2. The backend builds `AnalysisResource` from the model: executive summary, risks,
-   block summaries, and template version.
+   block summaries, template version, template name, and the analysis timestamp (ADR-83).
 3. The UI displays the executive summary and the list of risk fields.
 
 ### 7.5 View block-by-block details

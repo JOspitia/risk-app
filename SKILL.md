@@ -1830,11 +1830,13 @@ class AnalysisRiskResource(BaseModel):
 class AnalysisResource(BaseModel):
     """What the client sees of the analysis. The security boundary."""
     document_id: UUID
-    total_blocks: int
+    total_chunks: int
     executive_summary: str | None
     risks: list[AnalysisRiskResource]
     summaries: list[BlockSummaryResource]
     template_version: int | None
+    template_name: str | None
+    analyzed_at: datetime | None
 ```
 
 **The result contract.** The `risks` `jsonb` has a **fixed** shape: `key`, `title`,
