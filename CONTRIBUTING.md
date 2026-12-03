@@ -1,214 +1,214 @@
-# Guia de commits y pull requests
+# Commit and Pull Request Guide
 
-> Como se escriben los mensajes de commit y los pull requests de este repositorio.
-> **La convencion es parte del proyecto**: se aplica desde el primer commit.
+> How to write commit messages and pull requests for this repository.
+> **The convention is part of the project**: it applies from the first commit.
 
-- **Estado:** vigente
-- **Ultima actualizacion:** 2026-11-27
-
----
-
-## 1. Por que una convencion
-
-El historial de un repositorio es documentacion. Un mensaje de commit bien escrito
-responde tres preguntas sin abrir el diff:
-
-1. **Que** cambio.
-2. **Por que** cambio (el "por que" no se deduce del diff).
-3. **Como se verifica** que esta bien.
-
-El repositorio ya tiene esa capa de verdad en los ADR y en las historias de usuario. El
-commit es la capa de **resumen y trazabilidad** que las conecta.
+- **Status:** Current
+- **Last updated:** 2026-11-27
 
 ---
 
-## 2. Formato del commit
+## 1. Why a Convention
 
-Se usa **Conventional Commits**, con los tipos en ingles (los usa la maquinaria) y el
-contenido en espanol.
+The repository history is documentation. A well-written commit message answers
+three questions without opening the diff:
+
+1. **What** changed.
+2. **Why** it changed (the reason cannot be inferred from the diff).
+3. **How** it is verified.
+
+The repository already records those facts in ADRs and user stories. The commit
+provides the **summary and traceability** layer that connects them.
+
+---
+
+## 2. Commit Format
+
+Use **Conventional Commits**, with English types and descriptions.
 
 ```
-<tipo>(<ámbito>): <descripción>
+<type>(<scope>): <description>
 
-<cuerpo: qué y por qué>
+<body: what and why>
 
-<pie: referencias>
+<footer: references>
 ```
 
-### 2.1 Tipos
+### 2.1 Types
 
-| Tipo | Cuando |
+| Type | When |
 |---|---|
-| `feat` | Capacidad nueva para el usuario |
-| `fix` | Correccion de un defecto |
-| `docs` | Documentacion: `.md`, ADR, HU, diagramas |
-| `refactor` | Reestructuracion **sin** cambio de comportamiento |
-| `test` | Pruebas nuevas o corregidas |
-| `perf` | Mejora de rendimiento |
-| `build` | Dependencias, `pyproject.toml`, `Dockerfile`, CI |
-| `chore` | Tareas que no tocan codigo ni docs (formateo, `.gitignore`) |
-| `revert` | Reversa de un commit anterior |
-| `ci` | Configuracion de integracion continua |
+| `feat` | New user-facing capability |
+| `fix` | Fix a defect |
+| `docs` | Documentation: `.md`, ADRs, user stories, diagrams |
+| `refactor` | Restructuring **without** behavior changes |
+| `test` | New or updated tests |
+| `perf` | Performance improvement |
+| `build` | Dependencies, `pyproject.toml`, `Dockerfile`, CI |
+| `chore` | Tasks that do not change code or docs (formatting, `.gitignore`) |
+| `revert` | Revert a previous commit |
+| `ci` | Continuous integration configuration |
 
-### 2.2 Ambito
+### 2.2 Scope
 
-Opcional. Es el modulo afectado, en minusculas y sin espacios:
-
-```
-auth, permisos, pipeline, storage, llm, frontend, migraciones, docs, infra
-```
-
-### 2.3 Descripcion
-
-- **Imperativo**: "agrega", no "agregado" ni "agrega".
-- **En espanol, sin anglicismos innecesarios.**
-- **Sin punto final.**
-- **Corta**: 72 caracteres como maximo. Si no cabe, el detalle va en el cuerpo.
-- **Contexto en la primera linea**: "agrega" solo no dice nada. "agrega validacion de
-  esquema a la salida del LLM" si.
-
-### 2.4 Cuerpo
-
-Se usa cuando la primera linea no explica el **por que**. Envoltorio de 72 caracteres.
+Optional. The affected module, in lowercase with no spaces:
 
 ```
-docs: agrega HU de analisis del documento
-
-La HU fija el flujo Map-Reduce y el error explicito cuando el PDF no
-tiene capa de texto. Sin ella, ese fallo queda como un analisis vacio
-marcado como completado.
-
-Cierra HU-07.
+auth, permissions, pipeline, storage, llm, frontend, migrations, docs, infra
 ```
 
-### 2.5 Pie
+### 2.3 Description
+
+- **Imperative:** "add," not "added" or "adds."
+- **In English, without unnecessary jargon.**
+- **No final period.**
+- **Concise:** 72 characters maximum. If it does not fit, put the detail in the body.
+- **Include context in the first line:** "add" alone says nothing. "add schema
+  validation to LLM output" does.
+
+### 2.4 Body
+
+Use the body when the first line does not explain **why**. Wrap at 72 characters.
+
+```
+docs: add document analysis user story
+
+The user story defines the Map-Reduce flow and the explicit error when a PDF has
+no text layer. Without it, that failure could appear as an empty analysis marked
+complete.
+
+Closes HU-07.
+```
+
+### 2.5 Footer
 
 ```
 Refs: HU-07
-Cierra: ADR-11
+Closes: ADR-11
 ```
 
-Si el commit implementa un ADR o una HU, se referencia. Eso permite reconstruir por que
-existe cada linea de codigo.
+Reference the ADR or user story implemented by the commit. This makes it possible
+to trace why each line of code exists.
 
 ---
 
-## 3. Ejemplos
+## 3. Examples
 
 ```
-docs: estructura documental inicial de Risk-app
-docs: agrega HU de roles y permisos
-feat(auth): valida el JWT de Supabase en cada peticion
-fix(permisos): deniega por defecto cuando el permiso no esta en la matriz
-refactor(chunking): deriva el tamano de bloque de la ventana del modelo
-test(documentos): cubre el ciclo de vida completo contra Supabase real
-build: fija Python 3.14.10 y FastAPI 0.165.0
-chore: excluye la documentacion generada del control de versiones
+docs: add initial Risk-app documentation structure
+docs: add roles and permissions user story
+feat(auth): validate the Supabase JWT on every request
+fix(permissions): deny by default when permission is absent from the matrix
+refactor(chunking): derive chunk size from the model context window
+test(documents): cover the full lifecycle against real Supabase
+build: pin Python 3.14.10 and FastAPI 0.165.0
+chore: exclude generated documentation from version control
 ```
 
 ---
 
-## 4. Reglas de los commits
+## 4. Commit Rules
 
-1. **Un commit, un objetivo.** Si el mensaje necesita una "y", probablemente son dos
+1. **One commit, one objective.** If the message needs "and," it probably describes two
    commits.
-2. **El commit no rompe el build.** Si un commit deja la suite en rojo, el historial miente
-   sobre que estado tiene el proyecto.
-3. **No se reescribe historia publicada.** Si algo ya se empujó, se corrige con un commit
-   nuevo, no con un rebase.
-4. **El cuerpo explica el por que.** El *que* ya esta en el diff.
-5. **Se commitea temprano y seguido.** Un commit por unidad logica terminada.
-6. **Sin secretos.** Ni claves, ni `.env`, ni tokens. El `.gitignore` los excluye, pero la
-   responsabilidad es de quien commitea.
+2. **A commit must not break the build.** If a commit leaves the suite failing, the history
+   lies about the project's state.
+3. **Do not rewrite published history.** If a change has already been pushed, fix it with a
+   new commit, not a rebase.
+4. **The body explains why.** The *what* is already in the diff.
+5. **Commit early and often.** Create one commit per completed logical unit.
+6. **No secrets.** No keys, `.env` files, or tokens. `.gitignore` excludes them, but the
+   committer remains responsible.
 
 ---
 
-## 5. Ramas
+## 5. Branches
 
-| Rama | Uso |
+| Branch | Use |
 |---|---|
-| `main` | Rama estable. Lo que se despliega |
-| `feat/<descripcion>` | Capacidad nueva |
-| `fix/<descripcion>` | Correccion de un defecto |
-| `docs/<descripcion>` | Documentacion |
-| `refactor/<descripcion>` | Reestructuracion |
+| `main` | Stable branch; deployed code |
+| `feat/<description>` | New capability |
+| `fix/<description>` | Defect fix |
+| `docs/<description>` | Documentation |
+| `refactor/<description>` | Restructuring |
 
-**Regla:** `main` solo recibe cambios que pasaron el gate del `CHECKLIST.md`. El trabajo
-ocurre en una rama y llega a `main` por pull request.
+**Rule:** `main` only receives changes that pass the `CHECKLIST.md` gates. Work
+happens on a branch and reaches `main` through a pull request.
 
-### 5.1 La rama dice que HU cierra
+### 5.1 The Branch Names the User Story It Closes
 
-La rama es la unidad de entrega, y la **HU** es lo que se entrega. Por eso la rama
-lleva el numero de la HU en el nombre:
+The branch is the delivery unit, and the **user story** is the deliverable. Therefore,
+the branch name includes the user story number:
 
 ```
-feat/hu-01-sesion
-feat/hu-02-permisos
-feat/hu-06-carga-documento
+feat/hu-01-session
+feat/hu-02-permissions
+feat/hu-06-document-upload
 ```
 
-Con esa convencion se responde de un vistazo: **que gates activa esta rama**. El
-mapa completo esta en `CHECKLIST.md`, seccion "Gates por HU".
+This convention answers at a glance: **which gates this branch activates**. The full
+map is in the "Gates by User Story" section of `CHECKLIST.md`.
 
-### 5.2 Como se nombra
+### 5.2 Naming
 
-| Que hace la rama | Nombre | Ejemplo |
+| Branch purpose | Name | Example |
 |---|---|---|
-| Cierra una HU | `feat/hu-<NN>-<que hace>` | `feat/hu-06-carga-documento` |
-| Cierra una HU y ademas arregla algo | `fix/hu-<NN>-<que hace>` | `fix/hu-09-consulta-paginacion` |
-| Es un bloque que **no** es una HU | `feat/<bloque>-<que hace>` | `feat/migracion-esquema-rls` |
-| Solo documentacion | `docs/<que documenta>` | `docs/contrato-resultado` |
+| Closes a user story | `feat/hu-<NN>-<purpose>` | `feat/hu-06-document-upload` |
+| Closes a user story and fixes an issue | `fix/hu-<NN>-<purpose>` | `fix/hu-09-paginated-results` |
+| A work block that is **not** a user story | `feat/<block>-<purpose>` | `feat/schema-rls-migration` |
+| Documentation only | `docs/<subject>` | `docs/analysis-result-contract` |
 
-El tercer caso existe porque hay trabajo que no cierra ninguna HU. La migracion, el
-esqueleto y los contratos son asi: son **bloques**, y se nombran por lo que hacen.
+The third case exists because some work does not close a user story. Migrations,
+skeletons, and contracts are **work blocks**, named for what they do.
 
-> **El numero de HU es lo que hace util la convencion.** Sin el, una rama dice que
-> *area* toca (`cli-supabase-back`) pero no que **cierra**. Con el, el PR, la HU y los
-> items del checklist quedan enlazados.
+> **The user story number is what makes this convention useful.** Without it, a branch
+> says which *area* it touches (`cli-supabase-back`) but not what it **closes**. With it,
+> the pull request, user story, and checklist items are linked.
 
-### 5.3 Una rama por HU, no una por capa
+### 5.3 One Branch per User Story, Not per Layer
 
-El backend y el frontend de una HU van **en la misma rama**, en el mismo pull request.
+The backend and frontend work for a user story belong **on the same branch** and in the
+same pull request.
 
-La razon es el ciclo de trabajo: una HU se cierra cuando sus criterios de aceptacion
-danan PASS, y sus items del checklist quedan marcados con la evidencia. Si el backend
-y el frontend van separados, la HU queda abierta dos pull requests y hay un estado
-intermedio en el que "la HU esta a medio hacer".
+The workflow determines this: a user story closes when its acceptance criteria pass
+and its checklist items are marked with evidence. If backend and frontend work are
+separated, the story remains open across two pull requests, leaving an intermediate
+state where it is only half complete.
 
-Cada PR de una HU lleva, ademas, los items del checklist que esa HU activa, marcados
-con la evidencia de la verificacion.
+Each user-story pull request also includes the checklist items it activates, marked
+with verification evidence.
 
 ---
 
-## 6. Pull request
+## 6. Pull Requests
 
-### 6.1 Titulo
+### 6.1 Title
 
-Usa **el mismo formato del commit**. El titulo del PR es el resumen de la rama, y un PR
-con el titulo "cambios varios" no se puede revisar.
+Use **the same format as a commit**. The pull request title summarizes the branch;
+a title such as "miscellaneous changes" is not reviewable.
 
 ```
-feat(pipeline): agrega el analisis Map-Reduce en el navegador
+feat(pipeline): add browser-based Map-Reduce analysis
 ```
 
-### 6.2 Cuerpo
+### 6.2 Body
 
-Cinco bloques, en este orden:
+Use five sections, in this order:
 
 ```markdown
-## Que
+## What
 
-Una o dos frases. Que hace el PR.
+One or two sentences describing what the pull request does.
 
-## Por que
+## Why
 
-El problema que resuelve. Si responde a un ADR o a una HU, se cita aqui.
+The problem it solves. Cite the relevant ADR or user story, if any.
 
-## Como se valido
+## Validation
 
-Que se ejecuto y que salio. Si no se ejecutaron pruebas, se dice explicitamente.
+State what was run and the result. Explicitly say if tests were not run.
 
-## Trazabilidad
+## Traceability
 
 - RF: RF-04, RF-05, RF-06
 - ADR: ADR-08, ADR-09
@@ -216,44 +216,45 @@ Que se ejecuto y que salio. Si no se ejecutaron pruebas, se dice explicitamente.
 
 ## Checklist
 
-- [ ] El caso de uso devuelve un DTO, no una entidad cruda
-- [ ] La salida del LLM se valida contra el esquema antes de persistir
-- [ ] Las pruebas del ciclo de vida pasan contra Supabase real
+- [ ] The use case returns a DTO, not a raw entity
+- [ ] LLM output is validated against the schema before persistence
+- [ ] Lifecycle tests pass against real Supabase
 ```
 
-### 6.3 Antes de pedir la revision
+### 6.3 Before Requesting Review
 
-- [ ] La rama esta actualizada con `main`.
-- [ ] `CHECKLIST.md` pasa en los gates que aplican a este cambio.
-- [ ] Los criterios de aceptacion de la HU afectada tienen prueba.
-- [ ] El PR explica el **por que**, no solo el **que**.
-- [ ] No hay secretos, ni `.env`, ni datos reales de cliente.
+- [ ] The branch is up to date with `main`.
+- [ ] The applicable `CHECKLIST.md` gates pass.
+- [ ] The affected user story's acceptance criteria have tests.
+- [ ] The pull request explains **why**, not only **what**.
+- [ ] No secrets, `.env` files, or real customer data are included.
 
-### 6.4 Merge
+### 6.4 Merging
 
-- Con squash cuando la rama tenga commits de exploracion que no cuentan como historia.
-- Con merge commit cuando cada commit tenga sentido por si solo. **Este repositorio usa la
-  segunda forma**: cada commit del historial tiene que explicar algo.
+- Use squash when the branch contains exploratory commits that do not belong in the
+  project history.
+- Use a merge commit when every commit is meaningful on its own. **This repository uses
+  the latter**: every commit in the history must explain something.
 
 ---
 
-## 7. Que NO va en un commit
+## 7. What Does NOT Belong in a Commit
 
-| No va | Por que | Donde va |
+| Excluded item | Why | Where it belongs |
 |---|---|---|
-| Claves, tokens, `.env` | Es una fuga, y el historial no se puede limpiar de verdad | Variables de entorno del proveedor |
-| Archivos generados (`dist/`, `__pycache__/`) | Ruido en el diff | Se regeneran |
-| Cambios de formato junto a cambios de logica | Dificulta revisar el diff real | Commits separados |
-| Archivos de mas de 500 lineas generados a mano | No se revisan | Se generan de una plantilla |
-| El texto del documento de un cliente | Es el activo mas sensible del proyecto | Almacenamiento privado, con RLS |
+| Keys, tokens, `.env` files | They leak, and repository history cannot be truly cleaned | Provider environment variables |
+| Generated files (`dist/`, `__pycache__/`) | Diff noise | Regenerate them |
+| Formatting mixed with logic changes | Obscures the meaningful diff | Separate commits |
+| Hand-written files over 500 lines | They are not reviewable | Generate them from a template |
+| Customer document text | It is the project's most sensitive asset | Private storage with RLS |
 
 ---
 
-## 8. Referencia
+## 8. References
 
-| Documento | Que contiene |
+| Document | Contents |
 |---|---|
-| [`AGENTS.md`](AGENTS.md) | Reglas del repositorio y orden de lectura |
-| [`CHECKLIST.md`](CHECKLIST.md) | Gates que hay que pasar antes de mergear |
-| [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) | Tabla de ADR |
-| [`docs/HU/INDICE.md`](docs/HU/INDICE.md) | Historias de usuario y su trazabilidad |
+| [`AGENTS.md`](AGENTS.md) | Repository rules and required reading order |
+| [`CHECKLIST.md`](CHECKLIST.md) | Gates to pass before merging |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | ADR index |
+| [`docs/HU/INDEX.md`](docs/HU/INDEX.md) | User stories and their traceability |

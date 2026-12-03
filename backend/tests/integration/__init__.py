@@ -1,1 +1,1 @@
-"""Pruebas contra Supabase real. Requieren supabase start."""
+"""Tests against real Supabase. Require `supabase start`."""

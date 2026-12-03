@@ -1,1 +1,1 @@
-"""Adaptador de salida de almacenamiento de archivos."""
+"""File storage output adapter."""

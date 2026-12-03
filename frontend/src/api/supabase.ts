@@ -1,23 +1,23 @@
 import { createClient } from '@supabase/supabase-js'
 
 /**
- * Cliente de Supabase.
+ * Supabase client.
  *
- * Es el unico punto donde la aplicacion habla con Supabase Auth. El backend
- * **no emite tokens** (HU-01 CA-03): el SDK los emite, los guarda en el
- * navegador y el frontend los manda en cada peticion.
+ * This is the only place where the application communicates with Supabase Auth.
+ * The backend does not issue tokens (HU-01 CA-03): the SDK issues and stores
+ * them in the browser, and the frontend sends them with each request.
  *
- * La llave es la **publicable** (`VITE_SUPABASE_PUBLISHABLE_KEY`). La llave de
- * servicio nunca llega al navegador: salta el RLS y en el navegador es publica.
+ * The key is the **publishable** key (`VITE_SUPABASE_PUBLISHABLE_KEY`). The
+ * service key never reaches the browser: it bypasses RLS and is public there.
  */
 declare global {
   interface ImportMetaEnv {
     /**
-     * Llave publicable del proyecto de Supabase.
+     * Supabase project's publishable key.
      *
-     * `frontend/env.d.ts` todavia declara la variante `VITE_SUPABASE_ANON_KEY`,
-     * que ya no existe en el `.env`. La declaracion vive aqui hasta que el
-     * archivo de entorno la recoja.
+     * `frontend/env.d.ts` still declares `VITE_SUPABASE_ANON_KEY`, which is no
+     * longer present in `.env`. This declaration stays here until that file is
+     * updated.
      */
     readonly VITE_SUPABASE_PUBLISHABLE_KEY: string
   }
@@ -28,13 +28,12 @@ export const supabase = createClient(
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
   {
     auth: {
-      // El SDK guarda la sesion en el almacenador del navegador: eso es lo que
-      // la restaura al recargar (HU-01 7.1). No hace falta ningun plugin de
-      // persistencia propio.
+      // The SDK stores the session in browser storage and restores it on reload
+      // (HU-01 7.1). No custom persistence plugin is needed.
       persistSession: true,
       autoRefreshToken: true,
-      // La aplicacion no usa el retorno de OAuth: la sesion se emite con
-      // correo y contrasena.
+      // The application does not use OAuth callbacks: sessions are issued with
+      // email and password.
       detectSessionInUrl: false,
     },
   },

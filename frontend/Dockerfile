@@ -1,37 +1,36 @@
 # =============================================================================
-# El frontend en Docker
+# Frontend in Docker
 #
-# Dos etapas, y cada una sirve para una cosa distinta:
+# Two stages, each with a different purpose:
 #
-# - **dev**: el servidor de desarrollo de Vite, con recarga en caliente. Es lo que
-#   se usa para trabajar: se edita el codigo en el host y la pagina recarga sola.
-# - **prod**: el bundle de produccion servido por nginx. Es lo que se despliega
-#   en Vercel, asi que es lo que hay que validar a mano antes de publicar.
+# - **dev**: the Vite development server with hot reload. Edit code on the host
+#   and the page reloads automatically.
+# - **prod**: the production bundle served by nginx. This is what is deployed to
+#   Vercel, so validate it manually before release.
 #
-# Las dos etapas usan la misma imagen: `docker compose --profile dev up -d` y
-# `docker compose --profile prod up -d` levantan la que corresponde.
+# Both stages use the same image: `docker compose --profile dev up -d` and
+# `docker compose --profile prod up -d` start the corresponding one.
 #
 # -----------------------------------------------------------------------------
-# LAS VARIABLES DE ENTORNO
+# ENVIRONMENT VARIABLES
 #
-# Las variables `VITE_` se leen **al compilar**, no al arrancar: Vite las
-# hornea en el bundle. Por eso en la etapa `prod` son argumentos de build, y por
-# eso un `docker compose up` sin reconstruir NO cambia las variables.
+# `VITE_` variables are read **at build time**, not startup: Vite bakes them into
+# the bundle. That is why they are build arguments in the `prod` stage and why
+# `docker compose up` without rebuilding does NOT change them.
 #
-# Este archivo **no lleva llaves de verdad**. Las variables usan la forma
-# `${VARIABLE:-valor_por_defecto}`, y los valores por defecto son los del stack
-# local de desarrollo, que son publicos: los imprime `supabase start`.
+# This file contains **no real keys**. Variables use the
+# `${VARIABLE:-default_value}` form, and defaults are public local development
+# stack values printed by `supabase start`.
 #
-# Lo mismo que en el compose del backend, y por el mismo motivo: la push
-# protection de GitHub bloquea cualquier push que contenga una llave de
-# Supabase, y hace bien.
+# As with the backend compose setup, GitHub push protection blocks pushes
+# containing Supabase keys, as it should.
 # =============================================================================
 
 # -----------------------------------------------------------------------------
-# Las dependencias.
+# Dependencies.
 #
-# Es una etapa aparte para que la capa de `node_modules` no se invalide cada vez
-# que cambia un archivo del codigo: se copia desde aqui, no desde el contexto.
+# This separate stage keeps the `node_modules` layer valid when source files
+# change: dependencies are copied from here, not from the build context.
 # -----------------------------------------------------------------------------
 FROM node:24-alpine AS deps
 WORKDIR /app
@@ -39,13 +38,13 @@ COPY package.json package-lock.json ./
 RUN npm ci --legacy-peer-deps
 
 # -----------------------------------------------------------------------------
-# Desarrollo: el servidor de Vite, escuchando en todas las interfaces.
+# Development: the Vite server listening on all interfaces.
 #
-# `0.0.0.0` es lo que hace que el contenedor sea alcanzable desde el host: si
-# escucha solo en `localhost`, el navegador del host no lo encuentra.
+# `0.0.0.0` makes the container reachable from the host. If it listens only on
+# `localhost`, the host browser cannot reach it.
 #
-# Las variables se leen en tiempo de ejecucion (Vite las expone al arrancar el
-# dev server), asi que aqui llegan por `environment`.
+# Variables are read at runtime (Vite exposes them when the dev server starts),
+# so they are passed through `environment` here.
 # -----------------------------------------------------------------------------
 FROM node:24-alpine AS dev
 WORKDIR /app
@@ -53,22 +52,22 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY package.json package-lock.json ./
 COPY index.html tsconfig*.json vite.config.ts ./
 COPY src ./src
-# El verificador del diseno (`scripts/verificar-diseno.mjs`) corre dentro de
-# `npm run build`. Sin esta copia, el build de la imagen falla con
-# "Cannot find module '/app/scripts/verificar-diseno.mjs'".
+# The design verifier (`scripts/verify-design.mjs`) runs as part of
+# `npm run build`. Without this copy, the image build fails with
+# "Cannot find module '/app/scripts/verify-design.mjs'".
 COPY scripts ./scripts
-# `public/` es opcional para la app, pero la carpeta tiene que existir: Docker no
-# tiene "copiar si existe", y sin la carpeta el build de la imagen se cae con
-# "/public: not found". La lleva un `.gitkeep`.
+# `public/` is optional for the app, but the directory must exist: Docker has no
+# "copy if present" operation, and the image build fails with "/public: not found"
+# otherwise. A `.gitkeep` keeps the directory in the repository.
 COPY public ./public
 EXPOSE 5173
 CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
 
 # -----------------------------------------------------------------------------
-# Compilacion: el bundle de produccion.
+# Build: the production bundle.
 #
-# Las variables `VITE_` llegan como argumentos de build, que es la unica forma
-# de que acaben dentro del bundle.
+# `VITE_` variables are passed as build arguments, the only way to include them
+# in the bundle.
 # -----------------------------------------------------------------------------
 FROM node:24-alpine AS build
 WORKDIR /app
@@ -76,13 +75,13 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY package.json package-lock.json ./
 COPY index.html tsconfig*.json vite.config.ts ./
 COPY src ./src
-# El verificador del diseno (`scripts/verificar-diseno.mjs`) corre dentro de
-# `npm run build`. Sin esta copia, el build de la imagen falla con
-# "Cannot find module '/app/scripts/verificar-diseno.mjs'".
+# The design verifier (`scripts/verify-design.mjs`) runs inside
+# `npm run build`. Without this copy, the image build fails with
+# "Cannot find module '/app/scripts/verify-design.mjs'".
 COPY scripts ./scripts
-# `public/` es opcional para la app, pero la carpeta tiene que existir: Docker no
-# tiene "copiar si existe", y sin la carpeta el build de la imagen se cae con
-# "/public: not found". La lleva un `.gitkeep`.
+# `public/` is optional for the app, but the directory must exist: Docker has no
+# "copy if present" operation, and without the directory the image build fails
+# with "/public: not found". A `.gitkeep` keeps it in the repository.
 COPY public ./public
 ARG VITE_SUPABASE_URL
 ARG VITE_SUPABASE_PUBLISHABLE_KEY
@@ -93,11 +92,10 @@ ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 RUN npm run build
 
 # -----------------------------------------------------------------------------
-# Produccion: nginx sirve el bundle.
+# Production: nginx serves the bundle.
 #
-# El `try_files` es lo que hace que la aplicacion de una sola pagina funcione:
-# cualquier ruta que no sea un archivo del bundle se responde con `index.html`,
-# para que el enrutador del navegador tome la ruta.
+# `try_files` enables the single-page application: any route that is not a bundle
+# file returns `index.html`, allowing the browser router to handle it.
 # -----------------------------------------------------------------------------
 FROM nginx:alpine AS prod
 COPY --from=build /app/dist /usr/share/nginx/html

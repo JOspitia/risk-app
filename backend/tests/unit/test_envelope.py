@@ -1,10 +1,10 @@
-"""El envelope de la API, sin base de datos ni red.
+"""The API envelope, without a database or network.
 
-El envelope es **la misma forma** en exito y en error, y las marcas de tiempo
-son cadenas RFC 3339. Son las dos cosas de las que depende el frontend para no
-renderizar 1970 ni adivinar donde viene el error (`SKILL.md` 1.9 y 13.7).
+The envelope has **the same shape** for success and errors, and timestamps are
+RFC 3339 strings. These are the two things the frontend relies on to avoid
+rendering 1970 or guessing where an error came from (`SKILL.md` 1.9 and 13.7).
 
-La capa 7 completa, contra Supabase real, esta en
+The complete layer 7 test against real Supabase is in
 `tests/integration/test_envelope.py`.
 """
 
@@ -17,126 +17,126 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.adapters.http.error_handlers import registrar_manejadores
-from app.adapters.http.responses import DetalleError, Respuesta, RespuestaPaginada
-from app.domain.errors import ConflictoError, DocumentoDuplicadoError
+from app.adapters.http.error_handlers import register_handlers
+from app.adapters.http.responses import ApiResponse, ErrorDetail, PaginatedApiResponse
+from app.domain.errors import ConflictError, DuplicateDocumentError
 
 pytestmark = pytest.mark.unit
 
-CAMPOS_DEL_ENVELOPE = {"success", "message", "data", "errors", "timestamp"}
+ENVELOPE_FIELDS = {"success", "message", "data", "errors", "timestamp"}
 
-# RFC 3339: una fecha, una `T`, una hora y un desfase (`Z` o `+hh:mm`).
+# RFC 3339: a date, a `T`, a time, and an offset (`Z` or `+hh:mm`).
 RFC_3339 = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$")
 
 
-class TestExito:
-    """La respuesta exitosa."""
+class TestSuccess:
+    """A successful response."""
 
-    def test_tiene_los_cinco_campos(self) -> None:
-        envelope = Respuesta.ok(data={"a": 1})
-        assert set(envelope.model_dump()) == CAMPOS_DEL_ENVELOPE
+    def test_has_five_fields(self) -> None:
+        envelope = ApiResponse.ok(data={"a": 1})
+        assert set(envelope.model_dump()) == ENVELOPE_FIELDS
 
-    def test_los_errores_son_null(self) -> None:
-        envelope = Respuesta.ok(data={"a": 1})
+    def test_errors_are_null(self) -> None:
+        envelope = ApiResponse.ok(data={"a": 1})
         assert envelope.errors is None
         assert envelope.success is True
 
-    def test_el_mensaje_por_defecto_es_ok(self) -> None:
-        assert Respuesta.ok(data=None).message == "OK"
+    def test_default_message_is_ok(self) -> None:
+        assert ApiResponse.ok(data=None).message == "OK"
 
-    def test_una_lista_vacia_tiene_cero_paginas(self) -> None:
-        pagina = RespuestaPaginada.ok_paginada(
-            {"documentos": []},
-            pagina=1,
-            tamano=20,
+    def test_empty_list_has_zero_pages(self) -> None:
+        page = PaginatedApiResponse.ok_paginated(
+            {"documents": []},
+            page=1,
+            size=20,
             total=0,
         )
 
-        assert pagina.total_pages == 0
-        assert pagina.has_next is False
-        assert pagina.has_previous is False
+        assert page.total_pages == 0
+        assert page.has_next is False
+        assert page.has_previous is False
 
 
-class TestError:
-    """La respuesta de error: la misma forma, con un codigo legible."""
+class TestErrorResponse:
+    """An error response: the same shape, with a readable code."""
 
-    def test_tiene_los_cinco_campos(self) -> None:
-        envelope = Respuesta.error(mensaje="No autenticado", codigo="no_autenticado")
-        assert set(envelope.model_dump()) == CAMPOS_DEL_ENVELOPE
+    def test_has_five_fields(self) -> None:
+        envelope = ApiResponse.error(message="Unauthenticated", code="unauthenticated")
+        assert set(envelope.model_dump()) == ENVELOPE_FIELDS
 
-    def test_los_datos_son_null(self) -> None:
-        envelope = Respuesta.error(mensaje="No autenticado", codigo="no_autenticado")
+    def test_data_is_null(self) -> None:
+        envelope = ApiResponse.error(message="Unauthenticated", code="unauthenticated")
         assert envelope.data is None
         assert envelope.success is False
 
-    def test_tra_el_codigo_legible_por_maquina(self) -> None:
-        envelope = Respuesta.error(mensaje="No autenticado", codigo="no_autenticado")
+    def test_returns_machine_readable_code(self) -> None:
+        envelope = ApiResponse.error(message="Unauthenticated", code="unauthenticated")
         assert envelope.errors == [
-            DetalleError(codigo="no_autenticado", detalle="No autenticado"),
+            ErrorDetail(code="unauthenticated", detail="Unauthenticated"),
         ]
 
 
-class TestConflicto:
-    """El 409 sale con el envelope, tenga o no documento de referencia (D1)."""
+class TestConflict:
+    """A 409 uses the envelope, whether or not it references a document (D1)."""
 
-    def test_un_conflicto_sin_documento_existente_sale_con_el_envelope(self) -> None:
-        """Un `ConflictoError` cualquiera: `data` en `null` y codigo legible."""
+    def test_conflict_without_existing_document_uses_envelope(self) -> None:
+        """Any `ConflictError`: `data` is `null` and the code is readable."""
         app = FastAPI()
-        registrar_manejadores(app)
+        register_handlers(app)
 
-        @app.get("/choque")
-        async def choque() -> None:
-            raise ConflictoError("El estado actual del recurso contradice la operacion")
+        @app.get("/collision")
+        async def collision() -> None:
+            raise ConflictError("The resource's current state conflicts with the operation")
 
-        with TestClient(app) as cliente:
-            respuesta = cliente.get("/choque")
+        with TestClient(app) as client:
+            response = client.get("/collision")
 
-        assert respuesta.status_code == 409
-        cuerpo = respuesta.json()
-        assert set(cuerpo) == CAMPOS_DEL_ENVELOPE
-        assert cuerpo["success"] is False
-        assert cuerpo["data"] is None
-        assert cuerpo["errors"][0]["codigo"] == "conflicto"
+        assert response.status_code == 409
+        body = response.json()
+        assert set(body) == ENVELOPE_FIELDS
+        assert body["success"] is False
+        assert body["data"] is None
+        assert body["errors"][0]["code"] == "conflict"
 
-    def test_el_duplicado_si_lleva_el_documento_existente(self) -> None:
-        """El duplicado es el unico conflicto que referencia un documento."""
+    def test_duplicate_includes_existing_document(self) -> None:
+        """A duplicate is the only conflict that references a document."""
         app = FastAPI()
-        registrar_manejadores(app)
+        register_handlers(app)
 
-        @app.get("/duplicado")
-        async def duplicado() -> None:
-            raise DocumentoDuplicadoError("d81a0000-0000-4000-8000-000000000002")
+        @app.get("/duplicate")
+        async def duplicate() -> None:
+            raise DuplicateDocumentError("d81a0000-0000-4000-8000-000000000002")
 
-        with TestClient(app) as cliente:
-            respuesta = cliente.get("/duplicado")
+        with TestClient(app) as client:
+            response = client.get("/duplicate")
 
-        assert respuesta.status_code == 409
-        cuerpo = respuesta.json()
-        assert cuerpo["data"] == {"documento_existente_id": "d81a0000-0000-4000-8000-000000000002"}
+        assert response.status_code == 409
+        body = response.json()
+        assert body["data"] == {"existing_document_id": "d81a0000-0000-4000-8000-000000000002"}
 
 
-class TestMarcaDeTiempo:
-    """La marca de tiempo es una cadena RFC 3339, no un epoch decimal."""
+class TestTimestamp:
+    """The timestamp is an RFC 3339 string, not a decimal epoch."""
 
-    def test_es_una_cadena(self) -> None:
-        serializado = Respuesta.ok(data=None).model_dump(mode="json")
-        assert isinstance(serializado["timestamp"], str)
+    def test_is_a_string(self) -> None:
+        serialized = ApiResponse.ok(data=None).model_dump(mode="json")
+        assert isinstance(serialized["timestamp"], str)
 
-    def test_cumple_rfc_3339(self) -> None:
-        serializado = Respuesta.ok(data=None).model_dump(mode="json")
-        assert RFC_3339.match(serializado["timestamp"]), serializado["timestamp"]
+    def test_matches_rfc_3339(self) -> None:
+        serialized = ApiResponse.ok(data=None).model_dump(mode="json")
+        assert RFC_3339.match(serialized["timestamp"]), serialized["timestamp"]
 
-    def test_no_es_un_epoch_decimal(self) -> None:
-        serializado = Respuesta.ok(data=None).model_dump(mode="json")
-        assert not serializado["timestamp"].replace(".", "", 1).isdigit()
+    def test_is_not_a_decimal_epoch(self) -> None:
+        serialized = ApiResponse.ok(data=None).model_dump(mode="json")
+        assert not serialized["timestamp"].replace(".", "", 1).isdigit()
 
-    def test_parsea_al_ano_correcto(self) -> None:
-        """Lo que hace `new Date(valor)` en JavaScript."""
-        serializado = Respuesta.ok(data=None).model_dump(mode="json")
-        instante = datetime.fromisoformat(serializado["timestamp"].replace("Z", "+00:00"))
-        assert instante.year == datetime.now(UTC).year
-        assert instante.tzinfo is not None
+    def test_parses_to_the_correct_year(self) -> None:
+        """What `new Date(value)` does in JavaScript."""
+        serialized = ApiResponse.ok(data=None).model_dump(mode="json")
+        instant = datetime.fromisoformat(serialized["timestamp"].replace("Z", "+00:00"))
+        assert instant.year == datetime.now(UTC).year
+        assert instant.tzinfo is not None
 
-    def test_el_error_usa_la_misma_serie(self) -> None:
-        serializado = Respuesta.error(mensaje="x", codigo="y").model_dump(mode="json")
-        assert RFC_3339.match(serializado["timestamp"]), serializado["timestamp"]
+    def test_error_uses_the_same_series(self) -> None:
+        serialized = ApiResponse.error(message="x", code="y").model_dump(mode="json")
+        assert RFC_3339.match(serialized["timestamp"]), serialized["timestamp"]

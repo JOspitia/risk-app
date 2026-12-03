@@ -1,11 +1,11 @@
-"""Pruebas de la capa HTTP de autenticacion.
+"""Tests for the HTTP authentication layer.
 
-La ruta protegida tiene que rechazar con 401 **todo** token que no vale, y
-nunca con 500. Y el envelope tiene que ser el mismo en exito y en error.
+The protected route must reject **every** invalid token with 401, never 500.
+The response envelope must be identical for success and error responses.
 
-La base de datos es falsa (ver `conftest.py`), pero el repositorio, el mapeo
-de filas y las consultas se ejecutan de verdad: lo que se prueba es el
-comportamiento del endpoint, no un mock del caso de uso.
+The database is a fake (see `conftest.py`), but the repository, row mapping,
+and queries run for real. These tests verify endpoint behavior, not a mocked
+use case.
 """
 
 from __future__ import annotations
@@ -15,414 +15,414 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from app.adapters.http.middleware import ACCION_ANOMALIA_AUTORIZACION
+from app.adapters.http.middleware import AUTHORIZATION_HEADER_ANOMALY_ACTION
 
-from .conftest import BaseDeDatosFalsa
+from .conftest import FakeDatabase
 
 pytestmark = pytest.mark.unit
 
-CAMPOS_DEL_ENVELOPE = {"success", "message", "data", "errors", "timestamp"}
+ENVELOPE_FIELDS = {"success", "message", "data", "errors", "timestamp"}
 
 
-class TestRutaProtegida:
-    """`GET /api/v1/auth/me` sin credencial valida."""
+class TestProtectedRoute:
+    """`GET /api/v1/auth/me` without a valid credential."""
 
-    def test_sin_token_responde_401(self, cliente: TestClient) -> None:
-        respuesta = cliente.get("/api/v1/auth/me")
-        assert respuesta.status_code == 401
+    def test_missing_token_returns_401(self, client: TestClient) -> None:
+        response = client.get("/api/v1/auth/me")
+        assert response.status_code == 401
 
-    def test_sin_token_el_codigo_es_no_autenticado(self, cliente: TestClient) -> None:
-        cuerpo = cliente.get("/api/v1/auth/me").json()
-        assert cuerpo["errors"][0]["codigo"] == "no_autenticado"
+    def test_missing_token_uses_unauthenticated_error_code(self, client: TestClient) -> None:
+        body = client.get("/api/v1/auth/me").json()
+        assert body["errors"][0]["code"] == "unauthenticated"
 
-    def test_token_malformado_responde_401(self, cliente: TestClient) -> None:
-        respuesta = cliente.get("/api/v1/auth/me", headers={"Authorization": "Bearer no-es-un-jwt"})
-        assert respuesta.status_code == 401
+    def test_malformed_token_returns_401(self, client: TestClient) -> None:
+        response = client.get("/api/v1/auth/me", headers={"Authorization": "Bearer not-a-jwt"})
+        assert response.status_code == 401
 
-    def test_token_con_firma_adulterada_responde_401(self, cliente: TestClient) -> None:
+    def test_tampered_signature_returns_401(self, client: TestClient) -> None:
         token = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.aaaa"
-        respuesta = cliente.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
-        assert respuesta.status_code == 401
+        response = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
+        assert response.status_code == 401
 
-    def test_sin_la_palabra_bearer_responde_401(self, cliente: TestClient) -> None:
-        """CE-02: el backend no adivina el formato del header."""
-        respuesta = cliente.get("/api/v1/auth/me", headers={"Authorization": "un-token-cualquiera"})
-        assert respuesta.status_code == 401
+    def test_missing_bearer_prefix_returns_401(self, client: TestClient) -> None:
+        """CE-02: the backend does not guess the header format."""
+        response = client.get("/api/v1/auth/me", headers={"Authorization": "any-token-at-all"})
+        assert response.status_code == 401
 
-    def test_bearer_sin_token_responde_401(self, cliente: TestClient) -> None:
-        """CE-01: `Authorization: Bearer` y nada mas."""
-        respuesta = cliente.get("/api/v1/auth/me", headers={"Authorization": "Bearer"})
-        assert respuesta.status_code == 401
+    def test_bearer_without_token_returns_401(self, client: TestClient) -> None:
+        """CE-01: `Authorization: Bearer` with no token."""
+        response = client.get("/api/v1/auth/me", headers={"Authorization": "Bearer"})
+        assert response.status_code == 401
 
-    def test_bearer_con_espacios_responde_401(self, cliente: TestClient) -> None:
-        """CE-03: se recorta, y si sigue siendo invalido, 401."""
-        respuesta = cliente.get("/api/v1/auth/me", headers={"Authorization": "Bearer   "})
-        assert respuesta.status_code == 401
+    def test_bearer_with_whitespace_returns_401(self, client: TestClient) -> None:
+        """CE-03: trim the token; return 401 if it remains invalid."""
+        response = client.get("/api/v1/auth/me", headers={"Authorization": "Bearer   "})
+        assert response.status_code == 401
 
-    def test_el_token_en_el_cuerpo_se_ignora(self, cliente: TestClient) -> None:
-        """CE-05: el token se lee solo del header."""
-        respuesta = cliente.post("/api/v1/auth/me", json={"token": "algo"})
-        assert respuesta.status_code == 405
+    def test_token_in_request_body_is_ignored(self, client: TestClient) -> None:
+        """CE-05: read the token only from the header."""
+        response = client.post("/api/v1/auth/me", json={"token": "something"})
+        assert response.status_code == 405
 
-    def test_el_token_en_la_query_se_ignora(self, cliente: TestClient) -> None:
-        respuesta = cliente.get("/api/v1/auth/me?access_token=algo")
-        assert respuesta.status_code == 401
+    def test_token_in_query_string_is_ignored(self, client: TestClient) -> None:
+        response = client.get("/api/v1/auth/me?access_token=something")
+        assert response.status_code == 401
 
-    def test_el_error_no_es_500(self, cliente: TestClient) -> None:
-        respuesta = cliente.get("/api/v1/auth/me", headers={"Authorization": "Bearer no-es-un-jwt"})
-        assert respuesta.status_code != 500
+    def test_invalid_token_never_returns_500(self, client: TestClient) -> None:
+        response = client.get("/api/v1/auth/me", headers={"Authorization": "Bearer not-a-jwt"})
+        assert response.status_code != 500
 
 
-class TestTokenValido:
-    """`GET /api/v1/auth/me` con credencial valida."""
+class TestValidToken:
+    """`GET /api/v1/auth/me` with a valid credential."""
 
-    def test_responde_200(self, cliente: TestClient, token_de_prueba: Any) -> None:
-        respuesta = cliente.get(
+    def test_valid_token_returns_200(self, client: TestClient, test_token: Any) -> None:
+        response = client.get(
             "/api/v1/auth/me",
-            headers={"Authorization": f"Bearer {token_de_prueba()}"},
+            headers={"Authorization": f"Bearer {test_token()}"},
         )
-        assert respuesta.status_code == 200
+        assert response.status_code == 200
 
-    def test_el_perfil_va_dentro_del_envelope(
+    def test_profile_is_in_the_response_envelope(
         self,
-        cliente: TestClient,
-        token_de_prueba: Any,
+        client: TestClient,
+        test_token: Any,
     ) -> None:
-        cuerpo = cliente.get(
+        body = client.get(
             "/api/v1/auth/me",
-            headers={"Authorization": f"Bearer {token_de_prueba()}"},
+            headers={"Authorization": f"Bearer {test_token()}"},
         ).json()
-        assert cuerpo["success"] is True
-        assert cuerpo["errors"] is None
-        assert cuerpo["data"]["nombres"] == "Ana"
-        assert cuerpo["data"]["apellido_1"] == "Restrepo"
-        assert cuerpo["data"]["rol"] == "analista"
-        assert cuerpo["data"]["organizacion_id"] == "c41a0000-0000-4000-8000-000000000001"
-        assert cuerpo["data"]["debe_cambiar_contrasena"] is False
+        assert body["success"] is True
+        assert body["errors"] is None
+        assert body["data"]["first_name"] == "Ana"
+        assert body["data"]["last_name"] == "Restrepo"
+        assert body["data"]["role"] == "analyst"
+        assert body["data"]["organization_id"] == "c41a0000-0000-4000-8000-000000000001"
+        assert body["data"]["must_change_password"] is False
 
-    def test_el_envelope_tiene_los_cinco_campos(
+    def test_response_envelope_has_five_fields(
         self,
-        cliente: TestClient,
-        token_de_prueba: Any,
+        client: TestClient,
+        test_token: Any,
     ) -> None:
-        cuerpo = cliente.get(
+        body = client.get(
             "/api/v1/auth/me",
-            headers={"Authorization": f"Bearer {token_de_prueba()}"},
+            headers={"Authorization": f"Bearer {test_token()}"},
         ).json()
-        assert set(cuerpo) == CAMPOS_DEL_ENVELOPE
+        assert set(body) == ENVELOPE_FIELDS
 
-    def test_la_respuesta_no_filtra_datos_sensibles(
+    def test_response_does_not_expose_sensitive_data(
         self,
-        cliente: TestClient,
-        token_de_prueba: Any,
+        client: TestClient,
+        test_token: Any,
     ) -> None:
-        """CA-07: ni `auth.users`, ni hash, ni refresh token, ni llave de servicio."""
-        respuesta = cliente.get(
+        """CA-07: exclude `auth.users`, hashes, refresh tokens, and service keys."""
+        response = client.get(
             "/api/v1/auth/me",
-            headers={"Authorization": f"Bearer {token_de_prueba()}"},
+            headers={"Authorization": f"Bearer {test_token()}"},
         )
-        texto = respuesta.text
-        for prohibido in ("password_hash", "refresh_token", "service_role", "auth.users"):
-            assert prohibido not in texto
-        assert set(respuesta.json()["data"]) == {
+        text = response.text
+        for forbidden in ("password_hash", "refresh_token", "service_role", "auth.users"):
+            assert forbidden not in text
+        assert set(response.json()["data"]) == {
             "id",
-            "nombres",
-            "apellido_1",
-            "apellido_2",
+            "first_name",
+            "last_name",
+            "second_last_name",
             "display_name",
-            "rol",
-            "organizacion_id",
-            "debe_cambiar_contrasena",
+            "role",
+            "organization_id",
+            "must_change_password",
         }
 
-    def test_el_token_del_usuario_viaja_a_la_base_de_datos(
+    def test_user_token_is_forwarded_to_the_database(
         self,
-        cliente: TestClient,
-        token_de_prueba: Any,
-        base_de_datos: BaseDeDatosFalsa,
+        client: TestClient,
+        test_token: Any,
+        database: FakeDatabase,
     ) -> None:
-        """La peticion propaga el JWT del usuario: por eso RLS filtra."""
-        token = token_de_prueba()
-        cliente.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
-        peticiones_con_token = [
-            p for p in base_de_datos.peticiones if p.headers.get("authorization")
+        """Propagate the user's JWT so RLS can filter the query."""
+        token = test_token()
+        client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
+        requests_with_token = [
+            request for request in database.requests if request.headers.get("authorization")
         ]
-        assert peticiones_con_token
-        for peticion in peticiones_con_token:
-            assert peticion.headers["authorization"] == f"Bearer {token}"
+        assert requests_with_token
+        for request in requests_with_token:
+            assert request.headers["authorization"] == f"Bearer {token}"
 
-    def test_la_llave_de_servicio_no_viaja(
+    def test_service_key_is_not_forwarded(
         self,
-        cliente: TestClient,
-        token_de_prueba: Any,
-        base_de_datos: BaseDeDatosFalsa,
+        client: TestClient,
+        test_token: Any,
+        database: FakeDatabase,
     ) -> None:
-        """CA-08: la llave de servicio no atiende peticiones de usuario."""
-        cliente.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token_de_prueba()}"})
-        for peticion in base_de_datos.peticiones:
-            assert "srv" not in peticion.headers.get("authorization", "")
+        """CA-08: the service key does not handle user requests."""
+        client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {test_token()}"})
+        for request in database.requests:
+            assert "srv" not in request.headers.get("authorization", "")
 
 
-class TestPerfilInexistente:
-    """SP-07: token valido, pero sin fila en `perfiles`."""
+class TestMissingProfile:
+    """SP-07: a valid token without a row in `profiles`."""
 
-    def test_responde_403(
+    def test_missing_profile_returns_403(
         self,
-        cliente: TestClient,
-        token_de_prueba: Any,
-        base_de_datos: BaseDeDatosFalsa,
+        client: TestClient,
+        test_token: Any,
+        database: FakeDatabase,
     ) -> None:
-        base_de_datos.perfil = None
-        respuesta = cliente.get(
+        database.profile = None
+        response = client.get(
             "/api/v1/auth/me",
-            headers={"Authorization": f"Bearer {token_de_prueba()}"},
+            headers={"Authorization": f"Bearer {test_token()}"},
         )
-        assert respuesta.status_code == 403
+        assert response.status_code == 403
 
-    def test_el_codigo_es_perfil_inexistente(
+    def test_missing_profile_uses_profile_not_found_code(
         self,
-        cliente: TestClient,
-        token_de_prueba: Any,
-        base_de_datos: BaseDeDatosFalsa,
+        client: TestClient,
+        test_token: Any,
+        database: FakeDatabase,
     ) -> None:
-        base_de_datos.perfil = None
-        cuerpo = cliente.get(
+        database.profile = None
+        body = client.get(
             "/api/v1/auth/me",
-            headers={"Authorization": f"Bearer {token_de_prueba()}"},
+            headers={"Authorization": f"Bearer {test_token()}"},
         ).json()
-        assert cuerpo["errors"][0]["codigo"] == "perfil_inexistente"
+        assert body["errors"][0]["code"] == "profile_not_found"
 
 
-class TestSesionRevocada:
-    """Un token de una sesion revocada deja de servir."""
+class TestRevokedSession:
+    """A token from a revoked session stops working."""
 
-    def test_responde_401(
+    def test_request_returns_401(
         self,
-        cliente: TestClient,
-        token_de_prueba: Any,
-        base_de_datos: BaseDeDatosFalsa,
+        client: TestClient,
+        test_token: Any,
+        database: FakeDatabase,
     ) -> None:
-        base_de_datos.sesiones_revocadas = [
+        database.revoked_sessions = [
             {
                 "session_id": "e5f0cc4f-024f-4b97-aae6-3764ccc4c0cd",
-                "usuario_id": "3ad2a179-04be-4023-86ff-9bfb0660adf7",
-                "revocado_en": "2026-11-27T12:00:00+00:00",
-                "expira_en": "2099-01-01T00:00:00+00:00",
+                "user_id": "3ad2a179-04be-4023-86ff-9bfb0660adf7",
+                "revoked_at": "2026-11-27T12:00:00+00:00",
+                "expires_at": "2099-01-01T00:00:00+00:00",
             }
         ]
-        respuesta = cliente.get(
+        response = client.get(
             "/api/v1/auth/me",
-            headers={"Authorization": f"Bearer {token_de_prueba()}"},
+            headers={"Authorization": f"Bearer {test_token()}"},
         )
-        assert respuesta.status_code == 401
+        assert response.status_code == 401
 
 
-class TestCierreDeSesion:
+class TestSignOut:
     """`POST /api/v1/auth/logout`."""
 
-    def test_responde_200(
+    def test_sign_out_returns_200(
         self,
-        cliente: TestClient,
-        token_de_prueba: Any,
+        client: TestClient,
+        test_token: Any,
     ) -> None:
-        respuesta = cliente.post(
+        response = client.post(
             "/api/v1/auth/logout",
-            headers={"Authorization": f"Bearer {token_de_prueba()}"},
+            headers={"Authorization": f"Bearer {test_token()}"},
         )
-        assert respuesta.status_code == 200
+        assert response.status_code == 200
 
-    def test_revuoca_la_sesion_del_token(
+    def test_revokes_the_token_session(
         self,
-        cliente: TestClient,
-        token_de_prueba: Any,
-        base_de_datos: BaseDeDatosFalsa,
+        client: TestClient,
+        test_token: Any,
+        database: FakeDatabase,
     ) -> None:
-        cliente.post(
+        response = client.post(
             "/api/v1/auth/logout",
-            headers={"Authorization": f"Bearer {token_de_prueba()}"},
-        )
-        assert len(base_de_datos.revocaciones) == 1
-        assert (
-            base_de_datos.revocaciones[0]["p_session_id"] == "e5f0cc4f-024f-4b97-aae6-3764ccc4c0cd"
-        )
+            headers={"Authorization": f"Bearer {test_token()}"},
+        ).json()
+        assert set(response["data"]) == {"session_id", "revoked"}
+        assert response["data"]["revoked"] is True
+        assert len(database.revocations) == 1
+        assert database.revocations[0]["p_session_id"] == "e5f0cc4f-024f-4b97-aae6-3764ccc4c0cd"
 
-    def test_registra_el_evento_en_la_bitacora(
+    def test_sign_out_records_audit_event(
         self,
-        cliente: TestClient,
-        token_de_prueba: Any,
-        base_de_datos: BaseDeDatosFalsa,
+        client: TestClient,
+        test_token: Any,
+        database: FakeDatabase,
     ) -> None:
-        cliente.post(
+        client.post(
             "/api/v1/auth/logout",
-            headers={"Authorization": f"Bearer {token_de_prueba()}"},
+            headers={"Authorization": f"Bearer {test_token()}"},
         )
-        assert len(base_de_datos.auditoria) == 1
-        assert base_de_datos.auditoria[0]["accion"] == "sesion.cerrada"
-        assert base_de_datos.auditoria[0]["usuario_id"] == ("3ad2a179-04be-4023-86ff-9bfb0660adf7")
+        assert len(database.audit) == 1
+        assert database.audit[0]["action"] == "session.signed_out"
+        assert database.audit[0]["user_id"] == ("3ad2a179-04be-4023-86ff-9bfb0660adf7")
 
-    def test_el_cuerpo_vacio_no_es_problema(
+    def test_sign_out_does_not_require_a_body(
         self,
-        cliente: TestClient,
-        token_de_prueba: Any,
+        client: TestClient,
+        test_token: Any,
     ) -> None:
-        """CE-06: cerrar sesion no necesita cuerpo."""
-        respuesta = cliente.post(
+        """CE-06: signing out does not require a request body."""
+        response = client.post(
             "/api/v1/auth/logout",
-            headers={"Authorization": f"Bearer {token_de_prueba()}"},
+            headers={"Authorization": f"Bearer {test_token()}"},
         )
-        assert respuesta.status_code == 200
+        assert response.status_code == 200
 
-    def test_sin_token_responde_401(self, cliente: TestClient) -> None:
-        assert cliente.post("/api/v1/auth/logout").status_code == 401
+    def test_missing_token_returns_401(self, client: TestClient) -> None:
+        assert client.post("/api/v1/auth/logout").status_code == 401
 
 
-class TestCambioDeContrasena:
-    """`POST /api/v1/auth/cambiar-contrasena`.
+class TestPasswordChangeConfirmation:
+    """`POST /api/v1/auth/change-password`.
 
-    El endpoint **no cambia la contrasena**: la credencial vive en Supabase
-    Auth (ADR-05) y la cambia el frontend con `supabase.auth.updateUser`. Lo
-    que hace es limpiar `perfiles.debe_cambiar_contrasena` y registrar el
-    hecho.
+    The endpoint **does not change the password**: Supabase Auth owns the
+    credential (ADR-05), and the frontend changes it with
+    `supabase.auth.updateUser`. This endpoint clears
+    `profiles.must_change_password` and records the event.
     """
 
-    def test_responde_200(
+    def test_password_change_confirmation_returns_200(
         self,
-        cliente: TestClient,
-        token_de_prueba: Any,
+        client: TestClient,
+        test_token: Any,
     ) -> None:
-        respuesta = cliente.post(
-            "/api/v1/auth/cambiar-contrasena",
-            headers={"Authorization": f"Bearer {token_de_prueba()}"},
+        response = client.post(
+            "/api/v1/auth/change-password",
+            headers={"Authorization": f"Bearer {test_token()}"},
         )
-        assert respuesta.status_code == 200
+        assert response.status_code == 200
 
-    def test_devuelve_el_envelope_de_la_api(
+    def test_password_change_returns_api_envelope(
         self,
-        cliente: TestClient,
-        token_de_prueba: Any,
+        client: TestClient,
+        test_token: Any,
     ) -> None:
-        cuerpo = cliente.post(
-            "/api/v1/auth/cambiar-contrasena",
-            headers={"Authorization": f"Bearer {token_de_prueba()}"},
+        body = client.post(
+            "/api/v1/auth/change-password",
+            headers={"Authorization": f"Bearer {test_token()}"},
         ).json()
-        assert set(cuerpo) == CAMPOS_DEL_ENVELOPE
-        assert cuerpo["success"] is True
-        assert cuerpo["errors"] is None
-        assert cuerpo["data"]["confirmado"] is True
-        assert cuerpo["data"]["usuario_id"] == "3ad2a179-04be-4023-86ff-9bfb0660adf7"
+        assert set(body) == ENVELOPE_FIELDS
+        assert body["success"] is True
+        assert body["errors"] is None
+        assert body["data"]["confirmed"] is True
+        assert body["data"]["user_id"] == "3ad2a179-04be-4023-86ff-9bfb0660adf7"
 
-    def test_limpia_la_bandera_de_la_fila_del_usuario(
+    def test_password_change_clears_authenticated_user_flag(
         self,
-        cliente: TestClient,
-        token_de_prueba: Any,
-        base_de_datos: BaseDeDatosFalsa,
+        client: TestClient,
+        test_token: Any,
+        database: FakeDatabase,
     ) -> None:
-        """La escritura va a la fila del propio usuario, no a otra."""
-        cliente.post(
-            "/api/v1/auth/cambiar-contrasena",
-            headers={"Authorization": f"Bearer {token_de_prueba()}"},
+        """Write only to the authenticated user's row."""
+        client.post(
+            "/api/v1/auth/change-password",
+            headers={"Authorization": f"Bearer {test_token()}"},
         )
-        assert len(base_de_datos.cambios_de_perfil) == 1
-        cambio = base_de_datos.cambios_de_perfil[0]
-        assert cambio["cuerpo"] == {"debe_cambiar_contrasena": False}
-        assert cambio["filtros"] == {"id": "eq.3ad2a179-04be-4023-86ff-9bfb0660adf7"}
+        assert len(database.profile_changes) == 1
+        change = database.profile_changes[0]
+        assert change["body"] == {"must_change_password": False}
+        assert change["filters"] == {"id": "eq.3ad2a179-04be-4023-86ff-9bfb0660adf7"}
 
-    def test_registra_el_evento_en_la_bitacora(
+    def test_password_change_records_audit_event(
         self,
-        cliente: TestClient,
-        token_de_prueba: Any,
-        base_de_datos: BaseDeDatosFalsa,
+        client: TestClient,
+        test_token: Any,
+        database: FakeDatabase,
     ) -> None:
-        cliente.post(
-            "/api/v1/auth/cambiar-contrasena",
-            headers={"Authorization": f"Bearer {token_de_prueba()}"},
+        client.post(
+            "/api/v1/auth/change-password",
+            headers={"Authorization": f"Bearer {test_token()}"},
         )
-        assert len(base_de_datos.auditoria) == 1
-        assert base_de_datos.auditoria[0]["accion"] == "perfil.contrasena_confirmada"
-        assert base_de_datos.auditoria[0]["usuario_id"] == ("3ad2a179-04be-4023-86ff-9bfb0660adf7")
+        assert len(database.audit) == 1
+        assert database.audit[0]["action"] == "profile.password_change_confirmed"
+        assert database.audit[0]["user_id"] == ("3ad2a179-04be-4023-86ff-9bfb0660adf7")
 
-    def test_el_endpoint_no_pide_cuerpo(self, cliente: TestClient) -> None:
-        """La contrasena nueva no viaja al backend.
+    def test_endpoint_has_no_request_body(self, client: TestClient) -> None:
+        """The new password is never sent to the backend.
 
-        La credencial vive en Supabase Auth (ADR-05): el frontend la cambia con
-        `updateUser` y despues confirma aqui. Si el endpoint admitiera un
-        cuerpo, alguien podria mandar la contrasena nueva por la API.
+        Supabase Auth owns the credential (ADR-05): the frontend changes it
+        with `updateUser` and then confirms it here. Accepting a request body
+        could allow someone to send the new password through the API.
         """
-        operacion = cliente.get("/openapi.json").json()["paths"]["/api/v1/auth/cambiar-contrasena"][
+        operation = client.get("/openapi.json").json()["paths"]["/api/v1/auth/change-password"][
             "post"
         ]
-        assert "requestBody" not in operacion
+        assert "requestBody" not in operation
 
-    def test_sin_token_responde_401(self, cliente: TestClient) -> None:
-        assert cliente.post("/api/v1/auth/cambiar-contrasena").status_code == 401
+    def test_password_change_without_token_returns_401(self, client: TestClient) -> None:
+        assert client.post("/api/v1/auth/change-password").status_code == 401
 
-    def test_con_token_invalido_responde_401(self, cliente: TestClient) -> None:
-        respuesta = cliente.post(
-            "/api/v1/auth/cambiar-contrasena",
-            headers={"Authorization": "Bearer no-es-un-jwt"},
+    def test_password_change_with_invalid_token_returns_401(self, client: TestClient) -> None:
+        response = client.post(
+            "/api/v1/auth/change-password",
+            headers={"Authorization": "Bearer not-a-jwt"},
         )
-        assert respuesta.status_code == 401
+        assert response.status_code == 401
 
-    def test_sin_perfil_responde_403(
+    def test_password_change_without_profile_returns_403(
         self,
-        cliente: TestClient,
-        token_de_prueba: Any,
-        base_de_datos: BaseDeDatosFalsa,
+        client: TestClient,
+        test_token: Any,
+        database: FakeDatabase,
     ) -> None:
-        """SP-07: sin fila en `perfiles` no hay bandera que limpiar."""
-        base_de_datos.perfil = None
-        respuesta = cliente.post(
-            "/api/v1/auth/cambiar-contrasena",
-            headers={"Authorization": f"Bearer {token_de_prueba()}"},
+        """SP-07: without a `profiles` row, there is no flag to clear."""
+        database.profile = None
+        response = client.post(
+            "/api/v1/auth/change-password",
+            headers={"Authorization": f"Bearer {test_token()}"},
         )
-        assert respuesta.status_code == 403
-        assert respuesta.json()["errors"][0]["codigo"] == "perfil_inexistente"
+        assert response.status_code == 403
+        assert response.json()["errors"][0]["code"] == "profile_not_found"
 
 
-class TestNoHayLogin:
-    """CA-03: el backend no emite tokens."""
+class TestNoLoginEndpoint:
+    """CA-03: the backend does not issue tokens."""
 
-    def test_el_endpoint_de_login_no_existe(self, cliente: TestClient) -> None:
-        respuesta = cliente.post("/api/v1/auth/login", json={})
-        assert respuesta.status_code == 404
+    def test_login_endpoint_does_not_exist(self, client: TestClient) -> None:
+        response = client.post("/api/v1/auth/login", json={})
+        assert response.status_code == 404
 
-    def test_no_hay_ningun_endpoint_que_emita_un_token(self, cliente: TestClient) -> None:
-        rutas = cliente.get("/openapi.json").json()["paths"]
-        assert "/api/v1/auth/login" not in rutas
-        for metodo in rutas:
-            assert "login" not in metodo, f"Ruta sospechosa: {metodo}"
-            assert "token" not in metodo, f"Ruta sospechosa: {metodo}"
+    def test_no_endpoint_issues_tokens(self, client: TestClient) -> None:
+        routes = client.get("/openapi.json").json()["paths"]
+        assert "/api/v1/auth/login" not in routes
+        for route in routes:
+            assert "login" not in route, f"Unexpected route: {route}"
+            assert "token" not in route, f"Unexpected route: {route}"
 
 
-class TestHeaderRepetido:
-    """CE-07: se toma el primero y se deja la anomalia en la bitacora."""
+class TestRepeatedAuthorizationHeader:
+    """CE-07: use the first header and record the anomaly in the audit log."""
 
-    def test_toma_el_primer_token(
+    def test_uses_first_authorization_token(
         self,
-        cliente: TestClient,
-        token_de_prueba: Any,
+        client: TestClient,
+        test_token: Any,
     ) -> None:
-        primero = token_de_prueba()
-        segundo = token_de_prueba(session_id="otro-sesion")
-        respuesta = cliente.get(
+        first = test_token()
+        second = test_token(session_id="another-session")
+        response = client.get(
             "/api/v1/auth/me",
             headers=[
-                ("Authorization", f"Bearer {primero}"),
-                ("Authorization", f"Bearer {segundo}"),
+                ("Authorization", f"Bearer {first}"),
+                ("Authorization", f"Bearer {second}"),
             ],
         )
-        assert respuesta.status_code == 200
+        assert response.status_code == 200
 
-    def test_registra_la_anomalia(
+    def test_records_repeated_authorization_header(
         self,
-        cliente: TestClient,
-        token_de_prueba: Any,
-        base_de_datos: BaseDeDatosFalsa,
+        client: TestClient,
+        test_token: Any,
+        database: FakeDatabase,
     ) -> None:
-        primero = token_de_prueba()
-        cliente.get(
+        first = test_token()
+        client.get(
             "/api/v1/auth/me",
-            headers=[("Authorization", f"Bearer {primero}"), ("Authorization", "Bearer otro")],
+            headers=[("Authorization", f"Bearer {first}"), ("Authorization", "Bearer another")],
         )
-        acciones = [evento["accion"] for evento in base_de_datos.auditoria]
-        assert ACCION_ANOMALIA_AUTORIZACION in acciones
+        actions = [event["action"] for event in database.audit]
+        assert AUTHORIZATION_HEADER_ANOMALY_ACTION in actions

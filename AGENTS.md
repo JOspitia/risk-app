@@ -1,299 +1,250 @@
 # AGENTS.md — Risk-app
 
-Plataforma web de **analisis privado de documentos**: ETL, extraccion estructurada con un
-LLM local y persistencia en Supabase, para ~200 usuarios con roles y aislamiento por
-organizacion.
+Private document analysis platform: ETL, structured extraction with a local LLM, and persistence in Supabase for approximately 200 users with roles and organization-level isolation.
 
 ---
 
-## 1. Como trabajar en este repositorio
+## 1. Working in this repository
 
-### 1.1 Orden de lectura obligatorio
+### 1.1 Required reading order
 
-Antes de escribir o modificar codigo:
+Before writing or changing code:
 
-1. `docs/CONTEXTO.md` — que hace el producto y por que.
-2. `docs/ARQUITECTURA.md` — stack, estilo arquitectonico, estructura de carpetas, modelo de
-   datos.
-3. `docs/DECISIONES-PENDIENTES.md` — que falta definir y que supuesto se esta usando.
-4. `SKILL.md` — los contratos de codigo. Es normativa, no referencia opcional.
-5. `docs/ARQUITECTURA-FRONTEND.md` — **si lo que se toca es el frontend**: el sistema de
-   diseno, los componentes y lo que esta prohibido. Es normativa para el navegador.
-6. `docs/HU/` — la historia de usuario de la funcionalidad que se va a tocar. Ahi esta el
-   camino feliz, los caminos de error y los **criterios de aceptacion** que se traducen en
-   pruebas.
-7. `CHECKLIST.md` — los gates que hay que pasar. Una casilla `[x]` **lleva la evidencia
-   al lado**: marcada sin evidencia no cuenta como cumplida.
+1. `docs/PRODUCT-CONTEXT.md` — what the product does and why.
+2. `docs/ARCHITECTURE.md` — stack, architecture style, folder structure, and data model.
+3. `docs/PENDING-DECISIONS.md` — unresolved decisions and current assumptions.
+4. `SKILL.md` — code contracts. It is normative, not optional reference material.
+5. `docs/FRONTEND-ARCHITECTURE.md` — **when changing the frontend**: design system, components, and prohibited patterns. It is normative for browser UI.
+6. `docs/HU/` — the user story for the feature being changed. It defines the happy path, error paths, and acceptance criteria that become tests.
+7. `CHECKLIST.md` — verification gates. Every `[x]` must have evidence next to it; a checked box without evidence does not count.
 
-### 1.2 Regla de la informacion faltante
+### 1.2 Missing information
 
-- Todo lo funcional que **no** este en `docs/CONTEXTO.md` o `docs/ARQUITECTURA.md` se marca
-  `[ABIERTO]` y se anota en `docs/DECISIONES-PENDIENTES.md`.
-- Los cuatro marcadores significan cosas distintas y no son intercambiables:
+- Any functional behavior not defined in `docs/PRODUCT-CONTEXT.md` or `docs/ARCHITECTURE.md` is marked `[OPEN]` and recorded in `docs/PENDING-DECISIONS.md`.
+- The four markers have distinct meanings and are not interchangeable:
 
-  | Marcador | Significado |
+  | Marker | Meaning |
   |---|---|
-  | `[DECIDIDO]` | Esta decidido y documentado. Es un hecho del proyecto |
-  | `[PROPUESTO]` | Hay una propuesta, pero el cliente todavia no la confirma |
-  | `[ABIERTO]` | **No** hay decision, y hace falta una para continuar |
-  | `[PENDIENTE]` | Hay decision, pero falta un **dato** que solo tiene el cliente |
+  | `[DECIDED]` | Decided and documented. It is a project fact. |
+  | `[PROPOSED]` | Proposed, but not yet confirmed by the customer. |
+  | `[OPEN]` | No decision exists, and one is required to proceed. |
+  | `[PENDING]` | The decision is known, but a value only the customer can provide is missing. |
 
-- **No se inventan datos.** No se asumen competidores, normas, funcionalidades, campos de
-  negocio ni personas que no esten nombrados. Un campo de riesgo desconocido se marca
-  `[PENDIENTE]` en la plantilla, no se rellena con un ejemplo plausible.
-- Cuando un supuesto deba implementarse para avanzar, se escribe como supuesto explicito en
-  el ADR y en `DECISIONES-PENDIENTES.md`, nunca como hecho.
+- **Never invent data.** Do not assume competitors, regulations, features, business fields, or people that are not named. Mark an unknown risk field `[PENDING]` in the template instead of filling it with a plausible example.
+- If an assumption must be implemented to make progress, record it explicitly as an assumption in the ADR and `docs/PENDING-DECISIONS.md`; never present it as fact.
 
-### 1.3 Decisiones
+### 1.3 Decisions
 
-- Toda decision que cambie estructura de carpetas, modelo de datos o contrato de API se
-  registra como **ADR** en la tabla de `docs/ARQUITECTURA.md` seccion 10, con fecha y
-  motivo.
-- Cerrar una pregunta abierta implica actualizarla en `DECISIONES-PENDIENTES.md` **y** el
-  ADR en el mismo commit.
+- Record every decision that changes folder structure, the data model, or the API contract as an **ADR** in section 10 of `docs/ARCHITECTURE.md`, including its date and rationale.
+- Closing an open question requires updating both `PENDING-DECISIONS.md` and the ADR in the same commit.
 
-### 1.4 Commits y pull requests
+### 1.4 Commits and pull requests
 
-- Los mensajes siguen **Conventional Commits** con el contenido en espanol:
-  `<tipo>(<ámbito>): <descripcion>`. La guia completa esta en `CONTRIBUTING.md`.
-- Un commit, un objetivo. Si el mensaje necesita una "y", son dos commits.
-- `main` solo recibe cambios que pasaron los gates de `CHECKLIST.md`. El trabajo ocurre en
-  una rama y llega por pull request.
-- Cada commit que implemente un ADR o una HU lo referencia en el pie del mensaje.
+- Use **Conventional Commits** with English descriptions: `<type>(<scope>): <description>`. See `CONTRIBUTING.md` for the complete guide.
+- One commit, one objective. If the message needs “and,” split it into two commits.
+- Only changes that pass the `CHECKLIST.md` gates may reach `main`. Work on a branch and integrate through a pull request.
+- Every commit implementing an ADR or user story must reference it in the commit footer.
 
-### 1.4 Como se trabaja: las HU guian, el checklist verifica
+### 1.5 User stories guide; the checklist verifies
 
-Es la pregunta que mas se repite al retomar el proyecto, asi que la respuesta va aqui.
-La version completa, con la convencion de ramas y el detalle de como cerrar un PR, esta
-en `SKILL.md` seccion 15.
+This question comes up often when resuming work, so the answer belongs here. The full workflow, branch naming convention, and PR-closing details are in section 15 of `SKILL.md`.
 
-**Las HU guian.** Son la unidad de trabajo. Cada una describe un comportamiento del
-usuario, con su camino feliz, sus caminos de error y sus criterios de aceptacion. Se
-implementa **una HU**, no "un gate".
+**User stories guide the work.** They are the unit of delivery. Each describes user behavior, its happy path, error paths, and acceptance criteria. Implement **one user story**, not “one gate.”
 
-**El checklist verifica.** Un gate **no se implementa**: es una condicion que el codigo
-tiene o no tiene. Se marca `[x]` cuando el codigo que lo sustenta existe y esta
-verificado, con la evidencia al lado.
+**The checklist verifies the work.** A gate is not implemented; it is a condition the code either satisfies or does not. Check `[x]` only when the supporting code exists and is verified, with evidence beside it.
 
-El ciclo, en cuatro pasos:
+The four-step cycle:
 
 ```
-1. Elegir la HU siguiente (por el grafo de dependencias de docs/HU/INDICE.md)
-2. Implementar su comportamiento, con sus pruebas
-3. Verificar los items del checklist que esa HU toca  ->  marcar [x] con la evidencia
-4. La HU esta lista cuando sus criterios de aceptacion dan PASS
+1. Choose the next user story from the dependency graph in docs/HU/INDEX.md
+2. Implement its behavior and tests
+3. Verify the checklist items touched by that story and mark them [x] with evidence
+4. The story is done when its acceptance criteria pass
 ```
 
-El paso 3 es el que conecta las dos cosas: **al cerrar una HU se activan sus items**.
-Por eso el Gate 2 no se "hace": se cierra a lo largo de seis HU (HU-01, HU-02, HU-03,
-HU-06, HU-07, HU-09). El mapeo item por item esta en `CHECKLIST.md`, seccion
-**"Gates por HU"**.
+Step 3 connects the two: closing a story activates its checklist items. Gate 2 is therefore completed across six stories (HU-01, HU-02, HU-03, HU-06, HU-07, HU-09), not as a separate implementation task. The item-by-item mapping is in the “Gates by user story” section of `CHECKLIST.md`.
 
-### 1.5 Como se nombra una rama
+### 1.6 Branch naming
 
-La rama lleva el numero de la HU, porque la rama es lo que se entrega y la HU es lo que
-se cierra:
+The branch includes the user-story number because the branch is the deliverable and the story is what gets closed:
 
 ```
-feat/hu-01-sesion
-feat/hu-06-carga-documento
+feat/hu-01-session
+feat/hu-06-document-upload
 ```
 
-El trabajo que **no** cierra una HU (la migracion, el esqueleto, los contratos) se nombra
-por el bloque: `feat/migracion-esquema-rls`.
+Work that does not close a user story (migration, skeleton, contracts) is named after the work block, for example `feat/schema-rls-migration`.
 
-Backend y frontend de una HU van **en la misma rama**: una HU se cierra de una vez, con
-sus criterios en PASS y sus items del checklist marcados.
+Backend and frontend work for one story belong on the **same branch**. Close the story together, with its acceptance criteria passing and its checklist items checked.
 
 ---
 
-## 2. Reglas que no se negocian
+## 2. Non-negotiable rules
 
-### 2.1 Privacidad
+### 2.1 Privacy
 
-- El documento original y su texto **no salen** del servidor propio ni del navegador del
-  usuario. Nada de OpenAI, Anthropic, Gemini ni ninguna otra API de terceros para contenido
-  real.
-- En la v1 el ETL y el LLM corren en el navegador. El archivo se archiva en Supabase
-  Storage (bucket privado), no porque el servidor lo necesite, sino para poder volver a el.
-- La regla se verifica en el **adaptador de salida**, no en el caso de uso: el dominio no
-  sabe a donde viaja la llamada.
-- El PDF se archiva en almacenamiento privado; se borra cuando se borra el documento, no
-  "al terminar el pipeline".
-- Logs, traces y metricas nunca contienen texto del documento.
+- The original document and its text must not leave the project-controlled server or the user’s browser. Never send real content to OpenAI, Anthropic, Gemini, or another third-party API.
+- In v1, ETL and the LLM run in the browser. The file is archived in private Supabase Storage so it can be retrieved later, not because the server needs it for analysis.
+- Verify this rule in the **output adapter**, not in the use case: the domain does not know where a call is sent.
+- Archive the PDF in private storage. Delete it when the document is deleted, not when the pipeline finishes.
+- Logs, traces, and metrics must never contain document text.
 
-### 2.2 Aislamiento de datos
+### 2.2 Data isolation
 
-- RLS activo en toda tabla con datos de usuario.
-- El backend no usa `service_role` para atender peticiones de usuario final. La unica
-  excepcion es el adaptador de administracion de usuarios, que esta acotado y documentado.
-- La pertenencia a la organizacion se verifica en el caso de uso, no solo en la politica.
-- Los permisos se comprueban en el caso de uso. Un permiso ausente se deniega.
+- Enable RLS on every table containing user data.
+- The backend must not use `service_role` for end-user requests. The only exception is the narrowly scoped and documented user-administration adapter.
+- Verify organization membership in the use case, not only in the policy.
+- Check permissions in the use case. Deny any missing permission.
 
-### 2.3 Contrato de la API
+### 2.3 API contract
 
-- Envelope unico, codigos de estado de la tabla del `SKILL.md`, paginacion con metadatos.
-- Cambiar cualquiera de esas tres cosas es un ADR.
+- Use one response envelope, the status codes in `SKILL.md`, and pagination metadata.
+- Changing any of these three is an ADR.
 
-### 2.4 Idioma
+### 2.4 Language
 
-- Documentacion, identificadores, comentarios, mensajes de commit y respuestas al usuario:
-  **espanol (CO)**.
-- Los nombres de tablas, columnas y endpoints van en `snake_case` / `kebab-case` segun el
-  estandar de la capa.
-- Los textos visibles en la interfaz, en **ingles (EN)**, por requerimiento del cliente. Esto
-  no cambia el resto del proyecto: el codigo, los comentarios, los identificadores, los
-  mensajes del commit y esta documentacion siguen en espanol. Los **codigos de error de
-  maquina** (`codigo`) tampoco cambian: son el contrato que leen el frontend y las pruebas;
-  lo que se traduce es el mensaje que se ve (`mensaje`, `detalle`).
+- All project-maintained content must be written in English: source code, identifiers, comments, documentation, commit messages, UI text, API contracts, machine-readable error codes, and user-facing responses.
+- English is the only permitted language for newly written or modified content. Do not add Spanish prose, UI text, comments, examples, filenames, identifiers, or compatibility aliases. When Spanish legacy content is found, translate or migrate it to English instead of adding a second Spanish/English representation.
+- Treat this as a non-negotiable invariant: if a change introduces Spanish content or fails an English-language check, fix it before considering the work complete.
+- This applies to all project documentation, including product specifications, user stories, architecture records, guides, checklists, historical documents, and task notes. Translate existing Spanish content; do not maintain language-based exceptions.
+- No path is excluded from this rule.
+- When changing technical names or contracts, update the corresponding documentation in English in the same work unit. Do not leave mixed-language adapters, view models, or documentation.
+- Database table and column names use `snake_case`; endpoint names follow the conventions of their layer. Translate machine-readable error codes as part of the English contract migration, and update all consumers and tests together.
 
-### 2.5 Sin abreviaturas impropias
+### 2.5 Clear naming
 
-- Se escribe completo: "base de datos", no "BD" en prosa; "por favor", no "pf". En codigo,
-  los nombres si pueden ser cortos si son claros.
+- Spell out prose: use “database,” not “DB”; use “please,” not “pls.” Code names may be short when they remain clear.
 
 ---
 
-## 3. Convenciones de codigo
+## 3. Code conventions
 
-Las reglas finas viven en `SKILL.md`. Lo no negociable en resumen:
+Detailed rules are in `SKILL.md`. The non-negotiable summary:
 
-| Tema | Regla |
+| Topic | Rule |
 |---|---|
-| Dominio | `domain/` no importa nada de `adapters/`, `application/` ni de frameworks |
-| Casos de uso | No conocen HTTP. Devuelven DTOs, no entidades crudas |
-| Errores | Errores de dominio con semantica HTTP propia. Nunca re-envueltos en genericos |
-| Consultas | Parametrizadas siempre. Columnas desde una constante compartida |
-| Transacciones | La abre el caso de uso. Una transaccion, un commit |
-| Secretos | Variables de entorno. El arranque falla si falta una obligatoria |
-| Validacion | La salida del LLM se valida contra esquema antes de persistir |
-| Tests | Un endpoint no esta terminado hasta que tiene una prueba que falla si el endpoint esta mal |
+| Domain | `domain/` imports nothing from `adapters/`, `application/`, or frameworks. |
+| Use cases | They do not know HTTP. Return DTOs, not raw entities. |
+| Errors | Domain errors carry their own HTTP semantics. Never re-wrap them as generic errors. |
+| Queries | Always parameterize queries. Source columns from a shared constant. |
+| Transactions | The use case opens the transaction. One transaction, one commit. |
+| Secrets | Use environment variables. Startup fails if a required variable is missing. |
+| Validation | Validate LLM output against a schema before persistence. |
+| Tests | An endpoint is not done until a test fails when the endpoint is wrong. |
 
 ---
 
-## 4. Estructura de carpetas
+## 4. Folder structure
 
-El arbol completo esta en `docs/ARQUITECTURA.md` seccion 3. Version resumida:
+The complete tree is in section 3 of `docs/ARCHITECTURE.md`. Summary:
 
 ```
 backend/app/
-  domain/        entidades, value objects, ports, reglas puras, errores
-  application/   casos de uso, DTOs, auditoria, unit of work
+  domain/        entities, value objects, ports, pure rules, errors
+  application/   use cases, DTOs, audit, unit of work
   adapters/      http/ supabase/ llm/ etl/ storage/ queue/
-  worker/        consumidor de la cola
+  worker/        queue consumer
 frontend/src/
   api/ stores/ views/ components/ workers/ shared/
 ```
 
 ---
 
-## 5. Comandos
+## 5. Commands
 
-Los comandos exactos. La guia completa de arranque esta en
-[`docs/ARRANQUE.md`](docs/ARRANQUE.md).
+Exact commands. The complete startup guide is in [`docs/STARTUP.md`](docs/STARTUP.md).
 
 ```
-# Backend (en backend/)
-uv sync                # instala dependencias
-uv run pytest          # suite completa
-uv run pytest -m unit  # solo unitarias, sin base de datos
+# Backend (from backend/)
+uv sync                # install dependencies
+uv run pytest          # full suite
+uv run pytest -m unit  # unit tests only, no database
 uv run ruff check .    # lint
-uv run ruff format .   # formato
-uv run mypy app        # tipos
-uv run lint-imports    # contratos de la frontera hexagonal
+uv run ruff format .   # format
+uv run mypy app        # types
+uv run lint-imports    # hexagonal boundary contracts
 
-# Migraciones (en la raiz)
-supabase db reset      # aplica las migraciones en la base local (ADR-32)
-supabase db push       # aplica las migraciones en el proyecto de Supabase
+# Migrations (from repository root)
+supabase db reset      # apply migrations to the local database (ADR-32)
+supabase db push       # apply migrations to the Supabase project
 
-# Frontend (en frontend/)
-npm install --legacy-peer-deps  # ver docs/ARRANQUE.md: openapi-typescript exige TS 5
-npm run dev            # servidor de desarrollo
-npm run typecheck      # vue-tsc sobre los .vue
-npm run build          # typecheck + verificacion de diseno + build de produccion
-npm run test           # tests del frontend
+# Frontend (from frontend/)
+npm install --legacy-peer-deps  # see docs/STARTUP.md: openapi-typescript requires TS 5
+npm run dev            # development server
+npm run typecheck      # vue-tsc for .vue files
+npm run build          # typecheck + design verification + production build
+npm run test           # frontend tests
 npm run lint           # eslint
-npm run verificar:diseno  # reglas de docs/ARQUITECTURA-FRONTEND.md (corre en el build)
-npm run api:types      # regenera los tipos desde el OpenAPI del backend
+npm run verify:design  # rules from docs/FRONTEND-ARCHITECTURE.md (runs in build)
+npm run api:types      # regenerate types from backend OpenAPI
 ```
 
-> Si un comando de build solo compila las fuentes de produccion, no se usa para validar. Un
-> build que no incluye los tests reporta exito con los tests rotos.
+> A build that compiles only production sources is not test validation. A build that excludes tests can succeed while tests are broken.
 
-> **`lint-imports` no es opcional.** Es el que verifica la invariante hexagonal: el
-> `domain/` no importa nada de `application/`, `adapters/` ni de frameworks. Una
-> violacion rompe la integracion continua antes de que rompa la revision.
+> **`lint-imports` is mandatory.** It verifies the hexagonal invariant: `domain/` imports nothing from `application/`, `adapters/`, or frameworks. A violation breaks continuous integration before it breaks review.
 
 ---
 
-## 6. Version del stack
+## 6. Stack versions
 
-**Pin exacto.** La tabla completa esta en [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md)
-seccion 1.0 (ADR-27). Lo que se ve al retomar el proyecto:
+**Exact pins.** The complete table is in section 1.0 of [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) (ADR-27). Quick reference:
 
-| Componente | Version | Verificado |
+| Component | Version | Verified |
 |---|---|---|
 | Python | 3.14.10 | 2026-11-27 |
 | FastAPI | 0.165.0 | 2026-11-27 |
-| supabase (SDK de Python) | 2.34.1 | 2026-11-27 |
+| Python Supabase SDK | 2.34.1 | 2026-11-27 |
 | Vue | 3.5.46 | 2026-11-27 |
 | Vite | 8.4.0 | 2026-11-27 |
 | TypeScript | 6.0.3 | 2026-11-27 |
 | vue-tsc | 3.3.14 | 2026-11-27 |
-| Node.js | 24 o 26 (LTS) | 2026-11-27 |
+| Node.js | 24 or 26 (LTS) | 2026-11-27 |
 | @supabase/supabase-js | 2.119.2 | 2026-11-27 |
 | @mlc-ai/web-llm | 0.2.89 | 2026-11-27 |
 | Supabase CLI | 3.4.0 | 2026-11-27 |
 | PostgreSQL | 17 (via Supabase) | 2026-11-27 |
 
-> **Python 3.14, no 3.15, y TypeScript 6, no 7.** No es que esten mal: es que Vercel
-> Functions no ofrece Python 3.15 y TypeScript 7 no expone la API que necesita `vue-tsc`.
-> El pin sigue al entorno de despliegue real. El detalle esta en `ARQUITECTURA.md` secciones
-> 1.0.1 y 1.0.2 (ADR-28).
+> **Python 3.14, not 3.15; TypeScript 6, not 7.** These versions are not inherently bad; Vercel Functions does not offer Python 3.15 and TypeScript 7 does not expose the API required by `vue-tsc`. Pins follow the real deployment environment. See sections 1.0.1 and 1.0.2 of `ARCHITECTURE.md` (ADR-28).
 
-Si al retomar el proyecto una de estas versiones ya no es la actual, verificar contra los
-registros oficiales (PyPI, npm, nodejs.org) y **registrar el cambio como ADR** antes de
-actualizar el codigo. La tabla de `ARQUITECTURA.md` seccion 1.0 es la unica fuente de
-verdad: las dos se actualizan en el mismo commit.
+When resuming work, verify whether any pinned version has changed against official registries (PyPI, npm, nodejs.org). Record a version change as an ADR before updating code. The table in section 1.0 of `ARCHITECTURE.md` is the source of truth; update both in the same commit.
 
-### 6.1 Decisiones vigentes que no se negocian sin ADR
+### 6.1 Current decisions that require an ADR to change
 
-| Decision | Consecuencia practica |
+| Decision | Practical consequence |
 |---|---|
-| Nucleo hexagonal | `domain/` no importa nada de `adapters/` ni de frameworks |
-| Autenticacion: Supabase Auth | No hay endpoint de emision de tokens propio, ni hashing de contrasenas, ni tabla de sesiones |
-| Roles y permisos granulares | La matriz vive en datos (`permisos`, `rol_permisos`). El permiso se comprueba en el caso de uso, nunca solo en el router |
-| Administracion de usuarios en la app | Un solo adaptador puede usar `service_role`. Todo lo demas propaga el JWT del usuario y deja que RLS filtre |
-| LLM en el navegador (v1) | El pipeline ETL + LLM vive en el frontend; la API solo persiste resultados validados |
-| Cola de analisis del lado del cliente | El Web Worker ejecuta el pipeline y el servidor lleva el estado en `trabajos`. Sin cola en el servidor |
-| Sin modo hospedado en la v1 | El LLM corre en el navegador. La v1 no necesita GPU, ni worker, ni servidor de modelos |
-| Seguimiento en la tabla `trabajos` | Un solo modelo para los dos modos: progreso monotono, paso actual y duracion calculada en el servidor |
-| Datos por HTTP (PostgREST/RPC) | Sin conexion TCP a Postgres en el camino de ejecucion. La atomicidad va en funciones de Postgres |
-| Archivos en Supabase Storage | Bucket privado, subida directa desde el navegador, URL firmada de 1 h. Vercel no puede persistir archivos ni aceptar un PDF de 30 MB |
-| Retencion por defecto | Se conserva hasta que el dueno o un admin borra. Sin expiracion automatica. Es un supuesto, no una politica final |
-| Proveedores intercambiables | Motor LLM, almacenamiento y despliegue son puertos. Cambiar de proveedor es un adaptador nuevo, no un proyecto nuevo. Un motor hospedado exige ADR |
-| Despliegue en niveles | Vercel (frontend + API), Supabase (datos y archivos), Docker (local) |
-| Tamano de bloque derivado | Se calcula de la ventana de contexto del modelo, no se fija a mano |
+| Hexagonal core | `domain/` imports nothing from `adapters/` or frameworks. |
+| Authentication: Supabase Auth | No custom token-issuance endpoint, password hashing, or sessions table. |
+| Granular roles and permissions | The matrix lives in data (`permissions`, `role_permissions`). Check permissions in the use case, never only in the router. |
+| In-app user administration | Only one adapter may use `service_role`. Everything else forwards the user JWT and lets RLS filter. |
+| Browser-based LLM (v1) | ETL and LLM pipeline live in the frontend; the API persists validated results only. |
+| Client-side analysis queue | The Web Worker runs the pipeline and the server tracks state in `jobs`. There is no server queue. |
+| No hosted mode in v1 | The LLM runs in the browser. V1 needs no GPU server, worker, or model server. |
+| Tracking in `jobs` | One model for both modes: monotonic progress, current step, and duration calculated by the server. |
+| HTTP data access (PostgREST/RPC) | No TCP connection to Postgres in the runtime path. PostgreSQL functions provide atomicity. |
+| Files in Supabase Storage | Private bucket, direct browser upload, one-hour signed URL. Vercel cannot persist files or accept a 30 MB PDF. |
+| Default retention | Keep until the owner or an admin deletes it. No automatic expiration. This is an assumption, not final policy. |
+| Interchangeable providers | LLM engine, storage, and deployment are ports. A provider change is a new adapter, not a new project. A hosted engine requires an ADR. |
+| Tiered deployment | Vercel (frontend + API), Supabase (data and files), Docker (local). |
+| Derived chunk size | Calculate it from the model context window; never hard-code it. |
 
 ---
 
-## 7. Mapa del repositorio
+## 7. Repository map
 
-| Ruta | Que es |
+| Path | Purpose |
 |---|---|
-| `docs/CONTEXTO.md` | Producto: que hace, para quien, con que restricciones |
-| `docs/ARQUITECTURA.md` | Stack, arquitectura, carpetas, modelo de datos, ADR |
-| `docs/ARQUITECTURA-FRONTEND.md` | El sistema de diseno del frontend: paleta, tipografia, componentes, mapa de pantallas y lo que esta prohibido |
-| `docs/CONTRATO-RESULTADO-ANALISIS.md` | La forma de un riesgo: el envoltorio nuestro y el contenido de la plantilla |
-| `docs/DECISIONES-PENDIENTES.md` | Preguntas abiertas con impacto y supuestos |
-| `docs/HU/` | Historias de usuario: camino feliz, caminos de error y criterios de aceptacion |
-| `docs/ARRANQUE.md` | Guia de arranque local: requisitos, comandos, orden de trabajo |
-| `SKILL.md` | Metodo y contratos de codigo (skill instalable) |
-| `CHECKLIST.md` | Gates de verificacion (19). Los `[x]` llevan la evidencia |
-| `CONTRIBUTING.md` | Convencion de commits y pull requests |
-| `backend/` | Codigo de la API (FastAPI). `app/`, `tests/`, `api/` |
-| `frontend/` | Codigo de la SPA (Vue 3.5). `src/`, `workers/` |
-| `supabase/` | `config.toml` y `migrations/*.sql`: el esquema del proyecto |
-| `shared/` | Fixtures compartidas entre Python y TypeScript (casos dorados del chunking) |
-| `referencias/` | Codigo de terceros clonado **solo para leer**. El analisis esta en `docs/` |
-| `docs/legacy/` | Documentos originales sin procesar. No se editan |
+| `docs/PRODUCT-CONTEXT.md` | Product: what it does, for whom, and under which constraints. |
+| `docs/ARCHITECTURE.md` | Stack, architecture, folders, data model, and ADRs. |
+| `docs/FRONTEND-ARCHITECTURE.md` | Frontend design system: palette, typography, components, screen map, and prohibited patterns. |
+| `docs/ANALYSIS-RESULT-CONTRACT.md` | Risk result shape: our wrapper and template content. |
+| `docs/PENDING-DECISIONS.md` | Open questions, impacts, and assumptions. |
+| `docs/HU/` | User stories: happy path, error paths, and acceptance criteria. |
+| `docs/STARTUP.md` | Local startup: requirements, commands, and workflow. |
+| `SKILL.md` | Method and code contracts (installable skill). |
+| `CHECKLIST.md` | Verification gates (19); checked items include evidence. |
+| `CONTRIBUTING.md` | Commit and pull-request conventions. |
+| `backend/` | FastAPI API: `app/`, `tests/`, `api/`. |
+| `frontend/` | Vue 3.5 SPA: `src/`, `workers/`. |
+| `supabase/` | `config.toml` and `migrations/*.sql`: project schema. |
+| `shared/` | Shared Python/TypeScript fixtures (chunking golden cases). |
+| `docs/synthetic/` | The approved synthetic PDF used by the demo seeder (ADR-66). |

@@ -1,48 +1,46 @@
-"""Troceado determinista por rangos de pagina, compartido por contrato con TypeScript.
+"""Deterministic page-range chunking, shared with TypeScript by contract.
 
-La funcion es la **autoridad** del numero de bloques y de los rangos que se
-esperan: el backend la usa para exigir que lo que llega del navegador
-coincida bloque por bloque (CA-02 y SP-07 de la HU-07).
+This function is the authority for the expected number of chunks and their
+ranges. The backend uses it to verify that every chunk received from the
+browser matches the expected range (HU-07 CA-02 and SP-07).
 
-Los fallos son de **configuracion**, no del documento que se procesa: el
-tamano de bloque y el solapamiento los decide el equipo, no el cliente
-(EC-05).
+Failures indicate invalid configuration, not a problem with the document:
+the team, not the client, chooses the chunk size and overlap (EC-05).
 """
 
 from __future__ import annotations
 
 from app.domain.errors import (
-    SolapamientoInvalidoError,
-    ValidacionError,
-    VentanaDeContextoInsuficienteError,
+    DomainValidationError,
+    InsufficientContextWindowError,
+    InvalidOverlapError,
 )
 
 
-def rangos_de_paginas(
-    total_paginas: int,
-    paginas_por_bloque: int,
-    solapamiento: int,
+def page_ranges(
+    total_pages: int,
+    pages_per_chunk: int,
+    overlap: int,
 ) -> list[tuple[int, int]]:
-    """Devuelve rangos 1-based inclusivos, sin huecos y con overlap controlado."""
-    if total_paginas < 1:
-        raise ValidacionError("El documento debe tener al menos una pagina")
-    if paginas_por_bloque < 1:
-        raise VentanaDeContextoInsuficienteError(
-            "El tamano de bloque debe ser positivo: la ventana de contexto no "
-            "permite ni una pagina por bloque"
+    """Return inclusive, 1-based ranges without gaps and with controlled overlap."""
+    if total_pages < 1:
+        raise DomainValidationError("The document must have at least one page")
+    if pages_per_chunk < 1:
+        raise InsufficientContextWindowError(
+            "Chunk size must be positive: the context window cannot fit even one page per chunk"
         )
-    if solapamiento < 0 or solapamiento >= paginas_por_bloque:
-        raise SolapamientoInvalidoError(
-            f"El solapamiento debe estar entre 0 y {paginas_por_bloque - 1} paginas, "
-            "segun el tamano de bloque derivado"
+    if overlap < 0 or overlap >= pages_per_chunk:
+        raise InvalidOverlapError(
+            f"Overlap must be between 0 and {pages_per_chunk - 1} pages, "
+            "based on the derived chunk size"
         )
 
-    rangos: list[tuple[int, int]] = []
-    inicio = 1
-    while inicio <= total_paginas:
-        fin = min(inicio + paginas_por_bloque - 1, total_paginas)
-        rangos.append((inicio, fin))
-        if fin == total_paginas:
+    ranges: list[tuple[int, int]] = []
+    start = 1
+    while start <= total_pages:
+        end = min(start + pages_per_chunk - 1, total_pages)
+        ranges.append((start, end))
+        if end == total_pages:
             break
-        inicio = fin - solapamiento + 1
-    return rangos
+        start = end - overlap + 1
+    return ranges

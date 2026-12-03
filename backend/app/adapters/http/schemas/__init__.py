@@ -1,1 +1,1 @@
-"""Esquemas de entrada y de salida de la API."""
+"""API request and response schemas."""

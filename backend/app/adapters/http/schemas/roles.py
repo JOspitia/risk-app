@@ -1,105 +1,88 @@
-"""Recursos y peticiones del catalogo de roles.
+"""API resources and requests for the role catalog.
 
-El Resource es **la frontera de seguridad**: decide que campos salen. Agregar
-una columna a la entidad no agrega un campo al Resource, y por eso el
-`is_system` de la base no viaja sin decision explicita.
-
-Las peticiones son las de entrada: `extra = "forbid"` es una decision
-consciente del proyecto (`SKILL.md` 1.3). Un cliente que manda una clave
-desconocida recibe 422 en vez de un 400 silencioso. Por eso un cuerpo con
-`rol` dentro es 422 y no "se ignora": en ningun caso el rol se toma del
-cuerpo de la peticion (CA-06).
+Resources define the security boundary: only fields explicitly listed here
+leave the application. Requests reject unknown fields so clients cannot
+silently send unsupported values or supply an effective role (CA-06).
 """
 
 from __future__ import annotations
 
 from typing import Annotated
 
-from pydantic import BaseModel, Field
+from pydantic import ConfigDict, Field
 
-from app.application.dto.catalogo import CatalogoDTO, PermisosDTO, RolDTO
+from app.adapters.http.schemas.base import ApiModel
+from app.application.dto.catalog import CatalogDTO, PermissionsDTO, RoleDTO
 
-# El patron de una clave de rol o de permiso: minusculas, palabras separadas
-# por punto. Valen `admin` y `documentos.ver`; no valen `admin ` (con espacio
-# al final) ni `Documentos.Ver` (CE-04 y CE-05).
-PATRON_CLAVE = r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$"
+# Role and permission keys use lowercase dot-separated segments.
+ROLE_KEY_PATTERN = r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$"
 
-Clave = Annotated[str, Field(pattern=PATRON_CLAVE, description="Clave de rol o permiso")]
+RoleKey = Annotated[str, Field(pattern=ROLE_KEY_PATTERN, description="Role or permission key")]
 
 
-class RolResource(BaseModel):
-    """Un rol del catalogo, con los permisos que tiene concedidos."""
+class RoleResource(ApiModel):
+    """A catalog role and its granted permissions."""
 
-    clave: str
-    nombre: str
-    descripcion: str | None = None
-    is_system: bool = Field(
-        description="True cuando el rol viene con el sistema: no se puede tocar.",
-    )
-    permisos: list[str]
+    key: str
+    name: str
+    description: str | None = None
+    is_system: bool = Field(description="Whether this built-in role is protected from changes")
+    permissions: list[str]
 
     @classmethod
-    def from_model(cls, rol: RolDTO) -> RolResource:
+    def from_model(cls, role: RoleDTO) -> RoleResource:
         return cls(
-            clave=rol.clave,
-            nombre=rol.nombre,
-            descripcion=rol.descripcion,
-            is_system=rol.is_system,
-            permisos=list(rol.permisos),
+            key=role.key,
+            name=role.name,
+            description=role.description,
+            is_system=role.is_system,
+            permissions=list(role.permissions),
         )
 
 
-class CatalogoResource(BaseModel):
-    """El catalogo de roles, con los permisos efectivos del usuario.
+class RoleCatalogResource(ApiModel):
+    """The role catalog and the authenticated user's effective permissions."""
 
-    `permisos_efectivos` es lo que el usuario puede hacer hoy. No sale de la
-    peticion: sale de `organizaciones_miembros` (CA-06).
-    """
-
-    roles: list[RolResource]
-    permisos_efectivos: list[str]
+    roles: list[RoleResource]
+    effective_permissions: list[str]
 
     @classmethod
-    def from_model(cls, catalogo: CatalogoDTO) -> CatalogoResource:
+    def from_model(cls, catalog: CatalogDTO) -> RoleCatalogResource:
         return cls(
-            roles=[RolResource.from_model(rol) for rol in catalogo.roles],
-            permisos_efectivos=list(catalogo.permisos_efectivos),
+            roles=[RoleResource.from_model(role) for role in catalog.roles],
+            effective_permissions=list(catalog.effective_permissions),
         )
 
 
-class PermisosResource(BaseModel):
-    """Los permisos efectivos del usuario autenticado."""
+class PermissionsResource(ApiModel):
+    """Effective permissions for the authenticated user."""
 
-    permisos: list[str]
+    permissions: list[str]
 
     @classmethod
-    def from_model(cls, permisos: PermisosDTO) -> PermisosResource:
-        return cls(permisos=list(permisos.permisos))
+    def from_model(cls, permissions: PermissionsDTO) -> PermissionsResource:
+        return cls(permissions=list(permissions.permissions))
 
 
-class CrearRolRequest(BaseModel):
-    """Alta de un rol del catalogo."""
+class CreateRoleRequest(ApiModel):
+    """Create a role in the catalog."""
 
-    clave: Clave
-    nombre: str = Field(min_length=1, max_length=120)
-    descripcion: str | None = Field(default=None, max_length=500)
-    permisos: list[Clave] = Field(
+    key: RoleKey
+    name: str = Field(min_length=1, max_length=120)
+    description: str | None = Field(default=None, max_length=500)
+    permissions: list[RoleKey] = Field(
         default_factory=list,
-        description="Permisos del rol. Deben existir en el catalogo de permisos.",
+        description="Permissions granted to the role; each key must exist in the catalog.",
     )
 
-    model_config = {"extra": "forbid"}
+    model_config = ConfigDict(extra="forbid")
 
 
-class ActualizarRolRequest(BaseModel):
-    """Modificacion de un rol del catalogo.
+class UpdateRoleRequest(ApiModel):
+    """Update a role; a supplied permissions list replaces the entire matrix."""
 
-    Lo que no viene, se queda. `permisos` es el conjunto **completo**: la
-    modificacion reemplaza la matriz, no la fusiona.
-    """
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    description: str | None = Field(default=None, max_length=500)
+    permissions: list[RoleKey] | None = None
 
-    nombre: str | None = Field(default=None, min_length=1, max_length=120)
-    descripcion: str | None = Field(default=None, max_length=500)
-    permisos: list[Clave] | None = None
-
-    model_config = {"extra": "forbid"}
+    model_config = ConfigDict(extra="forbid")

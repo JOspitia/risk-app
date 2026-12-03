@@ -1,7 +1,7 @@
-# Configuracion local de Supabase (ADR-32).
+# Local Supabase configuration (ADR-32).
 #
-# El CLI de Supabase es la unica herramienta de migraciones del proyecto.
-# El esquema vive en `migrations/*.sql` y nunca se edita a mano.
+# The Supabase CLI is the project's only migration tool.
+# The schema lives in `migrations/*.sql` and is never edited manually.
 
 project_id = "risk-app"
 
@@ -21,9 +21,9 @@ enabled = true
 port = 54323
 api_url = "http://127.0.0.1"
 
-# Correo de desarrollo. El CLI 3.4.0 renombro `[inbucket]` a `[local_smtp]`.
-# En desarrollo el correo se escribe en el log (o se abre en la bandeja local),
-# no se envia. El proveedor de correo real llega mas adelante.
+# Development email. Supabase CLI 3.4.0 renamed `[inbucket]` to `[local_smtp]`.
+# During development, email is logged (or opened in the local inbox), not sent.
+# A production email provider will be configured later.
 [local_smtp]
 port = 54324
 smtp_port = 54325
@@ -39,8 +39,8 @@ additional_redirect_urls = ["http://localhost:5173"]
 jwt_expiry = 3600
 enable_signup = true
 
-# En desarrollo, el correo se escribe en el log en vez de enviarse.
-# El proveedor de correo puede esperar: la v1 no depende de el.
+# During development, email is logged instead of sent.
+# The email provider can wait: v1 does not depend on one.
 [auth.email]
 enable_signup = true
 double_confirm_changes = true

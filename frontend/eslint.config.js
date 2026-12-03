@@ -4,10 +4,10 @@ import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
 /*
- * ESLint en formato plano (el unico que acepta ESLint 10).
+ * ESLint in flat format (the only one ESLint 10 accepts).
  *
- * Las reglas que no se listan estan apagadas a proposito: un linter que
- * aparecen errores que nadie va a arreglar es un linter que nadie corre.
+ * Rules that are not listed are off on purpose: a linter that reports errors
+ * nobody is going to fix is a linter nobody runs.
  */
 export default [
   {
@@ -17,9 +17,9 @@ export default [
   ...tseslint.configs.recommended,
   ...pluginVue.configs['flat/recommended'],
   {
-    // Los archivos `.vue` llevan TypeScript en el `<script setup>`, y el parser de
-    // Vue no lo entiende: sin esto, cualquier `.vue` con anotaciones falla el
-    // analisis con un error de sintaxis.
+    // `.vue` files carry TypeScript in `<script setup>`, and the Vue parser
+    // does not understand it: without this, any `.vue` with annotations fails
+    // the analysis with a syntax error.
     files: ['**/*.vue'],
     languageOptions: {
       parserOptions: {
@@ -35,9 +35,9 @@ export default [
       },
     },
     rules: {
-      // Vue 3 ya no necesita la regla de multi-word: el SFC da contexto.
+      // Vue 3 no longer needs the multi-word rule: the SFC gives context.
       'vue/multi-word-component-names': 'off',
-      // El template de Vue usa `any` con frecuencia: `vue-tsc` ya verifica tipos.
+      // The Vue template uses `any` frequently: `vue-tsc` already checks types.
       '@typescript-eslint/no-explicit-any': 'warn',
       '@typescript-eslint/no-unused-vars': [
         'error',

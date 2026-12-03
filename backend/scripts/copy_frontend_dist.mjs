@@ -1,15 +1,11 @@
-import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs'
+import { cp, rm } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const raiz = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const origen = resolve(raiz, '../frontend/dist')
-const destino = resolve(raiz, 'dist')
+const directorioScript = dirname(fileURLToPath(import.meta.url))
+const raizBackend = resolve(directorioScript, '..')
+const salidaFrontend = resolve(raizBackend, '../frontend/dist')
+const salidaVercel = resolve(raizBackend, 'dist')
 
-if (!existsSync(origen)) {
-  throw new Error(`No existe el build del frontend: ${origen}`)
-}
-
-rmSync(destino, { recursive: true, force: true })
-mkdirSync(dirname(destino), { recursive: true })
-cpSync(origen, destino, { recursive: true })
+await rm(salidaVercel, { recursive: true, force: true })
+await cp(salidaFrontend, salidaVercel, { recursive: true })

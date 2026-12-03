@@ -1,1 +1,1 @@
-"""Capa de aplicacion: casos de uso, DTO, auditoria."""
+"""Application layer: use cases, DTOs, and audit."""

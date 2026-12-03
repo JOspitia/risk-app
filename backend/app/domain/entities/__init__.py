@@ -1,1 +1,1 @@
-"""Entidades del dominio."""
+"""Domain entities."""

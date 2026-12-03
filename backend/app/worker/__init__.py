@@ -1,1 +1,1 @@
-"""Punto de entrada del worker ETL. Llega en la v2."""
+"""ETL worker entry point. Planned for version 2."""

@@ -1,15 +1,15 @@
-# Contexto de build del backend.
+# Backend build context.
 #
-# Sin esto, `docker build` envia el directorio entero: el `.venv` (cientos de
-# megabytes), el `.env` con las llaves y el historial de pruebas. La imagen no lo
-# necesita, y el `.env` no deberia viajar ni siquiera dentro del contexto.
+# Without this, `docker build` sends the whole directory: the `.venv` (hundreds
+# of megabytes), the `.env` with the keys, and the test history. The image does
+# not need it, and the `.env` should not travel even inside the context.
 
-# Secretos y configuracion local
+# Secrets and local configuration
 .env
 .env.*
 !.env.example
 
-# Entornos y dependencias ya instaladas: la imagen las construye ella
+# Environments and already installed dependencies: the image builds them itself
 .venv/
 venv/
 __pycache__/
@@ -19,23 +19,23 @@ __pycache__/
 .ruff_cache/
 .import_linter_cache/
 
-# Herramientas
+# Tools
 .git/
 .gitignore
 .idea/
 .vscode/
 
-# Documentacion y pruebas: no hacen falta para servir la API
+# Documentation and tests: not needed to serve the API
 docs/
 tests/
 README.md
 *.md
 
-# El codigo de migraciones lo monta el host, no se copia en la imagen
+# The migration code is mounted by the host, not copied into the image
 migrations/
 supabase/
 
-# Configuracion de despliegue
+# Deployment configuration
 vercel.json
 .dockerignore
 Dockerfile

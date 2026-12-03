@@ -1,556 +1,554 @@
-"""Errores de dominio.
+"""Domain errors.
 
-Cada error lleva **su propia semantica HTTP**: el codigo de estado y el codigo
-legible por maquina son parte del error, no una decision que se toma en el
-adaptador de entrada. Por eso el manejador global de `adapters/http` solo tiene
-que leer `exc.status_http` y `exc.codigo`.
+Each error carries **its own HTTP semantics**: the status code and
+machine-readable code belong to the error, not to a decision made by the input
+adapter. The global `adapters/http` handler only needs to read
+`exc.http_status` and `exc.code`.
 
-**Los errores de dominio no se reenvuelven.** Capturarlos y relanzarlos como
-`RuntimeError` destruye su tipo, el manejador deja de reconocerlos y cada error
-de negocio se degrada en 500. La regla es de `SKILL.md` 12.6 y no tiene
-excepcion: si hace falta contexto, se anade al error, no se envuelve.
+**Domain errors must not be rewrapped.** Catching one and re-raising it as
+`RuntimeError` destroys its type, prevents the handler from recognizing it,
+and turns every business error into a 500. This rule from `SKILL.md` 12.6 has
+no exceptions: add required context to the error instead of wrapping it.
 
-Este modulo no importa nada: es la capa mas interna del nucleo y no conoce
-FastAPI, ni Pydantic, ni Supabase.
+This module imports nothing: it is the innermost layer of the core and knows
+nothing about FastAPI, Pydantic, or Supabase.
 """
 
 from __future__ import annotations
 
 
-class ErrorDominio(Exception):  # noqa: N818 - el nombre lo fija `SKILL.md` 1.10
-    """Base de los errores de dominio.
+class DomainError(Exception):
+    """Base class for domain errors.
 
-    Los errores de dominio son *unchecked*: no hace falta capturarlos, y el
-    manejador global los traduce a la respuesta de la API.
+    Domain errors are *unchecked*: callers do not need to catch them, and the
+    global handler translates them into API responses.
     """
 
-    codigo: str = "error_dominio"
-    status_http: int = 500
-    mensaje: str = "Unexpected error"
+    code: str = "unexpected_error"
+    http_status: int = 500
+    message: str = "Unexpected error"
 
-    def __init__(self, mensaje: str | None = None) -> None:
-        self.mensaje = mensaje or self.mensaje
-        super().__init__(self.mensaje)
-
-
-class ValidacionError(ErrorDominio):
-    """La peticion no cumple una regla de negocio o de formato."""
-
-    codigo = "validacion"
-    status_http = 400
-    mensaje = "The request is not valid"
+    def __init__(self, message: str | None = None) -> None:
+        self.message = message or self.message
+        super().__init__(self.message)
 
 
-class NoAutenticadoError(ErrorDominio):
-    """No hay credencial valida: falta, esta vencida o es invalida."""
+class DomainValidationError(DomainError):
+    """The request violates a business or formatting rule."""
 
-    codigo = "no_autenticado"
-    status_http = 401
-    mensaje = "Not authenticated"
-
-
-class ProhibidoError(ErrorDominio):
-    """El actor esta autenticado pero la accion no le corresponde."""
-
-    codigo = "prohibido"
-    status_http = 403
-    mensaje = "Operation not allowed"
+    code = "validation_error"
+    http_status = 400
+    message = "The request is not valid"
 
 
-class PerfilInexistenteError(ErrorDominio):
-    """El usuario esta autenticado pero no tiene fila en `perfiles`.
+class UnauthenticatedError(DomainError):
+    """No valid credential is present: it is missing, expired, or invalid."""
 
-    No es 404: el recurso que falta es el perfil **del propio actor**, y el
-    error dice exactamente eso. Ver `SP-07` de la HU-01.
+    code = "unauthenticated"
+    http_status = 401
+    message = "Not authenticated"
+
+
+class ForbiddenError(DomainError):
+    """The actor is authenticated but not allowed to perform the action."""
+
+    code = "forbidden"
+    http_status = 403
+    message = "Operation not allowed"
+
+
+class ProfileNotFoundError(DomainError):
+    """The user is authenticated but has no row in `profiles`.
+
+    This is not 404: the missing resource is the actor's **own** profile, and
+    the error says exactly that. See `SP-07` in HU-01.
     """
 
-    codigo = "perfil_inexistente"
-    status_http = 403
-    mensaje = "The authenticated user has no profile"
+    code = "profile_not_found"
+    http_status = 403
+    message = "The authenticated user has no profile"
 
 
-class NoEncontradoError(ErrorDominio):
-    """El recurso no existe, o RLS filtro la fila."""
+class NotFoundError(DomainError):
+    """The resource does not exist, or RLS filtered out the row."""
 
-    codigo = "no_encontrado"
-    status_http = 404
-    mensaje = "Resource not found"
-
-
-class ConflictoError(ErrorDominio):
-    """La operacion contradice el estado actual del recurso."""
-
-    codigo = "conflicto"
-    status_http = 409
-    mensaje = "The operation conflicts with the current state"
+    code = "not_found"
+    http_status = 404
+    message = "Resource not found"
 
 
-class DocumentoDuplicadoError(ConflictoError):
-    """El usuario ya registro un documento vivo con el mismo hash."""
+class ConflictError(DomainError):
+    """The operation conflicts with the resource's current state."""
 
-    codigo = "documento_duplicado"
-    mensaje = "A document with the same content already exists"
-
-    def __init__(self, documento_existente_id: str) -> None:
-        super().__init__(self.mensaje)
-        self.documento_existente_id = documento_existente_id
+    code = "conflict"
+    http_status = 409
+    message = "The operation conflicts with the current state"
 
 
-class TamanoArchivoExcedidoError(ErrorDominio):
-    """El archivo excede el limite configurado antes de registrarlo."""
+class DuplicateDocumentError(ConflictError):
+    """The user already registered a non-deleted document with the same hash."""
 
-    codigo = "tamano_archivo_excedido"
-    status_http = 413
-    mensaje = "The file exceeds the 50 MB limit"
+    code = "duplicate_document"
+    message = "A document with the same content already exists"
 
-
-class TipoArchivoNoAdmitidoError(ErrorDominio):
-    """El tipo declarado no esta permitido para el bucket privado."""
-
-    codigo = "tipo_archivo_no_admitido"
-    status_http = 415
-    mensaje = "Only PDF files can be archived"
+    def __init__(self, existing_document_id: str) -> None:
+        super().__init__(self.message)
+        self.existing_document_id = existing_document_id
 
 
-class RolDeSistemaError(ErrorDominio):
-    """Se intenta tocar un rol que viene con el sistema.
+class FileSizeLimitExceededError(DomainError):
+    """The file exceeds the configured limit before it is registered."""
 
-    Los roles `is_system` son intocables desde la aplicacion: no se modifican
-    ni se eliminan. Se cambian con una migracion, no con un click (CA-09,
-    SP-05 y SP-06 de la HU-02).
+    code = "file_too_large"
+    http_status = 413
+    message = "The file exceeds the 50 MB limit"
 
-    No es 403: el actor **si** tiene permiso para gestionar el catalogo. Lo
-    que no se puede es tocar un rol del sistema, y eso es una regla del
-    catalogo, no una denegacion de permisos.
+
+class UnsupportedFileTypeError(DomainError):
+    """The declared file type is not allowed in the private bucket."""
+
+    code = "unsupported_file_type"
+    http_status = 415
+    message = "Only PDF files can be archived"
+
+
+class SystemRoleError(DomainError):
+    """A built-in system role is being changed.
+
+    Roles marked `is_system` cannot be modified or deleted by the application.
+    Change them through a migration, not a user action (CA-09, SP-05, and SP-06
+    in HU-02).
+
+    This is not 403: the actor **does** have permission to manage the catalog.
+    Changing a system role is prohibited by a catalog rule, not a permission
+    denial.
     """
 
-    codigo = "rol_de_sistema"
-    status_http = 422
-    mensaje = "The role belongs to the system and cannot be modified"
+    code = "system_role"
+    http_status = 422
+    message = "The role belongs to the system and cannot be modified"
 
-    def __init__(self, mensaje: str | None = None, clave: str | None = None) -> None:
-        if mensaje is None and clave is not None:
-            mensaje = f"The role '{clave}' belongs to the system and cannot be modified"
-        super().__init__(mensaje)
-        self.clave = clave
-
-
-class RolDuplicadoError(ErrorDominio):
-    """Ya existe un rol con esa clave (SP-07 de la HU-02)."""
-
-    codigo = "rol_duplicado"
-    status_http = 409
-    mensaje = "The role already exists"
-
-    def __init__(self, mensaje: str | None = None, clave: str | None = None) -> None:
-        if mensaje is None and clave is not None:
-            mensaje = f"The role '{clave}' already exists"
-        super().__init__(mensaje)
-        self.clave = clave
+    def __init__(self, message: str | None = None, role_key: str | None = None) -> None:
+        if message is None and role_key is not None:
+            message = f"The role '{role_key}' belongs to the system and cannot be modified"
+        super().__init__(message)
+        self.role_key = role_key
 
 
-class OperacionInvalidaError(ErrorDominio):
-    """La operacion no se puede hacer en el estado actual del recurso.
+class DuplicateRoleError(DomainError):
+    """A role with this key already exists (SP-07 in HU-02)."""
 
-    Es 422 y no 400: la peticion esta bien formada, pero el **estado** no
-    permite la operacion. Un rol que no existe en la matriz, un usuario
-    desactivado al que se le quiere cambiar el rol y una organizacion que se
-    quedaria sin administrador son todos el mismo tipo de problema.
+    code = "duplicate_role"
+    http_status = 409
+    message = "The role already exists"
+
+    def __init__(self, message: str | None = None, role_key: str | None = None) -> None:
+        if message is None and role_key is not None:
+            message = f"The role '{role_key}' already exists"
+        super().__init__(message)
+        self.role_key = role_key
+
+
+class InvalidOperationError(DomainError):
+    """The operation is not allowed in the resource's current state.
+
+    Return 422, not 400: the request is well-formed, but the **state** does not
+    allow the operation. A role missing from the matrix, an attempt to change a
+    deactivated user's role, and an organization left without an administrator
+    are all this type of problem.
     """
 
-    codigo = "operacion_invalida"
-    status_http = 422
-    mensaje = "The operation is not valid in the current state"
+    code = "invalid_operation"
+    http_status = 422
+    message = "The operation is not valid in the current state"
 
 
-class RolDesconocidoError(OperacionInvalidaError):
-    """El rol enviado no existe en el catalogo (SP-06 de la HU-03).
+class UnknownRoleError(InvalidOperationError):
+    """The submitted role does not exist in the catalog (SP-06 in HU-03).
 
-    No se crea el usuario: el rol se valida **antes** de crear nada.
+    Do not create the user: validate the role **before** creating anything.
     """
 
-    codigo = "rol_desconocido"
-    mensaje = "The role does not exist in the catalog"
+    code = "unknown_role"
+    message = "The role does not exist in the catalog"
 
-    def __init__(self, mensaje: str | None = None, clave: str | None = None) -> None:
-        if mensaje is None and clave is not None:
-            mensaje = f"The role '{clave}' does not exist in the catalog"
-        super().__init__(mensaje)
-        self.clave = clave
+    def __init__(self, message: str | None = None, role_key: str | None = None) -> None:
+        if message is None and role_key is not None:
+            message = f"The role '{role_key}' does not exist in the catalog"
+        super().__init__(message)
+        self.role_key = role_key
 
 
-class UltimoAdministradorError(OperacionInvalidaError):
-    """La organizacion se quedaria sin un administrador activo (SP-09).
+class LastAdministratorError(InvalidOperationError):
+    """The organization would have no active administrator left (SP-09).
 
-    Es 422: la peticion es valida, pero dejaria a la organizacion sin quien
-    la administre.
+    Return 422: the request is valid, but it would leave the organization
+    without anyone to administer it.
     """
 
-    codigo = "ultimo_administrador"
-    mensaje = "The organization cannot be left without an active administrator"
+    code = "last_administrator"
+    message = "The organization cannot be left without an active administrator"
 
 
-class CambioDeRolPropioError(OperacionInvalidaError):
-    """Un administrador no se quita permisos a si mismo (SP-10).
+class OwnRoleChangeError(InvalidOperationError):
+    """An administrator cannot remove their own permissions (SP-10).
 
-    El permiso se comprueba en el caso de uso, y el rol nuevo tiene que
-    incluir **todos** los permisos del rol actual: si no, es un rol con menos
-    permisos.
+    The use case checks the permission, and the new role must include **all**
+    permissions in the current role; otherwise, it would reduce the actor's
+    permissions.
     """
 
-    codigo = "cambio_de_rol_propio"
-    mensaje = "An administrator cannot change their own role to one with fewer permissions"
+    code = "self_role_change"
+    message = "An administrator cannot change their own role to one with fewer permissions"
 
 
-class UsuarioDesactivadoError(OperacionInvalidaError):
-    """Un usuario desactivado no se edita sin reactivarlo (SP-12)."""
+class DeactivatedUserError(InvalidOperationError):
+    """A deactivated user cannot be edited without reactivating them (SP-12)."""
 
-    codigo = "usuario_desactivado"
-    mensaje = "The user is deactivated: reactivate them before changing their role"
+    code = "user_deactivated"
+    message = "The user is deactivated: reactivate them before changing their role"
 
 
-class CorreoDuplicadoError(ConflictoError):
-    """El correo ya esta en uso (SP-02, SP-03 y SP-14 de la HU-03).
+class DuplicateEmailError(ConflictError):
+    """The email address is already in use (SP-02, SP-03, and SP-14 in HU-03).
 
-    El mensaje es **el mismo** en los tres casos: si dijera "ese correo
-    pertenece a otra organizacion", confirmaria que el correo existe en el
-    sistema y filtraria la base de usuarios (SP-03).
+    Use the **same message** in all three cases: saying that the email belongs
+    to another organization would confirm the address exists and expose the
+    user directory (SP-03).
     """
 
-    codigo = "correo_duplicado"
-    status_http = 409
-    mensaje = "A user with that email already exists"
+    code = "duplicate_email"
+    http_status = 409
+    message = "A user with that email already exists"
 
 
-class NotificacionFallidaError(ErrorDominio):
-    """El proveedor de correo fallo (SP-08 de la HU-03).
+class NotificationFailedError(DomainError):
+    """The email provider failed (SP-08 in HU-03).
 
-    Es 500 y no un error de negocio: la cuenta **si** quedo creada, y lo que
-    fallo es el envio. El mensaje lo dice, porque el administrador tiene que
-    poder reenviar la credencial.
+    This is a 500, not a business error: the account **was** created, but
+    sending the email failed. The message explains this so an administrator can
+    resend the credential.
     """
 
-    codigo = "notificacion_fallida"
-    status_http = 500
-    mensaje = (
-        "La cuenta del usuario se creo, pero el correo con la credencial no pudo "
-        "enviarse. Reenvia la credencial al usuario."
+    code = "notification_failed"
+    http_status = 500
+    message = (
+        "The user account was created, but the credential email could not be "
+        "sent. Resend the credential to the user."
     )
 
 
-class ConfiguracionInvalidaError(OperacionInvalidaError):
+class InvalidConfigurationError(InvalidOperationError):
     """The engine configuration is not valid.
 
-    Es 422: la peticion esta bien formada, pero los **valores** no describen
-    una configuracion posible. Todos los errores de la configuracion del
-    motor cuelgan de este, para que el cliente pueda distinguirlos por su
-    codigo y no por el texto del mensaje (HU-04, SP-02 y SP-04 a SP-06).
+    Return 422: the request is well-formed, but its **values** do not describe a
+    valid configuration. All engine-configuration errors inherit from this so
+    clients can distinguish them by code rather than message text (HU-04,
+    SP-02, and SP-04 through SP-06).
     """
 
-    codigo = "configuracion_invalida"
-    mensaje = "The engine configuration is not valid"
+    code = "invalid_configuration"
+    message = "The engine configuration is not valid"
 
 
-class ModeloDesconocidoError(ConfiguracionInvalidaError):
-    """El modelo no esta en el catalogo vigente (SP-02 y SP-08).
+class UnknownModelError(InvalidConfigurationError):
+    """The model is not in the current catalog (SP-02 and SP-08).
 
-    No se guarda nada: el modelo se valida **antes** de escribir, contra una
-    lista cerrada. Un modelo que se retiro del catalogo tambien se rechaza
-    al guardar, pero la configuracion que ya estaba guardada se sigue
-    leyendo (SP-08).
+    Nothing is saved: validate the model **before** writing, against a closed
+    list. A model removed from the catalog is also rejected on save, but an
+    existing saved configuration remains readable (SP-08).
     """
 
-    codigo = "modelo_desconocido"
-    mensaje = "The model does not exist in the catalog"
+    code = "unknown_model"
+    message = "The model does not exist in the catalog"
 
-    def __init__(self, mensaje: str | None = None, clave: str | None = None) -> None:
-        if mensaje is None and clave is not None:
-            mensaje = f"The model '{clave}' does not exist in the catalog"
-        super().__init__(mensaje)
-        self.clave = clave
+    def __init__(self, message: str | None = None, model_key: str | None = None) -> None:
+        if message is None and model_key is not None:
+            message = f"The model '{model_key}' does not exist in the catalog"
+        super().__init__(message)
+        self.model_key = model_key
 
 
-class ModoEjecucionInvalidoError(ConfiguracionInvalidaError):
-    """El modo de ejecucion no existe en la v1 (CA-11, CE-08).
+class InvalidExecutionModeError(InvalidConfigurationError):
+    """The execution mode is not supported in version 1 (CA-11, CE-08).
 
-    En la v1 el motor corre en el navegador: no hay servidor de modelos
-    (ADR-06, ADR-19). `servidor_python` no describe nada real, asi que se
-    rechaza.
+    In version 1, the engine runs in the browser; there is no model server
+    (ADR-06, ADR-19). A server-side Python mode is not available and is
+    therefore rejected.
     """
 
-    codigo = "modo_ejecucion_invalido"
-    mensaje = "The execution mode is not valid"
+    code = "invalid_execution_mode"
+    message = "The execution mode is not valid"
 
-    def __init__(self, mensaje: str | None = None, valor: str | None = None) -> None:
-        if mensaje is None and valor is not None:
-            mensaje = f"The execution mode '{valor}' does not exist in this version"
-        super().__init__(mensaje)
-        self.valor = valor
-
-
-class TemperaturaFueraDeRangoError(ConfiguracionInvalidaError):
-    """La temperatura esta fuera del rango permitido (SP-04)."""
-
-    codigo = "temperatura_fuera_de_rango"
-    mensaje = "The temperature is out of range"
+    def __init__(self, message: str | None = None, execution_mode: str | None = None) -> None:
+        if message is None and execution_mode is not None:
+            message = f"The execution mode '{execution_mode}' does not exist in this version"
+        super().__init__(message)
+        self.execution_mode = execution_mode
 
 
-class VentanaDeContextoInvalidaError(ConfiguracionInvalidaError):
+class TemperatureOutOfRangeError(InvalidConfigurationError):
+    """The temperature is outside the permitted range (SP-04)."""
+
+    code = "temperature_out_of_range"
+    message = "The temperature is out of range"
+
+
+class InvalidContextWindowError(InvalidConfigurationError):
     """The context window is not compatible with the model (SP-06, EC-02).
 
-    La ventana **pertenece al modelo**: no se le puede pedir a un modelo de
-    4K una ventana de 200.000 tokens.
+    The context window **belongs to the model**: a 4K model cannot be given a
+    200,000-token context window.
     """
 
-    codigo = "ventana_de_contexto_invalida"
-    mensaje = "The context window is not compatible with the model"
+    code = "invalid_context_window"
+    message = "The context window is not compatible with the model"
 
 
-class SolapamientoInvalidoError(ConfiguracionInvalidaError):
-    """El solapamiento no permite dividir el documento (SP-05, CE-07).
+class InvalidOverlapError(InvalidConfigurationError):
+    """The overlap prevents the document from being split (SP-05, CE-07).
 
-    El solapamiento tiene que ser menor que el tamano de bloque derivado: si
-    no, el troceador no avanza y el chunking falla en tiempo de ejecucion.
+    Overlap must be smaller than the derived block size; otherwise, the
+    chunker cannot advance and chunking fails at runtime.
     """
 
-    codigo = "solapamiento_invalido"
-    mensaje = "The overlap is not valid for the derived block size"
+    code = "invalid_overlap"
+    message = "The overlap is not valid for the derived block size"
 
 
-class AnalisisInvalidoError(OperacionInvalidaError):
+class InvalidAnalysisError(InvalidOperationError):
     """The analysis result does not meet the contract.
 
-    Es 422 y no 400: la peticion esta bien formada, pero **lo que trae**
-    no es un analisis valido. Se rechaza el conjunto entero: no queda ni un
-    bloque a medias (HU-07, CA-04, CA-05 y SP-06 a SP-13).
+    Return 422, not 400: the request is well-formed, but **its contents** are
+    not a valid analysis. Reject the entire result; do not persist partial
+    blocks (HU-07, CA-04, CA-05, and SP-06 through SP-13).
     """
 
-    codigo = "analisis_invalido"
-    mensaje = "The analysis result does not meet the contract"
+    code = "invalid_analysis"
+    message = "The analysis result does not meet the contract"
 
 
-class EsquemaAnalisisInvalidoError(AnalisisInvalidoError):
-    """Un bloque o un riesgo no cumple el esquema de la plantilla (CA-04).
+class InvalidAnalysisSchemaError(InvalidAnalysisError):
+    """A block or risk does not match the template schema (CA-04).
 
-    Es el fallo de EC-08: un campo que la plantilla no define no se
-    acepta en silencio.
+    This covers EC-08: a field not defined by the template is not silently
+    accepted.
     """
 
-    codigo = "esquema_analisis_invalido"
-    mensaje = "The result does not meet the active template schema"
+    code = "invalid_analysis_schema"
+    message = "The result does not meet the active template schema"
 
 
-class BloquesAnalisisInvalidosError(AnalisisInvalidoError):
-    """The blocks do not match the expected chunking (SP-06 y SP-07).
+class InvalidAnalysisBlocksError(InvalidAnalysisError):
+    """The blocks do not match the expected chunking (SP-06 and SP-07).
 
-    O sobran, o faltan, o sus rangos de pagina no son los que produce la
-    funcion de chunking del dominio.
+    Blocks are extra, missing, or have page ranges that do not match the
+    domain's chunking function.
     """
 
-    codigo = "bloques_analisis_invalidos"
-    mensaje = "The blocks do not match the expected chunking"
+    code = "invalid_analysis_chunks"
+    message = "The blocks do not match the expected chunking"
 
 
-class RiesgoAnalisisInvalidoError(AnalisisInvalidoError):
-    """El riesgo no cumple el envoltorio del contrato (CA-13, SP-11 a SP-13)."""
+class InvalidAnalysisRiskError(InvalidAnalysisError):
+    """The risk does not match the contract envelope (CA-13, SP-11 through SP-13)."""
 
-    codigo = "riesgo_analisis_invalido"
-    mensaje = "The risk does not meet the result contract"
+    code = "invalid_analysis_risk"
+    message = "The risk does not meet the result contract"
 
 
-class PlantillaNoActivaError(AnalisisInvalidoError):
-    """La plantilla del resultado no es la activa de la organizacion.
+class InactiveTemplateError(InvalidAnalysisError):
+    """The result's template is not the organization's active template.
 
-    SP-08 y CE-05: el cliente no inventa la plantilla. O no es la que esta
-    activa, o es una version que ya no lo es.
+    SP-08 and CE-05: the client does not choose an arbitrary template. The
+    template is either not active or is a version that is no longer active.
     """
 
-    codigo = "plantilla_no_activa"
-    mensaje = "The template is not the active one of the organization"
+    code = "template_inactive"
+    message = "The template is not the active one of the organization"
 
 
-class PlantillaActivaInexistenteError(NoEncontradoError):
-    """La organizacion no tiene ninguna plantilla activa.
+class ActiveTemplateNotFoundError(NotFoundError):
+    """The organization has no active template.
 
-    Es 404 y no 422: el recurso que falta es la plantilla, y no hay
-    ninguna que devolver (HU-07, 7.3).
+    Return 404, not 422: the missing resource is the template, and there is no
+    template to return (HU-07, 7.3).
     """
 
-    codigo = "plantilla_activa_inexistente"
-    mensaje = "The organization has no active template"
+    code = "active_template_not_found"
+    message = "The organization has no active template"
 
 
-class PlantillaSinVersionActivaError(OperacionInvalidaError):
-    """La plantilla existe, pero ninguna de sus versiones esta activa (SP-11).
+class TemplateWithoutActiveVersionError(InvalidOperationError):
+    """The template exists, but none of its versions is active (SP-11).
 
-    Es 422 y no 404: el recurso **si** existe, lo que no se puede es usarlo.
-    El mensaje dice que falta la version activa, para que el que pregunta
-    sepa que hay que activar una version y no que la plantilla se borro
-    (CA-08, EC-06).
+    Return 422, not 404: the resource **does** exist; it simply cannot be used.
+    The message says that an active version is missing so the caller knows to
+    activate a version rather than assume the template was deleted (CA-08,
+    EC-06).
 
-    La plantilla de la organizacion **tapona** la del sistema: si la
-    organizacion tiene plantilla y ninguna de sus versiones esta activa, el
-    analisis falla con este error y **no** cae en silencio a la del sistema.
+    An organization template **takes precedence** over the system template. If
+    the organization has a template but none of its versions is active, analysis
+    fails with this error and does **not** silently fall back to the system
+    template.
     """
 
-    codigo = "plantilla_sin_version_activa"
-    mensaje = "The template has no active version"
+    code = "template_without_active_version"
+    message = "The template has no active version"
 
 
-class PlantillaDuplicadaError(ConflictoError):
+class DuplicateTemplateError(ConflictError):
     """A template with that name already exists in the organization (SP-09).
 
-    La identidad de una plantilla es el par **(organizacion, nombre)**: dos
-    plantillas de la misma organizacion no pueden llamarse igual. La del
-    sistema no cuenta: es de otra organizacion (EC-02).
+    A template is identified by the pair **(organization, name)**: two templates
+    in the same organization cannot have the same name. The system template is
+    excluded because it belongs to another organization (EC-02).
     """
 
-    codigo = "plantilla_duplicada"
-    mensaje = "A template with that name already exists in the organization"
+    code = "duplicate_template"
+    message = "A template with that name already exists in the organization"
 
-    def __init__(self, nombre: str | None = None) -> None:
-        if nombre is not None:
-            self.mensaje = f"Ya existe una plantilla con el nombre '{nombre}' en la organizacion"
-        super().__init__(self.mensaje)
+    def __init__(self, template_name: str | None = None) -> None:
+        if template_name is not None:
+            self.message = f"A template named '{template_name}' already exists in the organization"
+        super().__init__(self.message)
 
 
-class EsquemaPlantillaInvalidoError(OperacionInvalidaError):
-    """El esquema de la plantilla cae fuera del subconjunto del motor (SP-03).
+class InvalidTemplateSchemaError(InvalidOperationError):
+    """The template schema is outside the engine's supported subset (SP-03).
 
-    Es 422: la peticion esta bien formada, pero el esquema **no describe algo
-    que el motor pueda usar**. Un esquema con `oneOf` no es un fallo de
-    ejecucion posterior: es una plantilla que no se puede guardar.
+    Return 422: the request is well-formed, but the schema **does not describe
+    something the engine can use**. A schema containing `oneOf` is not a later
+    runtime failure; it is a template that cannot be saved.
 
-    El mensaje **nombra la construccion** que no se admite y donde esta
-    ("la construccion `oneOf` no es soportada, en `properties.monto`"): un 422
-    que solo dice "invalido" no dice que corregir. El detalle vive en
-    `detalle`, que es donde el manejador global lo lee.
+    The message **names the unsupported construct** and its location (for
+    example, "construct `oneOf` is not supported at `properties.amount`"). A
+    422 that only says "invalid" does not explain what to fix. The detail is
+    stored in `detail`, which the global handler reads.
     """
 
-    codigo = "esquema_plantilla_invalido"
-    mensaje = "The template schema is not valid"
+    code = "invalid_template_schema"
+    message = "The template schema is not valid"
 
-    def __init__(self, detalle: str) -> None:
-        super().__init__(detalle)
-        self.detalle = detalle
+    def __init__(self, detail: str) -> None:
+        super().__init__(detail)
+        self.detail = detail
 
 
-class InstruccionPlantillaInvalidaError(OperacionInvalidaError):
+class InvalidTemplateInstructionError(InvalidOperationError):
     """The template instruction is too long (SP-05).
 
-    Es 422: la peticion esta bien formada, pero el valor no describe una
-    instruccion posible. La instruccion viaja en cada prompt, asi que su
-    largo es un tope, no una preferencia.
+    Return 422: the request is well-formed, but the value does not describe a
+    valid instruction. The instruction is included in every prompt, so its
+    length limit is a hard constraint, not a preference.
     """
 
-    codigo = "instruccion_plantilla_invalida"
-    mensaje = "The template instruction is too long"
+    code = "invalid_template_instruction"
+    message = "The template instruction is too long"
 
-    def __init__(self, detalle: str | None = None) -> None:
-        super().__init__(detalle)
-        self.detalle = detalle or self.mensaje
+    def __init__(self, detail: str | None = None) -> None:
+        super().__init__(detail)
+        self.detail = detail or self.message
 
 
-class VentanaDeContextoInsuficienteError(ConfiguracionInvalidaError):
+class InsufficientContextWindowError(InvalidConfigurationError):
     """The context window does not allow even one page per block (EC-05).
 
-    Es un error de **configuracion**, no del documento: con una ventana
-    demasiado corta el troceador no puede avanzar, y el sintoma es un
-    analisis que no arranca (CE-05 de la HU-07).
+    This is a **configuration** error, not a document error: with a context
+    window that is too small, the chunker cannot advance and analysis cannot
+    start (CE-05 in HU-07).
     """
 
-    codigo = "ventana_de_contexto_insuficiente"
-    mensaje = "The context window does not allow even one page per block"
+    code = "insufficient_context_window"
+    message = "The context window does not allow even one page per block"
 
 
-class ServicioNoDisponibleError(ErrorDominio):
-    """El servicio no puede atender peticiones en este momento.
+class ServiceUnavailableError(DomainError):
+    """The service cannot handle requests at this time.
 
-    Lo levanta la sonda de disponibilidad: la base de datos no responde, o el
-    esquema todavia no esta aplicado. Es 503 y no 500 porque **no es un fallo
-    del proceso**: el proceso esta vivo y por eso `/health` sigue respondiendo
-    200.
+    The availability check raises this when the database does not respond or
+    the schema has not been applied yet. Return 503, not 500, because **the
+    process itself has not failed**; `/health` still returns 200.
     """
 
-    codigo = "no_disponible"
-    status_http = 503
-    mensaje = "The service is not available"
+    code = "service_unavailable"
+    http_status = 503
+    message = "The service is not available"
 
 
-class ErrorInesperado(ErrorDominio):
-    """Fallo que no tiene semantica de negocio propia.
+class UnexpectedError(DomainError):
+    """A failure without specific business semantics.
 
-    Se usa cuando no hay un error de dominio mas preciso: el mensaje del
-    original viaja en `detalle` para que la depuracion no lo pierda.
+    Use this when no more precise domain error applies. Preserve the original
+    message in `detail` so debugging information is not lost.
     """
 
-    codigo = "error_inesperado"
-    status_http = 500
-    mensaje = "Unexpected error"
+    code = "unexpected_error"
+    http_status = 500
+    message = "Unexpected error"
 
-    def __init__(self, mensaje: str | None = None, detalle: str | None = None) -> None:
-        super().__init__(mensaje)
-        self.detalle = detalle
-
-
-class SesionNoRevocableError(ErrorDominio):
-    """La sesion que se pide revocar no pertenece al usuario autenticado."""
-
-    codigo = "sesion_no_revocable"
-    status_http = 403
-    mensaje = "The session does not belong to the authenticated user"
+    def __init__(self, message: str | None = None, detail: str | None = None) -> None:
+        super().__init__(message)
+        self.detail = detail
 
 
-class DocumentoNoArchivadoError(ConflictoError):
-    """El documento no tiene el archivo en el almacenamiento privado (SP-01).
+class SessionNotRevocableError(DomainError):
+    """The session being revoked does not belong to the authenticated user."""
 
-    Sin el archivo en el bucket no hay reanálisis: el reanálisis vuelve a
-    leer el PDF en el navegador, y el PDF no esta. Es 409: el estado actual
-    del documento contradice la operacion.
+    code = "session_not_revocable"
+    http_status = 403
+    message = "The session does not belong to the authenticated user"
 
-    El mensaje dice que hacer (volver a subir el archivo), porque el usuario
-    no puede resolverlo solo con el codigo.
+
+class DocumentNotArchivedError(ConflictError):
+    """The document's file is missing from private storage (SP-01).
+
+    Reanalysis requires the file in the bucket because the browser reads the
+    PDF again. Return 409 because the document's current state conflicts with
+    the operation.
+
+    The message explains what to do (upload the file again), because the user
+    cannot resolve this using only the error code.
     """
 
-    codigo = "documento_no_archivado"
-    status_http = 409
-    mensaje = "The document is not archived: the file has to be uploaded again to re-analyze it"
+    code = "document_not_archived"
+    http_status = 409
+    message = "The document is not archived: the file has to be uploaded again to re-analyze it"
 
 
-class PlantillaSinCambioError(ConflictoError):
-    """La plantilla vigente es la misma del analisis anterior (SP-02).
+class UnchangedTemplateError(ConflictError):
+    """The active template is unchanged from the previous analysis (SP-02).
 
-    Si la plantilla no cambio, no hay nada que actualizar: el reananalysis
-    seria el mismo analisis con el mismo trabajo. Es 409.
+    If the template has not changed, there is nothing to update; reanalysis
+    would repeat the same analysis as the same job. Return 409.
     """
 
-    codigo = "plantilla_sin_cambio"
-    status_http = 409
-    mensaje = "The template did not change since the previous analysis: there is nothing to update"
+    code = "template_unchanged"
+    http_status = 409
+    message = "The template did not change since the previous analysis: there is nothing to update"
 
 
-class DocumentoEnProcesoError(ConflictoError):
-    """El documento se esta analizando ahora mismo (SP-03).
+class DocumentInProgressError(ConflictError):
+    """The document is currently being analyzed (SP-03).
 
-    No se reananaliza un documento que ya tiene un trabajo vivo: el
-    reanálisis leeria un resultado a medio hacer. Es 409.
+    Do not reanalyze a document with an active job; that could read a partial
+    result. Return 409.
     """
 
-    codigo = "documento_en_proceso"
-    status_http = 409
-    mensaje = "The document is being analyzed: it cannot be re-analyzed right now"
+    code = "document_in_progress"
+    http_status = 409
+    message = "The document is being analyzed: it cannot be re-analyzed right now"
 
 
-class ComparacionEntreDocumentosError(OperacionInvalidaError):
-    """Se quieren comparar los riesgos de dos documentos distintos (CA-13).
+class CrossDocumentComparisonError(InvalidOperationError):
+    """An attempt was made to compare risks from two different documents (CA-13).
 
-    La `clave` de un riesgo es **opaca**: la genera el pipeline y solo
-    significa algo dentro del analisis que la produjo. Emparejar por clave
-    dos analisis de documentos distintos compararia cosas que no tienen
-    relacion. Es 422: la peticion es valida, lo que no tiene sentido es la
-    comparacion.
+    A risk `key` is **opaque**: the pipeline generates it, and it only has
+    meaning within the analysis that produced it. Matching keys across
+    analyses of different documents would compare unrelated items. Return 422:
+    the request is valid, but the comparison is not meaningful.
     """
 
-    codigo = "comparacion_entre_documentos"
-    status_http = 422
-    mensaje = "The analysis of two different documents cannot be compared"
+    code = "cross_document_comparison"
+    http_status = 422
+    message = "The analysis of two different documents cannot be compared"

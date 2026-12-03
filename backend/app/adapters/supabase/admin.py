@@ -1,25 +1,24 @@
-"""Adaptador de administracion de usuarios de Supabase.
+"""Supabase user administration adapter.
 
-**Este es el unico lugar del backend donde aparece la llave de servicio**
-(`SKILL.md` 9.2, CA-08 de la HU-03). Junto con `scripts/bootstrap_admin.py`,
-que es el equivalente por consola.
+**This is the only place in the backend where the service key appears**
+(`SKILL.md` 9.2, CA-08 in HU-03). The same applies to
+`scripts/bootstrap_admin.py`, its command-line equivalent.
 
-La excepcion es **estrecha y delimitada**:
+The exception is **narrow and bounded**:
 
-- Solo habla con la API de administracion de Supabase Auth: crear cuentas,
-  establecer credenciales, bloquear y desbloquear. **Nunca** lee ni escribe
-  datos de negocio.
-- Los datos de negocio (`perfiles`, `organizaciones_miembros`) se escriben
-  con el **JWT del actor**, para que RLS filtre y la politica sea la que
-  autoriza (`SKILL.md` 5.2).
-- Ningun router de peticiones de usuario final lo alcanza sin el permiso
-  `usuarios.gestionar`, y toda operacion queda en la bitacora.
+- It only calls the Supabase Auth administration API to create accounts,
+  set credentials, and ban or unban users. It **never** reads or writes
+  business data.
+- Business data (`profiles`, `organization_members`) is written with the
+  **actor's JWT**, so RLS filters the request and the policy authorizes it
+  (`SKILL.md` 5.2).
+- No end-user request router can reach it without the `users.manage`
+  permission, and every operation is recorded in the audit log.
 
-**Por que la API de administracion y no un `insert` en `auth.users`.** Supabase
-espera filas coordinadas en `auth.users` y `auth.identities`, con el formato
-interno de GoTrue, y ese formato cambia entre versiones. La API de
-administracion es la via soportada. Es lo mismo que hace
-`scripts/bootstrap_admin.py`.
+**Why use the administration API instead of inserting into `auth.users`.**
+Supabase expects coordinated rows in `auth.users` and `auth.identities`, using
+GoTrue's internal format, which can change between versions. The administration
+API is the supported path. `scripts/bootstrap_admin.py` uses the same approach.
 """
 
 from __future__ import annotations
@@ -30,161 +29,161 @@ from uuid import UUID
 import httpx
 
 from app.config import Config
-from app.domain.errors import CorreoDuplicadoError, ErrorInesperado
+from app.domain.errors import DuplicateEmailError, UnexpectedError
 
-# La API de administracion de Supabase Auth.
-RUTA_USUARIOS = "auth/v1/admin/users"
-RUTA_ENLACES = "auth/v1/admin/generate_link"
+# Supabase Auth administration API.
+USERS_ROUTE = "auth/v1/admin/users"
+LINKS_ROUTE = "auth/v1/admin/generate_link"
 
-# El codigo con el que la API de administracion responde que el correo ya
-# esta registrado. Es el unico dato que se traduce a un error de dominio.
-CODIGO_CORREO_EXISTENTE = "email_exists"
+# The code returned by the administration API when an email is already
+# registered. This is the only response value mapped to a domain error.
+EMAIL_EXISTS_CODE = "email_exists"
 
-# La duracion del bloqueo de una cuenta. GoTrue no tiene un "desactivado":
-# el bloqueo es lo que impide iniciar sesion, y `perfiles.activo` es lo que
-# le quita los permisos a la sesion que ya estaba abierta.
-DURACION_BLOQUEO = "876000h"
+# The duration of an account ban. GoTrue has no "deactivated" state: the ban
+# prevents sign-in, while `profiles.active` removes permissions from an
+# already-open session.
+BAN_DURATION = "876000h"
 
-# El valor que levanta el bloqueo.
-SIN_BLOQUEO = "none"
+# The value that lifts the ban.
+NO_BAN = "none"
 
 
-class AdministradorUsuariosSupabase:
-    """Aprovisiona cuentas en Supabase Auth. Solo operaciones de aprovisionamiento."""
+class SupabaseUserAdministrator:
+    """Provision accounts in Supabase Auth; provisioning operations only."""
 
     def __init__(self, http: httpx.AsyncClient, config: Config) -> None:
-        """El cliente HTTP del proceso y la configuracion del proyecto.
+        """Receive the process HTTP client and project configuration.
 
-        La llave de servicio se lee **aqui**, no en el gestor de
-        dependencias: este modulo es el unico que la nombra, y por eso se
-        puede comprobar con el mismo rigor que el resto del codigo (CA-08).
+        The service key is read **here**, not in the dependency container:
+        this is the only module that names it, so it can be checked as
+        rigorously as the rest of the code (CA-08).
         """
         self._http = http
         self._url = config.supabase_url.rstrip("/")
-        self._llave = config.supabase_service_role_key
+        self._service_key = config.supabase_service_role_key
 
-    async def crear(self, correo: str, contrasena_temporal: str) -> UUID:
-        """Crea la cuenta con la credencial de un solo uso.
+    async def create_account(self, email: str, temporary_password: str) -> UUID:
+        """Create the account with its one-time credential.
 
-        La cuenta queda **confirmada**: la credencial del correo tiene que
-        servir para entrar. Con la cuenta sin confirmar, Supabase responde
-        "Email not confirmed" y la clave del correo no sirve de nada
-        (supuesto 4 de la HU-03).
+        The account is **confirmed** so the credential sent by email can be
+        used to sign in. If the account is unconfirmed, Supabase responds
+        "Email not confirmed" and the emailed credential is unusable
+        (HU-03 assumption 4).
         """
-        respuesta = await self._http.post(
-            f"{self._url}/{RUTA_USUARIOS}",
-            headers=self._cabeceras(),
+        response = await self._http.post(
+            f"{self._url}/{USERS_ROUTE}",
+            headers=self._headers(),
             json={
-                "email": correo,
-                "password": contrasena_temporal,
+                "email": email,
+                "password": temporary_password,
                 "email_confirm": True,
             },
         )
-        if respuesta.status_code == 422 and _codigo_de(respuesta) == CODIGO_CORREO_EXISTENTE:
-            raise CorreoDuplicadoError()
-        if respuesta.status_code not in (200, 201):
-            raise ErrorInesperado(
-                detalle=f"No se pudo crear la cuenta: {respuesta.status_code}",
+        if response.status_code == 422 and _error_code(response) == EMAIL_EXISTS_CODE:
+            raise DuplicateEmailError()
+        if response.status_code not in (200, 201):
+            raise UnexpectedError(
+                detail=f"Could not create account: {response.status_code}",
             )
-        return UUID(str(respuesta.json()["id"]))
+        return UUID(str(response.json()["id"]))
 
-    async def existe(self, usuario_id: UUID) -> bool:
-        """Si la cuenta existe en el proveedor de identidad."""
-        respuesta = await self._http.get(
-            f"{self._url}/{RUTA_USUARIOS}/{usuario_id}",
-            headers=self._cabeceras(),
+    async def account_exists(self, user_id: UUID) -> bool:
+        """Check whether the account exists in the identity provider."""
+        response = await self._http.get(
+            f"{self._url}/{USERS_ROUTE}/{user_id}",
+            headers=self._headers(),
         )
-        if respuesta.status_code == 200:
+        if response.status_code == 200:
             return True
-        if respuesta.status_code == 404:
+        if response.status_code == 404:
             return False
-        raise ErrorInesperado(
-            detalle=f"No se pudo consultar la cuenta: {respuesta.status_code}",
+        raise UnexpectedError(
+            detail=f"Could not retrieve account: {response.status_code}",
         )
 
-    async def enlace_de_confirmacion(self, correo: str) -> str:
-        """El enlace con el que el usuario confirma su clave.
+    async def generate_confirmation_link(self, email: str) -> str:
+        """Return the link the user uses to confirm their credential.
 
-        Es un enlace de tipo *recovery*: el usuario confirma la clave, no se
-        da de alta. Los enlaces de alta o de acceso magico autentican al
-        usuario en un paso, y entonces la credencial temporal sobra (supuesto
-        4 de la HU-03).
+        This is a *recovery* link: the user confirms the credential rather
+        than creating an account. Signup or magic-link flows authenticate the
+        user in one step, making the temporary credential unnecessary
+        (HU-03 assumption 4).
         """
-        respuesta = await self._http.post(
-            f"{self._url}/{RUTA_ENLACES}",
-            headers=self._cabeceras(),
-            json={"type": "recovery", "email": correo},
+        response = await self._http.post(
+            f"{self._url}/{LINKS_ROUTE}",
+            headers=self._headers(),
+            json={"type": "recovery", "email": email},
         )
-        if respuesta.status_code != 200:
-            raise ErrorInesperado(
-                detalle=f"No se pudo generar el enlace de confirmacion: {respuesta.status_code}",
+        if response.status_code != 200:
+            raise UnexpectedError(
+                detail=f"Could not generate confirmation link: {response.status_code}",
             )
-        enlace = respuesta.json().get("action_link")
-        if not isinstance(enlace, str) or not enlace:
-            raise ErrorInesperado(detalle="El enlace de confirmacion vino vacio")
-        return enlace
+        link = response.json().get("action_link")
+        if not isinstance(link, str) or not link:
+            raise UnexpectedError(detail="The confirmation link was empty")
+        return link
 
-    async def establecer_contrasena(self, usuario_id: UUID, contrasena: str) -> None:
-        """Reemplaza la credencial de la cuenta."""
-        respuesta = await self._http.put(
-            f"{self._url}/{RUTA_USUARIOS}/{usuario_id}",
-            headers=self._cabeceras(),
-            json={"password": contrasena, "email_confirm": True},
+    async def set_password(self, user_id: UUID, password: str) -> None:
+        """Replace the account credential."""
+        response = await self._http.put(
+            f"{self._url}/{USERS_ROUTE}/{user_id}",
+            headers=self._headers(),
+            json={"password": password, "email_confirm": True},
         )
-        if respuesta.status_code not in (200, 204):
-            raise ErrorInesperado(
-                detalle=f"No se pudo establecer la credencial: {respuesta.status_code}",
-            )
-
-    async def desactivar(self, usuario_id: UUID) -> None:
-        """Impide que la cuenta inicie sesion."""
-        await self._bloquear(usuario_id, DURACION_BLOQUEO)
-
-    async def reactivar(self, usuario_id: UUID) -> None:
-        """Devuelve la cuenta a un estado en el que puede iniciar sesion."""
-        await self._bloquear(usuario_id, SIN_BLOQUEO)
-
-    async def eliminar(self, usuario_id: UUID) -> None:
-        """Borra la cuenta. Solo se usa para compensar un alta incompleta."""
-        respuesta = await self._http.delete(
-            f"{self._url}/{RUTA_USUARIOS}/{usuario_id}",
-            headers=self._cabeceras(),
-        )
-        if respuesta.status_code not in (200, 204, 404):
-            raise ErrorInesperado(
-                detalle=f"No se pudo borrar la cuenta: {respuesta.status_code}",
+        if response.status_code not in (200, 204):
+            raise UnexpectedError(
+                detail=f"Could not set account credential: {response.status_code}",
             )
 
-    async def _bloquear(self, usuario_id: UUID, duracion: str) -> None:
-        respuesta = await self._http.put(
-            f"{self._url}/{RUTA_USUARIOS}/{usuario_id}",
-            headers=self._cabeceras(),
-            json={"ban_duration": duracion},
+    async def deactivate_account(self, user_id: UUID) -> None:
+        """Prevent the account from signing in."""
+        await self._set_ban(user_id, BAN_DURATION)
+
+    async def reactivate_account(self, user_id: UUID) -> None:
+        """Restore the account to a state in which it can sign in."""
+        await self._set_ban(user_id, NO_BAN)
+
+    async def delete_account(self, user_id: UUID) -> None:
+        """Delete the account. Only used to compensate for an incomplete signup."""
+        response = await self._http.delete(
+            f"{self._url}/{USERS_ROUTE}/{user_id}",
+            headers=self._headers(),
         )
-        if respuesta.status_code not in (200, 204):
-            raise ErrorInesperado(
-                detalle=f"No se pudo cambiar el estado de la cuenta: {respuesta.status_code}",
+        if response.status_code not in (200, 204, 404):
+            raise UnexpectedError(
+                detail=f"Could not delete account: {response.status_code}",
             )
 
-    def _cabeceras(self) -> dict[str, str]:
-        """Las cabeceras de la peticion: la llave de servicio vive aqui.
+    async def _set_ban(self, user_id: UUID, duration: str) -> None:
+        response = await self._http.put(
+            f"{self._url}/{USERS_ROUTE}/{user_id}",
+            headers=self._headers(),
+            json={"ban_duration": duration},
+        )
+        if response.status_code not in (200, 204):
+            raise UnexpectedError(
+                detail=f"Could not update account ban status: {response.status_code}",
+            )
 
-        La peticion va **al dominio de Auth**, no a `rest/v1`: por eso la URL
-        es absoluta y no la resuelve el `base_url` del cliente de datos.
+    def _headers(self) -> dict[str, str]:
+        """Build request headers; the service key is kept here.
+
+        The request goes **to the Auth domain**, not `rest/v1`; therefore the
+        URL is absolute and is not resolved by the data client's `base_url`.
         """
         return {
-            "apikey": self._llave,
-            "Authorization": f"Bearer {self._llave}",
+            "apikey": self._service_key,
+            "Authorization": f"Bearer {self._service_key}",
             "Content-Type": "application/json",
         }
 
 
-def _codigo_de(respuesta: httpx.Response) -> str:
-    """El codigo de error de la API de administracion, si lo hay."""
+def _error_code(response: httpx.Response) -> str:
+    """Return the administration API error code, if present."""
     try:
-        cuerpo: Any = respuesta.json()
+        body: Any = response.json()
     except ValueError:
         return ""
-    if not isinstance(cuerpo, dict):
+    if not isinstance(body, dict):
         return ""
-    return str(cuerpo.get("error_code", ""))
+    return str(body.get("error_code", ""))

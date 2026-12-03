@@ -1,62 +1,58 @@
 # =============================================================================
-# El backend en Docker
+# Backend in Docker
 #
-# Que levanta:
-# - **El backend**, para correrlo en un entorno reproducible, sin depender de que
-#   el desarrollador tenga Python 3.14.10 y las dependencias bien instaladas.
+# What it starts:
+# - **The backend**, in a reproducible environment without requiring developers
+#   to install Python 3.14.10 and its dependencies locally.
 #
-# Que NO levanta y por que:
-# - **La base de datos.** La levanta el CLI de Supabase (`supabase start`), que es
-#   la unica herramienta del proyecto para el stack local (ADR-32). Mantener dos
-#   stacks de Supabase (este y el del CLI) significaria dos juegos de datos y dos
-#   juegos de llaves, y el error mas probable seria trabajar contra el equivocado.
-#   El compose se conecta al stack del CLI por el puerto publicado.
-# - **El frontend, por defecto.** Se sirve con `npm run dev`, que recarga en
-#   caliente y no necesita imagen. El compose lo tiene como perfiles aparte
-#   (`dev` y `prod`), para quien prefiera Validar dentro de Docker; ver los
-#   servicios `frontend-dev` y `frontend-prod` mas abajo.
+# What it does NOT start and why:
+# - **The database.** The Supabase CLI (`supabase start`) starts it and is the
+#   project's only local stack tool (ADR-32). Maintaining two Supabase stacks
+#   would mean two data sets and two key sets, making it easy to use the wrong
+#   one. Compose connects to the CLI stack through its published port.
+# - **The frontend by default.** `npm run dev` serves it with hot reload and does
+#   not need an image. Compose provides separate `dev` and `prod` profiles for
+#   running it in Docker; see `frontend-dev` and `frontend-prod` below.
 #
-# Uso:
+# Usage:
 #
-#     supabase start            # primero: levanta la base local
-#     docker compose up -d      # luego: levanta el backend contra ella
+#     supabase start            # first: start the local database
+#     docker compose up -d      # then: start the backend against it
 #     docker compose logs -f api
 #     docker compose down
 #
-# Las migraciones **no** se aplican desde aqui. Se aplican con el CLI:
+# Migrations are **not** applied here. Use the CLI:
 #
-#     supabase db reset             # recrea el esquema desde cero
-#     supabase db push --local      # aplica solo las migraciones nuevas
+#     supabase db reset             # recreate the schema from scratch
+#     supabase db push --local      # apply only new migrations
 #
 # -----------------------------------------------------------------------------
-# LAS LLAVES
+# KEYS
 #
-# Este archivo **no lleva llaves de verdad**. Las variables usan la forma
-# `${VARIABLE:-valor_por_defecto}`, y los valores por defecto son los del stack
-# local de desarrollo, que son publicos: los imprime `supabase start`.
+# This file contains **no real keys**. Variables use the
+# `${VARIABLE:-default_value}` form, and defaults are public local development
+# stack values printed by `supabase start`.
 #
-# El motivo es concreto: la push protection de GitHub bloquea cualquier push que
-# contenga una llave de Supabase, y hace bien. Un `service_role` versionado es una
-# credencial que salta el RLS en manos de cualquiera que clone el repositorio.
+# GitHub push protection blocks any push containing a Supabase key, as it should.
+# A committed `service_role` key would let anyone cloning the repository bypass RLS.
 #
-# Para apuntar a otro juego de llaves (por ejemplo, el del proyecto en la nube), se
-# define un `.env` en la raiz, que esta en `.gitignore`:
+# To use another set of keys (for example, for the cloud project), define a root
+# `.env` file, which is ignored by Git:
 #
 #     SUPABASE_URL=...
 #     SUPABASE_ANON_KEY=...
 #     SUPABASE_SERVICE_ROLE_KEY=...
 #
-# Docker Compose lee ese `.env` automaticamente.
+# Docker Compose reads that `.env` automatically.
 # =============================================================================
 
 services:
   # ---------------------------------------------------------------------------
-  # El backend.
+  # Backend.
   #
-  # `SUPABASE_URL` apunta al stack del CLI, que en el host es el puerto 54321.
-  # Dentro de la red de Docker el nombre `host.docker.internal` es el host: por
-  # eso la URL por defecto no es `localhost`, que dentro del contenedor seria el
-  # propio contenedor.
+  # `SUPABASE_URL` points to the CLI stack, published on host port 54321. Within
+  # Docker, `host.docker.internal` refers to the host, so the default URL is not
+  # `localhost`, which would refer to the container itself.
   # ---------------------------------------------------------------------------
   api:
     build:
@@ -70,51 +66,51 @@ services:
       SUPABASE_URL: ${SUPABASE_URL:-http://host.docker.internal:54321}
       SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH}
       SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-sb_secret_N7UND0UgjKTVK-Uodkm0Hg_xSvEMPvz}
-      # El emisor del token es la URL **publica** del proyecto, que no es la misma
-      # que la de conexion: aqui se conecta por `host.docker.internal`, pero el
-      # token lo emite el navegador contra `127.0.0.1`. Sin esto, todo token
-      # valido se rechaza por emisor.
+      # The token issuer is the project's **public** URL, which differs from the
+      # connection URL: the backend connects through `host.docker.internal`, but
+      # the browser gets tokens from `127.0.0.1`. Without this, valid tokens fail
+      # issuer validation.
       SUPABASE_JWT_ISSUER: ${SUPABASE_JWT_ISSUER:-http://127.0.0.1:54321/auth/v1}
-      # La URL **publica** del proyecto: la que usa el navegador. Las URL
-      # firmadas que devuelve la API se las lleva el navegador, asi que no
-      # pueden apuntar a `host.docker.internal` (no resuelve fuera de Docker).
+      # The project's **public** URL, used by the browser. The browser follows
+      # signed URLs returned by the API, so they cannot point to
+      # `host.docker.internal`, which does not resolve outside Docker.
       SUPABASE_URL_PUBLIC: ${SUPABASE_URL_PUBLIC:-http://127.0.0.1:54321}
-      # Mailpit publica SMTP en el host; dentro del contenedor no se debe usar
-      # `localhost`, porque apuntaria al propio contenedor de la API.
+      # Mailpit publishes SMTP on the host. Do not use `localhost` inside the
+      # container, as that would point to the API container itself.
       EMAIL_SMTP_HOST: ${EMAIL_SMTP_HOST:-host.docker.internal}
       EMAIL_SMTP_PORT: ${EMAIL_SMTP_PORT:-54325}
       EMAIL_FROM: ${EMAIL_FROM:-risk-app@localhost}
-      EMAIL_SMTP_USUARIO: ${EMAIL_SMTP_USUARIO:-}
-      EMAIL_SMTP_CONTRASENA: ${EMAIL_SMTP_CONTRASENA:-}
+      EMAIL_SMTP_USERNAME: ${EMAIL_SMTP_USERNAME:-}
+      EMAIL_SMTP_PASSWORD: ${EMAIL_SMTP_PASSWORD:-}
       EMAIL_SMTP_TLS: ${EMAIL_SMTP_TLS:-false}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
     extra_hosts:
-      # En Docker Desktop de Windows y macOS, `host.docker.internal` no siempre
-      # viene definido. Esta linea lo garantiza en Linux tambien.
+      # On Windows and macOS Docker Desktop, `host.docker.internal` is not always
+      # defined. This line ensures it is also available on Linux.
       - "host.docker.internal:host-gateway"
 
   # ---------------------------------------------------------------------------
-  # El frontend, en Docker, con perfiles.
+  # Frontend in Docker, managed through profiles.
   #
-  # Los dos usan el puerto 5173 del host, asi que **no pueden coexistir**: son
-  # perfiles, y se levanta uno u otro.
+  # Both use host port 5173, so they **cannot run together**: start one profile
+  # or the other.
   #
   #     docker compose --profile dev  up -d     # Vite, con recarga en caliente
   #     docker compose --profile prod up -d     # el bundle de produccion, con nginx
   #
-  # El navegador del host es el que habla con Supabase y con la API: las
-  # variables apuntan a los puertos **publicados** del host, no a nombres de
-  # servicio de Docker. Por eso ninguno de los dos servicios depende del otro.
+  # The host browser communicates with Supabase and the API: variables point to
+  # the host's **published** ports, not Docker service names. Neither service
+  # therefore depends on the other.
   # ---------------------------------------------------------------------------
 
-  # El servidor de desarrollo de Vite, con recarga en caliente.
+  # Vite development server with hot reload.
   #
-  # El codigo se monta desde el host, pero `node_modules` **no**: es un volumen
-  # anonimo, que guarda las dependencias instaladas en la imagen y tapa las del
-  # host. Sin esa linea, el `node_modules` del host (Windows) monta encima del
-  # del contenedor (Linux) y Vite deja de funcionar.
+  # Source is mounted from the host, but `node_modules` is **not**: an anonymous
+  # volume keeps the dependencies installed in the image and hides host modules.
+  # Without it, Windows host modules would override Linux container modules and
+  # Vite would stop working.
   frontend-dev:
     profiles: ["dev"]
     build:
@@ -133,14 +129,14 @@ services:
       - ./frontend:/app
       - /app/node_modules
 
-  # El bundle de produccion, servido por nginx.
+  # Production bundle served by nginx.
   #
-  # A diferencia del anterior, este no monta el codigo: la imagen lleva el
-  # bundle compilado dentro. Es exactamente lo que se despliega en Vercel, asi
-  # que es lo que hay que validar a mano antes de publicar.
+  # Unlike the development service, this does not mount source: the image
+  # contains the compiled bundle. This matches the Vercel deployment, so validate
+  # it manually before release.
   #
-  # Las variables `VITE_` se hornean **al compilar**: si cambias una, hay que
-  # reconstruir la imagen (`docker compose --profile prod build --no-cache`).
+  # `VITE_` variables are baked in **at build time**: rebuild the image after
+  # changing one (`docker compose --profile prod build --no-cache`).
   frontend-prod:
     profiles: ["prod"]
     build:

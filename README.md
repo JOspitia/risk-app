@@ -1,364 +1,429 @@
 # Risk-app
 
-> Plataforma web de **analisis privado de documentos**: ETL, extraccion estructurada con un
-> LLM local y persistencia en Supabase, para ~200 usuarios con roles y aislamiento por
-> organizacion.
+> A private document analysis platform. A user uploads a confidential PDF, the browser extracts
+> and analyzes its text with a local LLM, the API validates and persists the result, and the
+> organization manages the resulting risks.
 
-Este README es el **brief de entrada**. Sirve para dos cosas:
+This README explains **how the application works today**. It is the entry point for anyone who
+needs to run, review, or extend the system. The normative documents live in `docs/`, `SKILL.md`,
+`CHECKLIST.md`, and `AGENTS.md`; section 14 maps them.
 
-1. Que una persona nueva entienda el proyecto en diez minutos.
-2. Que **otra IA** (Copilot, GPT, el agente que sea) pueda leer el repositorio, revisar la
-   especificacion y devolver hallazgos utiles **sin necesitar contexto previo**.
-
-- **Estado:** especificacion completa. **Esqueleto de codigo listo**: el backend y el frontend
-  arrancan, compilan y pasan sus verificaciones. Todavia no hay logica de negocio.
-- **Ultima actualizacion:** 2026-11-28
-- **Idioma:** espanol (CO). La documentacion, los identificadores y los mensajes estan en
-  espanol a proposito.
+- **Project language:** English, with no exceptions (ADR-74). No path is excluded.
+- **Architecture decisions:** recorded as ADRs in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ---
 
-## 1. Que es el producto
+## 1. The idea in one paragraph
 
-El usuario sube un PDF privado extenso (del orden de 100 paginas), el sistema lo limpia,
-lo divide en bloques, extrae informacion estructurada de cada bloque con un LLM, consolida
-los resultados en un resumen ejecutivo y los guarda en una base centralizada para que otros
-usuarios autorizados los consulten.
+The document is the input, not the asset. The browser turns a PDF into text, splits it into
+chunks sized for the model's context window, analyzes each chunk with a model running on the
+user's own device, and consolidates the partial results into an executive summary plus a list
+of risks. Only the **validated result** reaches the server. The original file is archived in a
+private bucket so it can be downloaded or reanalyzed later, and the extracted risks become
+managed records: status, owner, target date, follow-ups, acceptances, and exports.
 
-El dominio es el **analisis de riesgos documental**: el sistema no solo extrae datos, los
-interpreta como riesgos.
+```text
+Browser (Web Worker)                          Server
+-------------------                          ------
+PDF -> pdf.js text -> cleanup -> chunks
+        |
+        v
+  Map: analyze each chunk  ->  risks + partial summary
+        |
+        v
+  Reduce: hierarchical consolidation -> executive summary
+        |
+        v
+  POST /api/v1/documents/{id}/analysis  ->  validate against the template schema
+                                              |
+                                              v
+                                       persist atomically (Postgres + RLS)
+                                              |
+                                              v
+                              results, risks, jobs, and audit records
+```
 
-**Lo unico que no hace:** enviar el texto de un documento a una API de terceros. El LLM se
-ejecuta en el navegador del usuario.
-
-### 1.1 Privacidad: el requisito critico
-
-- El documento **se archiva** en almacenamiento privado bajo control del proyecto
-  (Supabase Storage, bucket privado, RLS, URL firmadas de 1 hora).
-- El **analisis ocurre en el equipo del usuario** (WebLLM sobre WebGPU). El documento no se
-  procesa en ningun servidor.
-- El texto de un documento **nunca** sale de la infraestructura del proyecto.
-- Ni logs, ni trazas, ni metricas contienen texto de documento.
-
-> **Aviso para quien revise con una IA externa:** este repositorio **no contiene ningun
-> documento de cliente ni texto de ejemplo**. Solo especificacion. Compartirlo no expone
-> datos del proyecto. El contenido que no debe compartirse jamas son los PDFs analizados.
+The PDF never passes through the API. It goes from the browser straight to private storage
+using the session JWT, and the server stores metadata and results, never the file or its text.
 
 ---
 
-## 2. Estado actual
+## 2. The analysis pipeline, step by step
 
-| Area | Estado |
+### 2.1 Engine configuration (`/model`)
+
+Before analyzing, the user configures the engine. Configuration is scoped to a **user** or to
+the **organization**, and the organization scope requires a permission.
+
+| Parameter | Meaning |
 |---|---|
-| Especificacion funcional | Completa. 25 RF + 9 RNF |
-| Decisiones de arquitectura | Completas. 34 ADR |
-| Decisiones de producto | Completas. 15 de 15 cerradas |
-| Historias de usuario | **12 de 12** escritas |
-| Metodo y contratos de codigo | Completo. `SKILL.md` |
-| Gates de verificacion | Completos. 19 gates en `CHECKLIST.md`, 44 items ya verificados |
-| **Esqueleto del proyecto** | **Listo.** Backend y frontend instalan, compilan y verifican |
-| **Migracion de base de datos** | **Lista.** Esquema, RLS, permisos, bucket y funciones RPC, aplicados contra una base **vacia** y verificados con usuarios reales |
-| **Advisor de Supabase** | **Sin ERROR ni WARN.** De 56 hallazgos a 29, y los 29 que quedan son de nivel INFO (indices sin uso en una base vacia) |
-| **Aislamiento** | **Verificado con usuarios reales.** RLS en las 17 tablas, `FORCE ROW LEVEL SECURITY`, y las funciones RPC con `EXECUTE` revocado al rol `anon` |
-| Logica de negocio | **No existe todavia.** Sin endpoints, sin dominio, sin adaptadores |
-| Pendientes documentados | 15 (PP-01 a PP-15) |
+| `model` | The WebLLM model to run, from the catalog served by the API |
+| `execution_mode` | Only `browser_local` exists in v1; any other value is rejected |
+| `context_window` | A property of the model, not a free global parameter |
+| `overlap_pages` | Pages repeated between consecutive chunks |
+| `chunk_size_pages` | **Derived** from the context window, never supplied by the client |
+| `temperature` | Low by default, because the task is structured extraction |
 
-**La siguiente fase** es HU-01 (acceso y sesion): es la unica HU que bloquea a todas
-las demas.
+Chunk size is derived because a chunk that does not fit the context window does not fail with a
+clear error: the model simply returns unusable output.
+
+### 2.2 Device capability and model download
+
+The model runs in the browser, so the **browser** decides what may fit. The application detects
+WebGPU and estimates available memory, then **suggests** a model. The suggestion is never
+applied automatically: the user chooses. A model larger than the strict limit of 3072 MB is not
+offered, and a model that may not fit is saved with a warning instead of being rejected.
+
+The download is explicit: a consent dialog enables persistent storage, and the weights are kept
+in Cache API / IndexedDB so the next session does not download them again. The user can clear
+that data at any time.
+
+### 2.3 Upload and archiving (`/documents/new`)
+
+The user selects a PDF from their device. The browser records its metadata (name, size, page
+count, SHA-256 hash) and the API registers the document. The file is then uploaded **directly**
+to the private `documents` bucket with the session JWT, so RLS decides whether the upload is
+allowed. The limit is 50 MB. Downloads use a one-hour signed URL issued by the API only when
+the caller holds `files.download`.
+
+### 2.4 ETL and chunking
+
+A Web Worker extracts the text with pdf.js, removes repeated headers and footers, and splits
+the document into chunks using the derived chunk size and the configured overlap.
+
+### 2.5 Map and Reduce
+
+- **Map.** Each chunk is analyzed independently and produces its own risks and a partial
+  summary. Independence keeps each call inside the model's context window.
+- **Reduce.** The partial summaries are consolidated into the document's executive summary.
+  Reduce is **hierarchical**: with the default chunk size a long document produces dozens of
+  partial summaries that do not fit one context window, so they are reduced in batches and the
+  intermediate results are reduced again.
+
+The result follows one fixed contract: our wrapper (`key`, `title`, `description`, `evidence`,
+`confidence`) plus `data`, which belongs to the extraction template. See
+[`docs/ANALYSIS-RESULT-CONTRACT.md`](docs/ANALYSIS-RESULT-CONTRACT.md).
+
+### 2.6 Validation and persistence
+
+The frontend sends the result to `POST /api/v1/documents/{document_id}/analysis`. The API
+validates it against the active template schema, rejects an invalid result with an explicit
+error, and persists everything in **one atomic operation** through a PostgreSQL function. The
+database stores the summaries, the executive summary, the blocks, and the risks.
+
+### 2.7 Progress, activities, and resume
+
+Analysis progress is reported to the server and stored in `jobs` and `job_activities`: current
+step, monotonic percentage, and elapsed time calculated by the server. If the user closes the
+tab, the job is marked `interrupted` and the analysis can be resumed without manual
+intervention.
+
+### 2.8 Working offline
+
+The archived PDF, the active template, and the effective configuration can be prepared while
+online and stored in IndexedDB, so the analysis can run without a network. The result is kept
+in a durable outbox per user and document, and forwarded when the connection returns. The
+server may reject a resubmission when the template is no longer active; in that case the
+outbox entry is preserved. A service worker caches the shell and static resources in production
+builds only. The cached data is not additionally encrypted, and the interface says so.
+
+### 2.9 The alternative inference path
+
+The only engine in v1 is the browser model. An opt-in path exists for local testing only: with
+`DEEPSEEK_API_KEY` set, the backend exposes `POST /api/v1/inference/deepseek` and document text
+**does** leave the project. Leaving the variable empty keeps the private mode. This path is
+never enabled silently.
 
 ---
 
-## 3. Stack
+## 3. What a user can do
 
-| Componente | Version | Verificado |
-|---|---|---|
-| Python | 3.14.10 | 2026-11-27 |
-| FastAPI | 0.165.0 | 2026-11-27 |
-| Vue | 3.5.46 | 2026-11-27 |
-| Vite | 8.4.0 | 2026-11-27 |
-| TypeScript | 6.0.3 | 2026-11-27 |
-| PostgreSQL | 17 (Supabase) | 2026-11-27 |
-| Supabase | Auth + Postgres + RLS + PostgREST + Storage | - |
-| LLM | WebLLM en el navegador (Qwen3, Llama 3.2, Phi-4-mini, Gemma) | - |
+| Screen | Route | Permission | What it is for |
+|---|---|---|---|
+| Home | `/` | session | Portfolio overview |
+| Sign in | `/login` | public | Supabase Auth sign-in |
+| Change password | `/change-password` | session | Mandatory credential change |
+| Documents | `/documents` | session | List, filter by status and scope |
+| New document | `/documents/new` | `documents.analyze` | Register a PDF and archive it |
+| Document detail | `/documents/:id` | session | Metadata, result, download, delete |
+| Analysis | `/documents/:id/analysis` | `documents.analyze` | Run the pipeline |
+| Reanalysis | `/documents/:id/reanalysis` | `documents.analyze` | Reanalyze with the current template |
+| Jobs | `/jobs` | `documents.view` | Progress and activity list |
+| Summary | `/reports` | `documents.view` | Attention inbox and portfolio indicators |
+| Portfolio summary | `/portfolio-summary` | `documents.view` | Status breakdown |
+| All vulnerabilities | `/risks` | `documents.view` | Searchable list by pentest |
+| Follow-ups | `/follow-ups` | `documents.view` | Pending follow-up queue |
+| Acceptances | `/acceptances` | `documents.view` | Accepted risks |
+| Reports | `/vulnerability/reports` | `documents.view` | Export to Excel, JSON, or CSV |
+| Engine configuration | `/model` | `model_configuration.view` | Model and parameters |
+| Templates | `/templates` | `templates.view` | Extraction template list |
+| Template editor | `/templates/:id` | `templates.edit` | Create, version, activate, deactivate |
+| Organization | `/organization` | `organization.manage` | Organization settings and audit log |
+| Users | `/users` | `users.manage` | Create, edit, deactivate, resend credentials |
+
+The router hides what the user may not see, but it is **not** the authority: every use case
+checks the permission again and denies a missing one.
 
 ---
 
-## 4. Arquitectura en una pagina
+## 4. Risk management
 
-### 4.1 Hexagonal: el nucleo no depende de nada
+An extracted risk is not read-only. Each report groups the vulnerabilities of a service and
+version, and each vulnerability has a lifecycle:
 
-```
-Request HTTP
-    |
-    v
-[Adaptador de entrada]  -> router FastAPI: valida, orquesta, elige status
-    |
-    v
-[Caso de uso]           -> logica de negocio, transaccion, autorizacion
-    |
-    v
-[Puertos]               -> interfaces que define el DOMINIO
-    |
-    v
-[Adaptadores de salida] -> Supabase, LLM, almacenamiento, correo
-    |
-    v
-[Entidad de dominio]
-```
+- **Status, owner, target date, and acceptance decision**, with an append-only history that
+  keeps the actor's display name, the date, and the note.
+- **Follow-ups per vulnerability** and **follow-ups per pentest**, which can select one or more
+  vulnerabilities and optionally send an email.
+- **Response PDFs** attached to a pentest or to a vulnerability, stored in the private
+  `responses` bucket.
+- **Pentest metadata** (service, version, evaluation name, default owner, report date, due
+  date) editable without changing individual owners.
+- **Exports** in Excel, JSON, or CSV, limited to the data the account can see.
 
-**La invariante:** las dependencias apuntan hacia adentro y a un solo lado. `domain/` no
-importa nada de `adapters/`, `application/` ni de frameworks. Se comprueba con
-`import-linter`.
+---
 
-**Por que hexagonal:** hay tres adaptadores de salida intercambiables (Supabase, motor LLM,
-almacenamiento) y dos modos de ejecucion del pipeline (navegador y servidor). Con puertos,
-cambiar de proveedor es **un archivo nuevo**, no un proyecto nuevo.
+## 5. Roles and permissions
 
-### 4.2 Estructura de carpetas
+The matrix lives in data, not in code, so adding a permission does not require a redeployment.
+The database seeds three roles and fifteen permissions.
 
-```
+| Permission | Administrator | Analyst | Auditor |
+|---|---|---|---|
+| `analyses.view_all` | yes | yes | yes |
+| `audit_log.view` | yes | no | yes |
+| `documents.analyze` | yes | yes | no |
+| `documents.delete` | yes | yes | no |
+| `documents.share` | yes | yes | no |
+| `documents.view` | yes | yes | yes |
+| `files.delete` | yes | yes | no |
+| `files.download` | yes | yes | yes |
+| `model_configuration.edit` | yes | yes | no |
+| `model_configuration.view` | yes | yes | yes |
+| `organization.manage` | yes | no | no |
+| `risks.manage` | yes | yes | no |
+| `templates.edit` | yes | no | no |
+| `templates.view` | yes | yes | yes |
+| `users.manage` | yes | no | no |
+
+Identity is Supabase Auth: there is no custom token endpoint and no sessions table. Sessions
+can be revoked, and a user who must change their password cannot reach any other screen.
+
+---
+
+## 6. Extraction templates
+
+The fields extracted from a risk are **not** fixed columns. They live in JSONB columns governed
+by an extraction template, so new questions or fields can be added from the console without
+changing code or migrating the database.
+
+A template has an instruction, a JSON schema, and versions. A version can be activated or
+deactivated; a template with no active version makes analysis fail with an explicit error
+instead of silently falling back to the system template. The database seeds one system
+template, `Generic v1`.
+
+---
+
+## 7. Reanalysis
+
+When the template changes, an archived document can be reanalyzed **without uploading the file
+again**. The API reports whether reanalysis is possible and why, runs it against the current
+template, and exposes a comparison between the previous and the new analysis: which fields were
+detected before, which are new, which disappeared, and which risks persisted or changed.
+
+---
+
+## 8. Architecture
+
+The backend is hexagonal:
+
+```text
 backend/app/
-  domain/        entidades, value objects, ports, reglas puras, errores
-  application/   casos de uso, DTOs, auditoria, unit of work
+  domain/        entities, value objects, ports, pure rules, errors
+  application/   use cases, DTOs, audit context
   adapters/      http/ supabase/ llm/ etl/ storage/ queue/
-  worker/        consumidor de la cola
-frontend/src/
-  api/ stores/ views/ components/ workers/
+  worker/        queue consumer
 ```
 
-### 4.3 El pipeline
+- The **domain** imports nothing from the application, the adapters, or a framework. Four
+  import-linter contracts enforce this, and CI fails when one breaks.
+- **Use cases** do not know HTTP. They return DTOs, open the transaction, and check
+  permissions and organization membership.
+- **Adapters** implement the ports. Data access goes over HTTP (PostgREST and RPC functions),
+  never over a TCP connection to Postgres, so the API runs on a function platform.
+- **RLS** is enabled on every table with user data. End-user requests carry the user's JWT; the
+  only adapter allowed to use `service_role` is the documented user-administration one.
 
-```
-1. Seleccion      -> el usuario elige el PDF en su equipo
-2. Descarga       -> se descarga el modelo al navegador (1.5 a 3 GB), una sola vez
-3. ETL            -> pdf.js extrae el texto, se limpia, se divide en bloques
-4. Map            -> cada bloque se analiza solo: JSON validado + resumen parcial
-5. Reduce         -> los resumenes parciales se consolidan (jerarquico si no caben)
-6. Archivo        -> el PDF sube directo a Supabase Storage (bucket privado)
-7. Persistencia   -> la API valida el JSON contra la plantilla y lo guarda
-8. Progreso       -> el cliente reporta % , paso actual y tiempo transcurrido
-```
+### 8.1 API surface
 
-### 4.4 La restriccion que define el chunking
+The API exposes 62 operations across twelve tags: `auth`, `configuration`, `documents`,
+`health`, `inference`, `jobs`, `permissions`, `reanalysis`, `risks`, `roles`, `templates`, and
+`users`. Every response uses one envelope (`success`, `message`, `data`, `errors`, `timestamp`),
+the documented status codes, and pagination metadata for lists. The contract is snapshotted in
+`backend/tests/contract/openapi.json`, and the frontend types are generated from it.
 
-**El tamano de bloque se deriva de la ventana de contexto del modelo.** Los modelos de
-WebLLM vienen con **4096 tokens**, y 10 paginas de texto denso rondan las 4.000 a 6.000
-tokens: no caben. El sintoma de ese error no es "el bloque es grande", es "el modelo
-devuelve basura".
+### 8.2 Data model
 
-```
-paginas_por_bloque = floor((ventana_contexto - tokens_reservados) / tokens_por_pagina)
-```
-
-Con 4K y 1.200 tokens reservados salen **3 paginas por bloque**. Con un modelo de 200K de
-ventana, el documento entero cabe y el reduce jerarquico deja de ser necesario.
-
-**Consecuencia directa:** cambiar de motor cambia el chunking solo, y ese es el motivo por
-el que el motor es configurable por usuario y por organizacion.
+The public schema has 23 tables, including `organizations`, `profiles`, `organization_members`,
+`roles`, `permissions`, `role_permissions`, `documents`, `chunks`, `document_analyses`,
+`analysis_history`, `jobs`, `job_activities`, `model_configurations`, `extraction_templates`,
+`risks`, `risk_history`, `risk_responses`, `pentest_followups`, `pentest_followup_risks`,
+`pentest_responses`, `shared_documents`, `audit_log`, and `revoked_sessions`. The schema is
+built by 40 SQL migrations applied with the Supabase CLI.
 
 ---
 
-## 5. Modelo de datos
+## 9. Privacy and security
 
-| Tabla | Para que |
+- The original document and its text never reach a public third-party API. The only exception
+  is the opt-in DeepSeek path for local testing, and it is never on by default.
+- Logs, traces, and metrics never contain document text.
+- Both buckets, `documents` and `responses`, are private. Downloads use short-lived signed
+  URLs, and only for a caller with the permission.
+- Deleting a document also deletes its file. A soft delete that leaves the object behind would
+  leave a live PDF the interface no longer shows.
+- Secrets come from environment variables, and the API refuses to start when a required one is
+  missing.
+
+---
+
+## 10. Running it locally
+
+### 10.1 Requirements
+
+Python 3.14.10, `uv`, Node.js 24 or 26, npm 11, Supabase CLI 3.4.0, and Docker. The local
+browser engine needs WebGPU. Exact pins and their verification dates are in
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#1-stack-and-versions).
+
+### 10.2 The three configuration files
+
+| File | Purpose | Committed |
+|---|---|---|
+| `.env` (root) | Docker Compose variables | No |
+| `backend/.env` | API: Supabase URL and keys | No |
+| `frontend/.env` | Browser: URL and publishable key | No |
+
+Each has a committed `.env.example` template. **All three must point at the same stack.** When
+the backend runs in Docker, its connection URL (`host.docker.internal`) differs from the URL
+the browser uses, so `SUPABASE_JWT_ISSUER` has to be set to the public issuer; otherwise every
+valid token is rejected.
+
+### 10.3 Commands
+
+```bash
+# Database: local Supabase stack and schema
+supabase start
+supabase db reset            # applies the 40 migrations and the seed
+
+# Backend
+cd backend
+uv sync
+uv run python -m uvicorn app.main:app --reload     # http://localhost:8000
+
+# Frontend
+cd frontend
+npm install --legacy-peer-deps
+npm run dev                                      # http://localhost:5173
+
+# Or everything in containers
+docker compose up -d --build api
+docker compose --profile dev up -d --build --renew-anon-volumes frontend-dev
+```
+
+### 10.4 Seed data
+
+```bash
+cd backend
+uv run python -m scripts.seed_users --password "<your-password>"
+uv run python -m scripts.seed_synthetic_portfolio --email administrator@example.test
+```
+
+`seed_users` creates the test accounts, `seed_synthetic_portfolio` creates a document with a
+synthetic vulnerability analysis, and `bootstrap_admin` creates the first administrator of a
+fresh project. `supabase db reset` recreates the database, so run the seeders again after it.
+
+---
+
+## 11. Verification
+
+```bash
+# Backend (from backend/)
+uv run pytest                     # unit, integration, and contract
+uv run pytest -m unit             # unit only, no database
+uv run ruff check . && uv run ruff format --check .
+uv run mypy app
+uv run lint-imports               # the four hexagonal contracts
+
+# Frontend (from frontend/)
+npm run typecheck
+npm run test
+npm run lint
+npm run verify:design
+npm run build                     # typecheck + design verification + production build
+```
+
+The integration tests run against a real local Supabase and need the four Supabase variables in
+the environment. `SUPABASE_JWT_SECRET` is **not** in any `.env` file: take it from
+`supabase status -o env` when running them. Unit tests must run **without** the `.env` file,
+because the suite deliberately isolates itself from the developer's machine.
+
+---
+
+## 12. Repository layout
+
+```text
+backend/app/      domain, application, adapters, and worker
+backend/tests/    unit, integration, and contract tests
+backend/scripts/  seeders and the bootstrap script
+frontend/src/     Vue application: api, stores, views, components, services, workers
+frontend/scripts/ design verification
+supabase/         configuration, SQL migrations, and seed data
+shared/           fixtures shared by Python and TypeScript (chunking golden cases)
+docs/             product, architecture, user stories, and operating guides
+docs/synthetic/   the approved synthetic PDF used by the demo seeder
+```
+
+---
+
+## 13. How work is organized
+
+- **User stories guide the work.** They are the unit of delivery: each one describes user
+  behavior, error paths, and acceptance criteria that become tests.
+- **The checklist verifies.** A gate is not a task; it is a condition the code either satisfies
+  or does not, and a checked item carries its evidence.
+- **Decisions are recorded.** Anything that changes the folder structure, the data model, or
+  the API contract becomes an ADR, and closing an open question updates both
+  `docs/PENDING-DECISIONS.md` and the ADR in the same commit.
+- **Nothing is invented.** An undefined requirement is marked `[OPEN]` or `[PENDING]` instead
+  of being filled with a plausible example.
+- **Commits** follow Conventional Commits in English, one objective per commit, on a branch
+  that names the user story it closes.
+
+---
+
+## 14. Where to read more
+
+| Topic | Document |
 |---|---|
-| `organizaciones` | Unidad de comparticion (equipo o area) |
-| `perfiles` | Extiende `auth.users`: rol, organizacion, nombres, `debe_cambiar_contrasena` |
-| `organizaciones_miembros` | Pertenencia con rol por equipo |
-| `roles`, `permisos`, `rol_permisos` | **La matriz de permisos vive en datos**, no en codigo |
-| `configuracion_motor` | Parametrizacion del motor IA, por usuario o organizacion |
-| `plantillas_extraccion` | Campos dinamicos a extraer, en JSONB, versionados |
-| `documentos` | El PDF analizado: metadatos, hash, ruta del archivo, estado |
-| `bloques` | Un registro por bloque analizado, con sus datos estructurados |
-| `analisis_documentos` | Resultado consolidado: resumen ejecutivo, riesgos, resumenes por bloque |
-| `trabajos` | Seguimiento: estado, progreso, paso actual, duracion |
-| `trabajo_actividades` | Bitacora de pasos ejecutados |
-
-**RLS activo en todas las tablas** con datos de usuario. La `service_role` no atiende
-peticiones de usuario final: el backend reenvia el JWT del usuario y deja que RLS filtre.
-
-**Soft delete** en todas las tablas (`eliminado_en`), y toda lectura filtra `eliminado_en IS
-NULL`.
+| What the product is and its constraints | [`docs/PRODUCT-CONTEXT.md`](docs/PRODUCT-CONTEXT.md) |
+| Stack, architecture, data model, and ADRs | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) |
+| Open and pending decisions | [`docs/PENDING-DECISIONS.md`](docs/PENDING-DECISIONS.md) |
+| User stories and their dependency graph | [`docs/HU/INDEX.md`](docs/HU/INDEX.md) |
+| Shape of the analysis result | [`docs/ANALYSIS-RESULT-CONTRACT.md`](docs/ANALYSIS-RESULT-CONTRACT.md) |
+| Frontend design system and screen map | [`docs/FRONTEND-ARCHITECTURE.md`](docs/FRONTEND-ARCHITECTURE.md) |
+| Local setup in detail | [`docs/STARTUP.md`](docs/STARTUP.md) |
+| Code contracts | [`SKILL.md`](SKILL.md) |
+| Verification gates | [`CHECKLIST.md`](CHECKLIST.md) |
+| Contribution rules | [`CONTRIBUTING.md`](CONTRIBUTING.md) |
+| Working rules for agents | [`AGENTS.md`](AGENTS.md) |
 
 ---
 
-## 6. Despliegue
+## 15. External references
 
-| Nivel | Componente | Plataforma v1 |
-|---|---|---|
-| 1 | Frontend Vue estatico | Vercel (o cualquier CDN) |
-| 2 | API FastAPI stateless | Vercel Functions (runtime de Python) |
-| 3 | Datos, identidad y archivos | Supabase |
-| 4 | Worker ETL con LLM hospedado | **No se desplega en la v1** |
-
-**Restricciones verificadas de la plataforma:**
-
-- Vercel: filesystem de **solo lectura**, `/tmp` efimero de 500 MB, cuerpo de peticion
-  limitado a 4.5 MB, funcion de 300 s. Por eso **el PDF nunca pasa por el backend**: sube
-  directo del navegador al almacenamiento.
-- El backend habla con Supabase **por HTTP (PostgREST)**, no por TCP. Eso lo deja stateless
-  y portable a Cloudflare Workers. La atomicidad va en funciones de Postgres (RPC).
-- **El costo no escala con los usuarios**: el LLM corre en sus equipos.
-
-**Perfil de demo gratuita** (Vercel Hobby + Supabase Free, $0) con tres trampas
-documentadas: Supabase Free **se pausa a la semana sin uso**, el SMTP incluido manda **2
-correos por hora** y solo al equipo, y Vercel Hobby es de uso **personal o no comercial**.
-
----
-
-## 7. Mapa del repositorio
-
-| Archivo | Que contiene | Cuando leerlo |
-|---|---|---|
-| `README.md` | Este brief | Primero, siempre |
-| `AGENTS.md` | Reglas del repositorio y orden de lectura | Antes de tocar nada |
-| `docs/CONTEXTO.md` | Producto: que hace, para quien, con que restricciones | Para entender el **que** |
-| `docs/ARQUITECTURA.md` | Stack, estructura, modelo de datos, despliegue y los **34 ADR** | Para entender el **como** |
-| `docs/DECISIONES-PENDIENTES.md` | Las 15 decisiones (cerradas), los pendientes y los **PP-01 a PP-14** | Para saber que esta abierto |
-| `docs/HU/INDICE.md` | Indice de historias de usuario y grafo de dependencias | Para planificar trabajo |
-| `docs/HU/HU-0*.md` | Historias de usuario completas | Antes de implementar una funcionalidad |
-| `docs/CONTRATO-RESULTADO-ANALISIS.md` | **La forma de un riesgo**: que envuelve a lo que el LLM extrae | Al implementar la extraccion o la comparacion de analisis |
-| `SKILL.md` | Los **9 contratos de codigo**, el baseline de seguridad, las transacciones, las pruebas | Al escribir codigo. Es normativa |
-| `CHECKLIST.md` | Los **19 gates** de verificacion y la tabla **"Gates por HU"**. Los `[x]` llevan la evidencia al lado | Antes de dar algo por terminado |
-| `CONTRIBUTING.md` | Convencion de commits y pull requests | Al commitear |
-| `docs/ARRANQUE.md` | **Guia de arranque local**: requisitos, comandos, orden de trabajo | Al clonar y correr el proyecto |
-| `backend/` | Codigo de la API (FastAPI, hexagonal). `app/`, `tests/`, `api/` | Al tocar el backend |
-| `frontend/` | Codigo de la SPA (Vue 3.5, Vite 8). `src/`, `workers/` | Al tocar el frontend |
-| `supabase/` | `config.toml` y `migrations/*.sql`: el **esquema** del proyecto | Al tocar el modelo de datos |
-| `shared/` | Fixtures compartidas entre Python y TypeScript (casos dorados del chunking) | Al tocar el troceado |
-| `referencias/` | Codigo de terceros clonado **solo para leer**. El analisis esta en `docs/` | Antes de implementar una funcionalidad similar |
-| `docs/legacy/` | Los documentos originales sin procesar | Solo como referencia historica. **No se editan** |
-
-### 7.1 Orden de lectura para trabajar
-
-```
-1. README.md              este brief
-2. AGENTS.md              las reglas
-3. docs/CONTEXTO.md       el producto
-4. docs/ARQUITECTURA.md   la arquitectura y los ADR
-5. docs/DECISIONES-PENDIENTES.md   que esta abierto
-6. docs/HU/               la historia de usuario de lo que se va a tocar
-7. SKILL.md               los contratos de codigo
-8. CHECKLIST.md           los gates
-```
-
----
-
-## 8. Reglas del proyecto
-
-1. **No se inventan datos.** Lo que no este en `CONTEXTO.md` o `ARQUITECTURA.md` se marca
-   `[ABIERTO]` y se anota en `DECISIONES-PENDIENTES.md`. Un campo de riesgo desconocido se
-   marca `[PENDIENTE]` en la plantilla, no se rellena con un ejemplo plausible.
-2. **Todo cambio de decision es un ADR**, con fecha y motivo, en la tabla de
-   `ARQUITECTURA.md` seccion 10. Cerrar una pregunta abierta actualiza el ADR **y** la
-   decision, en el mismo commit.
-3. **Documentacion, codigo y respuestas en espanol.**
-4. **El permiso se comprueba en el caso de uso**, no solo en el router. Un permiso ausente se
-   deniega.
-5. **Los errores de dominio no se reenvuelven** en errores genericos: cada uno lleva su
-   status HTTP.
-6. **Los secretos van en variables de entorno**, y el arranque falla si falta una.
-7. **Un commit, un objetivo**, en Conventional Commits con contenido en espanol.
-
----
-
-## 9. Como pedir una revision a otra IA
-
-### 9.1 Que se le debe dar
-
-El repositorio completo, o en este orden: `README.md`, `AGENTS.md`, `docs/CONTEXTO.md`,
-`docs/ARQUITECTURA.md`, `docs/DECISIONES-PENDIENTES.md`, `docs/HU/`, `SKILL.md`,
-`CHECKLIST.md`, y despues `docs/ARRANQUE.md` y `backend/`/`frontend/` para revisar el
-esqueleto.
-
-**No se le debe dar ningun documento de cliente.** Este repositorio no los contiene.
-
-### 9.2 Que buscar
-
-Aqui esta el trabajo real. Una IA externa es util sobre todo para esto:
-
-| # | Que buscar | Como se detecta |
-|---|---|---|
-| 1 | **Contradicciones entre documentos** | Un ADR que contradice a una HU, un RF que contradice a un ADR, dos archivos que dicen cosas distintas de la misma cosa |
-| 2 | **Criterios sin cobertura** | Un RF sin HU, una HU sin criterio de aceptacion, un ADR sin efecto en el codigo |
-| 3 | **Huecos de seguridad** | Un permiso que nadie comprueba, un endpoint sin regla de RLS, un dato sensible sin `Resource` |
-| 4 | **Casos de error no contemplados** | Caminos tristes y "estupidos" ausentes en las HU |
-| 5 | **Supuestos que ya no se sostienen** | Los `[PROPUESTO]` y `[PENDIENTE]`: hoy son 14 (PP-01 a PP-14), mas los marcados en las HU |
-| 6 | **Consecuencias no escritas** | Una decision que tenga un efecto que nadie documento (por ejemplo, cambiar de motor cambia el chunking) |
-| 7 | **Riesgos de operacion** | Los limites de la plataforma free, la pausa de Supabase, la cobertura de WebGPU |
-| 8 | **Deuda de la v1** | Lo que se aplazo y si el aplazamiento sigue siendo valido |
-
-### 9.3 Como pedirlo
-
-Este prompt funciona tanto en Copilot Chat como en GPT:
-
-```
-Revisa este repositorio (leeme README.md primero).
-
-Contexto: es un proyecto web de analisis privado de documentos. FastAPI + Vue + Supabase.
-La especificacion esta completa (25 RF, 34 ADR, 12 HU). El esqueleto de codigo existe y
-verifica, pero **todavia no hay logica de negocio**: ni endpoints, ni dominio, ni
-adaptadores. El codigo es solo la estructura y la configuracion.
-
-No propongas cambios de estilo ni reescribas texto. Busca:
-1. Contradicciones entre documentos (compara ADR, RF, HU y SKILL.md entre si).
-2. Requisitos o criterios de aceptacion sin cobertura en ninguna HU.
-3. Huecos de seguridad: permisos que no se comprueban, endpoints sin RLS, datos
-   sensibles que se exponen.
-4. Caminos de error ausentes en las historias de usuario.
-5. Supuestos ya invalidos o que el lector no puede verificar.
-6. Consecuencias de decisiones que no estan escritas en ningun sitio.
-7. Riesgos de operacion que no estan documentados.
-
-Para cada hallazgo da: archivo y linea, que esta mal, por que importa, y una propuesta
-concreta. Marca con [PENDIENTE] lo que sea informacion de negocio que no puedas
-inventar: no supongas datos de la empresa.
-```
-
-### 9.4 Como reportar los hallazgos
-
-Si la IA devuelve hallazgos, el formato que mas rinde es una tabla:
-
-| # | Hallazgo | Archivo | Severidad | Propuesta |
-|---|---|---|---|---|
-
-Y el criterio de severidad que conviene darle:
-
-- **Bloqueante**: contradice una decision cerrada, o deja un requisito sin cobertura.
-- **Importante**: un camino de error sin cubrir, o una consecuencia no documentada.
-- **Menor**: una aclaracion o una referencia que falta.
-
----
-
-## 10. Lo que viene ahora
-
-1. **HU-01, acceso y sesion**: es la unica bloqueante de todas las demas.
-2. **Los contratos**: entidades, puertos, casos de uso, envelope, errores.
-3. **Los adaptadores**: Supabase (PostgREST), almacenamiento, correo.
-4. **Las pruebas**: traducidas de los criterios de aceptacion de cada HU.
-
-> La migracion ya esta hecha: `supabase/migrations/` tiene las once migraciones
-> (esquema, RLS, permisos, bucket, funciones RPC, dos de correccion del advisor y
-> tres de cierre de permisos) y `supabase/seed.sql` siembra la plantilla generica v1.
-> Se aplicaron con `supabase db reset` contra una base vacia y **contra el proyecto
-> `risk-app` en la nube** (`tygzjraxknlwyllkabid`), con `supabase db push --remote`.
-> El aislamiento por organizacion se verifico con dos usuarios reales en equipos
-> distintos, en local y en la nube. El script
-> `backend/scripts/bootstrap_admin.py` crea el primer administrador. El `Dockerfile`
-> del backend construye una imagen de 337 MB que arranca como usuario sin
-> privilegios. La guia esta en `docs/ARRANQUE.md` seccion 7.
-
-El esqueleto ya existe y verifica: `backend/` y `frontend/` instalan, compilan y pasan
-`ruff`, `mypy`, `lint-imports`, `pytest`, `eslint`, `vue-tsc` y `vitest`. La guia de
-arranque esta en [`docs/ARRANQUE.md`](docs/ARRANQUE.md).
-
----
-
-## 11. Referencias externas
-
-- [FastAPI 0.165.0 en PyPI](https://pypi.org/project/fastapi/)
-- [Vue 3.5.46 en npm](https://www.npmjs.com/package/vue)
+- [FastAPI](https://fastapi.tiangolo.com/)
+- [Vue](https://vuejs.org/)
 - [Supabase Storage](https://supabase.com/docs/guides/storage)
 - [WebLLM](https://github.com/mlc-ai/web-llm)
-- [Vercel: limites de las funciones](https://vercel.com/docs/limits)
+- [Vercel Functions](https://vercel.com/docs/functions)
 - [PostgREST](https://postgrest.org/)

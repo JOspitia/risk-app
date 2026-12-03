@@ -1,6 +1,6 @@
-"""Nucleo de dominio.
+"""Domain core.
 
-Este paquete **no importa** `application/`, `adapters/` ni ningun framework. La
-frontera se verifica sola con `import-linter` (contrato "El dominio no depende de
-nadie").
+This package **does not import** `application/`, `adapters/`, or any framework.
+The dependency boundary is verified automatically with `import-linter` (the
+"Domain has no dependencies" contract).
 """

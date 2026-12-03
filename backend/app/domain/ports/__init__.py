@@ -1,4 +1,6 @@
-"""Puertos de salida del dominio.
+"""Domain output ports.
 
-Ver `app/domain/ports/repositorios.py` para el detalle de cada contrato.
+Each module in this package declares one contract: the port that the domain
+needs and that the infrastructure implements. See `app/domain/ports/` for the
+details of each contract.
 """

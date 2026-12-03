@@ -4,13 +4,13 @@ import { describe, expect, it } from 'vitest'
 import Panel from '@/components/Panel.vue'
 
 describe('Panel', () => {
-  it('muestra el titulo y el contenido', () => {
+  it('shows the title and content', () => {
     const wrapper = mount(Panel, {
-      props: { titulo: 'Matriz de roles y permisos' },
-      slots: { default: '<p>El contenido va aqui</p>' },
+      props: { title: 'Role and permission matrix' },
+      slots: { default: '<p>Content goes here</p>' },
     })
 
-    expect(wrapper.text()).toContain('Matriz de roles y permisos')
-    expect(wrapper.text()).toContain('El contenido va aqui')
+    expect(wrapper.text()).toContain('Role and permission matrix')
+    expect(wrapper.text()).toContain('Content goes here')
   })
 })

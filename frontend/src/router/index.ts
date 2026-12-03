@@ -9,213 +9,218 @@ import type {
   RouterHistory,
 } from 'vue-router'
 
-import { registrarManejadorNoAutenticado } from '@/api/cliente'
-import { usePermisosStore } from '@/stores/permisos'
-import { useSesionStore } from '@/stores/sesion'
+import { registerUnauthenticatedHandler } from '@/api/client'
+import { usePermissionsStore } from '@/stores/permissions'
+import { useSessionStore } from '@/stores/session'
 
 /*
- * Enrutado.
+ * Routing.
  *
- * Las guardas de permiso se resuelven contra los permisos efectivos que
- * entrega `GET /api/v1/permisos`. El router **no** es la autoridad: oculta
- * botones y rutas, pero el permiso se comprueba en el caso de uso del backend
- * (regla 2.2 de AGENTS.md). Un permiso ausente en el backend se deniega, aunque
- * la ruta exista en el frontend.
+ * Permission guards use the effective permissions returned by
+ * `GET /api/v1/permissions`. The router is **not** the authority: it hides
+ * buttons and routes, but the backend use case checks permissions (AGENTS.md
+ * rule 2.2). The backend denies a missing permission even when the frontend
+ * route exists.
  */
 
 declare module 'vue-router' {
   interface RouteMeta {
-    /** La ruta se puede abrir sin sesion. */
-    publico?: boolean
-    /** El permiso que exige la ruta. Sin el, la ruta solo pide sesion. */
-    permiso?: string
+    /** Whether the route can be opened without a session. */
+    public?: boolean
+    /** Permission required by the route. Without one, only a session is required. */
+    permission?: string
   }
 }
 
 /**
- * Guard de navegacion.
+ * Navigation guard.
  *
- * El orden es el de HU-01: primero las rutas publicas, despues la sesion, el
- * cambio de credencial obligatorio (CA-12) y, al final, el permiso de la ruta.
- * Sin bucles: la pantalla de cambio de credencial no se redirige a si misma.
+ * The order follows HU-01: public routes first, then the session, the required
+ * credential change (CA-12), and finally the route permission. No redirect
+ * loops: the credential-change page does not redirect to itself.
  *
- * **El cambio de credencial va antes que el permiso**: una pantalla que exige
- * un permiso no salta un cambio de credencial obligatorio (HU-01 CA-12).
+ * **The credential change comes before the permission check**: a page that
+ * requires a permission cannot skip a mandatory credential change (HU-01 CA-12).
  */
-export async function guardDeSesion(
+export async function sessionGuard(
   to: RouteLocationNormalized,
 ): Promise<true | RouteLocationRaw> {
-  const sesion = useSesionStore()
+  const session = useSessionStore()
 
-  // La sesion se restaura antes de decidir. Al recargar, el store todavia no
-  // sabe si hay sesion: sin esto, el guard mandaria al acceso a alguien que
-  // si la tiene.
-  if (!sesion.restaurada) {
-    await sesion.restaurar()
+  // Restore the session before deciding. After a reload, the store does not yet
+  // know whether a session exists; without this, the guard would redirect an
+  // authenticated user to the sign-in page.
+  if (!session.restored) {
+    await session.restoreSession()
   }
 
-  if (to.meta.publico === true) {
+  if (to.meta.public === true) {
     return true
   }
 
-  if (!sesion.autenticado) {
-    return { name: 'login', query: { redireccion: to.fullPath } }
+  if (!session.authenticated) {
+    return { name: 'login', query: { redirect: to.fullPath } }
   }
 
-  if (sesion.debeCambiarContrasena && to.name !== 'cambiar-contrasena') {
-    return { name: 'cambiar-contrasena' }
+  if (session.mustChangePassword && to.name !== 'change-password') {
+    return { name: 'change-password' }
   }
 
-  const permiso = to.meta.permiso
-  if (permiso !== undefined) {
-    const permisos = usePermisosStore()
-    await permisos.cargar()
-    if (!permisos.tiene(permiso)) {
-      // Sin el permiso, la ruta no se abre: la persona vuelve al inicio.
-      return { name: 'inicio' }
+  const permission = to.meta.permission
+  if (permission !== undefined) {
+    const permissions = usePermissionsStore()
+    await permissions.load()
+    if (!permissions.has(permission)) {
+      // Without the permission, block the route and return the user to the home page.
+      return { name: 'home' }
     }
   }
 
   return true
 }
 
-export function crearRouter(
-  historia: RouterHistory = createWebHistory(import.meta.env.BASE_URL),
+export function createAppRouter(
+  history: RouterHistory = createWebHistory(import.meta.env.BASE_URL),
 ): Router {
   const router = createRouter({
-    history: historia,
+    history: history,
     routes: [
       {
         path: '/',
-        name: 'inicio',
-        component: () => import('@/views/InicioView.vue'),
+        name: 'home',
+        component: () => import('@/views/HomeView.vue'),
       },
       {
         path: '/login',
         name: 'login',
         component: () => import('@/views/LoginView.vue'),
-        meta: { publico: true },
+        meta: { public: true },
       },
       {
-        path: '/cambiar-contrasena',
-        name: 'cambiar-contrasena',
-        component: () => import('@/views/CambiarContrasenaView.vue'),
+        path: '/change-password',
+        name: 'change-password',
+        component: () => import('@/views/ChangePasswordView.vue'),
       },
       {
-        path: '/documentos',
-        name: 'documentos',
-        component: () => import('@/views/DocumentosView.vue'),
+        path: '/documents',
+        name: 'documents',
+        component: () => import('@/views/DocumentsView.vue'),
       },
       {
-        path: '/resumen',
-        name: 'resumen-riesgos',
-        component: () => import('@/views/ResumenRiesgosView.vue'),
-        meta: { permiso: 'documentos.ver' },
+        path: '/reports',
+        name: 'risk-summary',
+        component: () => import('@/views/RiskSummaryView.vue'),
+        meta: { permission: 'documents.view' },
       },
       {
-        path: '/riesgos',
-        name: 'riesgos',
-        component: () => import('@/views/RiesgosView.vue'),
-        meta: { permiso: 'documentos.ver' },
+        path: '/portfolio-summary',
+        name: 'risk-portfolio-summary',
+        component: () => import('@/views/RiskPortfolioSummaryView.vue'),
+        meta: { permission: 'documents.view' },
       },
       {
-        path: '/seguimientos',
-        name: 'seguimientos-riesgo',
-        component: () => import('@/views/SeguimientosView.vue'),
-        meta: { permiso: 'documentos.ver' },
+        path: '/vulnerability/reports',
+        name: 'vulnerability-reports',
+        component: () => import('@/views/ReportsView.vue'),
+        meta: { permission: 'documents.view' },
       },
       {
-        path: '/aceptaciones',
-        name: 'aceptaciones-riesgo',
-        component: () => import('@/views/AceptacionesView.vue'),
-        meta: { permiso: 'documentos.ver' },
+        path: '/risks',
+        name: 'risks',
+        component: () => import('@/views/RisksView.vue'),
+        meta: { permission: 'documents.view' },
       },
       {
-        path: '/reportes',
-        name: 'reportes-riesgo',
-        component: () => import('@/views/ReportesView.vue'),
-        meta: { permiso: 'documentos.ver' },
+        path: '/follow-ups',
+        name: 'risk-follow-ups',
+        component: () => import('@/views/FollowUpsView.vue'),
+        meta: { permission: 'documents.view' },
       },
       {
-        path: '/trabajos',
-        name: 'trabajos',
-        component: () => import('@/views/TrabajosView.vue'),
-        meta: { permiso: 'documentos.ver' },
+        path: '/acceptances',
+        name: 'risk-acceptances',
+        component: () => import('@/views/AcceptancesView.vue'),
+        meta: { permission: 'documents.view' },
       },
       {
-        path: '/documentos/nuevo',
-        name: 'documento-nuevo',
-        component: () => import('@/views/DocumentoNuevoView.vue'),
-        meta: { permiso: 'documentos.analizar' },
+        path: '/jobs',
+        name: 'jobs',
+        component: () => import('@/views/JobsView.vue'),
+        meta: { permission: 'documents.view' },
       },
       {
-        // Antes de `/documentos/:id`: Vue Router resuelve los segmentos en
-        // orden, y esta ruta tiene mas segmentos que el detalle.
-        path: '/documentos/:id/analisis',
-        name: 'documento-analisis',
-        component: () => import('@/views/DocumentoAnalisisView.vue'),
-        meta: { permiso: 'documentos.analizar' },
+        path: '/documents/new',
+        name: 'new-document',
+        component: () => import('@/views/NewDocumentView.vue'),
+        meta: { permission: 'documents.analyze' },
       },
       {
-        // El reanálisis (HU-10) va junto al análisis: es el mismo flujo con
-        // la plantilla vigente, y tambien tiene mas segmentos que el detalle.
-        path: '/documentos/:id/reanalisis',
-        name: 'documento-reanalisis',
-        component: () => import('@/views/DocumentoAnalisisView.vue'),
-        meta: { permiso: 'documentos.analizar' },
+        // Keep this before `/documents/:id`: Vue Router resolves segments in order,
+        // and this route has more segments than the detail route.
+        path: '/documents/:id/analysis',
+        name: 'document-analysis',
+        component: () => import('@/views/DocumentAnalysisView.vue'),
+        meta: { permission: 'documents.analyze' },
       },
       {
-        path: '/documentos/:id',
-        name: 'documento-detalle',
-        component: () => import('@/views/DocumentoDetalleView.vue'),
+        // Reanalysis (HU-10) sits alongside analysis: it uses the same flow with
+        // the current template and has more segments than the detail route.
+        path: '/documents/:id/reanalysis',
+        name: 'document-reanalysis',
+        component: () => import('@/views/DocumentAnalysisView.vue'),
+        meta: { permission: 'documents.analyze' },
       },
       {
-        path: '/motor',
-        name: 'motor-config',
-        component: () => import('@/views/MotorConfigView.vue'),
-        meta: { permiso: 'configuracion.ver' },
+        path: '/documents/:id',
+        name: 'document-details',
+        component: () => import('@/views/DocumentDetailsView.vue'),
       },
       {
-        // HU-11: el listado de plantillas. Lo ven los tres roles.
-        path: '/plantillas',
-        name: 'plantillas',
-        component: () => import('@/views/PlantillasView.vue'),
-        meta: { permiso: 'plantillas.ver' },
+        path: '/model',
+        name: 'model-config',
+        component: () => import('@/views/ModelConfigView.vue'),
+        meta: { permission: 'model_configuration.view' },
       },
       {
-        // HU-11: el editor de plantilla. La creacion es la misma ruta con el
-        // identificador `nueva`.
+        // HU-11: template list, visible to all three roles.
+        path: '/templates',
+        name: 'templates',
+        component: () => import('@/views/TemplatesView.vue'),
+        meta: { permission: 'templates.view' },
+      },
+      {
+        // HU-11: template editor. Creation uses the same route with the `new` identifier.
         //
-        // `/plantillas` y `/plantillas/:id` no se pisan: el editor tiene un
-        // segmento mas. El orden se deja como el del mapa de pantallas.
-        path: '/plantillas/:id',
-        name: 'plantilla-editar',
-        component: () => import('@/views/PlantillaEditorView.vue'),
-        meta: { permiso: 'plantillas.editar' },
+        // `/templates` and `/templates/:id` do not conflict: the editor has one
+        // more segment. Keep the route order aligned with the screen map.
+        path: '/templates/:id',
+        name: 'edit-template',
+        component: () => import('@/views/TemplateEditorView.vue'),
+        meta: { permission: 'templates.edit' },
       },
       {
-        path: '/organizacion',
-        name: 'organizacion',
-        component: () => import('@/views/OrganizacionView.vue'),
-        meta: { permiso: 'organizacion.gestionar' },
+        path: '/organization',
+        name: 'organization',
+        component: () => import('@/views/OrganizationView.vue'),
+        meta: { permission: 'organization.manage' },
       },
       {
-        path: '/usuarios',
-        name: 'usuarios',
-        component: () => import('@/views/UsuariosView.vue'),
-        meta: { permiso: 'usuarios.gestionar' },
+        path: '/users',
+        name: 'users',
+        component: () => import('@/views/UsersView.vue'),
+        meta: { permission: 'users.manage' },
       },
     ],
   })
 
-  router.beforeEach(guardDeSesion)
+  router.beforeEach(sessionGuard)
 
-  // El backend responde 401 cuando el token ya no sirve. La sesion se limpia
-  // y se vuelve a la pantalla de acceso, **una sola vez**: el cliente HTTP no
-  // repite el aviso hasta que haya una sesion nueva.
-  registrarManejadorNoAutenticado(async () => {
-    const sesion = useSesionStore()
-    sesion.limpiar()
+  // The backend returns 401 when the token is no longer valid. Clear the session
+  // and return to sign-in **once**: the HTTP client does not repeat the redirect
+  // until a new session starts.
+  registerUnauthenticatedHandler(async () => {
+    const session = useSessionStore()
+    session.clearSession()
     if (router.currentRoute.value.name !== 'login') {
       await router.push({ name: 'login' })
     }
@@ -224,4 +229,4 @@ export function crearRouter(
   return router
 }
 
-export const router = crearRouter()
+export const router = createAppRouter()

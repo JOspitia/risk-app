@@ -1,6 +1,6 @@
-"""Scripts de operacion del proyecto.
+"""Project operations scripts.
 
-No son parte de la aplicacion: son utilidades que se ejecutan a mano desde la
-linea de comandos. El mas importante es `bootstrap_admin`, que crea el primer
-administrador despues de aplicar las migraciones.
+These are not part of the application: they are utilities run manually from the
+command line. The most important is `bootstrap_admin`, which creates the first
+administrator after the migrations have been applied.
 """

@@ -1,1 +1,1 @@
-"""Value objects del dominio."""
+"""Domain value objects."""

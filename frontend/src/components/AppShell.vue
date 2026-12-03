@@ -1,188 +1,188 @@
 <script setup lang="ts">
 /**
- * AppShell: Marco principal de la aplicacion.
+ * AppShell: The application's main frame.
  *
- * Implementa la seccion 9 de `docs/ARQUITECTURA-FRONTEND.md`:
- * - Barra superior de 48 px con marca, organizacion, tema, usuario y salida.
- * - Barra lateral de 232 px con navegacion por modulos segun permisos.
- * - Area de contenido flexible con padding de 20 px.
+ * Implements section 9 of `docs/FRONTEND-ARCHITECTURE.md`:
+ * - 48 px top bar with the brand, organization, theme, user, and sign-out action.
+ * - 232 px sidebar with module navigation based on permissions.
+ * - Flexible content area with 20 px of padding.
  *
- * Regla 9.2: "Elemento sin permiso: no se muestra. Oculto y punto."
+ * Rule 9.2: "An item without permission is not shown. Hidden, period."
  */
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import Boton from '@/components/Boton.vue'
-import InterruptorTema from '@/components/InterruptorTema.vue'
-import { usePermisosStore } from '@/stores/permisos'
-import { useSesionStore } from '@/stores/sesion'
+import Button from '@/components/Button.vue'
+import ThemeToggle from '@/components/ThemeToggle.vue'
+import { usePermissionsStore } from '@/stores/permissions'
+import { useSessionStore } from '@/stores/session'
 
-const sesion = useSesionStore()
-const permisos = usePermisosStore()
+const session = useSessionStore()
+const permissions = usePermissionsStore()
 const router = useRouter()
 const route = useRoute()
 
-type ItemNavegacion = {
-  nombre: string
-  ruta: string
-  permiso?: string
-  icono:
-    | 'inicio'
-    | 'documentos'
-    | 'trabajos'
-    | 'motor'
-    | 'plantillas'
-    | 'organizacion'
-    | 'usuarios'
-    | 'riesgos'
+type NavigationItem = {
+  name: string
+  path: string
+  permission?: string
+  icon:
+    | 'home'
+    | 'documents'
+    | 'jobs'
+    | 'model'
+    | 'templates'
+    | 'organization'
+    | 'users'
+    | 'risks'
 }
 
-const seccionPrincipal: ItemNavegacion[] = [
-  { nombre: 'Home', ruta: '/', icono: 'inicio' },
-  { nombre: 'Documents', ruta: '/documentos', icono: 'documentos' },
-  { nombre: 'Analysis jobs', ruta: '/trabajos', permiso: 'documentos.ver', icono: 'trabajos' },
-  { nombre: 'Vulnerabilities', ruta: '/resumen', permiso: 'documentos.ver', icono: 'riesgos' },
-  { nombre: 'Reports', ruta: '/reportes', permiso: 'documentos.ver', icono: 'documentos' },
+const mainSection: NavigationItem[] = [
+  { name: 'Home', path: '/', icon: 'home' },
+  { name: 'Documents', path: '/documents', icon: 'documents' },
+  { name: 'Analysis jobs', path: '/jobs', permission: 'documents.view', icon: 'jobs' },
+  { name: 'Vulnerability', path: '/reports', permission: 'documents.view', icon: 'risks' },
 ]
 
-const itemsPrincipalesVisibles = computed(() =>
-  seccionPrincipal.filter(
-    (item) => item.permiso === undefined || permisos.tiene(item.permiso),
+const visibleMainItems = computed(() =>
+  mainSection.filter(
+    (item) => item.permission === undefined || permissions.has(item.permission),
   ),
 )
 
-const seccionAdministracion: ItemNavegacion[] = [
+const administrationSection: NavigationItem[] = [
   {
-    nombre: 'Model configuration',
-    ruta: '/motor',
-    permiso: 'configuracion.ver',
-    icono: 'motor',
+    name: 'Model configuration',
+    path: '/model',
+    permission: 'model_configuration.view',
+    icon: 'model',
   },
   {
-    nombre: 'Templates',
-    ruta: '/plantillas',
-    permiso: 'plantillas.ver',
-    icono: 'plantillas',
+    name: 'Templates',
+    path: '/templates',
+    permission: 'templates.view',
+    icon: 'templates',
   },
   {
-    nombre: 'Organization',
-    ruta: '/organizacion',
-    permiso: 'organizacion.gestionar',
-    icono: 'organizacion',
+    name: 'Organization',
+    path: '/organization',
+    permission: 'organization.manage',
+    icon: 'organization',
   },
   {
-    nombre: 'Users',
-    ruta: '/usuarios',
-    permiso: 'usuarios.gestionar',
-    icono: 'usuarios',
+    name: 'Users',
+    path: '/users',
+    permission: 'users.manage',
+    icon: 'users',
   },
 ]
 
-const itemsAdminVisibles = computed(() =>
-  seccionAdministracion.filter(
-    (item) => item.permiso === undefined || permisos.tiene(item.permiso),
+const visibleAdministrationItems = computed(() =>
+  administrationSection.filter(
+    (item) => item.permission === undefined || permissions.has(item.permission),
   ),
 )
 
-function esRutaActiva(ruta: string): boolean {
-  if (ruta === '/') {
+function isActiveRoute(path: string): boolean {
+  if (path === '/') {
     return route.path === '/'
   }
-  if (ruta === '/resumen') {
-    return ['/resumen', '/riesgos', '/seguimientos', '/aceptaciones'].includes(route.path)
+  if (path === '/reports') {
+    return ['/reports', '/portfolio-summary', '/risks', '/follow-ups', '/acceptances', '/vulnerability/reports']
+      .includes(route.path)
   }
-  return route.path.startsWith(ruta)
+  return route.path.startsWith(path)
 }
 
-async function salir(): Promise<void> {
-  await sesion.cerrarSesion()
+async function handleSignOut(): Promise<void> {
+  await session.signOut()
   await router.push({ name: 'login' })
 }
 
-const nombreUsuario = computed(() => {
-  const p = sesion.perfil
+const userName = computed(() => {
+  const p = session.profile
   if (!p) return 'User'
-  return p.display_name ?? `${p.nombres} ${p.apellido_1}`
+  return p.display_name ?? `${p.first_name} ${p.last_name}`
 })
 
-const rolUsuario = computed(() => {
-  const rol = sesion.perfil?.rol
-  const etiquetas: Record<string, string> = {
-    administrador: 'Administrator',
-    analista: 'Analyst',
+const userRole = computed(() => {
+  const role = session.profile?.role
+  const roleLabels: Record<string, string> = {
+    administrator: 'Administrator',
+    analyst: 'Analyst',
   }
-  return rol ? etiquetas[rol] ?? rol : 'Analyst'
+  return role ? roleLabels[role] ?? role : 'Analyst'
 })
 </script>
 
 <template>
-  <div class="fixed inset-x-0 top-0 flex h-dvh w-full min-w-0 flex-col overflow-hidden bg-fondo text-texto-2">
-    <!-- Barra superior 48 px -->
-    <header class="flex h-12 shrink-0 items-center justify-between border-b border-borde bg-superficie-2 px-4">
+  <div class="fixed inset-x-0 top-0 flex h-dvh w-full min-w-0 flex-col overflow-hidden bg-background text-text-2">
+    <!-- 48 px top bar -->
+    <header class="flex h-12 shrink-0 items-center justify-between border-b border-border bg-surface-2 px-4">
       <div class="flex items-center gap-3">
         <RouterLink
           to="/"
-          class="text-base font-semibold text-texto hover:text-primario-texto"
+          class="text-base font-semibold text-text hover:text-primary-text"
         >
           Risk-app
         </RouterLink>
-        <span class="text-borde">|</span>
-        <span class="text-xs text-texto-3">
-          {{ sesion.perfil?.organizacion_id ? 'Active organization' : 'Document analysis' }}
+        <span class="text-border">|</span>
+        <span class="text-xs text-text-3">
+          {{ session.profile?.organization_id ? 'Active organization' : 'Document analysis' }}
         </span>
       </div>
 
       <div class="flex items-center gap-4">
-        <InterruptorTema />
+        <ThemeToggle />
 
         <div class="hidden items-center gap-2 sm:flex">
-          <span class="text-sm font-medium text-texto">
-            {{ nombreUsuario }}
+          <span class="text-sm font-medium text-text">
+            {{ userName }}
           </span>
-          <span class="font-mono text-xs text-texto-3">
-            ({{ rolUsuario }})
+          <span class="font-mono text-xs text-text-3">
+            ({{ userRole }})
           </span>
         </div>
 
-        <Boton
-          id="shell-salir"
-          variante="secundario"
-          :deshabilitado="sesion.cargando"
-          @click="salir"
+        <Button
+          id="shell-sign-out"
+          variant="secondary"
+          :disabled="session.loading"
+          @click="handleSignOut"
         >
           Log out
-        </Boton>
+        </Button>
       </div>
     </header>
 
-    <!-- Cuerpo principal con lateral + contenido -->
+    <!-- Main body with the sidebar and content -->
     <div class="flex min-h-0 min-w-0 flex-1 overflow-hidden">
-      <!-- Barra lateral 232 px -->
+      <!-- 232 px sidebar -->
       <aside
-        class="flex w-[232px] shrink-0 flex-col justify-between border-r border-borde bg-superficie py-3"
+        class="flex w-[232px] shrink-0 flex-col justify-between border-r border-border bg-surface py-3"
         aria-label="Primary navigation"
       >
         <div class="flex flex-col gap-4">
-          <!-- Sección Principal -->
+          <!-- Main section -->
           <div>
-            <p class="px-3 pb-1 text-xs font-semibold tracking-wider text-texto-4 uppercase">
+            <p class="px-3 pb-1 text-xs font-semibold tracking-wider text-text-4 uppercase">
               Main
             </p>
             <nav class="flex flex-col">
               <RouterLink
-                v-for="item in itemsPrincipalesVisibles"
-                :key="item.ruta"
-                :to="item.ruta"
+                v-for="item in visibleMainItems"
+                :key="item.path"
+                :to="item.path"
                 class="flex h-8 items-center gap-2 px-3 text-sm transition-colors"
                 :class="
-                  esRutaActiva(item.ruta)
-                    ? 'border-l-2 border-primario bg-superficie-3 font-medium text-texto'
-                    : 'border-l-2 border-transparent text-texto-2 hover:bg-superficie-2 hover:text-texto'
+                  isActiveRoute(item.path)
+                    ? 'border-l-2 border-primary bg-surface-3 font-medium text-text'
+                    : 'border-l-2 border-transparent text-text-2 hover:bg-surface-2 hover:text-text'
                 "
               >
-                <!-- Icono Inicio -->
+                <!-- Home icon -->
                 <svg
-                  v-if="item.icono === 'inicio'"
+                  v-if="item.icon === 'home'"
                   class="h-4 w-4 shrink-0"
                   viewBox="0 0 24 24"
                   fill="none"
@@ -193,9 +193,9 @@ const rolUsuario = computed(() => {
                   <path d="M3 10l9-7 9 7v11h-6v-6h-6v6H3V10z" />
                 </svg>
 
-                <!-- Icono Documentos -->
+                <!-- Documents icon -->
                 <svg
-                  v-else-if="item.icono === 'documentos'"
+                  v-else-if="item.icon === 'documents'"
                   class="h-4 w-4 shrink-0"
                   viewBox="0 0 24 24"
                   fill="none"
@@ -210,7 +210,7 @@ const rolUsuario = computed(() => {
                 </svg>
 
                 <svg
-                  v-else-if="item.icono === 'trabajos'"
+                  v-else-if="item.icon === 'jobs'"
                   class="h-4 w-4 shrink-0"
                   viewBox="0 0 24 24"
                   fill="none"
@@ -227,7 +227,7 @@ const rolUsuario = computed(() => {
                 </svg>
 
                 <svg
-                  v-else-if="item.icono === 'riesgos'"
+                  v-else-if="item.icon === 'risks'"
                   class="h-4 w-4 shrink-0"
                   viewBox="0 0 24 24"
                   fill="none"
@@ -244,31 +244,31 @@ const rolUsuario = computed(() => {
                   />
                 </svg>
 
-                <span>{{ item.nombre }}</span>
+                <span>{{ item.name }}</span>
               </RouterLink>
             </nav>
           </div>
 
-          <!-- Sección Administración -->
-          <div v-if="itemsAdminVisibles.length > 0">
-            <p class="px-3 pb-1 text-xs font-semibold tracking-wider text-texto-4 uppercase">
+          <!-- Administration section -->
+          <div v-if="visibleAdministrationItems.length > 0">
+            <p class="px-3 pb-1 text-xs font-semibold tracking-wider text-text-4 uppercase">
               Administration
             </p>
             <nav class="flex flex-col">
               <RouterLink
-                v-for="item in itemsAdminVisibles"
-                :key="item.ruta"
-                :to="item.ruta"
+                v-for="item in visibleAdministrationItems"
+                :key="item.path"
+                :to="item.path"
                 class="flex h-8 items-center gap-2 px-3 text-sm transition-colors"
                 :class="
-                  esRutaActiva(item.ruta)
-                    ? 'border-l-2 border-primario bg-superficie-3 font-medium text-texto'
-                    : 'border-l-2 border-transparent text-texto-2 hover:bg-superficie-2 hover:text-texto'
+                  isActiveRoute(item.path)
+                    ? 'border-l-2 border-primary bg-surface-3 font-medium text-text'
+                    : 'border-l-2 border-transparent text-text-2 hover:bg-surface-2 hover:text-text'
                 "
               >
-                <!-- Icono Motor -->
+                <!-- Model icon -->
                 <svg
-                  v-if="item.icono === 'motor'"
+                  v-if="item.icon === 'model'"
                   class="h-4 w-4 shrink-0"
                   viewBox="0 0 24 24"
                   fill="none"
@@ -286,9 +286,9 @@ const rolUsuario = computed(() => {
                   />
                 </svg>
 
-                <!-- Icono Plantillas -->
+                <!-- Templates icon -->
                 <svg
-                  v-else-if="item.icono === 'plantillas'"
+                  v-else-if="item.icon === 'templates'"
                   class="h-4 w-4 shrink-0"
                   viewBox="0 0 24 24"
                   fill="none"
@@ -305,9 +305,9 @@ const rolUsuario = computed(() => {
                   <path d="M8 8h8M8 12h8M8 16h5" />
                 </svg>
 
-                <!-- Icono Organización -->
+                <!-- Organization icon -->
                 <svg
-                  v-else-if="item.icono === 'organizacion'"
+                  v-else-if="item.icon === 'organization'"
                   class="h-4 w-4 shrink-0"
                   viewBox="0 0 24 24"
                   fill="none"
@@ -323,9 +323,9 @@ const rolUsuario = computed(() => {
                   <path d="M9 17h1" />
                 </svg>
 
-                <!-- Icono Usuarios -->
+                <!-- Users icon -->
                 <svg
-                  v-else-if="item.icono === 'usuarios'"
+                  v-else-if="item.icon === 'users'"
                   class="h-4 w-4 shrink-0"
                   viewBox="0 0 24 24"
                   fill="none"
@@ -343,22 +343,22 @@ const rolUsuario = computed(() => {
                   <path d="M16 3.13a4 4 0 010 7.75" />
                 </svg>
 
-                <span>{{ item.nombre }}</span>
+                <span>{{ item.name }}</span>
               </RouterLink>
             </nav>
           </div>
         </div>
 
-        <!-- Pie lateral -->
-        <div class="border-t border-borde px-3 pt-3">
-          <p class="text-xs text-texto-4">
+        <!-- Sidebar footer -->
+        <div class="border-t border-border px-3 pt-3">
+          <p class="text-xs text-text-4">
             v0.1.0 · Private analysis
           </p>
         </div>
       </aside>
 
-      <!-- Área de contenido flexible (padding de 20 px) -->
-      <main class="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain bg-fondo p-5">
+      <!-- Flexible content area (20 px padding) -->
+      <main class="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain bg-background p-5">
         <slot />
       </main>
     </div>

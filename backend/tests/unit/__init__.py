@@ -1,1 +1,1 @@
-"""Pruebas de dominio y casos de uso. Sin base de datos ni red."""
+"""Tests for the domain and use cases. No database or network required."""

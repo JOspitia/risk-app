@@ -17,17 +17,17 @@ export default defineConfig({
     strictPort: true,
   },
   worker: {
-    // El motor LLM y pdf.js viven en un Web Worker. El formato "es" es el que
-    // soporta WebGPU con los modulos de WebAssembly de Vite 8.
+    // The LLM engine and pdf.js live in a Web Worker. The "es" format is the
+    // one that supports WebGPU with the WebAssembly modules of Vite 8.
     format: 'es',
   },
   build: {
-    // El bundle del motor LLM es enorme y se descarga aparte. Vite lo separa
-    // para que la aplicacion carga rapido y los pesos llegan cuando el usuario
-    // pide analizar.
+    // The LLM engine bundle is huge and is downloaded separately. Vite splits
+    // it so the application loads fast and the weights arrive when the user
+    // asks to analyze.
     //
-    // Rolldown (Vite 8) solo admite `manualChunks` como funcion: la forma de
-    // objeto se elimino en esta version.
+    // Rolldown (Vite 8) only accepts `manualChunks` as a function: the object
+    // form was removed in this version.
     rollupOptions: {
       output: {
         manualChunks(id) {

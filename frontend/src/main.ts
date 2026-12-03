@@ -3,19 +3,18 @@ import { createApp } from 'vue'
 
 import App from './App.vue'
 import { router } from './router'
-import { useTemaStore } from './stores/tema'
+import { useThemeStore } from './stores/theme'
 import './styles.css'
 
 const app = createApp(App)
 
-// Pinia antes que el router: el router usa guardas que leen el store de sesion.
+// Install Pinia before the router: route guards read the session store.
 const pinia = createPinia()
 app.use(pinia)
 
-// El modo se aplica **antes de montar**, para que no haya un destello del
-// modo contrario al cargar. Se lee del almacenador y se pone en el atributo
-// `data-tema` del elemento `<html>`.
-useTemaStore(pinia).aplicarAntesDePintar()
+// Apply the theme **before mounting** to avoid flashing the wrong theme on
+// load. Read it from storage and set the `data-theme` attribute on `<html>`.
+useThemeStore(pinia).applyThemeBeforePaint()
 
 app.use(router)
 

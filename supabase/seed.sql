@@ -1,55 +1,55 @@
 -- =============================================================================
--- seed — Datos iniciales del sistema
+-- seed — Initial system data
 --
--- Se aplica automaticamente con `supabase db reset` (y con `supabase start` la
--- primera vez). Es idempotente: se puede reaplicar sin duplicar filas.
+-- Applied automatically by `supabase db reset` (and the first `supabase start`).
+-- Idempotent: it can be reapplied without duplicating rows.
 --
--- Que trae:
--- - La plantilla semilla v1 (plantilla del sistema, visible para todos).
+-- Contents:
+-- - The v1 seed template (a system template visible to everyone).
 --
--- NO trae usuarios ni organizaciones: el primer administrador lo crea el script
--- `backend/scripts/bootstrap_admin.py`, que usa la API de administracion de Supabase
--- (`service_role`). Insertar el primer admin con un `insert` en `auth.users` es
--- fragil: Supabase espera filas coordinadas en `auth.users` y `auth.identities`,
--- con un formato interno que cambia entre versiones (ARQUITECTURA.md seccion 5.6).
+-- It does NOT create users or organizations: the first administrator is created by
+-- `backend/scripts/bootstrap_admin.py`, which uses the Supabase administration API
+-- (`service_role`). Inserting the first admin into `auth.users` is fragile: Supabase
+-- expects coordinated rows in `auth.users` and `auth.identities`, with an internal
+-- format that can change between versions (ARCHITECTURE.md section 5.6).
 -- =============================================================================
 
 -- -----------------------------------------------------------------------------
--- Plantilla semilla v1
+-- V1 seed template
 --
--- `[DECIDIDO]` Se siembra para que el sistema pueda probarse de punta a punta desde
--- la primera migracion, sin esperar a que el cliente defina sus campos (PP-13).
+-- `[DECIDIDO]` Seeded so the system can be tested end to end from the first migration,
+-- without waiting for the client to define its fields (PP-13).
 --
--- El esquema es JSON Schema, no un formato propio: es lo que el motor entiende y
--- lo que Pydantic valida en el backend (HU-11 seccion 4).
+-- The schema uses JSON Schema, not a custom format: this is what the engine understands
+-- and what Pydantic validates in the backend (HU-11 section 4).
 --
--- `organizacion_id` nulo = plantilla del sistema: todos la ven, nadie la edita
--- sin ser admin de una organizacion.
+-- A null `organization_id` means this is a system template: everyone can view it, but
+-- only an organization administrator can edit it.
 -- -----------------------------------------------------------------------------
 
-insert into plantillas_extraccion (
-  organizacion_id, nombre, version, esquema, instruccion, activa
+insert into extraction_templates (
+  organization_id, name, version, schema, instruction, active
 )
 values (
   null,
-  'Generica v1',
+  'Generic v1',
   1,
   '{
     "type": "object",
     "properties": {
-      "campo_1": {
+      "risk_field_1": {
         "type": ["string", "null"],
-        "description": "Primer campo de riesgo"
+        "description": "First risk field"
       },
-      "campo_2": {
+      "risk_field_2": {
         "type": ["string", "null"],
-        "description": "Segundo campo de riesgo"
+        "description": "Second risk field"
       }
     },
     "required": [],
     "additionalProperties": false
   }'::jsonb,
-  'Extrae los campos de riesgo del documento. Si un campo no aparece, dejalo en null. No inventes valores.',
+  'Extract the risk fields from the document. If a field does not appear, leave it null. Do not invent values.',
   true
 )
 on conflict do nothing;

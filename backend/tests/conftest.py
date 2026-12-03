@@ -1,16 +1,15 @@
-"""Aislamiento de las pruebas unitarias del entorno.
+"""Isolate unit tests from the developer's environment.
 
-Las pruebas unitarias prueban **la logica**, no la maquina del desarrollador. Si
-leen el `.env` local o las variables de entorno de la shell, el resultado depende de
-la maquina: las pruebas pasan en un equipo y fallan en otro, sin que haya cambiado
-ni una linea del codigo.
+Unit tests exercise **logic**, not the developer's machine. If they read the local
+`.env` file or shell environment variables, results depend on the machine: tests
+may pass on one computer and fail on another even though the code has not changed.
 
-Eso ya paso. Con un `.env` presente, `Config(**datos)` no fallaba cuando faltaba una
-variable obligatoria: pydantic-settings lee el archivo con prioridad sobre los
-argumentos, y la variable se completaba desde el entorno. El test "no hay valor por
-defecto utilizable" dejo de comprobar lo que dice comprobar.
+This has happened before. With a `.env` file present, `Config(**data)` did not fail
+when a required variable was missing: pydantic-settings reads the file with priority
+over arguments, and the environment supplied the value. The test "there is no usable
+default" stopped checking what it was supposed to check.
 
-Este archivo deja el entorno limpio para toda la sesion de pruebas.
+This file keeps the environment clean for the entire test session.
 """
 
 from __future__ import annotations
@@ -21,9 +20,9 @@ import pytest
 
 from app.config import Config
 
-# Variables que la aplicacion lee del entorno. Se borran antes de cada prueba para
-# que ningun valor local se cuele en el resultado.
-VARIABLES_DEL_ENTORNO = (
+# Variables read by the application from the environment. Clear them before each test
+# so no local value leaks into the result.
+ENVIRONMENT_VARIABLES = (
     "SUPABASE_URL",
     "SUPABASE_ANON_KEY",
     "SUPABASE_SERVICE_ROLE_KEY",
@@ -36,25 +35,25 @@ VARIABLES_DEL_ENTORNO = (
     "EMAIL_FROM",
     "EMAIL_SMTP_HOST",
     "EMAIL_SMTP_PORT",
-    "EMAIL_SMTP_USUARIO",
-    "EMAIL_SMTP_CONTRASENA",
+    "EMAIL_SMTP_USERNAME",
+    "EMAIL_SMTP_PASSWORD",
     "EMAIL_SMTP_TLS",
 )
 
 
 @pytest.fixture(autouse=True)
-def entorno_limpio(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    """Borra las variables del entorno antes de cada prueba.
+def clean_environment(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Remove environment variables before each test.
 
-    Autouse: aplica a todas las pruebas de la suite, sin que cada una tenga que
-    acordarse. Un `.env` en el directorio de trabajo tambien se neutraliza, porque
-    `Config` lo lee en tiempo de construccion.
+    Autouse applies to every test in the suite without requiring each test to
+    request the fixture. A `.env` file in the working directory is also neutralized
+    because `Config` reads it when instantiated.
     """
-    for variable in VARIABLES_DEL_ENTORNO:
+    for variable in ENVIRONMENT_VARIABLES:
         monkeypatch.delenv(variable, raising=False)
 
-    # `Config` busca el `.env` en el directorio de trabajo. Se le dice que no lo lea:
-    # en una prueba, el `.env` del desarrollador no es la fuente de la configuracion.
+    # `Config` looks for `.env` in the working directory. Tell it not to read it:
+    # during a test, the developer's `.env` is not the source of configuration.
     monkeypatch.setattr(
         Config,
         "model_config",

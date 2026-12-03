@@ -1,112 +1,109 @@
 @import 'tailwindcss';
 
 /*
- * Sistema de diseno del frontend.
+ * Frontend design system.
  *
- * La especificacion completa esta en `docs/ARQUITECTURA-FRONTEND.md`. Este
- * archivo es la implementacion de esa especificacion: los tokens viven aqui y
- * en ningun otro sitio.
+ * The complete specification is in `docs/FRONTEND-ARCHITECTURE.md`. This
+ * file implements it: tokens are defined here and nowhere else.
  *
- * Tailwind 4 se configura por CSS: no hay `tailwind.config.js` que mantener en
- * sincronia.
+ * Tailwind 4 is configured in CSS; there is no `tailwind.config.js` to keep
+ * synchronized.
  *
  * ---------------------------------------------------------------------
- * EL MECANISMO DE LOS DOS MODOS
+ * HOW THE TWO MODES WORK
  *
- * Los tokens de color se declaran UNA vez en `@theme`, y su valor lo decide
- * el modo: apuntan a una variable `--modo-*`, que se define en `:root` para
- * el modo oscuro y en `[data-tema='claro']` para el claro.
+ * Color tokens are declared ONCE in `@theme`; their values depend on the mode.
+ * They point to a `--mode-*` variable defined in `:root` for dark mode and in
+ * `[data-theme='light']` for light mode.
  *
- * El atributo `data-tema` va en el elemento `<html>` y lo pone
- * `stores/tema.ts`, que lee la preferencia de `localStorage` y la aplica
- * antes de pintar para que no haya un destello del modo contrario.
+ * The `data-theme` attribute is set on `<html>` by `stores/theme.ts`, which
+ * reads the `localStorage` preference and applies it before paint to prevent
+ * a flash of the opposite mode.
  *
- * Los tokens que son IDENTIDAD (el rojo de error, el ambar de alerta) no
- * cambian con el modo. Los que son LEGIBILIDAD (fondo, texto, bordes,
- * superficies) si.
+ * IDENTITY tokens (error red and warning amber) do not change with the mode.
+ * READABILITY tokens (background, text, borders, and surfaces) do.
  * ---------------------------------------------------------------------
  */
 
 @theme {
   /* ------------------------------------------------------------------
-   * Color: la familia azul de la seccion 4 del documento.
+   * Color: the blue family from section 4 of the design document.
    *
-   * El fondo de la aplicacion es `--color-fondo` y no cambia. El azul
-   * oscuro es la identidad, no un modo alternativo.
+   * The application background is `--color-background` and does not change. Dark
+   * blue is the identity, not an alternate mode.
    * ------------------------------------------------------------------ */
 
-  /* Superficies, de la mas profunda a la mas elevada. */
-  --color-fondo: var(--modo-fondo);
-  --color-fondo-hondo: var(--modo-fondo-hondo);
+  /* Surfaces, from deepest to highest. */
+  --color-background: var(--mode-background);
+  --color-deep-background: var(--mode-deep-background);
   /*
-   * El overlay del dialogo (seccion 7 de `docs/ARQUITECTURA-FRONTEND.md`).
+   * Dialog overlay (section 7 of `docs/FRONTEND-ARCHITECTURE.md`).
    *
-   * Es la unica superficie que puede llevar alfa: es un velo opaco al 70 %
-   * que separa el dialogo del fondo, no traslucidez decorativa. Tiene token
-   * propio porque el verificador de diseno exime por nombre a la capa
-   * `overlay`, y un alias sin nombre propio se colaria en la regla de los
-   * fondos semitransparentes.
+   * This is the only surface that may use alpha: it is an opaque 70% veil
+   * separating the dialog from the background, not decorative translucency.
+   * It has its own token because the design verifier exempts the `overlay`
+   * layer by name; an unnamed alias would be caught by the translucent
+   * background rule.
    */
-  --color-overlay: var(--modo-fondo-hondo);
-  --color-superficie: var(--modo-superficie);
-  --color-superficie-2: var(--modo-superficie-2);
-  --color-superficie-3: var(--modo-superficie-3);
+  --color-overlay: var(--mode-deep-background);
+  --color-surface: var(--mode-surface);
+  --color-surface-2: var(--mode-surface-2);
+  --color-surface-3: var(--mode-surface-3);
 
-  /* Bordes. `--color-borde-control` es el que se ve contra el fondo
-   * (WCAG 1.4.11 pide 3:1). */
-  --color-borde: var(--modo-borde);
-  --color-borde-control: var(--modo-borde-control);
+  /* Borders. `--color-control-border` is visible against the background
+   * (WCAG 1.4.11 requires 3:1). */
+  --color-border: var(--mode-border);
+  --color-control-border: var(--mode-control-border);
 
-  /* Texto. El blanco puro es para titulos; el texto normal es `--color-texto-2`. */
-  --color-texto: var(--modo-texto);
-  --color-texto-2: var(--modo-texto-2);
-  --color-texto-3: var(--modo-texto-3);
+  /* Text. Pure white is for headings; body text uses `--color-text-2`. */
+  --color-text: var(--mode-text);
+  --color-text-2: var(--mode-text-2);
+  --color-text-3: var(--mode-text-3);
   /*
-   * `--color-texto-4` es el gris mas apagado de la escala: el cuarto nivel.
+   * `--color-text-4` is the most subdued gray in the scale: level four.
    *
-   * A diferencia de los otros tres, **no** es de la familia azul: es un gris
-   * neutro. La razon esta calculada, no elegida por gusto: un azul que aun
-   * cumpla 4.5:1 sobre `--color-superficie-3` cae dentro del rango
-   * perceptual de `--color-texto-3`, y los dos niveles se leen igual. Un
-   * gris neutro se distingue de un azul apagado, y por eso si se lee como
-   * el ultimo escalon de la escala.
+   * Unlike the other three, it is **not** part of the blue family: it is a
+   * neutral gray. This is calculated, not a matter of taste: a blue that still
+   * meets 4.5:1 against `--color-surface-3` falls within the perceptual
+   * range of `--color-text-3`, making the two levels look the same. Neutral
+   * gray is distinct from muted blue, so it reads as the final scale step.
    *
-   * Verificado el 2026-11-28 con el calculo de WCAG: 4.92:1 en oscuro y
-   * 5.22:1 en claro sobre la superficie mas clara, que es el caso peor.
+   * Verified on 2026-11-28 with the WCAG calculation: 4.92:1 in dark mode
+   * and 5.22:1 in light mode on the lightest surface, the worst case.
    */
-  --color-texto-4: var(--modo-texto-4);
+  --color-text-4: var(--mode-text-4);
 
-  /* Azul de accion: el unico azul saturado de la pantalla.
+  /* Action blue: the only saturated blue on the screen.
    *
-   * `--color-primario` es el FONDO del boton y `--color-primario-texto` es
-   * el TEXTO azul. No son el mismo color: verificado el 2026-11-28 con el
-   * calculo de WCAG, ningun azul cumple a la vez como texto sobre fondo
-   * oscuro, como texto sobre fondo claro y con blanco encima. */
-  --color-primario: var(--modo-primario);
-  --color-primario-hover: var(--modo-primario-hover);
-  --color-primario-activo: var(--modo-primario-activo);
-  --color-primario-texto: var(--modo-primario-texto);
-  --color-primario-tenue: var(--modo-primario-tenue);
-  --color-primario-borde: var(--modo-primario);
-  --color-enlace: var(--modo-primario-texto);
+   * `--color-primary` is the button BACKGROUND and `--color-primary-text`
+   * is blue TEXT. They are not the same color: verified on 2026-11-28 with
+   * the WCAG calculation, no blue works as text on both dark and light
+   * backgrounds and with white text on top. */
+  --color-primary: var(--mode-primary);
+  --color-primary-hover: var(--mode-primary-hover);
+  --color-primary-active: var(--mode-primary-active);
+  --color-primary-text: var(--mode-primary-text);
+  --color-primary-subtle: var(--mode-primary-subtle);
+  --color-primary-border: var(--mode-primary);
+  --color-link: var(--mode-primary-text);
 
-  /* Semanticos: sobrios, nunca neon. El fondo y el texto cambian con el
-   * modo; el significado no. */
-  --color-exito: var(--modo-exito);
-  --color-exito-texto: var(--modo-exito-texto);
-  --color-exito-tenue: var(--modo-exito-tenue);
-  --color-alerta: #8a6413;
-  --color-alerta-texto: var(--modo-alerta-texto);
-  --color-alerta-tenue: var(--modo-alerta-tenue);
+  /* Semantic colors: subdued, never neon. Background and text change with
+   * the mode; meaning does not. */
+  --color-success: var(--mode-success);
+  --color-success-text: var(--mode-success-text);
+  --color-success-subtle: var(--mode-success-subtle);
+  --color-warning: #8a6413;
+  --color-warning-text: var(--mode-warning-text);
+  --color-warning-subtle: var(--mode-warning-subtle);
   --color-error: #a83232;
-  --color-error-texto: var(--modo-error-texto);
-  --color-error-tenue: var(--modo-error-tenue);
-  --color-info-texto: var(--modo-primario-texto);
+  --color-error-text: var(--mode-error-text);
+  --color-error-subtle: var(--mode-error-subtle);
+  --color-info-text: var(--mode-primary-text);
 
   /* ------------------------------------------------------------------
-   * Tipografia: la seccion 5 del documento.
+   * Typography: section 5 of the design document.
    *
-   * Fuentes del sistema. No se carga ninguna fuente por red.
+   * System fonts. No fonts are loaded over the network.
    * ------------------------------------------------------------------ */
 
   --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
@@ -126,17 +123,16 @@
   --text-2xl--line-height: 32px;
 
   /* ------------------------------------------------------------------
-   * Radio: la seccion 3.2 del documento.
+   * Radius: section 3.2 of the design document.
    *
-   * La escala de Tailwind se deja en CERO. Como `rounded` resuelve a
-   * `var(--radius)` y `rounded-sm` a `var(--radius-sm)`, hasta `rounded-4xl`,
-   * poner la escala en cero hace que cualquier utilidad de radio de la
-   * escala por defecto produzca una esquina recta: la regla queda por
-   * construccion, no por convencion.
+   * Tailwind's scale is set to ZERO. Since `rounded` resolves to
+   * `var(--radius)` and `rounded-sm` to `var(--radius-sm)`, through
+   * `rounded-4xl`, setting the scale to zero makes every default radius
+   * utility produce square corners: the rule is enforced by construction,
+   * not convention.
    *
-   * El radio permitido usa tokens propios, y `rounded-full` (que es un valor
-   * estatico de Tailwind, no de la escala) queda para el avatar y la perilla
-   * del interruptor.
+   * Allowed radii use custom tokens. `rounded-full` (a static Tailwind value,
+   * not part of the scale) is reserved for the avatar and switch knob.
    * ------------------------------------------------------------------ */
 
   --radius: 0px;
@@ -149,98 +145,98 @@
   --radius-3xl: 0px;
   --radius-4xl: 0px;
 
-  --radius-insignia: 2px;
-  --radius-barra: 2px;
+  --radius-badge: 2px;
+  --radius-bar: 2px;
 }
 
 /* ------------------------------------------------------------------
- * El modo por defecto: el oscuro.
+ * Default mode: dark.
  *
- * El tema lo define la aplicacion, no el sistema operativo. Con
- * `color-scheme: light dark` el navegador invierte los controles nativos
- * cuando el sistema esta en oscuro, y la interfaz queda a medio camino.
+ * The application defines the theme, not the operating system. With
+ * `color-scheme: light dark`, the browser inverts native controls when the
+ * operating system is dark, leaving the interface halfway between modes.
  * ------------------------------------------------------------------ */
 
 :root,
-[data-tema='oscuro'] {
+[data-theme='dark'] {
   color-scheme: dark;
 
-  --modo-fondo: #0d1626;
-  --modo-fondo-hondo: #080e1a;
-  --modo-superficie: #15223a;
-  --modo-superficie-2: #1b2b47;
-  --modo-superficie-3: #23354f;
-  --modo-borde: #26364f;
-  --modo-borde-control: #5a7299;
-  --modo-texto: #f4f8fd;
-  --modo-texto-2: #c2d0e2;
-  --modo-texto-3: #92a5be;
-  --modo-texto-4: #a3a3a3;
-  --modo-primario: #2a6fd4;
-  --modo-primario-hover: #2159b0;
-  --modo-primario-activo: #1b4a93;
-  --modo-primario-texto: #8ab4f0;
-  --modo-primario-tenue: #16294a;
-  --modo-exito: #2e7d52;
-  --modo-exito-texto: #8fd3ae;
-  --modo-exito-tenue: #14301f;
-  --modo-alerta-texto: #e3bc63;
-  --modo-alerta-tenue: #332611;
-  --modo-error-texto: #ee8f8b;
-  --modo-error-tenue: #3a1a1a;
+  --mode-background: #0d1626;
+  --mode-deep-background: #080e1a;
+  --mode-surface: #15223a;
+  --mode-surface-2: #1b2b47;
+  --mode-surface-3: #23354f;
+  --mode-border: #26364f;
+  --mode-control-border: #5a7299;
+  --mode-text: #f4f8fd;
+  --mode-text-2: #c2d0e2;
+  --mode-text-3: #92a5be;
+  --mode-text-4: #a3a3a3;
+  --mode-primary: #2a6fd4;
+  --mode-primary-hover: #2159b0;
+  --mode-primary-active: #1b4a93;
+  --mode-primary-text: #8ab4f0;
+  --mode-primary-subtle: #16294a;
+  --mode-success: #2e7d52;
+  --mode-success-text: #8fd3ae;
+  --mode-success-subtle: #14301f;
+  --mode-warning-text: #e3bc63;
+  --mode-warning-subtle: #332611;
+  --mode-error-text: #ee8f8b;
+  --mode-error-subtle: #3a1a1a;
 }
 
-/* El modo claro. */
-[data-tema='claro'] {
+/* Light mode. */
+[data-theme='light'] {
   color-scheme: light;
 
-  --modo-fondo: #f4f6f9;
-  --modo-fondo-hondo: #e4e8ef;
-  --modo-superficie: #ffffff;
-  --modo-superficie-2: #eef1f6;
-  --modo-superficie-3: #e2e7ef;
-  --modo-borde: #d3dae4;
-  --modo-borde-control: #728599;
-  --modo-texto: #0d1626;
-  --modo-texto-2: #2a3a52;
-  --modo-texto-3: #4d5f78;
-  --modo-texto-4: #4d4d4d;
-  --modo-primario: #1d5fbf;
-  --modo-primario-hover: #174c99;
-  --modo-primario-activo: #123d7d;
-  --modo-primario-texto: #174c99;
-  --modo-primario-tenue: #e3ecfa;
-  --modo-exito: #1f6b45;
-  --modo-exito-texto: #12502f;
-  --modo-exito-tenue: #dcf0e4;
-  --modo-alerta-texto: #6b4c0c;
-  --modo-alerta-tenue: #f8eed6;
-  --modo-error-texto: #8f2626;
-  --modo-error-tenue: #f8e2e2;
+  --mode-background: #f4f6f9;
+  --mode-deep-background: #e4e8ef;
+  --mode-surface: #ffffff;
+  --mode-surface-2: #eef1f6;
+  --mode-surface-3: #e2e7ef;
+  --mode-border: #d3dae4;
+  --mode-control-border: #728599;
+  --mode-text: #0d1626;
+  --mode-text-2: #2a3a52;
+  --mode-text-3: #4d5f78;
+  --mode-text-4: #4d4d4d;
+  --mode-primary: #1d5fbf;
+  --mode-primary-hover: #174c99;
+  --mode-primary-active: #123d7d;
+  --mode-primary-text: #174c99;
+  --mode-primary-subtle: #e3ecfa;
+  --mode-success: #1f6b45;
+  --mode-success-text: #12502f;
+  --mode-success-subtle: #dcf0e4;
+  --mode-warning-text: #6b4c0c;
+  --mode-warning-subtle: #f8eed6;
+  --mode-error-text: #8f2626;
+  --mode-error-subtle: #f8e2e2;
 }
 
 body {
   margin: 0;
   min-height: 100vh;
-  background-color: var(--color-fondo);
-  color: var(--color-texto-2);
+  background-color: var(--color-background);
+  color: var(--color-text-2);
   font-family: var(--font-sans);
   font-size: var(--text-base);
   line-height: var(--text-base--line-height);
 }
 
 /*
- * El foco es visible y cuadrado, en todos los elementos. El anillo no
- * cambia el radio de lo que enfoca: se superpone.
+ * Focus is visible and square on all elements. The ring overlays the focused
+ * element without changing its radius.
  */
 :focus-visible {
-  outline: 2px solid var(--color-primario-borde);
+  outline: 2px solid var(--color-primary-border);
   outline-offset: -1px;
 }
 
 /*
- * Las transiciones solo comunican cambio de estado, y solo de color. Nunca de
- * tamano, de transform ni de opacidad en un bloque de contenido.
+ * Transitions communicate state changes through color only. Never animate
+ * size, transform, or opacity on a content block.
  */
 @layer base {
   * {

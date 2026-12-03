@@ -25,41 +25,36 @@ supabase/.temp/
 # Vercel
 .vercel/
 
-# Documentos de trabajo temporales
+# Temporary working documents
 *.tmp
 *.tmp.md
 *.mdtmp
 
-# Informes de validacion: son de trabajo, no del proyecto.
-# Se conservan en `docs/legacy/` cuando forman parte del historial.
-validacion-*.md
+# Validation reports: working files, not project files.
+validation-*.md
 
-# Referencias: codigo de terceros clonado solo para leer.
-# Se versiona el contenido (es el objeto del analisis) pero no su historial.
-referencias/**/.git/
-referencias/**/node_modules/
-referencias/**/data/
-
-# Entorno: nunca se versiona un secreto
+# Environment files: never version secrets.
 .env
 .env.*
 !.env.example
 
-# Sistema y editores
+# Operating system and editor files.
 .DS_Store
 Thumbs.db
 .idea/
 .vscode/
 
-# Documentacion GENERADA (la fuente .md dentro de docs/ SI se versiona).
-# Se ignoran unicamente los artefactos que produce el generador.
+# Generated documentation (the source Markdown files in docs/ are versioned).
+# Ignore only the artifacts produced by the generator.
 docs/_build/
 docs/_site/
 docs/site/
 
-# Tooling de IA local.
-# `.atl/` es el registro de skills del agente: apunta a rutas absolutas de la
-# maquina que lo genera, asi que no es portable entre maquinas.
-# `.engram/config.json` SI se versiona: fija el nombre del proyecto para que
-# toda la memoria del repositorio caiga en el mismo bucket.
+# Local AI tooling.
+# `.atl/` is the agent skill registry: it points to absolute paths on the
+# machine that generated it, so it is not portable between machines.
+# `.engram/config.json` is versioned: it fixes the project name so all
+# repository memory is stored in the same bucket.
 .atl/
+.vercel
+.env*
