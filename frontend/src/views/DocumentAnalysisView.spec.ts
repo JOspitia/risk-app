@@ -168,6 +168,17 @@ const INACTIVE_TEMPLATE = {
   name: 'Inactive test template',
   active: false,
 }
+/** The generic template every organization can read: `organization_id` is null. */
+const SYSTEM_TEMPLATE = {
+  ...TEMPLATE,
+  template_id: 'e5f00000-0000-0000-0000-000000000003',
+  name: 'Generic v1',
+  version: 1,
+  active: true,
+  organization_id: null,
+  is_system: true,
+  schema: { type: 'object', properties: { risk_field_1: { type: ['string', 'null'] } } },
+}
 
 const PAGES = ['Page one text', 'Page two text']
 
@@ -417,6 +428,47 @@ describe('DocumentAnalysisView', () => {
       params: { path: { document_id: DOCUMENT_ID } },
     })
     expect(downloadedUrls).toEqual([SIGNED_URL])
+  })
+
+  it('offers the generic system template together with the organization templates', async () => {
+    const fallback = doubles.get.getMockImplementation()
+    doubles.get.mockImplementation(async (path: string) => {
+      if (path === '/api/v1/templates') {
+        return responseOk([TEMPLATE_RESOURCE, SYSTEM_TEMPLATE, INACTIVE_TEMPLATE])
+      }
+      if (fallback === undefined) throw new Error(`Unstubbed route: ${path}`)
+      return fallback(path)
+    })
+
+    const wrapper = await mountView()
+
+    const options = wrapper.find('#analysis-template').text()
+    expect(options).toContain('Vulnerability report v1 · v3')
+    expect(options).toContain('Generic v1 · v1 · generic')
+    expect(options).not.toContain('Inactive test template')
+  })
+
+  it('keeps the generic template available when the organization has no active version', async () => {
+    const fallback = doubles.get.getMockImplementation()
+    doubles.get.mockImplementation(async (path: string) => {
+      if (path === '/api/v1/templates') {
+        return responseOk([INACTIVE_TEMPLATE, SYSTEM_TEMPLATE])
+      }
+      if (fallback === undefined) throw new Error(`Unstubbed route: ${path}`)
+      return fallback(path)
+    })
+
+    const wrapper = await mountView()
+
+    const select = wrapper.find('#analysis-template')
+    expect(select.text()).toContain('Generic v1 · v1 · generic')
+    expect(select.text()).not.toContain('Inactive test template')
+    // The generic version is the default when the organization offers none.
+    expect((select.element as HTMLSelectElement).value).toBe(SYSTEM_TEMPLATE.template_id)
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    // The substitution is never silent: the screen says which template is used.
+    const notices = wrapper.findAll('[role="status"]').map((element) => element.text())
+    expect(notices.some((text) => text.includes('no active template version'))).toBe(true)
   })
 
   it('blocks analysis setup when the document has no archived PDF', async () => {
