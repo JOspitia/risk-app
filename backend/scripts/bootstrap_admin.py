@@ -1,25 +1,23 @@
-"""Crear el primer administrador del sistema.
+"""Create the system's first administrator.
 
-El primer `admin` **no se crea con SQL**. Insertar un usuario en `auth.users` con un
-`insert` es fragil: Supabase espera filas coordinadas en `auth.users` y
-`auth.identities`, con el formato interno de GoTrue, y ese formato cambia entre
-versiones. Lo que hace este script es usar la **API de administracion** de Supabase,
-que es la via soportada, y despues registrar el perfil y la membresia.
+The first `admin` is **not created with SQL**. Inserting a user into `auth.users` is
+fragile: Supabase expects coordinated rows in `auth.users` and `auth.identities`,
+using GoTrue's internal format, which changes between versions. This script uses
+Supabase's **admin API**, the supported path, then registers the profile and membership.
 
-Es **idempotente**: si el correo ya existe, actualiza el perfil y no crea un
-duplicado. Se ejecuta una vez, despues de `supabase db push` y antes de que la
-aplicacion se use.
+It is **idempotent**: if the email already exists, it updates the profile instead of
+creating a duplicate. Run it once, after `supabase db push` and before using the app.
 
-Es el unico lugar del proyecto que usa `service_role` para crear usuarios por
-consola, y esta justificado porque no hay todavia ningun `admin` que pueda hacerlo
-desde la interfaz. Ver `docs/ARQUITECTURA.md` seccion 5.6.
+This is the only place in the project that uses `service_role` to create users from
+the command line. This is justified because no `admin` can yet do so through the UI.
+See section 5.6 of `docs/ARCHITECTURE.md`.
 
-Uso:
+Usage:
 
     uv run python -m scripts.bootstrap_admin \\
-        --correo admin@ejemplo.com \\
-        --organizacion "Equipo inicial" \\
-        --contrasena "una-clave-fuerte"
+        --email admin@example.com \\
+        --organization "Initial Team" \\
+        --password "a-strong-password"
 """
 
 from __future__ import annotations
@@ -31,411 +29,403 @@ from dataclasses import dataclass
 
 import httpx
 
-from app.config import obtener_config
+from app.config import get_config
 
-# Longitud de la contrasena autogenerada. Es un valor de arranque, no un parametro
-# de seguridad: la contrasena se cambia en el primer inicio de sesion
-# (`perfiles.debe_cambiar_contrasena`).
-LONGITUD_CONTRASENA = 20
+# Length of the generated password. This is a bootstrap value, not a security
+# parameter: the password is changed at first sign-in
+# (`profiles.must_change_password`).
+PASSWORD_LENGTH = 20
 
-# Alfabeto sin caracteres ambiguos: una contrasena que se dicta por telefono no
-# puede tener `0`/`O` ni `1`/`l`.
-ALFABETO = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+# Exclude ambiguous characters: a password dictated over the phone must not
+# contain `0`/`O` or `1`/`l`.
+ALPHABET = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
-# Paginas que se recorren al buscar un usuario por correo. La API de administracion
-# de Supabase no filtra por correo: hay que listar y filtrar en el cliente.
-PAGINA_USUARIOS = 100
-PAGINAS_MAXIMAS = 10
+# Pages to scan when searching for a user by email. The Supabase Admin API
+# does not filter by email, so list users and filter on the client.
+USERS_PER_PAGE = 100
+MAX_PAGES = 10
 
 
 class BootstrapError(Exception):
-    """Fallo del arranque del administrador. El mensaje va al usuario, sin traceback."""
+    """Bootstrap failure shown to the user without a traceback."""
 
 
 @dataclass(frozen=True)
-class Resultado:
-    """Lo que hizo el script. Se imprime al final, para que quede en la consola."""
+class BootstrapResult:
+    """Actions performed by the script, printed to the console at the end."""
 
-    correo: str
-    organizacion: str
-    usuario_id: str
-    creado: bool
-    contrasena: str | None
+    email: str
+    organization: str
+    user_id: str
+    created: bool
+    password: str | None
 
 
-def generar_contrasena() -> str:
-    """Contrasena temporal, criptograficamente fuerte.
+def generate_password() -> str:
+    """Generate a cryptographically strong temporary password.
 
-    Usa `secrets`, no `random`: una contrasena que se puede predecir no es una
-    contrasena. El cambio obligatorio en el primer inicio de sesion es la segunda
-    barrera, no la unica.
+    Use `secrets`, not `random`: a predictable value is not a password. Requiring
+    a password change at first sign-in is the second safeguard, not the only one.
     """
-    return "".join(secrets.choice(ALFABETO) for _ in range(LONGITUD_CONTRASENA))
+    return "".join(secrets.choice(ALPHABET) for _ in range(PASSWORD_LENGTH))
 
 
-def _pedir_contrasena() -> str:
-    """Pide la contrasena por consola sin eco.
+def _prompt_for_password() -> str:
+    """Prompt for the password without echoing it to the console.
 
-    Se usa `getpass`, que no escribe en la terminal. Es preferible a un argumento de
-    linea de comandos: un argumento queda en el historial del shell y en la lista de
-    procesos del sistema.
+    `getpass` does not write the password to the terminal. This is preferable to a
+    command-line argument, which remains in shell history and the system process list.
     """
     import getpass
 
-    return getpass.getpass("Contrasena del administrador: ")
+    return getpass.getpass("Administrator password: ")
 
 
-def _buscar_usuario_por_correo(
-    cliente: httpx.Client,
+def _find_user_by_email(
+    client: httpx.Client,
     endpoint: str,
-    llave_servicio: str,
-    correo: str,
+    service_role_key: str,
+    email: str,
 ) -> str | None:
-    """Busca el id del usuario con ese correo, o `None` si no existe.
+    """Find the user's ID by email, or return `None` if no user exists.
 
-    La API de administracion de Supabase **no** filtra por `filter=email.eq.`:
-    devuelve `{"users": []}` aunque el usuario exista. Lo verificado el 2026-11-28
-    contra el stack local. Lo que si soporta es la paginacion, asi que se listan las
-    paginas hasta encontrar el correo.
+    The Supabase admin API does **not** filter by `filter=email.eq.`: it returns
+    `{"users": []}` even when the user exists. Verified against the local stack on
+    2026-11-28. It does support pagination, so pages are listed until the email is found.
 
-    Se pagina con un tope deliberado: un proyecto con miles de usuarios no debe
-    hacer que el arranque recorra todas las paginas, y para el caso de uso (crear el
-    primer administrador) el usuario esta al principio de la lista.
+    Pagination has an intentional upper bound: a project with thousands of users should
+    not make bootstrap scan every page, and the user should be near the top when creating
+    the first administrator.
     """
-    cabeceras = {
-        "apikey": llave_servicio,
-        "Authorization": f"Bearer {llave_servicio}",
+    headers = {
+        "apikey": service_role_key,
+        "Authorization": f"Bearer {service_role_key}",
     }
 
-    pagina = 1
-    while pagina <= PAGINAS_MAXIMAS:
-        respuesta = cliente.get(
+    page = 1
+    while page <= MAX_PAGES:
+        response = client.get(
             endpoint,
-            params={"page": pagina, "per_page": PAGINA_USUARIOS},
-            headers=cabeceras,
+            params={"page": page, "per_page": USERS_PER_PAGE},
+            headers=headers,
         )
-        if respuesta.status_code != 200:
+        if response.status_code != 200:
             raise BootstrapError(
-                f"No se pudo consultar el usuario: {respuesta.status_code} {respuesta.text}"
+                f"Could not query the user: {response.status_code} {response.text}"
             )
 
-        cuerpo = respuesta.json()
-        usuarios = cuerpo.get("users") or []
-        for usuario in usuarios:
-            if (usuario.get("email") or "").lower() == correo.lower():
-                return str(usuario["id"])
+        body = response.json()
+        users = body.get("users") or []
+        for user in users:
+            if (user.get("email") or "").lower() == email.lower():
+                return str(user["id"])
 
-        if len(usuarios) < PAGINA_USUARIOS:
-            # Ultima pagina: no hay mas usuarios.
+        if len(users) < USERS_PER_PAGE:
+            # Last page: no more users.
             return None
 
-        pagina += 1
+        page += 1
 
     raise BootstrapError(
-        f"No se encontro el usuario '{correo}' en las primeras {PAGINAS_MAXIMAS} paginas. "
-        "El proyecto tiene demasiados usuarios; revisa el correo o usa la consola de "
-        "Supabase."
+        f"User '{email}' was not found in the first {MAX_PAGES} pages. "
+        "The project has too many users; verify the email or use the Supabase dashboard."
     )
 
 
-def _crear_o_actualizar_usuario(
-    cliente: httpx.Client,
-    url_base: str,
-    llave_servicio: str,
-    correo: str,
-    contrasena: str,
+def _create_or_update_user(
+    client: httpx.Client,
+    base_url: str,
+    service_role_key: str,
+    email: str,
+    password: str,
 ) -> tuple[str, bool]:
-    """Crea el usuario en Supabase Auth, o lo actualiza si ya existe.
+    """Create the user in Supabase Auth, or update it if it already exists.
 
-    Devuelve el `id` del usuario y si se acaba de crear.
+    Return the user's `id` and whether the user was just created.
     """
-    endpoint = f"{url_base}/auth/v1/admin/users"
+    endpoint = f"{base_url}/auth/v1/admin/users"
 
-    usuario_id = _buscar_usuario_por_correo(cliente, endpoint, llave_servicio, correo)
-    if usuario_id is not None:
-        # Se actualiza la contrasena para que el administrador pueda entrar con la
-        # clave que se le acaba de indicar.
-        respuesta = cliente.put(
-            f"{endpoint}/{usuario_id}",
+    user_id = _find_user_by_email(client, endpoint, service_role_key, email)
+    if user_id is not None:
+        # Update the password so the administrator can sign in with the
+        # password just provided.
+        response = client.put(
+            f"{endpoint}/{user_id}",
             headers={
-                "apikey": llave_servicio,
-                "Authorization": f"Bearer {llave_servicio}",
+                "apikey": service_role_key,
+                "Authorization": f"Bearer {service_role_key}",
             },
-            json={"password": contrasena, "email_confirm": True},
+            json={"password": password, "email_confirm": True},
         )
-        if respuesta.status_code not in (200, 204):
+        if response.status_code not in (200, 204):
             raise BootstrapError(
-                f"No se pudo actualizar el usuario: {respuesta.status_code} {respuesta.text}"
+                f"Could not update the user: {response.status_code} {response.text}"
             )
-        return usuario_id, False
+        return user_id, False
 
-    respuesta = cliente.post(
+    response = client.post(
         endpoint,
         headers={
-            "apikey": llave_servicio,
-            "Authorization": f"Bearer {llave_servicio}",
+            "apikey": service_role_key,
+            "Authorization": f"Bearer {service_role_key}",
         },
         json={
-            "email": correo,
-            "password": contrasena,
+            "email": email,
+            "password": password,
             "email_confirm": True,
         },
     )
-    if respuesta.status_code not in (200, 201):
+    if response.status_code not in (200, 201):
         raise BootstrapError(
-            f"No se pudo crear el usuario: {respuesta.status_code} {respuesta.text}"
+            f"Could not create the user: {response.status_code} {response.text}"
         )
 
-    return respuesta.json()["id"], True
+    return response.json()["id"], True
 
 
-def _upsert_perfil(
-    cliente: httpx.Client,
-    url_base: str,
-    llave_servicio: str,
-    usuario_id: str,
-    correo: str,
-    nombres: str,
-    apellido_1: str,
-    apellido_2: str | None,
-    rol: str = "admin",
-    activo: bool = True,
-    debe_cambiar_contrasena: bool = True,
+def _upsert_profile(
+    client: httpx.Client,
+    base_url: str,
+    service_role_key: str,
+    user_id: str,
+    email: str,
+    first_name: str,
+    last_name: str,
+    second_last_name: str | None,
+    role: str = "admin",
+    active: bool = True,
+    must_change_password: bool = True,
+    organization_id: str | None = None,
 ) -> None:
-    """Registra el perfil del usuario.
+    """Register the user's profile.
 
-    Va por la API de `service_role`, que es la que puede escribir en `perfiles` sin
-    que las politicas lo bloqueen. El `insert` no puede simplemente reintentarse: la
-    politica de `perfiles` no tiene `upsert` y el `id` es la clave primaria, asi que
-    se borra y se inserta dentro de una peticion.
+    This uses the `service_role` API to write to `profiles`. PostgREST merges rows
+    conflicting on the primary key, so reruns update the existing profile in place.
 
-    `rol` y `activo` tienen valor por defecto para que el bootstrap del primer
-    administrador no cambie de comportamiento; el seeder de usuarios de prueba los
-    fija.
+    `role` and `active` have defaults so first-admin bootstrap behavior stays unchanged;
+    the test-user seeder sets them explicitly.
     """
-    url = f"{url_base}/rest/v1/perfiles"
-    cabeceras = {
-        "apikey": llave_servicio,
-        "Authorization": f"Bearer {llave_servicio}",
+    url = f"{base_url}/rest/v1/profiles"
+    headers = {
+        "apikey": service_role_key,
+        "Authorization": f"Bearer {service_role_key}",
         "Content-Type": "application/json",
         "Prefer": "return=minimal",
     }
 
-    cuerpo = {
-        "id": usuario_id,
-        "organizacion_id": None,
-        "rol": rol,
-        "nombres": nombres,
-        "apellido_1": apellido_1,
-        "apellido_2": apellido_2,
-        "display_name": f"{nombres} {apellido_1}".strip(),
-        "correo": correo,
-        "debe_cambiar_contrasena": debe_cambiar_contrasena,
-        "activo": activo,
+    body = {
+        "id": user_id,
+        "organization_id": organization_id,
+        "role": role,
+        "first_name": first_name,
+        "last_name": last_name,
+        "second_last_name": second_last_name,
+        "display_name": f"{first_name} {last_name}".strip(),
+        "email": email,
+        "must_change_password": must_change_password,
+        "active": active,
     }
 
-    respuesta = cliente.post(url, headers=cabeceras, json=cuerpo)
-    if respuesta.status_code in (200, 201, 409):
-        if respuesta.status_code == 409:
-            respuesta = cliente.patch(
-                f"{url}?id=eq.{usuario_id}",
-                headers=cabeceras,
-                json=cuerpo,
-            )
-            if respuesta.status_code not in (200, 204):
-                raise BootstrapError(
-                    f"No se pudo actualizar el perfil: {respuesta.status_code} {respuesta.text}"
-                )
+    response = client.post(
+        url,
+        params={"on_conflict": "id"},
+        headers={**headers, "Prefer": "resolution=merge-duplicates,return=minimal"},
+        json=body,
+    )
+    if response.status_code in (200, 201, 204):
         return
 
     raise BootstrapError(
-        f"No se pudo registrar el perfil: {respuesta.status_code} {respuesta.text}"
+        f"Could not register the profile: {response.status_code} {response.text}"
     )
 
 
-def _upsert_organizacion(
-    cliente: httpx.Client,
-    url_base: str,
-    llave_servicio: str,
-    nombre: str,
+def _upsert_organization(
+    client: httpx.Client,
+    base_url: str,
+    service_role_key: str,
+    name: str,
 ) -> str:
-    """Crea la organizacion, o la reutiliza si ya existe con ese nombre."""
-    url = f"{url_base}/rest/v1/organizaciones"
-    cabeceras = {
-        "apikey": llave_servicio,
-        "Authorization": f"Bearer {llave_servicio}",
+    """Create the organization, or reuse it if one already has that name."""
+    url = f"{base_url}/rest/v1/organizations"
+    headers = {
+        "apikey": service_role_key,
+        "Authorization": f"Bearer {service_role_key}",
         "Content-Type": "application/json",
     }
 
-    respuesta = cliente.get(
+    response = client.get(
         url,
-        params={"nombre": f"eq.{nombre}", "select": "id"},
-        headers=cabeceras,
+        params={"name": f"eq.{name}", "select": "id"},
+        headers=headers,
     )
-    if respuesta.status_code != 200:
+    if response.status_code != 200:
         raise BootstrapError(
-            f"No se pudo consultar la organizacion: {respuesta.status_code} {respuesta.text}"
+            f"Could not query the organization: {response.status_code} {response.text}"
         )
 
-    existentes = respuesta.json()
-    if existentes:
-        return str(existentes[0]["id"])
+    existing = response.json()
+    if existing:
+        return str(existing[0]["id"])
 
-    respuesta = cliente.post(
+    response = client.post(
         url,
-        headers={**cabeceras, "Prefer": "return=representation"},
-        json={"nombre": nombre},
+        headers={**headers, "Prefer": "return=representation"},
+        json={"name": name},
     )
-    if respuesta.status_code not in (200, 201):
+    if response.status_code not in (200, 201):
         raise BootstrapError(
-            f"No se pudo crear la organizacion: {respuesta.status_code} {respuesta.text}"
+            f"Could not create the organization: {response.status_code} {response.text}"
         )
 
-    return str(respuesta.json()[0]["id"])
+    return str(response.json()[0]["id"])
 
 
-def _upsert_membresia(
-    cliente: httpx.Client,
-    url_base: str,
-    llave_servicio: str,
-    organizacion_id: str,
-    usuario_id: str,
-    rol: str = "admin",
+def _upsert_membership(
+    client: httpx.Client,
+    base_url: str,
+    service_role_key: str,
+    organization_id: str,
+    user_id: str,
+    role: str = "admin",
 ) -> None:
-    """Registra al usuario como miembro de la organizacion, con el rol indicado.
+    """Register the user as a member of the organization with the specified role.
 
-    Sin esta fila, el aislamiento no tiene ninguna membresia que resolver y el
-    usuario no ve nada: `organizaciones_miembros` es la fuente del aislamiento
-    (ADR-33).
+    Without this row, there is no membership for isolation to resolve and the user
+    cannot see anything: `organization_members` is the source of isolation (ADR-33).
 
-    El rol tiene valor por defecto para que el bootstrap del primer administrador no
-    cambie de comportamiento; el seeder de usuarios de prueba lo fija.
+    The role has a default to preserve first-admin bootstrap behavior; the test-user
+    seeder sets it explicitly.
     """
-    url = f"{url_base}/rest/v1/organizaciones_miembros"
-    cabeceras = {
-        "apikey": llave_servicio,
-        "Authorization": f"Bearer {llave_servicio}",
+    url = f"{base_url}/rest/v1/organization_members"
+    headers = {
+        "apikey": service_role_key,
+        "Authorization": f"Bearer {service_role_key}",
         "Content-Type": "application/json",
-        "Prefer": "resolution=merge-duplicates",
+        "Prefer": "resolution=merge-duplicates,return=minimal",
     }
 
-    respuesta = cliente.post(
+    response = client.post(
         url,
-        headers=cabeceras,
+        headers=headers,
         json={
-            "organizacion_id": organizacion_id,
-            "usuario_id": usuario_id,
-            "rol": rol,
+            "organization_id": organization_id,
+            "user_id": user_id,
+            "role": role,
         },
     )
-    if respuesta.status_code not in (200, 201, 204):
+    if response.status_code not in (200, 201, 204):
         raise BootstrapError(
-            f"No se pudo registrar la membresia: {respuesta.status_code} {respuesta.text}"
+            f"Could not register organization membership: {response.status_code} {response.text}"
         )
 
 
-def ejecutar(
-    correo: str,
-    organizacion: str,
-    contrasena: str,
-    nombres: str,
-    apellido_1: str,
-    apellido_2: str | None,
-) -> Resultado:
-    """Ejecuta el arranque completo."""
-    config = obtener_config()
-    url_base = config.supabase_url.rstrip("/")
-    llave_servicio = config.supabase_service_role_key
+def run(
+    email: str,
+    organization: str,
+    password: str,
+    first_name: str,
+    last_name: str,
+    second_last_name: str | None,
+) -> BootstrapResult:
+    """Run the complete bootstrap process."""
+    config = get_config()
+    base_url = config.supabase_url.rstrip("/")
+    service_role_key = config.supabase_service_role_key
 
-    with httpx.Client(timeout=30.0) as cliente:
-        usuario_id, creado = _crear_o_actualizar_usuario(
-            cliente, url_base, llave_servicio, correo, contrasena
+    with httpx.Client(timeout=30.0) as client:
+        user_id, created = _create_or_update_user(
+            client, base_url, service_role_key, email, password
         )
-        _upsert_perfil(
-            cliente,
-            url_base,
-            llave_servicio,
-            usuario_id,
-            correo,
-            nombres,
-            apellido_1,
-            apellido_2,
+        organization_id = _upsert_organization(client, base_url, service_role_key, organization)
+        _upsert_profile(
+            client,
+            base_url,
+            service_role_key,
+            user_id,
+            email,
+            first_name,
+            last_name,
+            second_last_name,
+            role="admin",
+            organization_id=organization_id,
         )
-        organizacion_id = _upsert_organizacion(cliente, url_base, llave_servicio, organizacion)
-        _upsert_membresia(cliente, url_base, llave_servicio, organizacion_id, usuario_id)
+        _upsert_membership(client, base_url, service_role_key, organization_id, user_id)
 
-    return Resultado(
-        correo=correo,
-        organizacion=organizacion,
-        usuario_id=usuario_id,
-        creado=creado,
-        contrasena=contrasena,
+    return BootstrapResult(
+        email=email,
+        organization=organization,
+        user_id=user_id,
+        created=created,
+        password=password,
     )
 
 
 def main() -> int:
-    """Punto de entrada de linea de comandos."""
-    analizador = argparse.ArgumentParser(
-        description="Crea el primer administrador de Risk-app.",
+    """Command-line entry point."""
+    parser = argparse.ArgumentParser(
+        description="Create the first Risk-app administrator.",
     )
-    analizador.add_argument("--correo", required=True, help="Correo del administrador.")
-    analizador.add_argument(
-        "--organizacion",
+    parser.add_argument(
+        "--email", required=True, help="Administrator email."
+    )
+    parser.add_argument(
+        "--organization",
         required=True,
-        help="Nombre de la organizacion inicial.",
+        help="Name of the initial organization.",
     )
-    analizador.add_argument(
-        "--nombres",
-        default="Administrador",
-        help="Nombres del administrador.",
+    parser.add_argument(
+        "--first-name",
+        default="Administrator",
+        help="Administrator first name.",
     )
-    analizador.add_argument(
-        "--apellido-1",
-        default="Principal",
-        help="Primer apellido del administrador.",
+    parser.add_argument(
+        "--last-name",
+        default="Admin",
+        help="Administrator last name.",
     )
-    analizador.add_argument(
-        "--apellido-2",
+    parser.add_argument(
+        "--second-last-name",
         default=None,
-        help="Segundo apellido del administrador. Opcional.",
+        help="Administrator second last name (optional).",
     )
-    analizador.add_argument(
-        "--contrasena",
+    parser.add_argument(
+        "--password",
         default=None,
         help=(
-            "Contrasena del administrador. Si no se indica, se genera una y se imprime al final."
+            "Administrator password. If omitted, one is generated and printed at the end."
         ),
     )
-    argumentos = analizador.parse_args()
+    arguments = parser.parse_args()
 
-    contrasena = argumentos.contrasena or generar_contrasena()
-    contrasena_generada = argumentos.contrasena is None
+    password = arguments.password or generate_password()
+    password_generated = arguments.password is None
 
     try:
-        resultado = ejecutar(
-            correo=argumentos.correo,
-            organizacion=argumentos.organizacion,
-            contrasena=contrasena,
-            nombres=argumentos.nombres,
-            apellido_1=argumentos.apellido_1,
-            apellido_2=argumentos.apellido_2,
+        result = run(
+            email=arguments.email,
+            organization=arguments.organization,
+            password=password,
+            first_name=arguments.first_name,
+            last_name=arguments.last_name,
+            second_last_name=arguments.second_last_name,
         )
     except BootstrapError as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
     except Exception as error:
-        print(f"Error inesperado: {error}", file=sys.stderr)
+        print(f"Unexpected error: {error}", file=sys.stderr)
         return 1
 
-    accion = "creado" if resultado.creado else "actualizado"
+    action = "created" if result.created else "updated"
     print("")
-    print(f"Administrador {accion}: {resultado.correo}")
-    print(f"Organizacion: {resultado.organizacion}")
-    print(f"Usuario id: {resultado.usuario_id}")
+    print(f"Administrator {action}: {result.email}")
+    print(f"Organization: {result.organization}")
+    print(f"User ID: {result.user_id}")
     print("")
-    if contrasena_generada:
-        print(f"Contrasena temporal: {resultado.contrasena}")
-        print("El usuario debera cambiarla en su primer inicio de sesion.")
+    if password_generated:
+        print(f"Temporary password: {result.password}")
+        print("The user must change it at first sign-in.")
     print("")
 
     return 0
