@@ -12,7 +12,7 @@ vi.mock('@/services/riskReport', () => ({
 
 import ReportsView from '@/views/ReportsView.vue'
 
-async function montar() {
+async function mountView() {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -32,7 +32,7 @@ describe('ReportsView', () => {
   beforeEach(() => report.downloadRiskReport.mockReset())
 
   it('shows Reports as an active section under Vulnerability', async () => {
-    const wrapper = await montar()
+    const wrapper = await mountView()
     const navigation = wrapper.get('[aria-label="Vulnerability sections"]')
 
     expect(navigation.findAll('a')).toHaveLength(5)
@@ -41,7 +41,7 @@ describe('ReportsView', () => {
   })
 
   it('presents the export on its own screen and generates the selected format', async () => {
-    const wrapper = await montar()
+    const wrapper = await mountView()
 
     expect(wrapper.find('h1').text()).toBe('Reports')
     expect(wrapper.text()).toContain('Export report')
@@ -53,7 +53,7 @@ describe('ReportsView', () => {
   })
 
   it('downloads the selected report format and displays generation errors', async () => {
-    const wrapper = await montar()
+    const wrapper = await mountView()
     report.downloadRiskReport.mockRejectedValueOnce(new Error('Export failed'))
 
     await wrapper.get('button').trigger('click')

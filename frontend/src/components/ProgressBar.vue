@@ -18,7 +18,7 @@ withDefaults(
     label?: string
   }>(),
   {
-    label: 'Progreso',
+    label: 'Progress',
   },
 )
 </script>

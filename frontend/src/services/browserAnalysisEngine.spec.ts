@@ -10,131 +10,131 @@ import {
 import { mockWebllmCoordination } from '@/testing/mockWebllmBrowser'
 
 /**
- * El model, simulado.
+ * The model, simulated.
  *
- * La descarga real son cientos de megabytes: aqui se simula el model y la
- * cache del navegador.
+ * A real download is hundreds of megabytes, so the model and the browser cache
+ * are simulated here.
  */
 const model = vi.hoisted(() => ({
-  enCache: new Set<string>(),
-  crear: vi.fn(),
-  borrar: vi.fn(),
-  tiene: vi.fn(),
+  cached: new Set<string>(),
+  create: vi.fn(),
+  remove: vi.fn(),
+  has: vi.fn(),
 }))
 
 vi.mock('@mlc-ai/web-llm', () => ({
-  CreateMLCEngine: model.crear,
-  CreateWebWorkerMLCEngine: model.crear,
-  hasModelInCache: model.tiene,
-  deleteModelAllInfoInCache: model.borrar,
+  CreateMLCEngine: model.create,
+  CreateWebWorkerMLCEngine: model.create,
+  hasModelInCache: model.has,
+  deleteModelAllInfoInCache: model.remove,
 }))
 
-const MODELO = 'Llama-3.2-3B-Instruct-q4f16_1-MLC'
+const MODEL = 'Llama-3.2-3B-Instruct-q4f16_1-MLC'
 const BYTES = 2200 * 1024 * 1024
 
 /**
- * La raiz del code del frontend: el directorio `src`.
+ * The root of the frontend code: the `src` directory.
  *
- * Vitest corre con el directorio del proyecto como carpeta de trabajo, asi
- * que el code del frontend esta en `src` al lado de este archivo.
+ * Vitest runs with the project directory as the working directory, so the
+ * frontend code is in `src` next to this file.
  */
-const RAIZ = join(process.cwd(), 'src')
+const ROOT = join(process.cwd(), 'src')
 
-/** Los archivos de code del frontend, recursivamente. */
-function archivosDeCodigo(directorio: string): string[] {
-  const encontrados: string[] = []
-  for (const entrada of readdirSync(directorio)) {
-    const path = join(directorio, entrada)
+/** The frontend code files, recursively. */
+function codeFiles(directory: string): string[] {
+  const found: string[] = []
+  for (const entry of readdirSync(directory)) {
+    const path = join(directory, entry)
     if (statSync(path).isDirectory()) {
-      encontrados.push(...archivosDeCodigo(path))
+      found.push(...codeFiles(path))
       continue
     }
     if (/\.(ts|vue)$/.test(path)) {
-      encontrados.push(path)
+      found.push(path)
     }
   }
-  return encontrados
+  return found
 }
 
 /**
- * Los archivos que escriben en `document.cookie`.
+ * The files that write to `document.cookie`.
  *
- * CA-06 lo que prohibe es guardar el modelo en cookies: una cookie tiene un
- * limite de 4 KB, y un modelo son gigabytes. El proyecto no usa cookies para
- * nada, asi que la comprobacion es de todo el code y no solo del modulo del
- * model: es mas fuerte, y es la que evita que el modelo se esconda en otro
- * lado.
+ * What CA-06 forbids is storing the model in cookies: a cookie has a 4 KB
+ * limit, and a model is gigabytes. The project does not use cookies for
+ * anything, so the check covers all the code and not only the model module:
+ * it is stronger, and it is what prevents the model from being hidden
+ * somewhere else.
  */
-function archivosQueEscribenCookies(): string[] {
-  const escriben: string[] = []
-  for (const archivo of archivosDeCodigo(RAIZ)) {
-    const texto = readFileSync(archivo, 'utf8')
-    if (/document\s*\.\s*cookie\s*=/.test(texto)) {
-      escriben.push(archivo)
+function filesWritingCookies(): string[] {
+  const writing: string[] = []
+  for (const file of codeFiles(ROOT)) {
+    const text = readFileSync(file, 'utf8')
+    if (/document\s*\.\s*cookie\s*=/.test(text)) {
+      writing.push(file)
     }
   }
-  return escriben
+  return writing
 }
 
-describe('modelNavegador', () => {
-  let restaurarCoordinacion: () => void
+describe('browser model', () => {
+  let restoreCoordination: () => void
 
   beforeEach(() => {
-    restaurarCoordinacion = mockWebllmCoordination()
-    model.enCache.clear()
-    model.crear.mockReset()
-    model.borrar.mockReset()
-    model.tiene.mockReset()
-    model.tiene.mockResolvedValue(false)
-    model.borrar.mockResolvedValue(undefined)
-    model.crear.mockResolvedValue({})
+    restoreCoordination = mockWebllmCoordination()
+    model.cached.clear()
+    model.create.mockReset()
+    model.remove.mockReset()
+    model.has.mockReset()
+    model.has.mockResolvedValue(false)
+    model.remove.mockResolvedValue(undefined)
+    model.create.mockResolvedValue({})
   })
 
   it('stores model weights in the browser cache and never in cookies', async () => {
     // CA-06: WebLLM stores model weights in the Cache API.
-    await downloadModel(MODELO, { bytesTotales: BYTES })
+    await downloadModel(MODEL, { totalBytes: BYTES })
 
     // The browser cache stores the model.
-    expect(model.tiene).toHaveBeenCalledWith(MODELO)
-    expect(archivosQueEscribenCookies()).toEqual([])
+    expect(model.has).toHaveBeenCalledWith(MODEL)
+    expect(filesWritingCookies()).toEqual([])
     expect(document.cookie).toBe('')
   })
 
   afterEach(() => {
-    restaurarCoordinacion()
+    restoreCoordination()
   })
 
   it('rejects a model above the 3072 MB limit before loading WebLLM', async () => {
     await expect(
-      downloadModel(MODELO, {
-        bytesTotales: 3400 * 1024 * 1024,
+      downloadModel(MODEL, {
+        totalBytes: 3400 * 1024 * 1024,
       }),
     ).rejects.toMatchObject({ code: 'model_size_exceeds_limit' })
-    expect(model.crear).not.toHaveBeenCalled()
+    expect(model.create).not.toHaveBeenCalled()
   })
 
   it('uses an origin-wide exclusive lock to coordinate tabs', async () => {
     const worker = { terminate: vi.fn() }
-    const pedirBloqueo = vi.fn(
-      async (_nombre: string, _opciones: { mode: string }, tarea: () => Promise<unknown>) =>
-        tarea(),
+    const requestLock = vi.fn(
+      async (_name: string, _options: { mode: string }, task: () => Promise<unknown>) =>
+        task(),
     )
     const descriptor = Object.getOwnPropertyDescriptor(navigator, 'locks')
     Object.defineProperty(navigator, 'locks', {
       configurable: true,
-      value: { request: pedirBloqueo },
+      value: { request: requestLock },
     })
     vi.stubGlobal(
       'Worker',
-      class WorkerSimulado {
+      class SimulatedWorker {
         terminate = worker.terminate
       },
     )
 
     try {
-      await downloadModel(MODELO, { bytesTotales: BYTES })
+      await downloadModel(MODEL, { totalBytes: BYTES })
 
-      expect(pedirBloqueo).toHaveBeenCalledWith(
+      expect(requestLock).toHaveBeenCalledWith(
         'risk-app:webllm-engine',
         { mode: 'exclusive' },
         expect.any(Function),
@@ -150,60 +150,60 @@ describe('modelNavegador', () => {
   })
 
   it('waits for the active download before starting in another tab', async () => {
-    let terminarPrimera: (() => void) | undefined
-    let llamadas = 0
-    let activas = 0
-    let maximoDeActivas = 0
-    let cola = Promise.resolve()
-    const pedirBloqueo = vi.fn(
-      (_nombre: string, _opciones: { mode: string }, tarea: () => Promise<unknown>) => {
-        const turno = cola.then(tarea)
-        cola = turno.then(
+    let finishFirst: (() => void) | undefined
+    let calls = 0
+    let active = 0
+    let maxActive = 0
+    let queue = Promise.resolve()
+    const requestLock = vi.fn(
+      (_name: string, _options: { mode: string }, task: () => Promise<unknown>) => {
+        const turn = queue.then(task)
+        queue = turn.then(
           () => undefined,
           () => undefined,
         )
-        return turno
+        return turn
       },
     )
     const descriptor = Object.getOwnPropertyDescriptor(navigator, 'locks')
     Object.defineProperty(navigator, 'locks', {
       configurable: true,
-      value: { request: pedirBloqueo },
+      value: { request: requestLock },
     })
     vi.stubGlobal(
       'Worker',
-      class WorkerSimulado {
+      class SimulatedWorker {
         terminate = vi.fn()
       },
     )
-    model.tiene.mockImplementation(async (modeloId: string) => model.enCache.has(modeloId))
-    model.crear.mockImplementation(() => {
-      llamadas += 1
-      activas += 1
-      maximoDeActivas = Math.max(maximoDeActivas, activas)
-      if (llamadas === 1) {
+    model.has.mockImplementation(async (modelId: string) => model.cached.has(modelId))
+    model.create.mockImplementation(() => {
+      calls += 1
+      active += 1
+      maxActive = Math.max(maxActive, active)
+      if (calls === 1) {
         return new Promise((resolve) => {
-          terminarPrimera = () => {
-            model.enCache.add(MODELO)
-            activas -= 1
+          finishFirst = () => {
+            model.cached.add(MODEL)
+            active -= 1
             resolve({})
           }
         })
       }
-      activas -= 1
+      active -= 1
       return Promise.resolve({})
     })
 
     try {
-      const primera = downloadModel(MODELO, { bytesTotales: BYTES })
-      const segunda = downloadModel(MODELO, { bytesTotales: BYTES })
-      await vi.waitFor(() => expect(model.crear).toHaveBeenCalledOnce())
+      const first = downloadModel(MODEL, { totalBytes: BYTES })
+      const second = downloadModel(MODEL, { totalBytes: BYTES })
+      await vi.waitFor(() => expect(model.create).toHaveBeenCalledOnce())
 
-      terminarPrimera?.()
-      await Promise.all([primera, segunda])
+      finishFirst?.()
+      await Promise.all([first, second])
 
-      expect(pedirBloqueo).toHaveBeenCalledTimes(2)
-      expect(maximoDeActivas).toBe(1)
+      expect(requestLock).toHaveBeenCalledTimes(2)
+      expect(maxActive).toBe(1)
     } finally {
       if (descriptor === undefined) {
         Reflect.deleteProperty(navigator, 'locks')
@@ -216,8 +216,8 @@ describe('modelNavegador', () => {
 
   it('terminates the worker, clears the cache, and bounds timeout retries', async () => {
     vi.useFakeTimers()
-    const crearWorker = vi.fn(
-      class WorkerSimulado {
+    const createWorker = vi.fn(
+      class SimulatedWorker {
         terminate = vi.fn()
       },
     )
@@ -225,30 +225,30 @@ describe('modelNavegador', () => {
     Object.defineProperty(navigator, 'locks', {
       configurable: true,
       value: {
-        request: async (_nombre: string, _opciones: unknown, tarea: () => Promise<unknown>) =>
-          tarea(),
+        request: async (_name: string, _options: unknown, task: () => Promise<unknown>) =>
+          task(),
       },
     })
-    vi.stubGlobal('Worker', crearWorker)
-    model.crear.mockImplementation(() => new Promise(() => {}))
+    vi.stubGlobal('Worker', createWorker)
+    model.create.mockImplementation(() => new Promise(() => {}))
 
     try {
-      const descarga = downloadModel(MODELO, {
-        bytesTotales: BYTES,
+      const download = downloadModel(MODEL, {
+        totalBytes: BYTES,
         timeoutMs: 1000,
       })
-      const resultado = descarga.catch((error: unknown) => error)
+      const result = download.catch((error: unknown) => error)
       await vi.advanceTimersByTimeAsync(0)
-      expect(model.crear).toHaveBeenCalledOnce()
+      expect(model.create).toHaveBeenCalledOnce()
       await vi.advanceTimersByTimeAsync(1000 * (DOWNLOAD_RETRIES + 1))
-      expect(await resultado).toMatchObject({ code: 'timeout' })
+      expect(await result).toMatchObject({ code: 'timeout' })
 
-      expect(crearWorker.mock.results[0]?.value.terminate).toHaveBeenCalledOnce()
-      expect(model.borrar).toHaveBeenCalledWith(MODELO)
-      expect(model.crear).toHaveBeenCalledTimes(DOWNLOAD_RETRIES + 1)
-      expect(crearWorker).toHaveBeenCalledTimes(DOWNLOAD_RETRIES + 1)
-      for (const resultadoWorker of crearWorker.mock.results) {
-        expect(resultadoWorker.value.terminate).toHaveBeenCalledOnce()
+      expect(createWorker.mock.results[0]?.value.terminate).toHaveBeenCalledOnce()
+      expect(model.remove).toHaveBeenCalledWith(MODEL)
+      expect(model.create).toHaveBeenCalledTimes(DOWNLOAD_RETRIES + 1)
+      expect(createWorker).toHaveBeenCalledTimes(DOWNLOAD_RETRIES + 1)
+      for (const workerResult of createWorker.mock.results) {
+        expect(workerResult.value.terminate).toHaveBeenCalledOnce()
       }
     } finally {
       vi.useRealTimers()

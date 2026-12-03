@@ -25,14 +25,14 @@ const PROFILE = {
   last_name: 'Restrepo',
   second_last_name: null,
   display_name: 'Ana Restrepo',
-  role: 'analist',
+  role: 'analyst',
   organization_id: 'c41a0000-0000-0000-0000-000000000000',
   must_change_password: false,
 }
 
 const PROFILE_ENVELOPE = {
   success: true,
-  message: 'Perfil consultado',
+  message: 'Profile retrieved',
   data: PROFILE,
   errors: null,
   timestamp: '2026-11-27T12:00:00Z',
@@ -40,9 +40,9 @@ const PROFILE_ENVELOPE = {
 
 const ERROR_ENVELOPE = {
   success: false,
-  message: 'No autenticado',
+  message: 'Not authenticated',
   data: null,
-  errors: [{ codigo: 'no_autenticado', detail: 'Missing token' }],
+  errors: [{ code: 'unauthenticated', detail: 'Missing token' }],
   timestamp: '2026-11-27T12:00:00Z',
 }
 
@@ -95,14 +95,14 @@ describe('apiClient HTTP', () => {
     setToken(null)
     sdk.getSession.mockResolvedValue({
       data: {
-        session: { access_token: 'token-del-sdk', refresh_token: 'r', expires_in: 1 },
+        session: { access_token: 'token-from-sdk', refresh_token: 'r', expires_in: 1 },
       },
       error: null,
     })
 
     await apiClient.GET('/api/v1/auth/me')
 
-    expect(requests[0]?.headers.get('Authorization')).toBe('Bearer token-del-sdk')
+    expect(requests[0]?.headers.get('Authorization')).toBe('Bearer token-from-sdk')
   })
 
   it('notifies the handler once when the backend responds with 401', async () => {
@@ -132,7 +132,7 @@ describe('apiClient HTTP', () => {
     const error = errorFromResponse(ERROR_ENVELOPE, 401)
 
     expect(error.status).toBe(401)
-    expect(error.code).toBe('no_autenticado')
+    expect(error.code).toBe('unauthenticated')
     expect(error.detail).toBe('Missing token')
   })
 
@@ -140,6 +140,6 @@ describe('apiClient HTTP', () => {
     const error = errorFromResponse('plain text', 500)
 
     expect(error.status).toBe(500)
-    expect(error.code).toBe('error_desconocido')
+    expect(error.code).toBe('unexpected_error')
   })
 })

@@ -18,7 +18,7 @@ const portfolio = {
   pending_follow_ups: 1,
   current_acceptances: 1,
   requiring_attention: [],
-  by_status: { abierta: 8, aceptada: 1 },
+  by_status: { open: 8, accepted: 1 },
   by_pentest: [
     {
       document_id: 'document-portfolio-11',
@@ -29,7 +29,7 @@ const portfolio = {
       total_vulnerabilities: 4,
       owner: 'Test Administrator',
       due_date: '2026-12-12',
-      by_status: { abierta: 3, en_remediacion: 1 },
+      by_status: { open: 3, in_remediation: 1 },
     },
     {
       document_id: 'document-portfolio-10',
@@ -40,7 +40,7 @@ const portfolio = {
       total_vulnerabilities: 6,
       owner: 'Test Administrator',
       due_date: '2026-12-12',
-      by_status: { abierta: 5, aceptada: 1 },
+      by_status: { open: 5, accepted: 1 },
     },
   ],
 }

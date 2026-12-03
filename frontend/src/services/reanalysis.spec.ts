@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  MOTIVOS_REANALISIS,
+  REANALYSIS_REASONS,
   evaluateReanalysis,
   readAnalysisComparison,
   getReanalysisReasonText,
@@ -44,70 +44,70 @@ describe('reanalysis', () => {
   })
 
   it('reports reanalysis as available when the API allows it', () => {
-    const status = evaluateReanalysis({ can_reanalyze: true, motivo: null })
-    expect(status.sePuede).toBe(true)
+    const status = evaluateReanalysis({ can_reanalyze: true, reason: null })
+    expect(status.canReanalyze).toBe(true)
     expect(status.message).toBeNull()
   })
 
   it('reports reanalysis as unavailable with its display reason', () => {
     const status = evaluateReanalysis({
       can_reanalyze: false,
-      motivo: 'template_unchanged',
+      reason: 'template_unchanged',
     })
-    expect(status.sePuede).toBe(false)
-    expect(status.message).toBe(MOTIVOS_REANALISIS['template_unchanged'])
+    expect(status.canReanalyze).toBe(false)
+    expect(status.message).toBe(REANALYSIS_REASONS['template_unchanged'])
   })
 
   it('uses generic display text when the reason is missing', () => {
-    const status = evaluateReanalysis({ can_reanalyze: false, motivo: null })
-    expect(status.sePuede).toBe(false)
+    const status = evaluateReanalysis({ can_reanalyze: false, reason: null })
+    expect(status.canReanalyze).toBe(false)
     expect(status.message).toBe('This document cannot be re-analyzed right now.')
   })
 
   it('reads the prior-analysis comparison returned by the API', () => {
-    const comparacion = readAnalysisComparison({
+    const comparison = readAnalysisComparison({
       document_id: 'd0c00000-0000-0000-0000-000000000000',
-      comparacion: {
-        fields_detected_previous: 5,
-        fields_detected_current: 3,
-        fields_lost: 2,
-        persisten: [{ key: 'r-a', title: 'Risk A', datos_cambiaron: false }],
-        nuevos: [{ key: 'r-c', title: 'Risk C', datos_cambiaron: false }],
-        desaparecidos: [{ key: 'r-d', title: 'Risk D', datos_cambiaron: false }],
-        aviso: 'Reanalysis detected 2 fewer fields than the previous analysis.',
+      comparison: {
+        previous_fields: 5,
+        current_fields: 3,
+        lost_fields: 2,
+        persisting: [{ key: 'r-a', title: 'Risk A', data_changed: false }],
+        new: [{ key: 'r-c', title: 'Risk C', data_changed: false }],
+        disappeared: [{ key: 'r-d', title: 'Risk D', data_changed: false }],
+        notice: 'Reanalysis detected 2 fewer fields than the previous analysis.',
         template_warning: 'Templates differ.',
       },
     })
 
-    expect(comparacion).toEqual({
-      fields_detectados_anterior: 5,
-      fields_detectados_actual: 3,
-      fields_perdidos: 2,
-      persisten: [{ clave: 'r-a', titulo: 'Risk A', datos_cambiaron: false }],
-      nuevos: [{ clave: 'r-c', titulo: 'Risk C', datos_cambiaron: false }],
-      desaparecidos: [{ clave: 'r-d', titulo: 'Risk D', datos_cambiaron: false }],
-      aviso: 'Reanalysis detected 2 fewer fields than the previous analysis.',
-      advertencia_plantilla: 'Templates differ.',
+    expect(comparison).toEqual({
+      previous_fields: 5,
+      current_fields: 3,
+      lost_fields: 2,
+      persisting: [{ key: 'r-a', title: 'Risk A', data_changed: false }],
+      new: [{ key: 'r-c', title: 'Risk C', data_changed: false }],
+      disappeared: [{ key: 'r-d', title: 'Risk D', data_changed: false }],
+      notice: 'Reanalysis detected 2 fewer fields than the previous analysis.',
+      template_warning: 'Templates differ.',
     })
   })
 
   it('returns no comparison when the API has none', () => {
     expect(readAnalysisComparison({ document_id: 'd0c00000-0000-0000-0000-000000000000' })).toBeNull()
-    expect(readAnalysisComparison({ comparacion: null })).toBeNull()
+    expect(readAnalysisComparison({ comparison: null })).toBeNull()
     expect(readAnalysisComparison(null)).toBeNull()
   })
 
   it('defaults missing fields when reading an incomplete comparison', () => {
-    const comparacion = readAnalysisComparison({ comparacion: { fields_detected_current: 3 } })
-    expect(comparacion).toEqual({
-      fields_detectados_anterior: 0,
-      fields_detectados_actual: 3,
-      fields_perdidos: 0,
-      persisten: [],
-      nuevos: [],
-      desaparecidos: [],
-      aviso: null,
-      advertencia_plantilla: null,
+    const comparison = readAnalysisComparison({ comparison: { current_fields: 3 } })
+    expect(comparison).toEqual({
+      previous_fields: 0,
+      current_fields: 3,
+      lost_fields: 0,
+      persisting: [],
+      new: [],
+      disappeared: [],
+      notice: null,
+      template_warning: null,
     })
   })
 })

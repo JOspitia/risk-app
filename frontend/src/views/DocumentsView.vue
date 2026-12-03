@@ -41,7 +41,7 @@ import { usePermissionsStore } from '@/stores/permissions'
 import type { components } from '@/api/types'
 
 /** The status the list can be filtered by. */
-type StatusFilter = 'todos' | 'in_progress' | 'completed' | 'error' | 'interrupted'
+type StatusFilter = 'all' | 'in_progress' | 'completed' | 'error' | 'interrupted'
 
 /** The scope the list can be filtered by. */
 type ScopeFilter = 'my_documents' | 'organization'
@@ -66,7 +66,7 @@ type Document = {
   report_date?: string | null
   due_date?: string | null
 }
-type DocumentApi = components['schemas']['DocumentoListadoResource']
+type DocumentApi = components['schemas']['DocumentListResource']
 
 /**
  * A document of the listing.
@@ -95,7 +95,7 @@ type ServiceGroup = { service: string; versions: { version: string; documents: D
 
 /** The statuses the list is filtered by, with their text. */
 const STATUSES: { value: StatusFilter; text: string }[] = [
-  { value: 'todos', text: 'All' },
+  { value: 'all', text: 'All' },
   { value: 'in_progress', text: 'In progress' },
   { value: 'completed', text: 'Completed' },
   { value: 'error', text: 'Error' },
@@ -126,7 +126,7 @@ const loading = ref(true)
 const error = ref<string | null>(null)
 
 /** The status filter. What the selector returns. */
-const statusFilter = ref('todos')
+const statusFilter = ref('all')
 /** The scope filter. What the selector returns. */
 const scopeFilter = ref('organization')
 /** The template filter: its identifier. */
@@ -189,8 +189,8 @@ watch(
 )
 
 /** The value of a query parameter. The query always carries text. */
-function queryValue(clave: string): string {
-  const value = route.query[clave]
+function queryValue(key: string): string {
+  const value = route.query[key]
   if (typeof value === 'string') return value
   if (Array.isArray(value)) {
     const first = value[0]
@@ -204,9 +204,9 @@ async function loadTemplateOptions(): Promise<void> {
   templateOptionsError.value = null
   try {
     templateFilterOptions.value = await listTemplateFilterOptions()
-  } catch (fallo) {
+  } catch (failure) {
     templateOptionsError.value =
-      fallo instanceof Error ? fallo.message : 'Could not load templates.'
+      failure instanceof Error ? failure.message : 'Could not load templates.'
   } finally {
     loadingTemplateOptions.value = false
   }
@@ -214,8 +214,8 @@ async function loadTemplateOptions(): Promise<void> {
 
 const templateOptions = computed(() =>
   templateFilterOptions.value.map((option) => ({
-    value: option.plantilla_id,
-    text: `${option.nombre} · v${option.version} · ${option.analisis} analyses${option.isSystemTemplate ? ' · system' : ''}`,
+    value: option.template_id,
+    text: `${option.name} · v${option.version} · ${option.analyses} analyses${option.isSystemTemplate ? ' · system' : ''}`,
   })),
 )
 
@@ -246,7 +246,7 @@ function isScope(value: string): value is ScopeFilter {
  */
 function readFilterFromUrl(): void {
   const status = queryValue('status')
-  statusFilter.value = isStatus(status) ? status : 'todos'
+  statusFilter.value = isStatus(status) ? status : 'all'
 
   const scope = queryValue('scope')
   scopeFilter.value = isScope(scope) ? scope : 'organization'
@@ -254,19 +254,19 @@ function readFilterFromUrl(): void {
   const template = queryValue('template')
   templateFilter.value = VALID_UUID.test(template) ? template : ''
 
-  const paginaDeLaUrl = Number.parseInt(queryValue('page'), 10)
-  page.value = Number.isFinite(paginaDeLaUrl) && paginaDeLaUrl > 0 ? paginaDeLaUrl : 1
+  const pageFromUrl = Number.parseInt(queryValue('page'), 10)
+  page.value = Number.isFinite(pageFromUrl) && pageFromUrl > 0 ? pageFromUrl : 1
 
-  const tamanoDeLaUrl = Number.parseInt(queryValue('size'), 10)
+  const sizeFromUrl = Number.parseInt(queryValue('size'), 10)
   size.value =
-    Number.isFinite(tamanoDeLaUrl) && tamanoDeLaUrl > 0
-      ? Math.min(tamanoDeLaUrl, MAX_PAGE_SIZE)
+    Number.isFinite(sizeFromUrl) && sizeFromUrl > 0
+      ? Math.min(sizeFromUrl, MAX_PAGE_SIZE)
       : DEFAULT_PAGE_SIZE
 }
 
 /** The validated status: the one sent to the API. */
 function statusForApi(): StatusFilter {
-  return isStatus(statusFilter.value) ? statusFilter.value : 'todos'
+  return isStatus(statusFilter.value) ? statusFilter.value : 'all'
 }
 
 /** The validated scope: the one sent to the API. */
@@ -343,10 +343,10 @@ async function loadDocuments(): Promise<void> {
     totalPages.value = body?.totalPages ?? Math.ceil(total.value / size.value)
     hasNext.value = body?.hasNext ?? false
     hasPrevious.value = body?.hasPrevious ?? false
-  } catch (fallo) {
+  } catch (failure) {
     error.value =
-      fallo instanceof Error
-        ? fallo.message
+      failure instanceof Error
+        ? failure.message
         : 'Could not load documents. Check your connection and try again.'
   } finally {
     loading.value = false
@@ -374,7 +374,7 @@ function statusLabel(status: string): string {
 /** The tone of the status badge. */
 function statusTone(
   status: string,
-): 'success' | 'warning' | 'error' | 'info' | 'neutro' {
+): 'success' | 'warning' | 'error' | 'info' | 'neutral' {
   switch (status) {
     case 'completed':
       return 'success'
@@ -386,16 +386,16 @@ function statusTone(
     case 'in_progress':
       return 'info'
     default:
-      return 'neutro'
+      return 'neutral'
   }
 }
 
 /** The upload date of the document. */
 function formatDate(iso: string | null): string {
   if (iso === null || iso === '') return '—'
-  const fecha = new Date(iso)
-  if (Number.isNaN(fecha.getTime())) return '—'
-  return fecha.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return '—'
+  return date.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })
 }
 
 /** Analysis is possible: there is permission to analyze. */
@@ -434,10 +434,10 @@ const emptyStateTitle = computed(() =>
   total.value > 0 ? 'No documents on this page' : 'No documents yet',
 )
 
-async function viewPdf(documentoId: string): Promise<void> {
+async function viewPdf(documentId: string): Promise<void> {
   try {
     const response = await apiClient.GET('/api/v1/documents/{document_id}/download', {
-      params: { path: { document_id: documentoId } },
+      params: { path: { document_id: documentId } },
     })
     if (!response.response.ok) throw errorFromResponse(response.error, response.response.status)
     const url = response.data?.data?.signed_url
@@ -445,12 +445,12 @@ async function viewPdf(documentoId: string): Promise<void> {
       const previewUrl = new URL(url)
       previewUrl.searchParams.delete('download')
       pdfPreviewUrl.value = previewUrl.toString()
-      pdfPreviewTitle.value = documents.value.find((document) => document.document_id === documentoId)?.file_name
+      pdfPreviewTitle.value = documents.value.find((document) => document.document_id === documentId)?.file_name
         ?? 'Report preview'
       pdfPreviewOpen.value = true
     }
-  } catch (fallo) {
-    error.value = fallo instanceof Error ? fallo.message : 'Could not open the report PDF.'
+  } catch (failure) {
+    error.value = failure instanceof Error ? failure.message : 'Could not open the report PDF.'
   }
 }
 
@@ -597,31 +597,31 @@ function closePdfPreview(): void {
         </thead>
         <tbody>
           <template
-            v-for="grupo in groupedDocuments"
-            :key="grupo.service"
+            v-for="group in groupedDocuments"
+            :key="group.service"
           >
             <tr class="border-b border-border bg-surface-2">
               <th
                 colspan="5"
                 class="px-2 py-2 text-left font-semibold"
               >
-                {{ grupo.service }}
+                {{ group.service }}
               </th>
             </tr>
             <template
-              v-for="grupoVersion in grupo.versions"
-              :key="`${grupo.service}-${grupoVersion.version}`"
+              v-for="groupVersion in group.versions"
+              :key="`${group.service}-${groupVersion.version}`"
             >
               <tr class="border-b border-border">
                 <th
                   colspan="5"
                   class="px-4 py-1.5 text-left font-medium text-text-2"
                 >
-                  Version {{ grupoVersion.version }}
+                  Version {{ groupVersion.version }}
                 </th>
               </tr>
               <tr
-                v-for="document in grupoVersion.documents"
+                v-for="document in groupVersion.documents"
                 :key="document.document_id"
                 class="border-b border-border"
               >
@@ -727,7 +727,7 @@ function closePdfPreview(): void {
     <Dialog
       :open="pdfPreviewOpen"
       :title="pdfPreviewTitle"
-      width="amplio"
+      width="wide"
       @close="closePdfPreview"
     >
       <iframe

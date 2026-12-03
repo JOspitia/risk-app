@@ -1,19 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 /**
- * El adaptador del model en el navegador (HU-07).
+ * The browser model adapter (HU-07).
  *
- * Aqui se comprueba lo que decide el adaptador:
+ * What the adapter decides is checked here:
  *
- * - El cercado ```` ``` ```` que envuelve el JSON se limpia antes de
- *   interpretarlo (CE-07).
- * - El tiempo agotado **cierra el model** y el error lo dice (SP-04): el
- *   pipeline lo distingue de un error de validacion y no reintenta contra un
- *   model cerrado.
+ * - The ```` ``` ```` fence that wraps the JSON is removed before parsing it
+ *   (CE-07).
+ * - A timeout **closes the model** and the error says so (SP-04): the pipeline
+ *   distinguishes it from a validation error and does not retry against a
+ *   closed model.
  *
- * WebLLM y el Web Worker van de mentira: lo que se prueba es el adaptador.
+ * WebLLM and the Web Worker are faked: what is tested is the adapter.
  */
-const modelFalso = vi.hoisted(() => ({
+const fakeModel = vi.hoisted(() => ({
   engine: {
     chat: {
       completions: {
@@ -21,30 +21,30 @@ const modelFalso = vi.hoisted(() => ({
       },
     },
   },
-  terminado: false,
+  terminated: false,
 }))
 
 vi.mock('@mlc-ai/web-llm', () => ({
-  CreateWebWorkerMLCEngine: vi.fn(async () => modelFalso.engine),
+  CreateWebWorkerMLCEngine: vi.fn(async () => fakeModel.engine),
 }))
 
 import { AnalysisTimeoutError } from './analysisPipeline'
 import { createWebLLMAnalysisEngine } from './webllmAnalysisEngine'
 
-/** El Web Worker del model: aqui solo hace falta que se pueda cerrar. */
-class WorkerFalso {
+/** The model Web Worker: here it only has to be terminable. */
+class FakeWorker {
   terminate(): void {
-    modelFalso.terminado = true
+    fakeModel.terminated = true
   }
 }
 
-const ESQUEMA = { type: 'object', properties: { resumen: { type: 'string' } } }
+const SCHEMA = { type: 'object', properties: { summary: { type: 'string' } } }
 
 describe('createWebLLMAnalysisEngine', () => {
   beforeEach(() => {
-    modelFalso.terminado = false
-    modelFalso.engine.chat.completions.create.mockReset()
-    vi.stubGlobal('Worker', WorkerFalso)
+    fakeModel.terminated = false
+    fakeModel.engine.chat.completions.create.mockReset()
+    vi.stubGlobal('Worker', FakeWorker)
   })
 
   afterEach(() => {
@@ -53,103 +53,103 @@ describe('createWebLLMAnalysisEngine', () => {
   })
 
   it('removes output fences and returns the JSON', async () => {
-    modelFalso.engine.chat.completions.create.mockResolvedValue({
-      choices: [{ message: { content: '```json\n{"resumen": "un resumen"}\n```' } }],
+    fakeModel.engine.chat.completions.create.mockResolvedValue({
+      choices: [{ message: { content: '```json\n{"summary": "a summary"}\n```' } }],
     })
 
-    const { model, cerrar } = await createWebLLMAnalysisEngine('modelo-de-prueba')
-    const valor = await model.generarJson(
-      [{ role: 'user', content: 'hola' }],
-      ESQUEMA,
+    const { model, close } = await createWebLLMAnalysisEngine('test-model')
+    const value = await model.generateJson(
+      [{ role: 'user', content: 'hello' }],
+      SCHEMA,
       0.1,
       100,
     )
 
-    expect(valor).toEqual({ resumen: 'un resumen' })
-    expect(modelFalso.engine.chat.completions.create.mock.calls[0]?.[0])
+    expect(value).toEqual({ summary: 'a summary' })
+    expect(fakeModel.engine.chat.completions.create.mock.calls[0]?.[0])
       .toMatchObject({ enable_thinking: false })
-    cerrar()
+    close()
   })
 
   it('retries schema-free JSON mode if WebLLM rejects structured output', async () => {
-    modelFalso.engine.chat.completions.create
+    fakeModel.engine.chat.completions.create
       .mockRejectedValueOnce('Error: failed to initialize json schema grammar')
-      .mockResolvedValueOnce({ choices: [{ message: { content: '{"resumen":"un resumen"}' } }] })
+      .mockResolvedValueOnce({ choices: [{ message: { content: '{"summary":"a summary"}' } }] })
 
-    const { model, cerrar } = await createWebLLMAnalysisEngine('modelo-de-prueba')
-    const valor = await model.generarJson(
-      [{ role: 'user', content: 'Devuelve un objeto JSON con resumen.' }],
-      ESQUEMA,
+    const { model, close } = await createWebLLMAnalysisEngine('test-model')
+    const value = await model.generateJson(
+      [{ role: 'user', content: 'Return a JSON object with a summary.' }],
+      SCHEMA,
       0.1,
       100,
     )
 
-    expect(valor).toEqual({ resumen: 'un resumen' })
-    expect(modelFalso.engine.chat.completions.create).toHaveBeenCalledTimes(2)
-    expect(modelFalso.engine.chat.completions.create.mock.calls[0]?.[0].response_format)
-      .toEqual({ type: 'json_object', schema: JSON.stringify(ESQUEMA) })
-    expect(modelFalso.engine.chat.completions.create.mock.calls[1]?.[0].response_format)
+    expect(value).toEqual({ summary: 'a summary' })
+    expect(fakeModel.engine.chat.completions.create).toHaveBeenCalledTimes(2)
+    expect(fakeModel.engine.chat.completions.create.mock.calls[0]?.[0].response_format)
+      .toEqual({ type: 'json_object', schema: JSON.stringify(SCHEMA) })
+    expect(fakeModel.engine.chat.completions.create.mock.calls[1]?.[0].response_format)
       .toEqual({ type: 'json_object' })
-    cerrar()
+    close()
   })
 
   it('uses text output if generic JSON mode also fails', async () => {
-    modelFalso.engine.chat.completions.create
+    fakeModel.engine.chat.completions.create
       .mockRejectedValueOnce('GrammarMatcherInitError: schema grammar initialization failed')
       .mockRejectedValueOnce('GrammarMatcherInitError: JSON grammar initialization failed')
-      .mockResolvedValueOnce({ choices: [{ message: { content: '{"resumen":"un resumen"}' } }] })
+      .mockResolvedValueOnce({ choices: [{ message: { content: '{"summary":"a summary"}' } }] })
 
-    const { model, cerrar } = await createWebLLMAnalysisEngine('modelo-de-prueba')
-    const valor = await model.generarJson(
-      [{ role: 'user', content: 'Devuelve un objeto JSON con resumen.' }],
-      ESQUEMA,
+    const { model, close } = await createWebLLMAnalysisEngine('test-model')
+    const value = await model.generateJson(
+      [{ role: 'user', content: 'Return a JSON object with a summary.' }],
+      SCHEMA,
       0.1,
       100,
     )
 
-    expect(valor).toEqual({ resumen: 'un resumen' })
-    expect(modelFalso.engine.chat.completions.create).toHaveBeenCalledTimes(3)
-    expect(modelFalso.engine.chat.completions.create.mock.calls[2]?.[0].response_format)
+    expect(value).toEqual({ summary: 'a summary' })
+    expect(fakeModel.engine.chat.completions.create).toHaveBeenCalledTimes(3)
+    expect(fakeModel.engine.chat.completions.create.mock.calls[2]?.[0].response_format)
       .toEqual({ type: 'text' })
-    expect(modelFalso.engine.chat.completions.create.mock.calls[2]?.[0].messages[0]?.content)
-      .toContain(JSON.stringify(ESQUEMA))
-    cerrar()
+    expect(fakeModel.engine.chat.completions.create.mock.calls[2]?.[0].messages[0]?.content)
+      .toContain(JSON.stringify(SCHEMA))
+    close()
   })
 
   it('reports truncated JSON without exposing its content', async () => {
-    modelFalso.engine.chat.completions.create.mockResolvedValue({
-      choices: [{ message: { content: '{"resumen":' }, finish_reason: 'length' }],
+    fakeModel.engine.chat.completions.create.mockResolvedValue({
+      choices: [{ message: { content: '{"summary":' }, finish_reason: 'length' }],
       usage: { completion_tokens: 100 },
     })
 
-    const { model, cerrar } = await createWebLLMAnalysisEngine('modelo-de-prueba')
-    await expect(model.generarJson(
-      [{ role: 'user', content: 'texto privado del documento' }],
-      ESQUEMA,
+    const { model, close } = await createWebLLMAnalysisEngine('test-model')
+    await expect(model.generateJson(
+      [{ role: 'user', content: 'private document text' }],
+      SCHEMA,
       0.1,
       100,
-    )).rejects.toThrow('Invalid JSON (finish_reason=length; tokens_salida=100/100; caracteres=11)')
-    cerrar()
+    )).rejects.toThrow('Invalid JSON (finish_reason=length; output_tokens=100/100; characters=11)')
+    close()
   })
 
   it('closes the model on timeout and reports the error', async () => {
     vi.useFakeTimers()
     // The model never responds.
-    modelFalso.engine.chat.completions.create.mockImplementation(() => new Promise(() => {}))
+    fakeModel.engine.chat.completions.create.mockImplementation(() => new Promise(() => {}))
 
-    const { model } = await createWebLLMAnalysisEngine('modelo-de-prueba')
-    const generacion = model.generarJson(
-      [{ role: 'user', content: 'hola' }],
-      ESQUEMA,
+    const { model } = await createWebLLMAnalysisEngine('test-model')
+    const generation = model.generateJson(
+      [{ role: 'user', content: 'hello' }],
+      SCHEMA,
       0.1,
       100,
     )
-    const espera = expect(generacion).rejects.toThrow(AnalysisTimeoutError)
+    const pending = expect(generation).rejects.toThrow(AnalysisTimeoutError)
 
     await vi.advanceTimersByTimeAsync(120_000)
 
-    await espera
+    await pending
     // The worker was terminated: no model remains active on the device.
-    expect(modelFalso.terminado).toBe(true)
+    expect(fakeModel.terminated).toBe(true)
   })
 })

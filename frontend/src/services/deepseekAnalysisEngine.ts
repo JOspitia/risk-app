@@ -2,10 +2,10 @@ import { authenticatedRequest } from '@/api/client'
 
 import type { AnalysisEngine } from './analysisPipeline'
 
-/** Adaptador temporal: la API local reenvia prompts y texto a DeepSeek. */
-export function createDeepSeekAnalysisEngine(): { model: AnalysisEngine; cerrar: () => void } {
+/** Temporary adapter: the local API forwards prompts and text to DeepSeek. */
+export function createDeepSeekAnalysisEngine(): { model: AnalysisEngine; close: () => void } {
   const model: AnalysisEngine = {
-    async generarJson(messages, esquema, temperatura, maxTokens) {
+    async generateJson(messages, schema, temperature, maxTokens) {
       const system = messages.find((message) => message.role === 'system')
       const user = messages.find((message) => message.role === 'user')
       const response = await authenticatedRequest('/api/v1/inference/deepseek', {
@@ -14,10 +14,10 @@ export function createDeepSeekAnalysisEngine(): { model: AnalysisEngine; cerrar:
         body: JSON.stringify({
           model: 'deepseek-chat',
           messages: [
-            { role: 'system', content: `${system?.content ?? ''}\nRequired JSON schema: ${JSON.stringify(esquema)}` },
+            { role: 'system', content: `${system?.content ?? ''}\nRequired JSON schema: ${JSON.stringify(schema)}` },
             { role: 'user', content: user?.content ?? '' },
           ],
-          temperature: temperatura,
+          temperature: temperature,
           max_tokens: maxTokens,
         }),
       })
@@ -35,5 +35,5 @@ export function createDeepSeekAnalysisEngine(): { model: AnalysisEngine; cerrar:
       }
     },
   }
-  return { model,cerrar: () => undefined }
+  return { model,close: () => undefined }
 }

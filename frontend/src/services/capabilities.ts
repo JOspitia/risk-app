@@ -17,72 +17,72 @@
 import type { EngineModel } from '@/stores/model'
 
 /** Device capability reported by the browser. */
-export type CapacidadEquipo = {
+export type DeviceCapability = {
   /** Whether the browser has WebGPU and a graphics adapter. */
   webgpu: boolean
   /** Estimated GPU memory in megabytes, if available. */
-  vram_estimada_mb: number | null
+  estimated_vram_mb: number | null
   /** Why capability detection was unavailable. */
-  motivo: string | null
+  reason: string | null
 }
 
 /** Estimated share of system memory available to the GPU. */
-const PORCION_DE_MEMORIA = 0.5
+const MEMORY_SHARE = 0.5
 
 /** Leave headroom for the context cache and runtime beyond model weights. */
-export const MARGEN_DEL_EQUIPO = 0.75
+export const DEVICE_MARGIN = 0.75
 
 /** Strict model download limit from HU-05, in megabytes. */
-export const TAMANO_MAXIMO_MODELO_MB = 3072
+export const MAX_MODEL_SIZE_MB = 3072
 
-type NavegadorConGpu = {
+type NavigatorWithGpu = {
   gpu?: {
     requestAdapter(): Promise<unknown>
   }
 }
 
-type NavegadorConMemoria = {
+type NavigatorWithMemory = {
   deviceMemory?: number
 }
 
 /** Detect device capability. Detection failures never prevent use of the screen. */
-export async function detectarCapacidad(): Promise<CapacidadEquipo> {
-  const gpu = (navigator as unknown as NavegadorConGpu).gpu
+export async function detectCapability(): Promise<DeviceCapability> {
+  const gpu = (navigator as unknown as NavigatorWithGpu).gpu
   if (gpu === undefined) {
     return {
       webgpu: false,
-      vram_estimada_mb: null,
-      motivo:
+      estimated_vram_mb: null,
+      reason:
         'This browser has no WebGPU, which the engine needs to run on this device. Chrome or Edge on a device with a compatible GPU has it.',
     }
   }
 
   // Detection **never** throws: if the adapter cannot be queried, the
   // result is "could not detect" with the reason.
-  const adaptador = await gpu.requestAdapter().catch(() => null)
-  if (adaptador === null || adaptador === undefined) {
+  const adapter = await gpu.requestAdapter().catch(() => null)
+  if (adapter === null || adapter === undefined) {
     return {
       webgpu: false,
-      vram_estimada_mb: null,
-      motivo:
+      estimated_vram_mb: null,
+      reason:
         'The browser found no graphics adapter. Check that hardware acceleration is enabled on this device.',
     }
   }
 
-  const memoriaGb = (navigator as unknown as NavegadorConMemoria).deviceMemory
-  if (memoriaGb === undefined) {
+  const memoryGb = (navigator as unknown as NavigatorWithMemory).deviceMemory
+  if (memoryGb === undefined) {
     return {
       webgpu: true,
-      vram_estimada_mb: null,
-      motivo:
+      estimated_vram_mb: null,
+      reason:
         'The browser does not report the device memory, so it is not possible to calculate which model fits. Choose the model by hand.',
     }
   }
 
   return {
     webgpu: true,
-    vram_estimada_mb: Math.round(memoriaGb * 1000 * PORCION_DE_MEMORIA),
-    motivo: null,
+    estimated_vram_mb: Math.round(memoryGb * 1000 * MEMORY_SHARE),
+    reason: null,
   }
 }
 
@@ -92,17 +92,17 @@ export async function detectarCapacidad(): Promise<CapacidadEquipo> {
  * *thinking* mode adds latency without helping with a fixed schema.
  * The suggestion is **not applied automatically** (CA-06).
  */
-export function sugerirModelo(
-  modelos: EngineModel[],
-  vramEstimadaMb: number | null,
+export function suggestModel(
+  models: EngineModel[],
+  estimatedVramMb: number | null,
 ): EngineModel | null {
-  const memoryUnknown = vramEstimadaMb === null || vramEstimadaMb === 0
+  const memoryUnknown = estimatedVramMb === null || estimatedVramMb === 0
   const limit = memoryUnknown
     ? Number.POSITIVE_INFINITY
-    : vramEstimadaMb * MARGEN_DEL_EQUIPO
-  const fittingModels = modelos.filter(
+    : estimatedVramMb * DEVICE_MARGIN
+  const fittingModels = models.filter(
     (model) =>
-      model.estimated_vram_mb <= TAMANO_MAXIMO_MODELO_MB &&
+      model.estimated_vram_mb <= MAX_MODEL_SIZE_MB &&
       model.estimated_vram_mb <= limit,
   )
   if (fittingModels.length === 0) {
@@ -124,18 +124,18 @@ export function sugerirModelo(
 }
 
 /** Return a warning when the model may not fit, or `null` when capability is unknown. */
-export function advertenciaDeMemoria(
-  modelo: EngineModel,
-  vramEstimadaMb: number | null,
+export function memoryWarning(
+  model: EngineModel,
+  estimatedVramMb: number | null,
 ): string | null {
-  if (vramEstimadaMb === null) {
+  if (estimatedVramMb === null) {
     return null
   }
-  if (modelo.estimated_vram_mb <= vramEstimadaMb) {
+  if (model.estimated_vram_mb <= estimatedVramMb) {
     return null
   }
   return (
-    `This model needs ${modelo.estimated_vram_mb} MB of VRAM and the device ` +
-    `reports ${vramEstimadaMb} MB. It can be tried, but it is likely to fail.`
+    `This model needs ${model.estimated_vram_mb} MB of VRAM and the device ` +
+    `reports ${estimatedVramMb} MB. It can be tried, but it is likely to fail.`
   )
 }

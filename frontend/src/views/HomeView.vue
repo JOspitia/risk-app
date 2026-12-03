@@ -13,15 +13,15 @@ import { usePermissionsStore } from '@/stores/permissions'
 
 const permissions = usePermissionsStore()
 const router = useRouter()
-const resumen = ref<RiskSummary | null>(null)
+const summary = ref<RiskSummary | null>(null)
 const loading = ref(true)
 const error = ref('')
 
 const canViewPortfolio = computed(() => permissions.has('documents.view'))
 const canCreateReport = computed(() => permissions.has('documents.analyze'))
 const nextAction = computed(() => {
-  if (resumen.value?.requiring_attention.length) return 'Review attention items'
-  if (resumen.value?.by_pentest.length) return 'Review the portfolio'
+  if (summary.value?.requiring_attention.length) return 'Review attention items'
+  if (summary.value?.by_pentest.length) return 'Review the portfolio'
   return 'Create a report'
 })
 
@@ -33,7 +33,7 @@ async function loadSummary(): Promise<void> {
   loading.value = true
   error.value = ''
   try {
-    resumen.value = await getRiskSummary()
+    summary.value = await getRiskSummary()
   } catch (failure) {
     error.value = failure instanceof Error ? failure.message : 'Could not load the portfolio.'
   } finally {
@@ -51,9 +51,9 @@ function goToRisks(query: Record<string, string> = {}): void {
 }
 
 function performNextAction(): void {
-  if (resumen.value?.requiring_attention.length) {
+  if (summary.value?.requiring_attention.length) {
     goToRisks({ status: 'open' })
-  } else if (resumen.value?.by_pentest.length) {
+  } else if (summary.value?.by_pentest.length) {
     void router.push('/reports')
   } else if (canCreateReport.value) {
     void router.push('/documents/new')
@@ -61,7 +61,7 @@ function performNextAction(): void {
 }
 
 function visibleStatus(status: string): string {
-  const etiquetas: Record<string, string> = {
+  const labels: Record<string, string> = {
     open: 'Open',
     in_remediation: 'In remediation',
     pending_retest: 'Pending retest',
@@ -69,7 +69,7 @@ function visibleStatus(status: string): string {
     accepted: 'Accepted',
     closed: 'Closed',
   }
-  return etiquetas[status] ?? status
+  return labels[status] ?? status
 }
 </script>
 
@@ -106,10 +106,10 @@ function visibleStatus(status: string): string {
       Retry
     </Button>
     <Loading v-if="loading" />
-    <template v-else-if="canViewPortfolio && resumen">
+    <template v-else-if="canViewPortfolio && summary">
       <Panel title="Portfolio by report">
         <EmptyState
-          v-if="resumen.by_pentest.length === 0"
+          v-if="summary.by_pentest.length === 0"
           title="No reports in the portfolio"
           text="Create a report to start tracking findings."
         >
@@ -126,20 +126,20 @@ function visibleStatus(status: string): string {
           class="divide-y divide-border"
         >
           <li
-            v-for="reporte in resumen.by_pentest"
-            :key="reporte.document_id"
+            v-for="report in summary.by_pentest"
+            :key="report.document_id"
             class="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
           >
             <div>
               <RouterLink
-                class="font-medium text-enlace hover:underline"
-                  :to="{ path: '/risks', query: { document_id: reporte.document_id } }"
-              >{{ reporte.service || 'Service not specified' }} · {{ reporte.service_version || 'Version not specified' }}</RouterLink>
+                class="font-medium text-link hover:underline"
+                  :to="{ path: '/risks', query: { document_id: report.document_id } }"
+              >{{ report.service || 'Service not specified' }} · {{ report.service_version || 'Version not specified' }}</RouterLink>
               <p class="text-sm text-text-2">
-                {{ reporte.evaluation_name }} · {{ reporte.total_vulnerabilities }} findings
+                {{ report.evaluation_name }} · {{ report.total_vulnerabilities }} findings
               </p>
               <p class="text-xs text-text-3">
-                Owner: {{ reporte.owner || 'Unassigned' }}
+                Owner: {{ report.owner || 'Unassigned' }}
               </p>
             </div>
             <ul
@@ -147,10 +147,10 @@ function visibleStatus(status: string): string {
               aria-label="Finding counts by status"
             >
               <li
-                v-for="(cantidad, status) in reporte.by_status"
+                v-for="(count, status) in report.by_status"
                 :key="status"
               >
-                {{ visibleStatus(String(status)) }}: {{ cantidad }}
+                {{ visibleStatus(String(status)) }}: {{ count }}
               </li>
             </ul>
           </li>
@@ -160,7 +160,7 @@ function visibleStatus(status: string): string {
       <div class="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)]">
         <Panel title="Needs attention">
           <EmptyState
-            v-if="resumen.requiring_attention.length === 0"
+            v-if="summary.requiring_attention.length === 0"
             title="Nothing needs attention"
           />
           <ul
@@ -168,13 +168,13 @@ function visibleStatus(status: string): string {
             class="divide-y divide-border"
           >
             <li
-              v-for="item in resumen.requiring_attention"
+              v-for="item in summary.requiring_attention"
               :key="item.id"
               class="flex items-center justify-between gap-3 py-2"
             >
               <div class="min-w-0">
                 <RouterLink
-                  class="text-sm font-medium text-enlace hover:underline"
+                  class="text-sm font-medium text-link hover:underline"
                   :to="{ path: '/risks', query: { document_id: item.document_id, risk_id: item.id } }"
                 >{{ item.title }}</RouterLink>
                 <p class="truncate text-xs text-text-3">

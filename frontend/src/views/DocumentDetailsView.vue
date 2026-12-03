@@ -39,7 +39,7 @@ import Panel from '@/components/Panel.vue'
 import { enqueueDocument } from '@/services/analysisQueue'
 import type { components } from '@/api/types'
 import { confidenceLabel } from '@/shared/confidence'
-import { evaluateReanalysis, type EstadoReanalisis } from '@/services/reanalysis'
+import { evaluateReanalysis, type ReanalysisStatus } from '@/services/reanalysis'
 import { usePermissionsStore } from '@/stores/permissions'
 
 /**
@@ -48,7 +48,7 @@ import { usePermissionsStore } from '@/stores/permissions'
  * The backend DTO does not expose the bucket path (CA-14), and this screen
  * does not look for it.
  */
-type DocumentDetail = components['schemas']['DocumentoDetalleResource']
+type DocumentDetail = components['schemas']['DocumentDetailResource']
 
 /**
  * A risk of the analysis, with the fields the screen shows.
@@ -150,7 +150,7 @@ const documentId = computed(() => {
  * reanalyzed and why not. The action is offered with that response (CA-04),
  * without depending on the results query.
  */
-const reanalysisStatus = ref<EstadoReanalisis | null>(null)
+const reanalysisStatus = ref<ReanalysisStatus | null>(null)
 
 /** Reads whether the document can be reanalyzed with the current template. */
 async function readReanalysisStatus(): Promise<void> {
@@ -165,7 +165,7 @@ async function readReanalysisStatus(): Promise<void> {
   } catch {
 // If the status cannot be checked, do not offer the action: missing
 // permissions are denied (AGENTS.md rule 2.2).
-    reanalysisStatus.value = { sePuede: false, message: null }
+    reanalysisStatus.value = { canReanalyze: false, message: null }
   }
 }
 
@@ -526,7 +526,7 @@ function statusLabel(status: string): string {
 /** The tone of the status badge. */
 function statusTone(
   status: string,
-): 'success' | 'warning' | 'error' | 'info' | 'neutro' {
+): 'success' | 'warning' | 'error' | 'info' | 'neutral' {
   switch (status) {
     case 'completed':
       return 'success'
@@ -538,15 +538,15 @@ function statusTone(
     case 'in_progress':
       return 'info'
     default:
-      return 'neutro'
+      return 'neutral'
   }
 }
 
 /** Returns the badge tone for a risk's confidence level. */
-function confidenceTone(confidence: string): 'success' | 'warning' | 'neutro' {
-  if (confidence === 'high' || confidence === 'alta') return 'success'
-  if (confidence === 'medium' || confidence === 'media') return 'warning'
-  return 'neutro'
+function confidenceTone(confidence: string): 'success' | 'warning' | 'neutral' {
+  if (confidence === 'high') return 'success'
+  if (confidence === 'medium') return 'warning'
+  return 'neutral'
 }
 
 /** The date of a timestamped value. */
@@ -560,10 +560,10 @@ function formatDate(iso: string | null): string {
 /** The time the job has been running. */
 function formatDuration(milliseconds: number | null): string {
   if (milliseconds === null) return '—'
-  const segundos = Math.floor(milliseconds / 1000)
-  const minutos = String(Math.floor(segundos / 60)).padStart(2, '0')
-  const resto = String(segundos % 60).padStart(2, '0')
-  return `${minutos}:${resto}`
+  const seconds = Math.floor(milliseconds / 1000)
+  const minutes = String(Math.floor(seconds / 60)).padStart(2, '0')
+  const remainder = String(seconds % 60).padStart(2, '0')
+  return `${minutes}:${remainder}`
 }
 
 /** Analysis is possible: there is permission and the document is not completed. */
@@ -592,7 +592,7 @@ const canDelete = computed(
  * nothing to reanalyze.
  */
 const canReanalyze = computed(
-  () => reanalysisStatus.value?.sePuede === true && permissions.has('documents.analyze') && documentDetail.value?.has_file === true,
+  () => reanalysisStatus.value?.canReanalyze === true && permissions.has('documents.analyze') && documentDetail.value?.has_file === true,
 )
 
 /**
@@ -705,7 +705,7 @@ const resultTitle = computed(() =>
         This document and its original file will be permanently deleted from storage.
         This action cannot be undone.
       </p>
-      <template #acciones>
+      <template #actions>
         <Button
           variant="secondary"
           :disabled="deleting"

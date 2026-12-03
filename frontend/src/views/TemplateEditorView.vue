@@ -6,7 +6,7 @@
  * assigned to administrators. The backend use case checks the permission
  * (`AGENTS.md`, rule 2.2).
  *
- * The same view creates and edits. The creation path is `/templates/nueva`:
+ * The same view creates and edits. The creation path is `/templates/new`:
  *
  * - **Creating**: enter a name. The name identifies the template within the
  *   organization (S2).
@@ -50,7 +50,7 @@ import {
  * The backend rejects these on save (SP-03) and **names** the unsupported
  * construct. This list lets the view identify schema errors.
  */
-const CONSTRUCCIONES_NO_SOPORTADAS = [
+const UNSUPPORTED_CONSTRUCTS = [
   'oneOf',
   'anyOf',
   'allOf',
@@ -64,29 +64,29 @@ const route = useRoute()
 const router = useRouter()
 
 /** Template identifier from the route. */
-const idTemplate = computed(() => {
-  const valor = route.params['id']
-  if (typeof valor === 'string') return valor
-  if (Array.isArray(valor) && typeof valor[0] === 'string') return valor[0]
+const templateId = computed(() => {
+  const value = route.params['id']
+  if (typeof value === 'string') return value
+  if (Array.isArray(value) && typeof value[0] === 'string') return value[0]
   return ''
 })
 
 /** Whether this is the template creation route. */
-const esNueva = computed(() => idTemplate.value === NEW_TEMPLATE_ID)
+const isNew = computed(() => templateId.value === NEW_TEMPLATE_ID)
 
 /** Details of the template being edited. */
-const plantilla = ref<TemplateDetails | null>(null)
+const template = ref<TemplateDetails | null>(null)
 
 /** Form values. */
-const nombre = ref('')
-const instruccion = ref('')
+const name = ref('')
+const instruction = ref('')
 /** Schema text entered by the user. */
-const esquemaTexto = ref('')
+const schemaText = ref('')
 
 /** Field-level errors. */
-const errorNombre = ref<string | null>(null)
-const errorInstruccion = ref<string | null>(null)
-const errorEsquema = ref<string | null>(null)
+const nameError = ref<string | null>(null)
+const instructionError = ref<string | null>(null)
+const schemaError = ref<string | null>(null)
 
 /** API error message, if the operation failed. Kept in the view. */
 const error = ref<string | null>(null)
@@ -94,24 +94,24 @@ const error = ref<string | null>(null)
 const success = ref<string | null>(null)
 
 /** Whether the view is loading template details. */
-const cargando = ref(false)
+const loading = ref(false)
 /** Whether a save operation is in progress. */
-const guardando = ref(false)
+const saving = ref(false)
 
 /** Whether the deactivation dialog is open. */
-const confirmandoDesactivar = ref(false)
+const confirmingDeactivation = ref(false)
 /** Version selected for deactivation. */
-const versionADesactivar = ref<number | null>(null)
+const versionToDeactivate = ref<number | null>(null)
 
 onMounted(() => {
-  if (!esNueva.value) {
-    void cargarTemplate()
+  if (!isNew.value) {
+    void loadTemplate()
   }
 })
 
 /** Label for the active version. */
-const textoDeLaVersion = computed(() => {
-  const version = plantilla.value?.version_activa ?? null
+const versionText = computed(() => {
+  const version = template.value?.active_version ?? null
   return version === null ? 'No active version' : `Version ${version}`
 })
 
@@ -121,15 +121,15 @@ const textoDeLaVersion = computed(() => {
  * The backend rejects a schema that uses an unsupported construct and names
  * it in the message (SP-03). Other errors appear in the view-level notice.
  */
-function esErrorDeEsquema(fallo: ApiError): boolean {
-  const texto = `${fallo.code} ${fallo.detail}`.toLowerCase()
-  if (texto.includes('esquema')) {
+function isSchemaError(failure: ApiError): boolean {
+  const text = `${failure.code} ${failure.detail}`.toLowerCase()
+  if (text.includes('schema')) {
     return true
   }
-  return CONSTRUCCIONES_NO_SOPORTADAS.some((construct) =>
+  return UNSUPPORTED_CONSTRUCTS.some((construct) =>
     construct === 'not'
-      ? /\bnot\s*:/.test(texto)
-      : texto.includes(construct.toLowerCase()),
+      ? /\bnot\s*:/.test(text)
+      : text.includes(construct.toLowerCase()),
   )
 }
 
@@ -140,40 +140,40 @@ function esErrorDeEsquema(fallo: ApiError): boolean {
  * valid JSON or is not an object, show a field error and **do not call the
  * API** (SP-02).
  */
-function leerEsquema(texto: string): Record<string, unknown> | null {
-  let valor: unknown
+function parseSchema(text: string): Record<string, unknown> | null {
+  let value: unknown
   try {
-    valor = JSON.parse(texto)
+    value = JSON.parse(text)
   } catch {
     return null
   }
-  if (typeof valor !== 'object' || valor === null || Array.isArray(valor)) {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return null
   }
-  return valor as Record<string, unknown>
+  return value as Record<string, unknown>
 }
 
 /** Load template details into the form. */
-async function cargarTemplate(): Promise<void> {
-  cargando.value = true
+async function loadTemplate(): Promise<void> {
+  loading.value = true
   error.value = null
   try {
-    const detail = await getTemplate(idTemplate.value)
+    const detail = await getTemplate(templateId.value)
     if (detail === null) {
       error.value =
         'The API returned a template that cannot be displayed. Check the connection and try again.'
       return
     }
-    plantilla.value = detail
-    instruccion.value = detail.instruccion
-    esquemaTexto.value = JSON.stringify(detail.esquema, null, 2)
-  } catch (fallo) {
+    template.value = detail
+    instruction.value = detail.instruction
+    schemaText.value = JSON.stringify(detail.schema, null, 2)
+  } catch (failure) {
     error.value =
-      fallo instanceof Error
-        ? fallo.message
+      failure instanceof Error
+        ? failure.message
         : 'The template could not be loaded. Check the connection and try again.'
   } finally {
-    cargando.value = false
+    loading.value = false
   }
 }
 
@@ -183,37 +183,37 @@ async function cargarTemplate(): Promise<void> {
  * On create, include the name. On edit, **omit the name** and create a new
  * version, leaving the previous one unchanged (CA-01).
  */
-async function guardar(): Promise<void> {
+async function save(): Promise<void> {
   error.value = null
   success.value = null
-  errorNombre.value = null
-  errorInstruccion.value = null
-  errorEsquema.value = null
+  nameError.value = null
+  instructionError.value = null
+  schemaError.value = null
 
-  if (esNueva.value && nombre.value.trim() === '') {
-    errorNombre.value = 'A template name is required.'
+  if (isNew.value && name.value.trim() === '') {
+    nameError.value = 'A template name is required.'
     return
   }
-  if (instruccion.value.trim() === '') {
-    errorInstruccion.value = 'An extraction instruction is required.'
+  if (instruction.value.trim() === '') {
+    instructionError.value = 'An extraction instruction is required.'
     return
   }
-  const esquema = leerEsquema(esquemaTexto.value)
-  if (esquema === null) {
-    errorEsquema.value =
+  const schema = parseSchema(schemaText.value)
+  if (schema === null) {
+    schemaError.value =
       'The schema is not valid JSON. Correct it and save again.'
     return
   }
 
-  guardando.value = true
+  saving.value = true
   try {
-    if (esNueva.value) {
-      const creada = await createTemplate({
-        nombre: nombre.value.trim(),
-        instruccion: instruccion.value,
-        esquema: esquema,
+    if (isNew.value) {
+      const created = await createTemplate({
+        name: name.value.trim(),
+        instruction: instruction.value,
+        schema: schema,
       })
-      if (creada === null) {
+      if (created === null) {
         error.value =
           'The API returned a template that cannot be displayed. Please try again.'
         return
@@ -223,60 +223,60 @@ async function guardar(): Promise<void> {
       return
     }
 
-    const editada = await updateTemplate(idTemplate.value, {
-      instruccion: instruccion.value,
-      esquema: esquema,
+    const edited = await updateTemplate(templateId.value, {
+      instruction: instruction.value,
+      schema: schema,
     })
-    if (editada === null) {
+    if (edited === null) {
       error.value =
           'The API returned a template that cannot be displayed. Please try again.'
       return
     }
-    success.value = `Version ${editada.version} saved. The previous version remains unchanged.`
-    await cargarTemplate()
-  } catch (fallo) {
-    if (fallo instanceof ApiError && esErrorDeEsquema(fallo)) {
+    success.value = `Version ${edited.version} saved. The previous version remains unchanged.`
+    await loadTemplate()
+  } catch (failure) {
+    if (failure instanceof ApiError && isSchemaError(failure)) {
       // Schema errors belong on their field (section 12).
-      errorEsquema.value = fallo.detail
+      schemaError.value = failure.detail
       return
     }
     error.value =
-      fallo instanceof Error
-        ? fallo.message
+      failure instanceof Error
+        ? failure.message
         : 'The template could not be saved. Check the connection and try again.'
   } finally {
-    guardando.value = false
+    saving.value = false
   }
 }
 
 /** Activate an earlier version (7.4). */
-async function activar(version: number): Promise<void> {
-  guardando.value = true
+async function activate(version: number): Promise<void> {
+  saving.value = true
   error.value = null
   success.value = null
   try {
-    const activada = await activateTemplateVersion(idTemplate.value, version)
-    if (activada === null) {
+    const activated = await activateTemplateVersion(templateId.value, version)
+    if (activated === null) {
       error.value =
         'The API returned a template that cannot be displayed. Please try again.'
       return
     }
     success.value = `Version ${version} activated.`
-    await cargarTemplate()
-  } catch (fallo) {
+    await loadTemplate()
+  } catch (failure) {
     error.value =
-      fallo instanceof Error
-        ? fallo.message
+      failure instanceof Error
+        ? failure.message
         : 'The version could not be activated. Check the connection and try again.'
   } finally {
-    guardando.value = false
+    saving.value = false
   }
 }
 
 /** Request confirmation before deactivating a version. */
-function pedirDesactivacion(version: number): void {
-  versionADesactivar.value = version
-  confirmandoDesactivar.value = true
+function requestDeactivation(version: number): void {
+  versionToDeactivate.value = version
+  confirmingDeactivation.value = true
 }
 
 /**
@@ -285,33 +285,33 @@ function pedirDesactivacion(version: number): void {
  * The template will have no active version; new analyses return 422 until
  * one is activated (SP-12). Existing analyses remain available (CA-07).
  */
-async function confirmarDesactivacion(): Promise<void> {
-  const version = versionADesactivar.value
+async function confirmDeactivation(): Promise<void> {
+  const version = versionToDeactivate.value
   if (version === null) {
     return
   }
-  guardando.value = true
+  saving.value = true
   error.value = null
   success.value = null
   try {
-    const desactivada = await deactivateTemplateVersion(idTemplate.value, version)
-    confirmandoDesactivar.value = false
-    versionADesactivar.value = null
-    if (desactivada === null) {
+    const deactivated = await deactivateTemplateVersion(templateId.value, version)
+    confirmingDeactivation.value = false
+    versionToDeactivate.value = null
+    if (deactivated === null) {
       error.value =
         'The API returned a template that cannot be displayed. Please try again.'
       return
     }
     success.value = `Version ${version} deactivated. The template has no active version until one is activated.`
-    await cargarTemplate()
-  } catch (fallo) {
-    confirmandoDesactivar.value = false
+    await loadTemplate()
+  } catch (failure) {
+    confirmingDeactivation.value = false
     error.value =
-      fallo instanceof Error
-        ? fallo.message
+      failure instanceof Error
+        ? failure.message
         : 'The version could not be deactivated. Check the connection and try again.'
   } finally {
-    guardando.value = false
+    saving.value = false
   }
 }
 </script>
@@ -321,24 +321,24 @@ async function confirmarDesactivacion(): Promise<void> {
     <header class="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-4">
       <div>
         <h1 class="text-xl font-semibold text-text">
-          {{ esNueva ? 'New template' : 'Edit template' }}
+          {{ isNew ? 'New template' : 'Edit template' }}
         </h1>
         <p class="mt-1 text-sm text-text-3">
-          <template v-if="esNueva">
+          <template v-if="isNew">
             The fields requested from the model and the extraction instruction.
           </template>
-          <template v-else-if="plantilla !== null">
-            {{ plantilla.nombre }} · {{ textoDeLaVersion }}
+          <template v-else-if="template !== null">
+            {{ template.name }} · {{ versionText }}
           </template>
         </p>
       </div>
 
       <!-- The only primary action on this screen. -->
       <Button
-        id="guardar-plantilla"
+        id="save-template"
         variant="primary"
-        :disabled="guardando || cargando || (!esNueva && plantilla === null)"
-        @click="guardar"
+        :disabled="saving || loading || (!isNew && template === null)"
+        @click="save"
       >
         Save
       </Button>
@@ -358,11 +358,11 @@ async function confirmarDesactivacion(): Promise<void> {
     />
 
     <Loading
-      v-if="cargando"
+      v-if="loading"
       class="mt-6"
     />
 
-    <template v-else-if="esNueva || plantilla !== null">
+    <template v-else-if="isNew || template !== null">
       <Panel
         class="mt-6"
         title="Template definition"
@@ -372,24 +372,24 @@ async function confirmarDesactivacion(): Promise<void> {
           identifies the template and cannot be changed (S2).
         -->
         <TextField
-          v-if="esNueva"
-          id="nombre"
-          v-model="nombre"
+          v-if="isNew"
+          id="name"
+          v-model="name"
           label="Name"
-          :error="errorNombre"
-          :disabled="guardando"
+          :error="nameError"
+          :disabled="saving"
           help="Identifies the template within the organization."
         />
 
         <div
-          v-else-if="plantilla !== null"
+          v-else-if="template !== null"
           class="flex flex-col gap-1"
         >
           <span class="text-sm font-semibold text-text-2">
             Name
           </span>
           <p class="text-base text-text">
-            {{ plantilla.nombre }}
+            {{ template.name }}
           </p>
           <p class="text-xs text-text-3">
             The name identifies the template and cannot be changed.
@@ -397,29 +397,29 @@ async function confirmarDesactivacion(): Promise<void> {
         </div>
 
         <TextField
-          id="instruccion"
-          v-model="instruccion"
+          id="instruction"
+          v-model="instruction"
           class="mt-4"
           label="Instruction"
-          :error="errorInstruccion"
-          :disabled="guardando"
+          :error="instructionError"
+          :disabled="saving"
           help="Sent as is in the prompt. It is not concatenated with the document."
         />
 
         <TextAreaField
-          id="esquema"
-          v-model="esquemaTexto"
+          id="schema"
+          v-model="schemaText"
           class="mt-4"
           label="Schema (JSON)"
-          :error="errorEsquema"
-          :disabled="guardando"
+          :error="schemaError"
+          :disabled="saving"
           help="JSON Schema with the subset the engine supports: type, properties, required, items, enum and additionalProperties."
           placeholder="Write the schema in JSON"
         />
       </Panel>
 
       <Panel
-        v-if="!esNueva && plantilla !== null"
+        v-if="!isNew && template !== null"
         class="mt-4"
         title="Version history"
       >
@@ -465,7 +465,7 @@ async function confirmarDesactivacion(): Promise<void> {
           </thead>
           <tbody>
             <tr
-              v-for="version in plantilla.versiones"
+              v-for="version in template.versions"
               :key="version.version"
               class="border-b border-border"
             >
@@ -478,31 +478,31 @@ async function confirmarDesactivacion(): Promise<void> {
 
               <td class="px-2 py-1.5">
                 <StatusBadge
-                  :text="version.activa ? 'Active' : 'Inactive'"
-                  :tone="version.activa ? 'success' : 'neutro'"
+                  :text="version.active ? 'Active' : 'Inactive'"
+                  :tone="version.active ? 'success' : 'neutral'"
                 />
               </td>
 
               <td class="px-2 py-1.5 text-right tabular-nums text-text-2">
-                {{ version.analisis }} analyses
+                {{ version.analyses }} analyses
               </td>
 
               <td class="px-2 py-1.5 text-right">
                 <Button
-                  v-if="!version.activa"
-                  :id="`activar-version-${version.version}`"
+                  v-if="!version.active"
+                  :id="`activate-version-${version.version}`"
                   variant="ghost"
-                  :disabled="guardando"
-                  @click="activar(version.version)"
+                  :disabled="saving"
+                  @click="activate(version.version)"
                 >
                   Activate
                 </Button>
                 <Button
                   v-else
-                  :id="`desactivar-version-${version.version}`"
+                  :id="`deactivate-version-${version.version}`"
                   variant="ghost"
-                  :disabled="guardando"
-                  @click="pedirDesactivacion(version.version)"
+                  :disabled="saving"
+                  @click="requestDeactivation(version.version)"
                 >
                   Deactivate
                 </Button>
@@ -514,9 +514,9 @@ async function confirmarDesactivacion(): Promise<void> {
     </template>
 
     <Dialog
-      :open="confirmandoDesactivar"
+      :open="confirmingDeactivation"
       title="Deactivate the version"
-      @close="confirmandoDesactivar = false"
+      @close="confirmingDeactivation = false"
     >
       <p class="text-sm text-text-2">
         The template will have no active version. New analyses will fail with
@@ -524,18 +524,18 @@ async function confirmarDesactivacion(): Promise<void> {
         will remain available.
       </p>
 
-      <template #acciones>
+      <template #actions>
         <Button
           variant="secondary"
-          @click="confirmandoDesactivar = false"
+          @click="confirmingDeactivation = false"
         >
           Cancel
         </Button>
         <Button
-          id="confirmar-desactivar"
+          id="confirm-deactivate"
           variant="danger"
-          :disabled="guardando"
-          @click="confirmarDesactivacion"
+          :disabled="saving"
+          @click="confirmDeactivation"
         >
           Deactivate
         </Button>

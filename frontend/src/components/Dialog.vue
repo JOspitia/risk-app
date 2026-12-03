@@ -20,7 +20,7 @@ const props = withDefaults(
     /** Dialog title. */
     title: string
     /** Normal suits short forms; wide suits complex content. */
-    width?: 'normal' | 'amplio'
+    width?: 'normal' | 'wide'
   }>(),
   {
     open: false,
@@ -32,12 +32,12 @@ const emit = defineEmits<{
   close: []
 }>()
 
-const idGenerado = useId()
-const idTitulo = `${idGenerado}-title`
+const generatedId = useId()
+const titleId = `${generatedId}-title`
 const panel = ref<HTMLElement | null>(null)
 
-function alPulsarTecla(evento: KeyboardEvent): void {
-  if (evento.key === 'Escape') {
+function onKeyDown(event: KeyboardEvent): void {
+  if (event.key === 'Escape') {
     emit('close')
   }
 }
@@ -46,19 +46,19 @@ watch(
   () => props.open,
   (open) => {
     if (open) {
-      window.addEventListener('keydown', alPulsarTecla)
+      window.addEventListener('keydown', onKeyDown)
       // Move focus into the dialog so keyboard users can reach its content
       // without traversing the page behind it.
       void nextTick(() => panel.value?.focus())
     } else {
-      window.removeEventListener('keydown', alPulsarTecla)
+      window.removeEventListener('keydown', onKeyDown)
     }
   },
   { immediate: true },
 )
 
 onBeforeUnmount(() => {
-  window.removeEventListener('keydown', alPulsarTecla)
+  window.removeEventListener('keydown', onKeyDown)
 })
 </script>
 
@@ -71,15 +71,15 @@ onBeforeUnmount(() => {
     <div
       ref="panel"
       class="flex max-h-[calc(100dvh-2rem)] w-full flex-col border border-control-border bg-surface"
-      :class="width === 'amplio' ? 'max-w-[min(90vw,80rem)] max-md:max-w-full' : 'max-w-lg'"
+      :class="width === 'wide' ? 'max-w-[min(90vw,80rem)] max-md:max-w-full' : 'max-w-lg'"
       role="dialog"
       aria-modal="true"
-      :aria-labelledby="idTitulo"
+      :aria-labelledby="titleId"
       tabindex="-1"
     >
       <header class="flex items-center justify-between gap-4 border-b border-border px-4 py-2">
         <h2
-          :id="idTitulo"
+          :id="titleId"
           class="text-lg font-semibold text-text"
         >
           {{ title }}
@@ -111,10 +111,10 @@ onBeforeUnmount(() => {
       </div>
 
       <footer
-        v-if="$slots.acciones"
+        v-if="$slots.actions"
         class="flex items-center justify-end gap-2 border-t border-border px-4 py-2"
       >
-        <slot name="acciones" />
+        <slot name="actions" />
       </footer>
     </div>
   </div>

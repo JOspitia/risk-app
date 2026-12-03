@@ -14,24 +14,24 @@ import TextAreaField from '@/components/TextAreaField.vue'
 describe('TextAreaField', () => {
   it('associates the label with the field through for and id', () => {
     const wrapper = mount(TextAreaField, {
-      props: { label: 'Esquema' },
+      props: { label: 'Schema' },
     })
 
-    const etiqueta = wrapper.find('label')
-    const campo = wrapper.find('textarea')
+    const label = wrapper.find('label')
+    const field = wrapper.find('textarea')
 
-    expect(etiqueta.text()).toBe('Esquema')
-    expect(campo.attributes('id')).toBeTruthy()
-    expect(campo.attributes('id')).toBe(etiqueta.attributes('for'))
+    expect(label.text()).toBe('Schema')
+    expect(field.attributes('id')).toBeTruthy()
+    expect(field.attributes('id')).toBe(label.attributes('for'))
   })
 
   it('uses the provided id for the field', () => {
     const wrapper = mount(TextAreaField, {
-      props: { id: 'esquema', label: 'Esquema' },
+      props: { id: 'schema', label: 'Schema' },
     })
 
-    expect(wrapper.find('textarea').attributes('id')).toBe('esquema')
-    expect(wrapper.find('label').attributes('for')).toBe('esquema')
+    expect(wrapper.find('textarea').attributes('id')).toBe('schema')
+    expect(wrapper.find('label').attributes('for')).toBe('schema')
   })
 
   it('displays help text below the field', () => {
@@ -73,22 +73,22 @@ describe('TextAreaField', () => {
   })
 
   it('marks the field as invalid when an error is present', () => {
-    const conError = mount(TextAreaField, {
+    const withError = mount(TextAreaField, {
       props: { id: 'schema', label: 'Schema', error: 'The schema is not valid JSON' },
     })
-    expect(conError.find('textarea').attributes('aria-invalid')).toBe('true')
-    expect(conError.find('textarea').classes()).toContain('border-error')
+    expect(withError.find('textarea').attributes('aria-invalid')).toBe('true')
+    expect(withError.find('textarea').classes()).toContain('border-error')
 
-    const sinError = mount(TextAreaField, {
-      props: { id: 'esquema', label: 'Esquema' },
+    const withoutError = mount(TextAreaField, {
+      props: { id: 'schema', label: 'Schema' },
     })
-    expect(sinError.find('textarea').attributes('aria-invalid')).toBeUndefined()
-    expect(sinError.find('textarea').classes()).toContain('border-control-border')
+    expect(withoutError.find('textarea').attributes('aria-invalid')).toBeUndefined()
+    expect(withoutError.find('textarea').classes()).toContain('border-control-border')
   })
 
   it('updates the model when the user types', async () => {
     const wrapper = mount(TextAreaField, {
-      props: { label: 'Esquema' },
+      props: { label: 'Schema' },
     })
 
     await wrapper.find('textarea').setValue('{"type":"object"}')
@@ -98,13 +98,13 @@ describe('TextAreaField', () => {
 
   it('uses multiple visible lines and cannot be resized', () => {
     const wrapper = mount(TextAreaField, {
-      props: { label: 'Esquema' },
+      props: { label: 'Schema' },
     })
 
-    const campo = wrapper.find('textarea')
+    const field = wrapper.find('textarea')
     // Multiple lines: height is a component parameter.
-    expect(Number(campo.attributes('rows'))).toBeGreaterThan(1)
+    expect(Number(field.attributes('rows'))).toBeGreaterThan(1)
     // The layout remains intact: the field does not stretch to full width.
-    expect(campo.classes()).toContain('resize-none')
+    expect(field.classes()).toContain('resize-none')
   })
 })

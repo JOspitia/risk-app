@@ -23,31 +23,31 @@
  * 1 px border, like the other surfaces in the design system (section 3.2 of
  * `docs/FRONTEND-ARCHITECTURE.md`).
  */
-type Propiedad = {
+type Property = {
     /** 20 px SVG icon. */
-  icono: 'equipo' | 'tercero' | 'archivo'
+  icon: 'device' | 'third_party' | 'file'
     /** Statement made by this property. */
-  titulo: string
+  title: string
     /** Why it matters. */
   detail: string
 }
 
-const propiedades: Propiedad[] = [
+const properties: Property[] = [
   {
-    icono: 'equipo',
-    titulo: 'Analysis runs on your device',
+    icon: 'device',
+    title: 'Analysis runs on your device',
     detail:
       'Text processing and the model run in your browser. The document is not processed on a server.',
   },
   {
-    icono: 'tercero',
-    titulo: 'No third-party APIs',
+    icon: 'third_party',
+    title: 'No third-party APIs',
     detail:
       'Neither the original file nor its text is sent to an external service. No data is sent to OpenAI, Anthropic, or Gemini.',
   },
   {
-    icono: 'archivo',
-    titulo: 'File stored privately',
+    icon: 'file',
+    title: 'File stored privately',
     detail:
       'The PDF is stored in project-controlled storage, protected by permissions and deleted on request.',
   },
@@ -57,11 +57,11 @@ const propiedades: Propiedad[] = [
 <template>
   <section
     class="flex h-full flex-col border-r border-border bg-surface px-10 py-10"
-    aria-labelledby="panel-acceso-titulo"
+    aria-labelledby="panel-sign-in-title"
   >
     <div>
       <h2
-        id="panel-acceso-titulo"
+        id="panel-sign-in-title"
         class="text-lg font-semibold text-text"
       >
         What happens to your document
@@ -69,13 +69,13 @@ const propiedades: Propiedad[] = [
 
       <ul class="mt-6 flex flex-col gap-5">
         <li
-          v-for="propiedad in propiedades"
-          :key="propiedad.titulo"
+          v-for="property in properties"
+          :key="property.title"
           class="flex gap-3"
         >
           <!-- On-device analysis icon -->
           <svg
-            v-if="propiedad.icono === 'equipo'"
+            v-if="property.icon === 'device'"
             class="h-5 w-5 shrink-0 text-primary-text"
             viewBox="0 0 24 24"
             fill="none"
@@ -96,7 +96,7 @@ const propiedades: Propiedad[] = [
 
           <!-- No third-party services icon -->
           <svg
-            v-else-if="propiedad.icono === 'tercero'"
+            v-else-if="property.icon === 'third_party'"
             class="h-5 w-5 shrink-0 text-primary-text"
             viewBox="0 0 24 24"
             fill="none"
@@ -126,10 +126,10 @@ const propiedades: Propiedad[] = [
 
           <div>
             <p class="text-base font-semibold text-text">
-              {{ propiedad.titulo }}
+              {{ property.title }}
             </p>
             <p class="mt-1 max-w-md text-sm text-text-3">
-              {{ propiedad.detail }}
+              {{ property.detail }}
             </p>
           </div>
         </li>

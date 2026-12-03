@@ -14,39 +14,39 @@
  */
 
 /** A risk compared between the previous and current analyses. */
-export interface RiesgoComparado {
+export interface ComparedRisk {
   /** The risk key, unique within the analysis that produced it. */
-  clave: string
+  key: string
   /** The risk title. */
-  titulo: string
+  title: string
   /** Whether the risk data changed from the previous analysis. */
-  datos_cambiaron: boolean
+  data_changed: boolean
 }
 
 /** Comparison between the previous and current analyses. */
-export interface ComparacionAnalisis {
+export interface AnalysisComparison {
   /** Number of fields detected in the previous analysis. */
-  fields_detectados_anterior: number
+  previous_fields: number
   /** Number of fields detected in the current analysis. */
-  fields_detectados_actual: number
+  current_fields: number
   /** Number of fields lost compared with the previous analysis. */
-  fields_perdidos: number
+  lost_fields: number
   /** Risks present in both analyses. */
-  persisten: RiesgoComparado[]
+  persisting: ComparedRisk[]
   /** Risks present only in the current analysis. */
-  nuevos: RiesgoComparado[]
+  new: ComparedRisk[]
   /** Risks present only in the previous analysis. */
-  desaparecidos: RiesgoComparado[]
+  disappeared: ComparedRisk[]
   /** Notice about fewer findings, as returned by the API. */
-  aviso: string | null
+  notice: string | null
   /** Warning about different templates, as returned by the API. */
-  advertencia_plantilla: string | null
+  template_warning: string | null
 }
 
 /** Whether reanalysis is possible and, if not, why. */
-export interface EstadoReanalisis {
+export interface ReanalysisStatus {
   /** Whether the document can be reanalyzed. */
-  sePuede: boolean
+  canReanalyze: boolean
   /** The display reason, or `null` when reanalysis is possible. */
   message: string | null
 }
@@ -57,7 +57,7 @@ export interface EstadoReanalisis {
  * These are the reason codes returned by the API. The display text explains
  * what happened and what the user can do.
  */
-export const MOTIVOS_REANALISIS: Record<string, string> = {
+export const REANALYSIS_REASONS: Record<string, string> = {
   document_not_archived:
     'This document is not archived: the file has to be uploaded again to re-analyze it.',
   document_in_progress:
@@ -71,37 +71,37 @@ export const MOTIVOS_REANALISIS: Record<string, string> = {
 }
 
 /** Display text for an unknown reason. */
-const MOTIVO_DESCONOCIDO = 'This document cannot be re-analyzed right now.'
+const UNKNOWN_REASON = 'This document cannot be re-analyzed right now.'
 
 /** An API response object, read field by field. */
-function record(datos: unknown): Record<string, unknown> {
-  if (typeof datos !== 'object' || datos === null) {
+function record(data: unknown): Record<string, unknown> {
+  if (typeof data !== 'object' || data === null) {
     return {}
   }
-  return datos as Record<string, unknown>
+  return data as Record<string, unknown>
 }
 
 /** A number from an API resource; non-numeric values become zero. */
-function numero(valor: unknown): number {
-  return typeof valor === 'number' && Number.isFinite(valor) ? valor : 0
+function toNumber(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0
 }
 
 /** A string from an API resource; empty strings are not text. */
-function texto(valor: unknown): string | null {
-  return typeof valor === 'string' && valor.trim() !== '' ? valor : null
+function toText(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() !== '' ? value : null
 }
 
 /** List of compared risks from an API resource. */
-function risks(valor: unknown): RiesgoComparado[] {
-  if (!Array.isArray(valor)) {
+function toRisks(value: unknown): ComparedRisk[] {
+  if (!Array.isArray(value)) {
     return []
   }
-  return valor.map((item) => {
+  return value.map((item) => {
     const fields = record(item)
     return {
-      clave: typeof fields['key'] === 'string' ? fields['key'] : '',
-      titulo: typeof fields['title'] === 'string' ? fields['title'] : '',
-      datos_cambiaron: fields['datos_cambiaron'] === true,
+      key: typeof fields['key'] === 'string' ? fields['key'] : '',
+      title: typeof fields['title'] === 'string' ? fields['title'] : '',
+      data_changed: fields['data_changed'] === true,
     }
   })
 }
@@ -113,33 +113,33 @@ function risks(valor: unknown): RiesgoComparado[] {
  * as-is; the API explanation is not rewritten. Unknown codes are not exposed
  * directly to the user.
  */
-export function getReanalysisReasonText(motivo: string | null): string | null {
-  if (motivo === null || motivo.trim() === '') {
+export function getReanalysisReasonText(reason: string | null): string | null {
+  if (reason === null || reason.trim() === '') {
     return null
   }
-  const conocido = MOTIVOS_REANALISIS[motivo]
-  if (conocido !== undefined) {
-    return conocido
+  const known = REANALYSIS_REASONS[reason]
+  if (known !== undefined) {
+    return known
   }
-  return /^[a-z0-9_]+$/.test(motivo) ? MOTIVO_DESCONOCIDO : motivo
+  return /^[a-z0-9_]+$/.test(reason) ? UNKNOWN_REASON : reason
 }
 
 /**
  * Determine whether reanalysis is possible.
  *
- * The API says whether reanalysis is possible (`se_puede_reanalizar`) and why
- * not (`motivo`). Map these values to the screen state and display reason.
+ * The API says whether reanalysis is possible (`can_reanalyze`) and why
+ * not (`reason`). Map these values to the screen state and display reason.
  */
-export function evaluateReanalysis(datos: unknown): EstadoReanalisis {
-  const recurso = record(datos)
-  const sePuede = recurso['can_reanalyze'] === true
-  if (sePuede) {
-    return { sePuede: true, message: null }
+export function evaluateReanalysis(data: unknown): ReanalysisStatus {
+  const resource = record(data)
+  const canReanalyze = resource['can_reanalyze'] === true
+  if (canReanalyze) {
+    return { canReanalyze: true, message: null }
   }
-  const motivo = texto(recurso['motivo'])
+  const reason = toText(resource['reason'])
   return {
-    sePuede: false,
-    message: getReanalysisReasonText(motivo) ?? MOTIVO_DESCONOCIDO,
+    canReanalyze: false,
+    message: getReanalysisReasonText(reason) ?? UNKNOWN_REASON,
   }
 }
 
@@ -150,21 +150,21 @@ export function evaluateReanalysis(datos: unknown): EstadoReanalisis {
  * no comparison (the document's first analysis), return `null` so nothing is
  * displayed.
  */
-export function readAnalysisComparison(datos: unknown): ComparacionAnalisis | null {
-  const recurso = record(datos)
-  const comparacion = recurso['comparacion']
-  if (typeof comparacion !== 'object' || comparacion === null) {
+export function readAnalysisComparison(data: unknown): AnalysisComparison | null {
+  const resource = record(data)
+  const comparison = resource['comparison']
+  if (typeof comparison !== 'object' || comparison === null) {
     return null
   }
-  const fields = record(comparacion)
+  const fields = record(comparison)
   return {
-    fields_detectados_anterior: numero(fields['fields_detected_previous']),
-    fields_detectados_actual: numero(fields['fields_detected_current']),
-    fields_perdidos: numero(fields['fields_lost']),
-    persisten: risks(fields['persisten']),
-    nuevos: risks(fields['nuevos']),
-    desaparecidos: risks(fields['desaparecidos']),
-    aviso: texto(fields['aviso']),
-    advertencia_plantilla: texto(fields['template_warning']),
+    previous_fields: toNumber(fields['previous_fields']),
+    current_fields: toNumber(fields['current_fields']),
+    lost_fields: toNumber(fields['lost_fields']),
+    persisting: toRisks(fields['persisting']),
+    new: toRisks(fields['new']),
+    disappeared: toRisks(fields['disappeared']),
+    notice: toText(fields['notice']),
+    template_warning: toText(fields['template_warning']),
   }
 }

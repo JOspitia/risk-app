@@ -25,7 +25,7 @@ const documentId = ref<string | null>(null)
 const storagePath = ref<string | null>(null)
 const retryUploadDocumentId = ref<string | null>(null)
 const retryUploadStoragePath = ref<string | null>(null)
-/** El documento que ya existe, cuando el hash sale duplicado (SP-03). */
+/** The document that already exists, when the hash turns out to be a duplicate (SP-03). */
 const existingDocumentId = ref<string | null>(null)
 const busy = ref(false)
 const archived = ref(false)
@@ -42,19 +42,19 @@ const report = ref({
   sourceReportId: null as string | null,
 })
 const loadingSource = ref(false)
-/** La fase de la operacion en curso, para decir que esta pasando. */
+/** The phase of the operation in progress, to say what is happening. */
 const phase = ref<'validating' | 'registering' | 'uploading' | null>(null)
 
 /**
- * El documento quedo registrado, pero su archivo no.
+ * The document was registered, but its file was not.
  *
- * El record no se repite: el reintento vuelve a subir el archivo a la misma
- * path. Por eso la pantalla lo dice y deja el reintento a la vista (CA-10).
+ * The record is not repeated: the retry uploads the file again to the same
+ * path. That is why the screen says so and leaves the retry visible (CA-10).
  */
 const REGISTERED_WITHOUT_FILE =
   'The document was registered, but its file could not be archived. You can retry the upload: no other document will be created.'
 
-/** El documento esta registrado y su archivo todavia no. */
+/** The document is registered and its file is not yet. */
 const registeredWithoutFile = computed(
   () => documentId.value !== null && !archived.value,
 )
@@ -161,8 +161,8 @@ async function loadSourceReport(sourceId: string): Promise<void> {
       sourceReportId: sourceId,
     }
     statusMessage.value = 'A new report was started from the selected report. Findings are not copied.'
-  } catch (fallo) {
-    error.value = fallo instanceof Error ? fallo.message : 'The source report could not be loaded.'
+  } catch (failure) {
+    error.value = failure instanceof Error ? failure.message : 'The source report could not be loaded.'
   } finally {
     loadingSource.value = false
   }
@@ -184,8 +184,8 @@ async function selectFile(event: Event): Promise<void> {
   phase.value = 'validating'
   try {
     metadata.value = await validateAndReadPdf(selected)
-  } catch (fallo) {
-    error.value = fallo instanceof Error ? fallo.message : 'The file could not be validated.'
+  } catch (failure) {
+    error.value = failure instanceof Error ? failure.message : 'The file could not be validated.'
     selectedFile.value = null
   } finally {
     busy.value = false
@@ -246,18 +246,18 @@ async function saveAndUpload(): Promise<void> {
     archived.value = true
     statusMessage.value = 'The PDF was archived privately.'
     await router.push({ name: 'document-analysis', params: { id: documentId.value } })
-  } catch (fallo) {
-    error.value = fallo instanceof Error ? fallo.message : 'The PDF could not be archived.'
+  } catch (failure) {
+    error.value = failure instanceof Error ? failure.message : 'The PDF could not be archived.'
 // A duplicate hash is not a dead end: the user can continue with the
 // document that already exists (SP-03).
-    if (fallo instanceof DuplicateDocumentError) {
-      existingDocumentId.value = fallo.existingDocumentId
+    if (failure instanceof DuplicateDocumentError) {
+      existingDocumentId.value = failure.existingDocumentId
       if (
-        fallo.existingDocumentId === retryUploadDocumentId.value
+        failure.existingDocumentId === retryUploadDocumentId.value
         && retryUploadStoragePath.value !== null
         && selectedFile.value !== null
       ) {
-        documentId.value = fallo.existingDocumentId
+        documentId.value = failure.existingDocumentId
         storagePath.value = retryUploadStoragePath.value
         statusMessage.value = 'The selected PDF matches this registered report. Retrying the archive.'
         try {
@@ -293,7 +293,7 @@ async function continueWithExistingDocument(): Promise<void> {
   <Dialog
     :open="true"
     title="New pentest / Upload report"
-    width="amplio"
+    width="wide"
     @close="router.push({ name: 'documents' })"
   >
     <div class="space-y-4">

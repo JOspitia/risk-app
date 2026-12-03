@@ -9,7 +9,7 @@
  * - **Square corners.** This component does not support a radius option.
  * - Focus is provided by the global `:focus-visible` ring.
  * - The label is associated through `for` and `id`. When hidden
- *   (`ocultar-label`), it remains in the DOM and is only visually hidden.
+ *   (`hideLabel`), it remains in the DOM and is only visually hidden.
  *   This allows a selector in a table row, where a visible label would break
  *   the grid.
  */

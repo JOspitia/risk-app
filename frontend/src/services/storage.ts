@@ -8,7 +8,7 @@
  *
  * **Persistence is requested during user interaction** (CA-04): the browser
  * only grants persistent storage when the call comes from an event handler.
- * Therefore, `pedirPersistencia()` is called from the download button handler,
+ * Therefore, `requestPersistence()` is called from the download button handler,
  * not while loading the page.
  *
  * This module handles **only** browser storage. WebLLM stores model weights in
@@ -17,15 +17,15 @@
  */
 
 /** Storage space reported by the browser. */
-export type EspacioAlmacenamiento = {
+export type StorageSpace = {
   /** The origin's total quota, in megabytes. */
-  cuotaMb: number
+  quotaMb: number
   /** Available space, in megabytes. */
-  libreMb: number
+  freeMb: number
 }
 
 /** One megabyte in bytes. */
-const BYTES_POR_MB = 1024 * 1024
+const BYTES_PER_MB = 1024 * 1024
 
 /**
  * The browser interface that exposes storage.
@@ -34,7 +34,7 @@ const BYTES_POR_MB = 1024 * 1024
  * and some methods may be missing. Check everything before calling it: **a
  * failed capability check must not prevent using the screen**.
  */
-type NavegadorConAlmacenamiento = {
+type NavigatorWithStorage = {
   storage?: {
     persist?: () => Promise<boolean>
     persisted?: () => Promise<boolean>
@@ -42,8 +42,8 @@ type NavegadorConAlmacenamiento = {
   }
 }
 
-function storage(): NavegadorConAlmacenamiento['storage'] {
-  return (navigator as unknown as NavegadorConAlmacenamiento).storage
+function storage(): NavigatorWithStorage['storage'] {
+  return (navigator as unknown as NavigatorWithStorage).storage
 }
 
 /**
@@ -55,12 +55,12 @@ function storage(): NavegadorConAlmacenamiento['storage'] {
  *
  * **Never throws**: a browser without `persist()` support returns `false`.
  */
-export function pedirPersistencia(): Promise<boolean> {
-  const almacen = storage()
-  if (almacen === undefined || typeof almacen.persist !== 'function') {
+export function requestPersistence(): Promise<boolean> {
+  const storageApi = storage()
+  if (storageApi === undefined || typeof storageApi.persist !== 'function') {
     return Promise.resolve(false)
   }
-  return almacen.persist().catch(() => false)
+  return storageApi.persist().catch(() => false)
 }
 
 /**
@@ -70,12 +70,12 @@ export function pedirPersistencia(): Promise<boolean> {
  * grants it, the user no longer has to download the model on every session
  * (SP-05, CE-04).
  */
-export function persistenciaConcedida(): Promise<boolean> {
-  const almacen = storage()
-  if (almacen === undefined || typeof almacen.persisted !== 'function') {
+export function persistenceGranted(): Promise<boolean> {
+  const storageApi = storage()
+  if (storageApi === undefined || typeof storageApi.persisted !== 'function') {
     return Promise.resolve(false)
   }
-  return almacen.persisted().catch(() => false)
+  return storageApi.persisted().catch(() => false)
 }
 
 /**
@@ -87,27 +87,27 @@ export function persistenciaConcedida(): Promise<boolean> {
  *
  * **Never throws.**
  */
-export async function espacioDisponible(): Promise<EspacioAlmacenamiento | null> {
-  const almacen = storage()
-  if (almacen === undefined || typeof almacen.estimate !== 'function') {
+export async function availableSpace(): Promise<StorageSpace | null> {
+  const storageApi = storage()
+  if (storageApi === undefined || typeof storageApi.estimate !== 'function') {
     return null
   }
 
-  const estimacion = await almacen.estimate().catch(() => null)
-  if (estimacion === null) {
+  const estimate = await storageApi.estimate().catch(() => null)
+  if (estimate === null) {
     return null
   }
 
-  const cuota = estimacion.quota ?? 0
-  const uso = estimacion.usage ?? 0
+  const quota = estimate.quota ?? 0
+  const usage = estimate.usage ?? 0
 
   return {
-    cuotaMb: Math.round(cuota / BYTES_POR_MB),
-    libreMb: Math.max(0, Math.round((cuota - uso) / BYTES_POR_MB)),
+    quotaMb: Math.round(quota / BYTES_PER_MB),
+    freeMb: Math.max(0, Math.round((quota - usage) / BYTES_PER_MB)),
   }
 }
 
 /** Convert megabytes to bytes. */
-export function bytesDeMegabytes(megabytes: number): number {
-  return Math.round(megabytes * BYTES_POR_MB)
+export function bytesFromMegabytes(megabytes: number): number {
+  return Math.round(megabytes * BYTES_PER_MB)
 }

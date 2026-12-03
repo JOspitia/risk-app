@@ -30,7 +30,7 @@ withDefaults(
       <h2 class="text-lg font-semibold text-text">
         {{ title }}
       </h2>
-      <slot name="acciones" />
+      <slot name="actions" />
     </header>
 
     <div class="p-4">

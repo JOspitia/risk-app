@@ -16,7 +16,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
  * The upload service is mocked here; this suite covers the screen flow, not
  * the Storage SDK.
  */
-const servicio = vi.hoisted(() => ({
+const service = vi.hoisted(() => ({
   validateAndReadPdf: vi.fn(),
   createDocument: vi.fn(),
   uploadAndConfirmFile: vi.fn(),
@@ -46,9 +46,9 @@ vi.mock('@/services/documentUpload', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/services/documentUpload')>()
   return {
     ...original,
-    validateAndReadPdf: servicio.validateAndReadPdf,
-    createDocument: servicio.createDocument,
-    uploadAndConfirmFile: servicio.uploadAndConfirmFile,
+    validateAndReadPdf: service.validateAndReadPdf,
+    createDocument: service.createDocument,
+    uploadAndConfirmFile: service.uploadAndConfirmFile,
   }
 })
 
@@ -67,11 +67,11 @@ const UPLOAD_FAILURE = new Error(
   'The PDF could not be uploaded to storage. Check the connection and try again.',
 )
 
-async function montar(path = '/documents/new') {
+async function mountView(path = '/documents/new') {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: '/', name: 'home', component: { template: '<p>inicio</p>' } },
+      { path: '/', name: 'home', component: { template: '<p>home</p>' } },
       {
         path: '/documents',
         name: 'documents',
@@ -102,7 +102,7 @@ async function montar(path = '/documents/new') {
 }
 
 /** Select a PDF in the file input. */
-async function elegirArchivo(wrapper: VueWrapper): Promise<void> {
+async function chooseFile(wrapper: VueWrapper): Promise<void> {
   const fields = wrapper.findAll('input:not([type="file"])')
   await fields[0]!.setValue('Example service')
   await fields[1]!.setValue('1.0')
@@ -122,25 +122,25 @@ async function elegirArchivo(wrapper: VueWrapper): Promise<void> {
 }
 
 /** Click the screen's primary action. */
-async function archivar(wrapper: VueWrapper): Promise<void> {
+async function archive(wrapper: VueWrapper): Promise<void> {
   await wrapper.find('#save-upload-pdf').trigger('click')
   await flushPromises()
 }
 
 describe('NewDocumentView', () => {
   beforeEach(() => {
-    servicio.validateAndReadPdf.mockReset()
-    servicio.createDocument.mockReset()
-    servicio.uploadAndConfirmFile.mockReset()
+    service.validateAndReadPdf.mockReset()
+    service.createDocument.mockReset()
+    service.uploadAndConfirmFile.mockReset()
     vi.mocked(apiClient.GET).mockReset()
     vi.mocked(apiClient.POST).mockReset()
 
-    servicio.validateAndReadPdf.mockResolvedValue(PDF_METADATA)
-    servicio.createDocument.mockResolvedValue({
+    service.validateAndReadPdf.mockResolvedValue(PDF_METADATA)
+    service.createDocument.mockResolvedValue({
       documentId: 'doc-1',
       storagePath: 'org/user/doc-1.pdf',
     })
-    servicio.uploadAndConfirmFile.mockResolvedValue(undefined)
+    service.uploadAndConfirmFile.mockResolvedValue(undefined)
     vi.mocked(apiClient.POST).mockResolvedValue({
       response: { ok: true },
       data: { data: { updated: true } },
@@ -149,26 +149,26 @@ describe('NewDocumentView', () => {
 
   it('retries a failed upload without registering the document again', async () => {
     // CA-10: the upload fails because of a network error.
-    servicio.uploadAndConfirmFile.mockRejectedValueOnce(UPLOAD_FAILURE)
+    service.uploadAndConfirmFile.mockRejectedValueOnce(UPLOAD_FAILURE)
 
-    const { wrapper } = await montar()
-    await elegirArchivo(wrapper)
-    await archivar(wrapper)
+    const { wrapper } = await mountView()
+    await chooseFile(wrapper)
+    await archive(wrapper)
 
     // The document was registered once.
-    expect(servicio.createDocument).toHaveBeenCalledTimes(1)
-    expect(servicio.uploadAndConfirmFile).toHaveBeenCalledTimes(1)
+    expect(service.createDocument).toHaveBeenCalledTimes(1)
+    expect(service.uploadAndConfirmFile).toHaveBeenCalledTimes(1)
     // The screen explains the failure and keeps the retry action visible.
     expect(wrapper.text()).toContain('The document was registered')
     expect(wrapper.find('#save-upload-pdf').text()).toBe('Retry upload')
     // The upload error remains visible.
     expect(wrapper.find('[role="alert"]').text()).toContain('The PDF could not be uploaded to storage')
 
-    await archivar(wrapper)
+    await archive(wrapper)
 
     // The retry uploads again without registering another document.
-    expect(servicio.createDocument).toHaveBeenCalledTimes(1)
-    expect(servicio.uploadAndConfirmFile).toHaveBeenCalledTimes(2)
+    expect(service.createDocument).toHaveBeenCalledTimes(1)
+    expect(service.uploadAndConfirmFile).toHaveBeenCalledTimes(2)
     expect(wrapper.text()).toContain('The PDF was archived privately.')
     expect(wrapper.find('#save-upload-pdf').text()).toBe('Processing…')
   })
@@ -187,11 +187,11 @@ describe('NewDocumentView', () => {
       response: { ok: true },
       data: { data: { updated: true } },
     } as never)
-    const { wrapper } = await montar('/documents/new?retry_upload=doc-existing')
-    await elegirArchivo(wrapper)
-    await archivar(wrapper)
+    const { wrapper } = await mountView('/documents/new?retry_upload=doc-existing')
+    await chooseFile(wrapper)
+    await archive(wrapper)
 
-    expect(servicio.createDocument).not.toHaveBeenCalled()
+    expect(service.createDocument).not.toHaveBeenCalled()
     expect(apiClient.POST).toHaveBeenCalledWith(
       '/api/v1/documents/{document_id}/verify-retry',
       expect.objectContaining({ body: expect.objectContaining({
@@ -199,7 +199,7 @@ describe('NewDocumentView', () => {
         total_pages: PDF_METADATA.pages, size_bytes: PDF_METADATA.sizeBytes,
       }) }),
     )
-    expect(servicio.uploadAndConfirmFile).toHaveBeenCalledWith(
+    expect(service.uploadAndConfirmFile).toHaveBeenCalledWith(
       'doc-existing', 'organization-1/user-1/doc-existing.pdf', expect.any(File),
     )
   })
@@ -214,11 +214,11 @@ describe('NewDocumentView', () => {
         report_date: null, due_date: null, source_pentest_id: null,
       } },
     } as never)
-    const { wrapper, router } = await montar('/documents/new?retry_upload=doc-existing')
-    await elegirArchivo(wrapper)
-    await archivar(wrapper)
+    const { wrapper, router } = await mountView('/documents/new?retry_upload=doc-existing')
+    await chooseFile(wrapper)
+    await archive(wrapper)
 
-    expect(servicio.uploadAndConfirmFile).toHaveBeenCalledWith(
+    expect(service.uploadAndConfirmFile).toHaveBeenCalledWith(
       'doc-existing', 'organization-1/user-1/doc-existing.pdf', expect.any(File),
     )
     expect(router.currentRoute.value.name).toBe('document-analysis')
@@ -226,38 +226,38 @@ describe('NewDocumentView', () => {
 
   it('keeps retry available after confirmation fails without registering another document', async () => {
     // The upload succeeds, but the server does not confirm the archive.
-    servicio.uploadAndConfirmFile.mockRejectedValue(
+    service.uploadAndConfirmFile.mockRejectedValue(
       new Error('The API could not confirm the archived file.'),
     )
 
-    const { wrapper } = await montar()
-    await elegirArchivo(wrapper)
-    await archivar(wrapper)
+    const { wrapper } = await mountView()
+    await chooseFile(wrapper)
+    await archive(wrapper)
 
-    expect(servicio.createDocument).toHaveBeenCalledTimes(1)
+    expect(service.createDocument).toHaveBeenCalledTimes(1)
     expect(wrapper.text()).toContain('The document was registered')
     expect(wrapper.find('#save-upload-pdf').text()).toBe('Retry upload')
     expect(wrapper.find('[role="alert"]').text()).toContain('The API could not confirm the archived file.')
 
-    await archivar(wrapper)
+    await archive(wrapper)
 
     // The retry uploads and confirms again without another registration.
-    expect(servicio.createDocument).toHaveBeenCalledTimes(1)
-    expect(servicio.uploadAndConfirmFile).toHaveBeenCalledTimes(2)
+    expect(service.createDocument).toHaveBeenCalledTimes(1)
+    expect(service.uploadAndConfirmFile).toHaveBeenCalledTimes(2)
   })
 
   it('offers to continue with the existing document after a duplicate error', async () => {
     // SP-03: the same file is already registered by this user.
-    servicio.createDocument.mockRejectedValue(
+    service.createDocument.mockRejectedValue(
       new DuplicateDocumentError(
         'A document with the same content already exists',
         'existing-doc',
       ),
     )
 
-    const { wrapper, router } = await montar()
-    await elegirArchivo(wrapper)
-    await archivar(wrapper)
+    const { wrapper, router } = await mountView()
+    await chooseFile(wrapper)
+    await archive(wrapper)
 
     // The original error remains visible.
     expect(wrapper.find('[role="alert"]').text()).toContain(

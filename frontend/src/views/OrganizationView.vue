@@ -64,7 +64,7 @@ function permissionLabel(permissionKey: string): string {
     'model_configuration.edit': 'Edit engine settings',
     'users.manage': 'Manage users',
     'organization.manage': 'Manage organization',
-    'auditoria.ver': 'View the audit log',
+    'audit_log.view': 'View the audit log',
     'risks.manage': 'Manage vulnerabilities',
   }
   return labels[permissionKey] ?? permissionKey

@@ -2,15 +2,15 @@
 withDefaults(
   defineProps<{
     header?: boolean
-    alignment?: 'izquierda' | 'derecha' | 'centro'
+    alignment?: 'left' | 'right' | 'center'
   }>(),
-  { header: false, alignment: 'izquierda' },
+  { header: false, alignment: 'left' },
 )
 
-const alineaciones = {
-  izquierda: 'text-left',
-  derecha: 'text-right tabular-nums',
-  centro: 'text-center',
+const alignments = {
+  left: 'text-left',
+  right: 'text-right tabular-nums',
+  center: 'text-center',
 }
 </script>
 
@@ -19,14 +19,14 @@ const alineaciones = {
     v-if="header"
     scope="col"
     class="px-3 py-2 text-xs font-medium text-text-3"
-    :class="alineaciones[alignment]"
+    :class="alignments[alignment]"
   >
     <slot />
   </th>
   <td
     v-else
     class="px-3 py-3 text-sm text-text-2"
-    :class="alineaciones[alignment]"
+    :class="alignments[alignment]"
   >
     <slot />
   </td>

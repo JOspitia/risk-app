@@ -1,10 +1,10 @@
 /** Pure ETL operations validated against shared golden cases. */
 
 export type TextBlock = {
-  indice: number
-  paginaInicio: number
-  paginaFin: number
-  texto: string
+  index: number
+  startPage: number
+  endPage: number
+  text: string
 }
 
 /**
@@ -113,10 +113,10 @@ export function createTextBlocks(
   while (start < cleanedPages.length) {
     const end = Math.min(start + pagesPerBlock, cleanedPages.length)
     blocks.push({
-      indice: blocks.length,
-      paginaInicio: start + 1,
-      paginaFin: end,
-      texto: cleanedPages.slice(start, end).filter(Boolean).join('\n'),
+      index: blocks.length,
+      startPage: start + 1,
+      endPage: end,
+      text: cleanedPages.slice(start, end).filter(Boolean).join('\n'),
     })
     if (end === cleanedPages.length) break
     start = end - overlap

@@ -19,14 +19,14 @@ const props = withDefaults(
     /** Badge label. */
     text: string
     /** Badge semantic tone. */
-    tone?: 'success' | 'warning' | 'error' | 'info' | 'neutro'
+    tone?: 'success' | 'warning' | 'error' | 'info' | 'neutral'
   }>(),
   {
-    tone: 'neutro',
+    tone: 'neutral',
   },
 )
 
-const clases = computed(() => {
+const classes = computed(() => {
   switch (props.tone) {
     case 'success':
       return 'bg-success-subtle text-success-text'
@@ -36,7 +36,7 @@ const clases = computed(() => {
       return 'bg-error-subtle text-error-text'
     case 'info':
       return 'bg-primary-subtle text-primary-text'
-    case 'neutro':
+    case 'neutral':
     default:
       return 'bg-surface-3 text-text-2'
   }
@@ -46,7 +46,7 @@ const clases = computed(() => {
 <template>
   <span
     class="inline-flex items-center gap-1 rounded-badge px-1.5 py-0.5 text-xs"
-    :class="clases"
+    :class="classes"
   >
     <svg
       class="h-1.5 w-1.5"

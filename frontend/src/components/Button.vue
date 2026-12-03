@@ -34,7 +34,7 @@ const clases = computed(() => {
     case 'primary':
       return 'bg-primary text-white hover:bg-primary-hover active:bg-primary-active'
     case 'ghost':
-      return 'bg-transparent text-enlace hover:bg-surface-2'
+      return 'bg-transparent text-link hover:bg-surface-2'
     case 'danger':
       return 'bg-error text-white hover:opacity-90'
     case 'secondary':

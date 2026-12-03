@@ -20,13 +20,13 @@ import { getDocument } from 'pdfjs-dist'
 import { extractPdfPages } from './pdfPipeline'
 
 /** A PDF built from the supplied pages and their text. */
-function pdfCon(paginas: string[][]): void {
+function pdfWith(pages: string[][]): void {
   vi.mocked(getDocument).mockReturnValue({
     promise: Promise.resolve({
-      numPages: paginas.length,
-      getPage: async (numero: number) => ({
+      numPages: pages.length,
+      getPage: async (number: number) => ({
         getTextContent: async () => ({
-          items: paginas[numero - 1]?.map((str) => ({
+          items: pages[number - 1]?.map((str) => ({
             str,
             // Each item is a line: `pdf.js` marks line endings with `hasEOL`.
             hasEOL: true,
@@ -38,46 +38,46 @@ function pdfCon(paginas: string[][]): void {
   } as unknown as ReturnType<typeof getDocument>)
 }
 
-const ARCHIVO = new File([new Uint8Array([1])], 'informe.pdf', { type: 'application/pdf' })
+const FILE = new File([new Uint8Array([1])], 'report.pdf', { type: 'application/pdf' })
 
 describe('extractPdfPages', () => {
   it('stops on a PDF without a text layer and reports the OCR message', async () => {
-    pdfCon([[]])
+    pdfWith([[]])
 
-    await expect(extractPdfPages(ARCHIVO)).rejects.toThrow(
+    await expect(extractPdfPages(FILE)).rejects.toThrow(
       'This document has no selectable text. It needs an OCR that is not available yet.',
     )
   })
 
   it('does not stop processing for an empty page', async () => {
     // EC-03: one page may be an image; the rest of the document continues.
-    pdfCon([['Text from the first page'], []])
+    pdfWith([['Text from the first page'], []])
 
-    const paginas = await extractPdfPages(ARCHIVO)
+    const pages = await extractPdfPages(FILE)
 
-    expect(paginas).toHaveLength(2)
-    expect(paginas[0]).toContain('Text from the first page')
+    expect(pages).toHaveLength(2)
+    expect(pages[0]).toContain('Text from the first page')
   })
 
   it('removes repeated headers and footers from extracted text', async () => {
-    pdfCon([
+    pdfWith([
       ['CONFIDENTIAL', 'Chapter one text', 'Page 1 of 3'],
       ['CONFIDENTIAL', 'Chapter two text', 'Page 2 of 3'],
       ['CONFIDENTIAL', 'Chapter three text', 'Page 3 of 3'],
     ])
 
-    const paginas = await extractPdfPages(ARCHIVO)
+    const pages = await extractPdfPages(FILE)
 
-    expect(paginas[0]).not.toContain('CONFIDENTIAL')
-    expect(paginas[0]).not.toContain('Page 1 of 3')
-    expect(paginas[0]).toContain('Chapter one text')
+    expect(pages[0]).not.toContain('CONFIDENTIAL')
+    expect(pages[0]).not.toContain('Page 1 of 3')
+    expect(pages[0]).toContain('Chapter one text')
   })
 
   it('joins words split by line wrapping', async () => {
-    pdfCon([['Ris-', 'k detected']])
+    pdfWith([['Ris-', 'k detected']])
 
-    const paginas = await extractPdfPages(ARCHIVO)
+    const pages = await extractPdfPages(FILE)
 
-    expect(paginas[0]).toContain('\n')
+    expect(pages[0]).toContain('\n')
   })
 })

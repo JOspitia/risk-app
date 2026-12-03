@@ -36,53 +36,53 @@ vi.mock('@/api/client', () => {
       const first = envelope?.errors?.[0]
       const detail =
         first?.detail ?? envelope?.message ?? `The API returned status ${status}`
-      return new ApiError(status, first?.code ?? 'error_desconocido', detail)
+      return new ApiError(status, first?.code ?? 'unexpected_error', detail)
     },
   }
 })
 
 import TemplateEditorView from '@/views/TemplateEditorView.vue'
 
-const ID_PLANTILLA = '9f0c0000-0000-0000-0000-000000000000'
+const TEMPLATE_ID = '9f0c0000-0000-0000-0000-000000000000'
 
-const ESQUEMA = {
+const SCHEMA = {
   type: 'object',
   properties: { amount: { type: ['number', 'null'] } },
   required: [],
   additionalProperties: false,
 }
 
-const VERSION_ACTIVA = {
+const ACTIVE_VERSION = {
   version: 2,
   active: true,
   instruction: 'Extract the risk fields from the document.',
-  schema: ESQUEMA,
+  schema: SCHEMA,
   created_at: '2026-11-29T10:00:00Z',
   analyses: 3,
 }
 
-const VERSION_ANTERIOR = {
+const PREVIOUS_VERSION = {
   version: 1,
   active: false,
   instruction: 'The first version instruction.',
-  schema: ESQUEMA,
+  schema: SCHEMA,
   created_at: '2026-11-28T10:00:00Z',
   analyses: 7,
 }
 
-const DETALLE = {
-  template_id: ID_PLANTILLA,
+const DETAIL = {
+  template_id: TEMPLATE_ID,
   name: 'Credit risk v1',
   organization_id: 'c41a0000-0000-0000-0000-000000000000',
   is_system: false,
   version: 2,
-  instruction: VERSION_ACTIVA.instruction,
-  schema: ESQUEMA,
-  versions: [VERSION_ACTIVA, VERSION_ANTERIOR],
+  instruction: ACTIVE_VERSION.instruction,
+  schema: SCHEMA,
+  versions: [ACTIVE_VERSION, PREVIOUS_VERSION],
 }
 
-const DETALLE_INACTIVA = {
-  template_id: ID_PLANTILLA,
+const INACTIVE_DETAIL = {
+  template_id: TEMPLATE_ID,
   name: 'Credit risk v1',
   version: 3,
   active: false,
@@ -90,23 +90,23 @@ const DETALLE_INACTIVA = {
   is_system: false,
   versions: [
     {
-      ...VERSION_ACTIVA,
+      ...ACTIVE_VERSION,
       version: 3,
       active: false,
-       instruction: 'Instruction from the latest inactive version.',
+      instruction: 'Instruction from the latest inactive version.',
       schema: { type: 'object', properties: { code: { type: 'string' } } },
     },
-    VERSION_ANTERIOR,
+    PREVIOUS_VERSION,
   ],
 }
 
 /** API response with its envelope. */
-function envelope(recurso: unknown): unknown {
+function envelope(resource: unknown): unknown {
   return {
     data: {
       success: true,
       message: 'Template retrieved',
-      data: recurso,
+      data: resource,
       errors: null,
       timestamp: '2026-11-29T12:00:00Z',
     },
@@ -138,11 +138,11 @@ describe('TemplateEditorView', () => {
     apiClient.POST.mockReset()
     apiClient.PUT.mockReset()
     apiClient.GET.mockImplementation((path: string) => {
-      if (path === '/api/v1/templates/{template_id}') return envelope(DETALLE)
-      return envelopeError('Ruta sin stub', 'desconocido', 500)
+      if (path === '/api/v1/templates/{template_id}') return envelope(DETAIL)
+      return envelopeError('Unstubbed route', 'unknown', 500)
     })
-    apiClient.POST.mockResolvedValue(envelope(DETALLE) as never)
-    apiClient.PUT.mockResolvedValue(envelope(DETALLE) as never)
+    apiClient.POST.mockResolvedValue(envelope(DETAIL) as never)
+    apiClient.PUT.mockResolvedValue(envelope(DETAIL) as never)
 
     router = createRouter({
       history: createMemoryHistory(),
@@ -157,7 +157,7 @@ describe('TemplateEditorView', () => {
     })
   })
 
-  async function montar(path: string) {
+  async function mountView(path: string) {
     setActivePinia(createPinia())
     await router.push(path)
     await router.isReady()
@@ -167,12 +167,12 @@ describe('TemplateEditorView', () => {
   }
 
   it('requests a name, instruction, and schema on creation', async () => {
-    const wrapper = await montar('/templates/nueva')
+    const wrapper = await mountView('/templates/new')
 
-    await wrapper.find('#nombre').setValue('Credit risk v1')
-    await wrapper.find('#instruccion').setValue('Extract the risk fields.')
-    await wrapper.find('#esquema').setValue('{"type":"object","properties":{}}')
-    await wrapper.find('#guardar-plantilla').trigger('click')
+    await wrapper.find('#name').setValue('Credit risk v1')
+    await wrapper.find('#instruction').setValue('Extract the risk fields.')
+    await wrapper.find('#schema').setValue('{"type":"object","properties":{}}')
+    await wrapper.find('#save-template').trigger('click')
     await flushPromises()
 
     expect(apiClient.POST).toHaveBeenCalledWith('/api/v1/templates', {
@@ -185,36 +185,36 @@ describe('TemplateEditorView', () => {
   })
 
   it('does not send the name when editing', async () => {
-    const wrapper = await montar(`/templates/${ID_PLANTILLA}`)
+    const wrapper = await mountView(`/templates/${TEMPLATE_ID}`)
 
-    await wrapper.find('#instruccion').setValue('Another instruction.')
-    await wrapper.find('#guardar-plantilla').trigger('click')
+    await wrapper.find('#instruction').setValue('Another instruction.')
+    await wrapper.find('#save-template').trigger('click')
     await flushPromises()
 
     expect(apiClient.PUT).toHaveBeenCalledWith('/api/v1/templates/{template_id}', {
-      params: { path: { template_id: ID_PLANTILLA } },
+      params: { path: { template_id: TEMPLATE_ID } },
       body: {
         instruction: 'Another instruction.',
-        schema: ESQUEMA,
+        schema: SCHEMA,
       },
     })
     // The name identifies the template and cannot be changed (S2).
-    expect(vi.mocked(apiClient.PUT).mock.calls[0]?.[1]).not.toHaveProperty('body.nombre')
+    expect(vi.mocked(apiClient.PUT).mock.calls[0]?.[1]).not.toHaveProperty('body.name')
   })
 
   it('shows the latest version instruction and schema even when inactive', async () => {
     apiClient.GET.mockImplementation((path: string) => {
-      if (path === '/api/v1/templates/{template_id}') return envelope(DETALLE_INACTIVA)
-      return envelopeError('Ruta sin stub', 'desconocido', 500)
+      if (path === '/api/v1/templates/{template_id}') return envelope(INACTIVE_DETAIL)
+      return envelopeError('Unstubbed route', 'unknown', 500)
     })
 
-    const wrapper = await montar(`/templates/${ID_PLANTILLA}`)
+    const wrapper = await mountView(`/templates/${TEMPLATE_ID}`)
 
-    expect(wrapper.find('#instruccion').element).toHaveProperty(
+    expect(wrapper.find('#instruction').element).toHaveProperty(
       'value',
       'Instruction from the latest inactive version.',
     )
-    expect(wrapper.find('#esquema').element).toHaveProperty(
+    expect(wrapper.find('#schema').element).toHaveProperty(
       'value',
       JSON.stringify({ type: 'object', properties: { code: { type: 'string' } } }, null, 2),
     )
@@ -222,69 +222,69 @@ describe('TemplateEditorView', () => {
   })
 
   it('shows the name as read-only text when editing', async () => {
-    const wrapper = await montar(`/templates/${ID_PLANTILLA}`)
+    const wrapper = await mountView(`/templates/${TEMPLATE_ID}`)
 
-    expect(wrapper.find('#nombre').exists()).toBe(false)
+    expect(wrapper.find('#name').exists()).toBe(false)
     expect(wrapper.text()).toContain('Credit risk v1')
   })
 
   it('does not call the API for invalid JSON and shows a field error', async () => {
-    const wrapper = await montar('/templates/nueva')
+    const wrapper = await mountView('/templates/new')
 
-    await wrapper.find('#nombre').setValue('Credit risk v1')
-    await wrapper.find('#instruccion').setValue('Extract the risk fields.')
-    await wrapper.find('#esquema').setValue('{esto no es json')
-    await wrapper.find('#guardar-plantilla').trigger('click')
+    await wrapper.find('#name').setValue('Credit risk v1')
+    await wrapper.find('#instruction').setValue('Extract the risk fields.')
+    await wrapper.find('#schema').setValue('{this is not json')
+    await wrapper.find('#save-template').trigger('click')
     await flushPromises()
 
     expect(apiClient.POST).not.toHaveBeenCalled()
-    const error = wrapper.find('#esquema-error')
+    const error = wrapper.find('#schema-error')
     expect(error.exists()).toBe(true)
     expect(error.attributes('role')).toBe('alert')
-    expect(wrapper.find('#esquema').attributes('aria-invalid')).toBe('true')
+    expect(wrapper.find('#schema').attributes('aria-invalid')).toBe('true')
   })
 
   it('shows a backend 422 on the schema field', async () => {
     apiClient.POST.mockResolvedValue(
       envelopeError(
         'The schema uses oneOf, which the model does not support',
-        'esquema_plantilla_invalido',
+        'invalid_template_schema',
         422,
       ) as never,
     )
 
-    const wrapper = await montar('/templates/nueva')
+    const wrapper = await mountView('/templates/new')
 
-    await wrapper.find('#nombre').setValue('Credit risk v1')
-    await wrapper.find('#instruccion').setValue('Extract the risk fields.')
-    await wrapper.find('#esquema').setValue('{"type":"object"}')
-    await wrapper.find('#guardar-plantilla').trigger('click')
+    await wrapper.find('#name').setValue('Credit risk v1')
+    await wrapper.find('#instruction').setValue('Extract the risk fields.')
+    await wrapper.find('#schema').setValue('{"type":"object"}')
+    await wrapper.find('#save-template').trigger('click')
     await flushPromises()
 
-    const error = wrapper.find('#esquema-error')
+    const error = wrapper.find('#schema-error')
     expect(error.exists()).toBe(true)
     expect(error.text()).toContain('oneOf')
   })
 
   it('shows errors unrelated to the schema in the view notice', async () => {
     apiClient.POST.mockResolvedValue(
-      envelopeError('The organization does not have permission to edit', 'prohibido', 403) as never,
+      envelopeError('The organization does not have permission to edit', 'forbidden', 403) as never,
     )
 
-    const wrapper = await montar('/templates/nueva')
+    const wrapper = await mountView('/templates/new')
 
-    await wrapper.find('#nombre').setValue('Credit risk v1')
-    await wrapper.find('#instruccion').setValue('Extract the risk fields.')
-    await wrapper.find('#esquema').setValue('{"type":"object"}')
-    await wrapper.find('#guardar-plantilla').trigger('click')
+    await wrapper.find('#name').setValue('Credit risk v1')
+    await wrapper.find('#instruction').setValue('Extract the risk fields.')
+    await wrapper.find('#schema').setValue('{"type":"object"}')
+    await wrapper.find('#save-template').trigger('click')
     await flushPromises()
 
-    expect(wrapper.find('#esquema-error').exists()).toBe(false)
+    expect(wrapper.find('#schema-error').exists()).toBe(false)
     expect(wrapper.text()).toContain('The organization does not have permission to edit')
   })
 
   it('keeps the previous version in history', async () => {
-    const wrapper = await montar(`/templates/${ID_PLANTILLA}`)
+    const wrapper = await mountView(`/templates/${TEMPLATE_ID}`)
 
     expect(wrapper.text()).toContain('Version 2')
     expect(wrapper.text()).toContain('Version 1')
@@ -294,36 +294,36 @@ describe('TemplateEditorView', () => {
   })
 
   it('activates a version through its endpoint', async () => {
-    const wrapper = await montar(`/templates/${ID_PLANTILLA}`)
+    const wrapper = await mountView(`/templates/${TEMPLATE_ID}`)
 
-    await wrapper.find('#activar-version-1').trigger('click')
+    await wrapper.find('#activate-version-1').trigger('click')
     await flushPromises()
 
     expect(apiClient.PUT).toHaveBeenCalledWith(
       '/api/v1/templates/{template_id}/versions/{version}/activate',
       {
-      params: { path: { template_id: ID_PLANTILLA, version: 1 } },
+        params: { path: { template_id: TEMPLATE_ID, version: 1 } },
       },
     )
   })
 
   it('asks for confirmation before deactivating a version', async () => {
-    const wrapper = await montar(`/templates/${ID_PLANTILLA}`)
+    const wrapper = await mountView(`/templates/${TEMPLATE_ID}`)
 
-    await wrapper.find('#desactivar-version-2').trigger('click')
+    await wrapper.find('#deactivate-version-2').trigger('click')
     await flushPromises()
 
-    // Nada se desactiva sin confirmar.
+    // Nothing is deactivated without confirmation.
     expect(apiClient.PUT).not.toHaveBeenCalled()
-    expect(wrapper.find('#confirmar-desactivar').exists()).toBe(true)
+    expect(wrapper.find('#confirm-deactivate').exists()).toBe(true)
 
-    await wrapper.find('#confirmar-desactivar').trigger('click')
+    await wrapper.find('#confirm-deactivate').trigger('click')
     await flushPromises()
 
     expect(apiClient.PUT).toHaveBeenCalledWith(
       '/api/v1/templates/{template_id}/versions/{version}/deactivate',
       {
-        params: { path: { template_id: ID_PLANTILLA, version: 2 } },
+        params: { path: { template_id: TEMPLATE_ID, version: 2 } },
       },
     )
   })

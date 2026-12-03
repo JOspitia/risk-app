@@ -36,12 +36,12 @@ describe('model store', () => {
 
   it('sends the API scope and execution mode in English', async () => {
     const store = useModelStore()
-    await store.guardar({
-      ambito: 'usuario',
-      modelo: 'Llama-3.2-3B-Instruct-q4f16_1-MLC',
-      ventana_contexto: 4096,
-      overlap_paginas: 1,
-      temperatura: 0.1,
+    await store.save({
+      scope: 'user',
+      model: 'Llama-3.2-3B-Instruct-q4f16_1-MLC',
+      context_window: 4096,
+      overlap_pages: 1,
+      temperature: 0.1,
     })
 
     expect(requests).toHaveLength(1)

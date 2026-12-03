@@ -1,8 +1,8 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
-import { espacioDisponible, type EspacioAlmacenamiento } from '@/services/storage'
-import { detectarCapacidad, type CapacidadEquipo } from '@/services/capabilities'
+import { availableSpace, type StorageSpace } from '@/services/storage'
+import { detectCapability, type DeviceCapability } from '@/services/capabilities'
 
 /**
  * Device capabilities (HU-05).
@@ -17,9 +17,9 @@ import { detectarCapacidad, type CapacidadEquipo } from '@/services/capabilities
  */
 export const useCapabilitiesStore = defineStore('capabilities', () => {
   /** Reported device capabilities. `null` until checked. */
-  const capabilities = ref<CapacidadEquipo | null>(null)
+  const capabilities = ref<DeviceCapability | null>(null)
   /** Storage information reported by the browser. */
-  const espacio = ref<EspacioAlmacenamiento | null>(null)
+  const space = ref<StorageSpace | null>(null)
   /** Whether detection is in progress. */
   const isDetecting = ref(false)
   /** Whether detection has completed; completed checks are not repeated. */
@@ -41,10 +41,10 @@ export const useCapabilitiesStore = defineStore('capabilities', () => {
    * may still have an informational reason ("the browser does not report
    * memory; choose a model manually"). `compatible` indicates incompatibility.
    */
-  const reason = computed(() => capabilities.value?.motivo ?? null)
+  const reason = computed(() => capabilities.value?.reason ?? null)
 
   /** Estimated VRAM in megabytes, when available. */
-  const estimatedVramMb = computed(() => capabilities.value?.vram_estimada_mb ?? null)
+  const estimatedVramMb = computed(() => capabilities.value?.estimated_vram_mb ?? null)
 
   /**
    * Detects device capabilities.
@@ -60,8 +60,8 @@ export const useCapabilitiesStore = defineStore('capabilities', () => {
 
     isDetecting.value = true
     try {
-      capabilities.value = await detectarCapacidad()
-      espacio.value = await espacioDisponible()
+      capabilities.value = await detectCapability()
+      space.value = await availableSpace()
       hasChecked.value = true
     } finally {
       isDetecting.value = false
@@ -70,14 +70,14 @@ export const useCapabilitiesStore = defineStore('capabilities', () => {
 
   function clear(): void {
     capabilities.value = null
-    espacio.value = null
+    space.value = null
     isDetecting.value = false
     hasChecked.value = false
   }
 
   return {
     capabilities,
-    espacio,
+    space,
     isDetecting,
     hasChecked,
     compatible,

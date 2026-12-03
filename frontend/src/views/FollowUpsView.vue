@@ -165,10 +165,10 @@ function emailStatusLabel(status: string): string {
   return 'Email not sent'
 }
 
-function emailStatusTone(status: string): 'success' | 'error' | 'neutro' {
+function emailStatusTone(status: string): 'success' | 'error' | 'neutral' {
   if (status === 'sent') return 'success'
   if (status === 'error') return 'error'
-  return 'neutro'
+  return 'neutral'
 }
 
 function emailActionLabel(followUp: PentestFollowUp): string {
@@ -281,7 +281,7 @@ async function saveFollowUp(sendEmail: boolean): Promise<void> {
             </div>
             <div class="flex flex-wrap justify-end gap-2">
               <RouterLink
-                class="text-enlace underline"
+                class="text-link underline"
                 :to="{ path: '/risks', query: { document_id: pentest.documentId } }"
               >Select vulnerabilities and follow up</RouterLink>
               <Button

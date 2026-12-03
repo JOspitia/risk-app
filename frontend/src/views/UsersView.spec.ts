@@ -83,7 +83,7 @@ function envelopeUsers(users: unknown[] = [USER]): Response {
   )
 }
 
-function envelopeCatalogo(): Response {
+function envelopeCatalog(): Response {
   return envelope(
     {
       success: true,
@@ -120,7 +120,7 @@ function envelopeError(message: string, code: string, status: number): Response 
       success: false,
       message: message,
       data: null,
-      errors: [{ codigo: code, detail: message }],
+      errors: [{ code: code, detail: message }],
       timestamp: '2026-11-28T12:00:00Z',
     },
     status,
@@ -140,7 +140,7 @@ describe('UsersView', () => {
 
   beforeEach(() => {
     setActivePinia(createPinia())
-    setToken('token-de-prueba')
+    setToken('test-token')
     requests = []
     requestBodies = []
     listResponse = () => envelopeUsers()
@@ -177,7 +177,7 @@ describe('UsersView', () => {
         requests.push(request)
         const url = request.url
         if (request.method === 'GET' && url.includes('/api/v1/roles')) {
-          return envelopeCatalogo()
+          return envelopeCatalog()
         }
         if (request.method === 'GET' && url.includes('/api/v1/users')) {
           return listResponse()

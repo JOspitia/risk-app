@@ -175,10 +175,10 @@ describe('document upload', () => {
       response: { ok: false, status: 409 },
       error: {
         message: 'A document with the same content already exists',
-        data: { documento_existente_id: 'existing-doc' },
+        data: { existing_document_id: 'existing-doc' },
         errors: [
           {
-            code: 'documento_duplicado',
+            code: 'duplicate_document',
             detail: 'A document with the same content already exists',
           },
         ],
@@ -189,7 +189,7 @@ describe('document upload', () => {
       message: 'A document with the same content already exists',
       detail: 'A document with the same content already exists',
       status: 409,
-      code: 'documento_duplicado',
+      code: 'duplicate_document',
     } as never)
 
     const failure = await createDocument(PDF_METADATA, PENTEST).catch((error: unknown) => error)

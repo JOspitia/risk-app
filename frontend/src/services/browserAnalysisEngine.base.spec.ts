@@ -5,7 +5,7 @@ import {
   parseDownloadProgress,
 } from '@/services/browserAnalysisEngine'
 
-describe('helpers del model del navegador', () => {
+describe('browser model helpers', () => {
   it('parses bytes and remaining time from a WebLLM report', () => {
     expect(
       parseDownloadProgress(
@@ -16,10 +16,10 @@ describe('helpers del model del navegador', () => {
         },
         2200 * 1024 * 1024,
       ),
-    ).toEqual({porcentaje: 43,
-      bytesDescargados: 950 * 1024 * 1024,
-      bytesTotales: 2200 * 1024 * 1024,
-      segundosRestantes: 159,
+    ).toEqual({percentage: 43,
+      downloadedBytes: 950 * 1024 * 1024,
+      totalBytes: 2200 * 1024 * 1024,
+      remainingSeconds: 159,
     })
   })
 

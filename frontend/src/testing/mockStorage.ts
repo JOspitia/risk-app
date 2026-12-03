@@ -11,28 +11,28 @@
  */
 
 /** Options for configuring the simulation. */
-export type OpcionesAlmacenamiento = {
+export type StorageSimulationOptions = {
   /** Whether the browser grants persistent storage. */
-  persistenciasConcedidas?: boolean
+  persistenceGranted?: boolean
   /** The quota reported by the browser, in megabytes. */
-  cuotaMb?: number
+  quotaMb?: number
   /** The usage reported by the browser, in megabytes. */
-  usoMb?: number
+  usageMb?: number
   /** Whether the browser exposes `estimate()`. */
-  conEspacio?: boolean
+  withSpace?: boolean
 }
 
 /** Simulation state exposed to the test. */
-export type AlmacenamientoSimulado = {
+export type SimulatedStorage = {
   /** Number of persistence requests. */
-  llamadasPersist: number
+  persistCalls: number
   /** Whether the browser grants the request. */
-  persistenciasConcedidas: boolean
+  persistenceGranted: boolean
   /** Restores the browser to its previous state. */
-  restaurar: () => void
+  restore: () => void
 }
 
-const BYTES_POR_MB = 1024 * 1024
+const BYTES_PER_MB = 1024 * 1024
 
 /**
  * Installs the storage simulation.
@@ -40,18 +40,18 @@ const BYTES_POR_MB = 1024 * 1024
  * Returns the state so the test can inspect how many times persistence was
  * requested (CA-04).
  */
-export function simularAlmacenamiento(
-  opciones: OpcionesAlmacenamiento = {},
-): AlmacenamientoSimulado {
-  const status: AlmacenamientoSimulado = {
-    llamadasPersist: 0,
-    persistenciasConcedidas: opciones.persistenciasConcedidas ?? true,
-    restaurar: () => undefined,
+export function simulateStorage(
+  options: StorageSimulationOptions = {},
+): SimulatedStorage {
+  const status: SimulatedStorage = {
+    persistCalls: 0,
+    persistenceGranted: options.persistenceGranted ?? true,
+    restore: () => undefined,
   }
 
-  const cuotaMb = opciones.cuotaMb ?? 102400
-  const usoMb = opciones.usoMb ?? 1024
-  const conEspacio = opciones.conEspacio ?? true
+  const quotaMb = options.quotaMb ?? 102400
+  const usageMb = options.usageMb ?? 1024
+  const withSpace = options.withSpace ?? true
 
   const original = Object.getOwnPropertyDescriptor(navigator, 'storage')
 
@@ -59,20 +59,20 @@ export function simularAlmacenamiento(
     configurable: true,
     value: {
       persist: async (): Promise<boolean> => {
-        status.llamadasPersist += 1
-        return status.persistenciasConcedidas
+        status.persistCalls += 1
+        return status.persistenceGranted
       },
-      persisted: async (): Promise<boolean> => status.persistenciasConcedidas,
+      persisted: async (): Promise<boolean> => status.persistenceGranted,
       estimate: async (): Promise<{ quota: number; usage: number }> => {
-        if (!conEspacio) {
+        if (!withSpace) {
           throw new Error('The browser does not report available storage')
         }
-        return { quota: cuotaMb * BYTES_POR_MB, usage: usoMb * BYTES_POR_MB }
+        return { quota: quotaMb * BYTES_PER_MB, usage: usageMb * BYTES_PER_MB }
       },
     },
   })
 
-  status.restaurar = () => {
+  status.restore = () => {
     if (original === undefined) {
       delete (navigator as unknown as Record<string, unknown>)['storage']
       return

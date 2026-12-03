@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest'
  * This test fails during the build when `.env` is invalid, which is the right
  * place to catch the problem.
  */
-describe('variables de entorno', () => {
+describe('environment variables', () => {
   it('exposes the Supabase URL', () => {
     expect(import.meta.env.VITE_SUPABASE_URL).toBeTruthy()
     expect(import.meta.env.VITE_SUPABASE_URL).toMatch(/^https?:\/\//)
@@ -33,9 +33,9 @@ describe('variables de entorno', () => {
     // the test fail on variables outside the project (a system key, a
     // model-provider key, or a terminal variable), which says nothing about the
     // bundle. What matters is what reaches the browser.
-    const expuestas = Object.entries(import.meta.env).filter(
-      ([clave]) => clave.startsWith('VITE_') && /service_role|secret/i.test(clave),
+    const exposed = Object.entries(import.meta.env).filter(
+      ([name]) => name.startsWith('VITE_') && /service_role|secret/i.test(name),
     )
-    expect(expuestas).toEqual([])
+    expect(exposed).toEqual([])
   })
 })

@@ -26,11 +26,11 @@ import ModelDownloadDialog from '@/components/ModelDownloadDialog.vue'
 import Dialog from '@/components/Dialog.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import {
-  bytesDeModelo,
-  formatoTamano,
-  formatoTiempoRestante,
+  modelSizeInBytes,
+  formatSize,
+  formatRemainingTime,
 } from '@/services/browserAnalysisEngine'
-import { TAMANO_MAXIMO_MODELO_MB } from '@/services/capabilities'
+import { MAX_MODEL_SIZE_MB } from '@/services/capabilities'
 import { useCapabilitiesStore } from '@/stores/capabilities'
 import { useDownloadsStore } from '@/stores/downloads'
 import type { EngineModel } from '@/stores/model'
@@ -42,55 +42,55 @@ import type { EngineModel } from '@/stores/model'
  * "WebGPU is missing" may not know what that means, and the notice is not
  * useful without somewhere to learn more.
  */
-const DOCUMENTACION_WEBGPU = 'https://developer.chrome.com/docs/web-platform/webgpu'
+const WEBGPU_DOCUMENTATION = 'https://developer.chrome.com/docs/web-platform/webgpu'
 
 const props = defineProps<{
   /** The model in question. `null` when none is selected yet. */
-  modelo: EngineModel | null
+  model: EngineModel | null
   /** Whether the device can run the model. */
   compatible: boolean
   /** Why the device is incompatible. */
-  motivo: string | null
+  reason: string | null
 }>()
 
 const downloads = useDownloadsStore()
 const capabilities = useCapabilitiesStore()
 
 /** Whether the download consent dialog is open. */
-const descargandoAhora = ref(false)
+const requestingDownload = ref(false)
 
 /** Whether the removal confirmation dialog is open. */
-const confirmandoBorrado = ref(false)
+const confirmingRemoval = ref(false)
 
 /** Model status on this device. */
 const status = computed(() =>
-  props.modelo === null ? null : downloads.statusDe(props.modelo.key),
+  props.model === null ? null : downloads.statusOf(props.model.key),
 )
 
 /** Model size in bytes. */
-const bytesTotales = computed(() =>
-  props.modelo === null ? 0 : bytesDeModelo(props.modelo.estimated_vram_mb),
+const totalBytes = computed(() =>
+  props.model === null ? 0 : modelSizeInBytes(props.model.estimated_vram_mb),
 )
 
 /** Whether the model exceeds the strict download limit in HU-05. */
-const superaLimite = computed(
-  () => props.modelo !== null && props.modelo.estimated_vram_mb > TAMANO_MAXIMO_MODELO_MB,
+const exceedsLimit = computed(
+  () => props.model !== null && props.model.estimated_vram_mb > MAX_MODEL_SIZE_MB,
 )
 
 /** Model size, formatted for display. */
-const tamano = computed(() => formatoTamano(bytesTotales.value))
+const size = computed(() => formatSize(totalBytes.value))
 
 /** Remaining time, formatted for display. */
-const restante = computed(() =>
-  formatoTiempoRestante(status.value?.segundosRestantes ?? null),
+const remaining = computed(() =>
+  formatRemainingTime(status.value?.remainingSeconds ?? null),
 )
 
 /** Download percentage. */
-const porcentaje = computed(() => status.value?.porcentaje ?? 0)
+const percentage = computed(() => status.value?.percentage ?? 0)
 
 /** Downloaded bytes, formatted for display. */
-const descargado = computed(() =>
-  formatoTamano(status.value?.bytesDescargados ?? 0),
+const downloaded = computed(() =>
+  formatSize(status.value?.downloadedBytes ?? 0),
 )
 
 /**
@@ -100,10 +100,10 @@ const descargado = computed(() =>
  * the device.
  */
 watch(
-  () => props.modelo?.key,
-  (clave) => {
-    if (clave !== undefined) {
-      void downloads.comprobar(clave)
+  () => props.model?.key,
+  (key) => {
+    if (key !== undefined) {
+      void downloads.check(key)
     }
   },
   { immediate: true },
@@ -111,18 +111,18 @@ watch(
 
 watch(
   () => status.value?.status,
-  (nuevoEstado) => {
+  (newStatus) => {
     // A completed download must not leave the consent dialog open: that dialog
     // is only for confirmation, progress, or retry.
-    if (nuevoEstado === 'descargado' && descargandoAhora.value) {
-      descargandoAhora.value = false
+    if (newStatus === 'downloaded' && requestingDownload.value) {
+      requestingDownload.value = false
     }
   },
 )
 
 /** Open the dialog to request consent for the download. */
-function pedirDescarga(): void {
-  descargandoAhora.value = true
+function requestDownload(): void {
+  requestingDownload.value = true
 }
 
 /**
@@ -131,35 +131,35 @@ function pedirDescarga(): void {
  * The dialog button calls this event handler, so the download (and the
  * request for persistent storage) starts here (CA-04).
  */
-async function descargar(): Promise<void> {
-  if (props.modelo === null) {
+async function download(): Promise<void> {
+  if (props.model === null) {
     return
   }
-  await downloads.descargar(
-    props.modelo.key,
-    bytesTotales.value,
+  await downloads.download(
+    props.model.key,
+    totalBytes.value,
     undefined,
-    capabilities.espacio?.libreMb,
+    capabilities.space?.freeMb,
   )
 }
 
 /** Retry a failed download. */
-async function reintentar(): Promise<void> {
-  await descargar()
+async function retry(): Promise<void> {
+  await download()
 }
 
 /** Close the download dialog. */
-function cerrarDialog(): void {
-  descargandoAhora.value = false
+function closeDialog(): void {
+  requestingDownload.value = false
 }
 
 /** Remove the model from the device after confirmation. */
-async function borrar(): Promise<void> {
-  if (props.modelo === null) {
+async function remove(): Promise<void> {
+  if (props.model === null) {
     return
   }
-  await downloads.borrar(props.modelo.key)
-  confirmandoBorrado.value = false
+  await downloads.remove(props.model.key)
+  confirmingRemoval.value = false
 }
 </script>
 
@@ -168,7 +168,7 @@ async function borrar(): Promise<void> {
     <InlineNotice
       v-if="!compatible"
       tone="error"
-      :message="motivo ?? 'This device cannot run the analysis in the browser.'"
+      :message="reason ?? 'This device cannot run the analysis in the browser.'"
     />
 
     <p
@@ -178,36 +178,36 @@ async function borrar(): Promise<void> {
       On-device analysis is unavailable while the browser lacks WebGPU. The rest of the
       application will continue to work.
       <a
-        class="text-enlace hover:underline"
-        :href="DOCUMENTACION_WEBGPU"
+        class="text-link hover:underline"
+        :href="WEBGPU_DOCUMENTATION"
         target="_blank"
         rel="noreferrer"
       >WebGPU documentation</a>
     </p>
 
-    <template v-else-if="modelo !== null && status !== null && superaLimite">
+    <template v-else-if="model !== null && status !== null && exceedsLimit">
       <p class="text-sm text-text-2">
-        {{ modelo.name }} ({{ tamano }})
+        {{ model.name }} ({{ size }})
       </p>
       <InlineNotice
         tone="error"
-        :message="`This model exceeds the ${TAMANO_MAXIMO_MODELO_MB} MB download limit. Choose a smaller one.`"
+        :message="`This model exceeds the ${MAX_MODEL_SIZE_MB} MB download limit. Choose a smaller one.`"
       />
     </template>
 
-    <template v-else-if="modelo !== null && status !== null">
+    <template v-else-if="model !== null && status !== null">
       <div class="flex items-center justify-between gap-3">
         <p class="text-sm text-text-2">
-          {{ modelo.name }} ({{ tamano }})
+          {{ model.name }} ({{ size }})
         </p>
 
         <StatusBadge
-          v-if="status.status === 'descargado'"
+          v-if="status.status === 'downloaded'"
           text="Ready"
           tone="success"
         />
         <StatusBadge
-          v-else-if="status.status === 'descargando'"
+          v-else-if="status.status === 'downloading'"
           text="Downloading"
           tone="info"
         />
@@ -219,25 +219,25 @@ async function borrar(): Promise<void> {
         <StatusBadge
           v-else
           text="Not downloaded"
-          tone="neutro"
+          tone="neutral"
         />
       </div>
 
-      <template v-if="status.status === 'descargando'">
+      <template v-if="status.status === 'downloading'">
         <ProgressBar
-          :percentage="porcentaje"
-          :label="`Download of ${modelo.name}`"
+          :percentage="percentage"
+          :label="`Download of ${model.name}`"
         />
         <p class="text-sm text-text">
-          {{ Math.round(porcentaje) }}% ({{ descargado }} of {{ tamano }})
+          {{ Math.round(percentage) }}% ({{ downloaded }} of {{ size }})
         </p>
         <p class="text-xs text-text-3">
-          {{ restante }} remaining
+          {{ remaining }} remaining
         </p>
       </template>
 
       <p
-        v-else-if="status.status === 'descargado'"
+        v-else-if="status.status === 'downloaded'"
         class="text-sm text-text-2"
       >
         The model is stored on this device. You will not have to download it again,
@@ -255,31 +255,31 @@ async function borrar(): Promise<void> {
         v-else
         class="text-sm text-text-2"
       >
-        The model is not on this device. Downloading it uses {{ tamano }} of
+        The model is not on this device. Downloading it uses {{ size }} of
         storage, and it only needs to be downloaded once.
       </p>
 
       <InlineNotice
-        v-if="status.persistenciaDenegada && status.status !== 'descargando'"
+        v-if="status.persistenceDenied && status.status !== 'downloading'"
         tone="warning"
         message="The browser did not confirm persistent storage. The model downloaded correctly; while it stays in the cache you can use it without downloading it again. The browser may delete it if it needs space or if you clear this site's data."
       />
 
       <div class="flex items-center gap-2">
         <Button
-          v-if="status.status === 'descargado'"
-          id="borrar-modelo"
+          v-if="status.status === 'downloaded'"
+          id="remove-model"
           variant="ghost"
-          @click="confirmandoBorrado = true"
+          @click="confirmingRemoval = true"
         >
           Remove the model
         </Button>
 
         <Button
-          v-else-if="status.status !== 'descargando'"
-          id="descargar-modelo"
+          v-else-if="status.status !== 'downloading'"
+          id="download-model"
           variant="secondary"
-          @click="status.status === 'error' ? reintentar() : pedirDescarga()"
+          @click="status.status === 'error' ? retry() : requestDownload()"
         >
           {{ status.status === 'error' ? 'Retry' : 'Download the model' }}
         </Button>
@@ -287,47 +287,47 @@ async function borrar(): Promise<void> {
     </template>
 
     <ModelDownloadDialog
-      :open="descargandoAhora"
-      :nombre-modelo="modelo?.name ?? ''"
-      :bytes-totales="bytesTotales"
-      :descargando="status?.status === 'descargando'"
-      :progreso="
+      :open="requestingDownload"
+      :model-name="model?.name ?? ''"
+      :total-bytes="totalBytes"
+      :downloading="status?.status === 'downloading'"
+      :progress="
         status === null
           ? null
           : {
-            porcentaje: status.porcentaje,
-            bytesDescargados: status.bytesDescargados,
-            bytesTotales: status.bytesTotales,
-            segundosRestantes: status.segundosRestantes,
+            percentage: status.percentage,
+            downloadedBytes: status.downloadedBytes,
+            totalBytes: status.totalBytes,
+            remainingSeconds: status.remainingSeconds,
           }
       "
       :error="status?.error?.message ?? null"
-      @close="cerrarDialog"
-      @descargar="descargar"
-      @reintentar="reintentar"
+      @close="closeDialog"
+      @download="download"
+      @retry="retry"
     />
 
     <Dialog
-      :open="confirmandoBorrado"
+      :open="confirmingRemoval"
       title="Remove the model from this device"
-      @close="confirmandoBorrado = false"
+      @close="confirmingRemoval = false"
     >
       <p class="text-sm text-text-2">
         The model weights on this device are deleted and the space they use is
         released. The next time the model is used it has to be downloaded again.
       </p>
 
-      <template #acciones>
+      <template #actions>
         <Button
           variant="secondary"
-          @click="confirmandoBorrado = false"
+          @click="confirmingRemoval = false"
         >
           Cancel
         </Button>
         <Button
-          id="confirmar-borrar-modelo"
+          id="confirm-remove-model"
           variant="danger"
-          @click="borrar"
+          @click="remove"
         >
           Remove the model
         </Button>

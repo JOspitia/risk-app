@@ -3,25 +3,25 @@ export function mockWebllmCoordination(): () => void {
   const locksDescriptor = Object.getOwnPropertyDescriptor(navigator, 'locks')
   const workerDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'Worker')
 
-  let cola = Promise.resolve()
-  const gestor = {
+  let queue = Promise.resolve()
+  const manager = {
     request: (
-      _nombre: string,
-      _opciones: { mode: 'exclusive' },
-      tarea: () => Promise<unknown>,
+      _name: string,
+      _options: { mode: 'exclusive' },
+      task: () => Promise<unknown>,
     ): Promise<unknown> => {
-      const turno = cola.then(tarea)
-      cola = turno.then(
+      const turn = queue.then(task)
+      queue = turn.then(
         () => undefined,
         () => undefined,
       )
-      return turno
+      return turn
     },
   }
 
   Object.defineProperty(navigator, 'locks', {
     configurable: true,
-    value: gestor,
+    value: manager,
   })
   Object.defineProperty(globalThis, 'Worker', {
     configurable: true,

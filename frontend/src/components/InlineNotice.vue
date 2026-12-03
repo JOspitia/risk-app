@@ -24,7 +24,7 @@ const props = withDefaults(
   },
 )
 
-const clases = computed(() => {
+const classes = computed(() => {
   switch (props.tone) {
     case 'warning':
       return 'border-warning text-warning-text'
@@ -37,14 +37,14 @@ const clases = computed(() => {
 })
 
 /** Announce errors as alerts and other notices as status messages. */
-const rol = computed(() => (props.tone === 'error' ? 'alert' : 'status'))
+const role = computed(() => (props.tone === 'error' ? 'alert' : 'status'))
 </script>
 
 <template>
   <p
     class="border-l-3 bg-surface-2 px-3 py-2 text-sm"
-    :class="clases"
-    :role="rol"
+    :class="classes"
+    :role="role"
   >
     {{ message }}
   </p>

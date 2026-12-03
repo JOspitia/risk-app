@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 
-import { pedirPersistencia } from '@/services/storage'
+import { requestPersistence } from '@/services/storage'
 import {
   deleteModelFromCache,
   downloadModel,
@@ -13,25 +13,25 @@ import {
 /**
  * State of a model on this device.
  *
- * - `ausente`: not in the cache; it needs to be downloaded.
- * - `descargando`: currently downloading.
- * - `descargado`: cached and available offline (CA-07).
+ * - `absent`: not in the cache; it needs to be downloaded.
+ * - `downloading`: currently downloading.
+ * - `downloaded`: cached and available offline (CA-07).
  * - `error`: the last attempt failed. The message explains why and what to do.
  */
-export type EstadoDeUnModelo = 'ausente' | 'descargando' | 'descargado' | 'error'
+export type ModelState = 'absent' | 'downloading' | 'downloaded' | 'error'
 
 /** Known state of a model on this device. */
-export type EstadoModelo = {
+export type ModelStatus = {
   /** Current state. */
-  status: EstadoDeUnModelo
+  status: ModelState
   /** Percentage downloaded in the latest attempt. */
-  porcentaje: number
+  percentage: number
   /** Number of bytes downloaded. */
-  bytesDescargados: number
+  downloadedBytes: number
   /** Expected total number of bytes. */
-  bytesTotales: number
+  totalBytes: number
   /** Seconds remaining at the latest progress update. */
-  segundosRestantes: number | null
+  remainingSeconds: number | null
   /** Latest failure and its code. */
   error: { code: string; message: string } | null
   /**
@@ -40,28 +40,28 @@ export type EstadoModelo = {
    * The model is still downloaded, but it may not survive closing the
    * browser (SP-05).
    */
-  persistenciaDenegada: boolean
+  persistenceDenied: boolean
 }
 
 /** Initial state for a model. */
-function statusVacio(): EstadoModelo {
+function emptyStatus(): ModelStatus {
   return {
-    status: 'ausente',porcentaje: 0,
-    bytesDescargados: 0,
-    bytesTotales: 0,
-    segundosRestantes: null,
+    status: 'absent',percentage: 0,
+    downloadedBytes: 0,
+    totalBytes: 0,
+    remainingSeconds: null,
     error: null,
-    persistenciaDenegada: false,
+    persistenceDenied: false,
   }
 }
 
 /** Converts a failure into information the UI can display. */
-function aError(fallo: unknown): { code: string; message: string } {
-  if (fallo instanceof EngineError) {
-    return { code: fallo.code, message: fallo.message }
+function toError(failure: unknown): { code: string; message: string } {
+  if (failure instanceof EngineError) {
+    return { code: failure.code, message: failure.message }
   }
   return {
-    code: 'desconocido',
+    code: 'unknown',
     message:
       'The model could not be prepared on this device. Check the connection and try again.',
   }
@@ -78,7 +78,7 @@ function aError(fallo: unknown): { code: string; message: string } {
  */
 export const useDownloadsStore = defineStore('downloads', () => {
   /** State for each model, keyed by identifier. */
-  const statuss = ref<Record<string, EstadoModelo>>({})
+  const statuses = ref<Record<string, ModelStatus>>({})
 
   /**
    * Gets the state of a model.
@@ -87,14 +87,14 @@ export const useDownloadsStore = defineStore('downloads', () => {
    * unchecked model is **not considered downloaded** because its state is
    * unknown.
    */
-  function statusDe(modeloId: string): EstadoModelo {
-    const existente = statuss.value[modeloId]
-    if (existente !== undefined) {
-      return existente
+  function statusOf(modelId: string): ModelStatus {
+    const existing = statuses.value[modelId]
+    if (existing !== undefined) {
+      return existing
     }
-    const nuevo = statusVacio()
-    statuss.value[modeloId] = nuevo
-    return nuevo
+    const created = emptyStatus()
+    statuses.value[modelId] = created
+    return created
   }
 
   /**
@@ -104,17 +104,17 @@ export const useDownloadsStore = defineStore('downloads', () => {
    * not downloaded again on a later visit, and the application works offline
    * (CA-07, CA-11).
    */
-  async function comprobar(modeloId: string): Promise<void> {
-    const enCache = await isModelCached(modeloId)
-    const status = statusDe(modeloId)
+  async function check(modelId: string): Promise<void> {
+    const cached = await isModelCached(modelId)
+    const status = statusOf(modelId)
 
     // Do not overwrite an active download or clear an error automatically:
     // keep the message until the issue is resolved (design system, section 12).
-    if (status.status === 'descargando' || status.status === 'error') {
+    if (status.status === 'downloading' || status.status === 'error') {
       return
     }
 
-    status.status = enCache ? 'descargado' : 'ausente'
+    status.status = cached ? 'downloaded' : 'absent'
   }
 
   /**
@@ -130,55 +130,55 @@ export const useDownloadsStore = defineStore('downloads', () => {
    * `timeoutMs` is the maximum download duration. The default is the duration
    * specified by the HU (10 minutes).
    */
-  async function descargar(
-    modeloId: string,
-    bytesTotales: number,
+  async function download(
+    modelId: string,
+    totalBytes: number,
     timeoutMs: number = DOWNLOAD_TIMEOUT_MS,
-    espacioLibreMb?: number,
+    freeSpaceMb?: number,
   ): Promise<void> {
-    const status = statusDe(modeloId)
+    const status = statusOf(modelId)
 
     // CE-01: the button is disabled while downloading, and this guard also
     // prevents two simultaneous downloads of the same model.
-    if (status.status === 'descargando') {
+    if (status.status === 'downloading') {
       return
     }
 
-    status.status = 'descargando'
-    status.porcentaje = 0
-    status.bytesDescargados = 0
-    status.bytesTotales = bytesTotales
-    status.segundosRestantes = null
+    status.status = 'downloading'
+    status.percentage = 0
+    status.downloadedBytes = 0
+    status.totalBytes = totalBytes
+    status.remainingSeconds = null
     status.error = null
 
     // This call originates from the click handler, as required by the browser
     // to grant persistent storage (CA-04).
-    const persistido = await pedirPersistencia()
-    status.persistenciaDenegada = !persistido
+    const persisted = await requestPersistence()
+    status.persistenceDenied = !persisted
 
     try {
-      const opciones = {
-        bytesTotales,
+      const options = {
+        totalBytes,
         timeoutMs,
-        ...(espacioLibreMb === undefined ? {} : { espacioLibreMb }),
-        alProgresar: (progreso: {porcentaje: number
-          bytesDescargados: number
-          segundosRestantes: number | null
+        ...(freeSpaceMb === undefined ? {} : { freeSpaceMb }),
+        onProgress: (progress: {percentage: number
+          downloadedBytes: number
+          remainingSeconds: number | null
         }) => {
-          status.porcentaje = progreso.porcentaje
-          status.bytesDescargados = progreso.bytesDescargados
-          status.segundosRestantes = progreso.segundosRestantes
+          status.percentage = progress.percentage
+          status.downloadedBytes = progress.downloadedBytes
+          status.remainingSeconds = progress.remainingSeconds
         },
       }
-      await downloadModel(modeloId, opciones)
+      await downloadModel(modelId, options)
 
-      status.status = 'descargado'
-      status.porcentaje = 100
-      status.bytesDescargados = bytesTotales
-      status.segundosRestantes = null
-    } catch (fallo) {
+      status.status = 'downloaded'
+      status.percentage = 100
+      status.downloadedBytes = totalBytes
+      status.remainingSeconds = null
+    } catch (failure) {
       status.status = 'error'
-      status.error = aError(fallo)
+      status.error = toError(failure)
     }
   }
 
@@ -188,27 +188,27 @@ export const useDownloadsStore = defineStore('downloads', () => {
    * Deletion clears the browser cache: weights, tokenizer, and WASM. The
    * model must be downloaded again next time, as intended (SP-09).
    */
-  async function borrar(modeloId: string): Promise<void> {
-    await deleteModelFromCache(modeloId)
+  async function remove(modelId: string): Promise<void> {
+    await deleteModelFromCache(modelId)
 
-    const status = statusDe(modeloId)
-    status.status = 'ausente'
-    status.porcentaje = 0
-    status.bytesDescargados = 0
-    status.segundosRestantes = null
+    const status = statusOf(modelId)
+    status.status = 'absent'
+    status.percentage = 0
+    status.downloadedBytes = 0
+    status.remainingSeconds = null
     status.error = null
   }
 
-  function limpiar(): void {
-    statuss.value = {}
+  function clear(): void {
+    statuses.value = {}
   }
 
   return {
-    statuss,
-    statusDe,
-    comprobar,
-    descargar,
-    borrar,
-    limpiar,
+    statuses,
+    statusOf,
+    check,
+    download,
+    remove,
+    clear,
   }
 })

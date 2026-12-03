@@ -157,11 +157,8 @@ function saveChanges(): void {
 function fieldLabel(value: string): string {
   const fieldLabels: Record<string, string> = {
     code: 'Code',
-    puntaje: 'Score',
     score: 'Score',
-    severidad: 'Severity',
     severity: 'Severity',
-    recomendacion: 'Recommendation',
     recommendation: 'Recommendation',
     service_version: 'Service version',
   }
@@ -236,7 +233,7 @@ function evidenceQuote(evidence: Record<string, unknown>): string | null {
   <Dialog
     :open="open"
     :title="detail?.risk.title ?? 'Vulnerability'"
-    width="amplio"
+    width="wide"
     @close="emit('close')"
   >
     <template v-if="detail">

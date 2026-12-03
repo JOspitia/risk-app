@@ -38,26 +38,26 @@ vi.mock('@/stores/permissions', () => ({
 
 import AppShell from './AppShell.vue'
 
-async function montarShell(pathActual = '/') {
+async function mountShell(currentPath = '/') {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: '/', name: 'home', component: { template: '<p>inicio</p>' } },
+      { path: '/', name: 'home', component: { template: '<p>home</p>' } },
       { path: '/login', name: 'login', component: { template: '<p>login</p>' } },
-      { path: '/documents', name: 'documents', component: { template: '<p>documentos</p>' } },
-      { path: '/jobs', name: 'jobs', component: { template: '<p>trabajos</p>' } },
-      { path: '/reports', name: 'summary', component: { template: '<p>Summary</p>' } },
+      { path: '/documents', name: 'documents', component: { template: '<p>documents</p>' } },
+      { path: '/jobs', name: 'jobs', component: { template: '<p>jobs</p>' } },
+      { path: '/reports', name: 'risk-summary', component: { template: '<p>Summary</p>' } },
       { path: '/vulnerability/reports', name: 'vulnerability-reports', component: { template: '<p>reports</p>' } },
       { path: '/risks', name: 'risks', component: { template: '<p>risks</p>' } },
-      { path: '/follow-ups', name: 'seguimientos', component: { template: '<p>seguimientos</p>' } },
-      { path: '/acceptances', name: 'aceptaciones', component: { template: '<p>aceptaciones</p>' } },
+      { path: '/follow-ups', name: 'risk-follow-ups', component: { template: '<p>follow-ups</p>' } },
+      { path: '/acceptances', name: 'risk-acceptances', component: { template: '<p>acceptances</p>' } },
       { path: '/model', name: 'model-config', component: { template: '<p>model</p>' } },
       { path: '/templates', name: 'templates', component: { template: '<p>templates</p>' } },
       { path: '/organization', name: 'organization', component: { template: '<p>Organization</p>' } },
       { path: '/users', name: 'users', component: { template: '<p>users</p>' } },
     ],
   })
-  await router.push(pathActual)
+  await router.push(currentPath)
   await router.isReady()
   const pinia = createPinia()
   const wrapper = mount(AppShell, {
@@ -78,7 +78,7 @@ describe('AppShell', () => {
   })
 
   it('renders the top bar with the user name and role', async () => {
-    const { wrapper } = await montarShell()
+    const { wrapper } = await mountShell()
     expect(wrapper.text()).toContain('Risk-app')
     expect(wrapper.text()).toContain('Carlos Gomez')
     expect(wrapper.text()).toContain('(admin)')
@@ -94,7 +94,7 @@ describe('AppShell', () => {
   })
 
   it('shows the main links in the sidebar', async () => {
-    const { wrapper } = await montarShell()
+    const { wrapper } = await mountShell()
     expect(wrapper.find('a[href="/"]').exists()).toBe(true)
     expect(wrapper.find('a[href="/documents"]').exists()).toBe(true)
     expect(wrapper.find('a[href="/documents/new"]').exists()).toBe(false)
@@ -103,35 +103,35 @@ describe('AppShell', () => {
 
   it('does not expose Analyze documents as a primary navigation item', async () => {
     permissions.has.mockImplementation((permission: string) => permission === 'documents.analyze')
-    const { wrapper } = await montarShell()
+    const { wrapper } = await mountShell()
 
     expect(wrapper.find('a[href="/documents/new"]').exists()).toBe(false)
   })
 
   it('shows analysis jobs when the read permission is granted', async () => {
     permissions.has.mockImplementation((permission: string) => permission === 'documents.view')
-    const { wrapper } = await montarShell()
+    const { wrapper } = await mountShell()
     expect(wrapper.find('a[href="/jobs"]').text()).toContain('Analysis jobs')
   })
 
   it('groups the portfolio under a single Vulnerabilities sidebar link', async () => {
     permissions.has.mockImplementation((permission: string) => permission === 'documents.view')
-    const { wrapper } = await montarShell('/follow-ups')
-    const lateral = wrapper.get('aside nav')
-    const enlaceRiesgos = lateral.find('a[href="/reports"]')
+    const { wrapper } = await mountShell('/follow-ups')
+    const sidebar = wrapper.get('aside nav')
+    const risksLink = sidebar.find('a[href="/reports"]')
 
-    expect(enlaceRiesgos.text()).toContain('Vulnerability')
-    expect(enlaceRiesgos.classes()).toContain('border-primary')
-    expect(lateral.findAll('a').filter((enlace) =>
+    expect(risksLink.text()).toContain('Vulnerability')
+    expect(risksLink.classes()).toContain('border-primary')
+    expect(sidebar.findAll('a').filter((link) =>
       ['/reports', '/risks', '/follow-ups', '/acceptances', '/vulnerability/reports'].includes(
-        enlace.attributes('href') ?? '',
+        link.attributes('href') ?? '',
       ),
     )).toHaveLength(1)
   })
 
   it('hides administration links when the corresponding permission is missing', async () => {
     permissions.has.mockReturnValue(false)
-    const { wrapper } = await montarShell()
+    const { wrapper } = await mountShell()
     expect(wrapper.find('a[href="/model"]').exists()).toBe(false)
     expect(wrapper.find('a[href="/templates"]').exists()).toBe(false)
     expect(wrapper.find('a[href="/organization"]').exists()).toBe(false)
@@ -143,7 +143,7 @@ describe('AppShell', () => {
       (p: string) =>
         p === 'model_configuration.view' || p === 'templates.view' || p === 'users.manage',
     )
-    const { wrapper } = await montarShell()
+    const { wrapper } = await mountShell()
     expect(wrapper.find('a[href="/model"]').exists()).toBe(true)
     expect(wrapper.find('a[href="/templates"]').text()).toContain('Templates')
     expect(wrapper.find('a[href="/users"]').exists()).toBe(true)
@@ -151,7 +151,7 @@ describe('AppShell', () => {
   })
 
   it('signs out and redirects to the login page when the sign-out button is clicked', async () => {
-    const { wrapper, router } = await montarShell()
+    const { wrapper, router } = await mountShell()
     await wrapper.find('#shell-sign-out').trigger('click')
     await flushPromises()
     expect(sessionMock.signOut).toHaveBeenCalled()

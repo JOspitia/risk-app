@@ -23,9 +23,9 @@ import ProgressBar from '@/components/ProgressBar.vue'
 import Button from '@/components/Button.vue'
 import Dialog from '@/components/Dialog.vue'
 import {
-  formatoTamano,
-  formatoTiempoRestante,
-  segundosEstimados,
+  formatSize,
+  formatRemainingTime,
+  estimatedSeconds,
   ESTIMATED_DOWNLOAD_SPEED_MB_S,
   type DownloadProgress,
 } from '@/services/browserAnalysisEngine'
@@ -35,44 +35,44 @@ const props = withDefaults(
     /** Whether the dialog is open. */
     open?: boolean
     /** Name of the model to download. */
-    nombreModelo: string
+    modelName: string
     /** Total expected download size in bytes. */
-    bytesTotales: number
+    totalBytes: number
     /** Whether the download is in progress. */
-    descargando?: boolean
+    downloading?: boolean
     /** Download progress, if available. */
-    progreso?: DownloadProgress | null
+    progress?: DownloadProgress | null
     /** Most recent error message, if any. */
     error?: string | null
   }>(),
   {
     open: false,
-    descargando: false,
-    progreso: null,
+    downloading: false,
+    progress: null,
     error: null,
   },
 )
 
 const emit = defineEmits<{
   close: []
-  descargar: []
-  reintentar: []
+  download: []
+  retry: []
 }>()
 
 /** Download size, formatted for display. */
-const tamano = computed(() => formatoTamano(props.bytesTotales))
+const size = computed(() => formatSize(props.totalBytes))
 
 /** Estimated minutes at the assumed download speed. */
-const minutosEstimados = computed(() => Math.max(1, Math.round(segundosEstimados(props.bytesTotales) / 60)))
+const estimatedMinutes = computed(() => Math.max(1, Math.round(estimatedSeconds(props.totalBytes) / 60)))
 
 /** Percentage of the current download. */
-const porcentaje = computed(() => props.progreso?.porcentaje ?? 0)
+const percentage = computed(() => props.progress?.percentage ?? 0)
 
 /** Downloaded bytes, formatted for display. */
-const descargado = computed(() => formatoTamano(props.progreso?.bytesDescargados ?? 0))
+const downloaded = computed(() => formatSize(props.progress?.downloadedBytes ?? 0))
 
 /** Remaining time, formatted for display. */
-const restante = computed(() => formatoTiempoRestante(props.progreso?.segundosRestantes ?? null))
+const remaining = computed(() => formatRemainingTime(props.progress?.remainingSeconds ?? null))
 </script>
 
 <template>
@@ -87,30 +87,30 @@ const restante = computed(() => formatoTiempoRestante(props.progreso?.segundosRe
       </p>
     </template>
 
-    <template v-else-if="descargando">
+    <template v-else-if="downloading">
       <p class="text-sm text-text-2">
-        Downloading {{ nombreModelo }}...
+        Downloading {{ modelName }}...
       </p>
 
       <div class="mt-3">
         <ProgressBar
-          :percentage="porcentaje"
-          :label="`Download of ${nombreModelo}`"
+          :percentage="percentage"
+          :label="`Download of ${modelName}`"
         />
       </div>
 
       <p class="mt-2 text-sm text-text">
-        {{ Math.round(porcentaje) }}% ({{ descargado }} of {{ tamano }})
+        {{ Math.round(percentage) }}% ({{ downloaded }} of {{ size }})
       </p>
       <p class="text-xs text-text-3">
-        {{ restante }} remaining
+        {{ remaining }} remaining
       </p>
     </template>
 
     <template v-else>
       <p class="text-sm text-text-2">
         To analyze on this device, the browser needs to download the model
-        {{ nombreModelo }} ({{ tamano }}).
+        {{ modelName }} ({{ size }}).
       </p>
       <p class="mt-2 text-sm text-text-2">
         The model is downloaded once and stays on this device. Analysis runs
@@ -119,32 +119,32 @@ const restante = computed(() => formatoTiempoRestante(props.progreso?.segundosRe
       </p>
       <p class="mt-2 text-xs text-text-3">
         At a speed of {{ ESTIMATED_DOWNLOAD_SPEED_MB_S }} MB/s, it will take about
-        {{ minutosEstimados }} minutes.
+        {{ estimatedMinutes }} minutes.
       </p>
     </template>
 
-    <template #acciones>
+    <template #actions>
       <Button
         variant="secondary"
         @click="emit('close')"
       >
-        {{ descargando ? 'Close' : 'Cancel' }}
+        {{ downloading ? 'Close' : 'Cancel' }}
       </Button>
 
       <Button
         v-if="error !== null"
-        id="reintentar-descarga"
+        id="retry-download"
         variant="primary"
-        @click="emit('reintentar')"
+        @click="emit('retry')"
       >
         Retry
       </Button>
 
       <Button
-        v-else-if="!descargando"
-        id="confirmar-descarga"
+        v-else-if="!downloading"
+        id="confirm-download"
         variant="primary"
-        @click="emit('descargar')"
+        @click="emit('download')"
       >
         Download the model
       </Button>

@@ -6,7 +6,7 @@
  * use case checks the permission; this view only controls which paths are shown
  * (AGENTS.md rule 2.2).
  *
- * Lo que hace, y es todo lo que hace:
+ * What it does, and all it does:
  *
  * 1. **Shows the effective configuration**: the active model, its analysis
  *    parameters, and the source of each value (CA-01).
@@ -34,9 +34,9 @@ import Dialog from '@/components/Dialog.vue'
 import ModelOnDevice from '@/components/ModelOnDevice.vue'
 import Panel from '@/components/Panel.vue'
 import {
-  advertenciaDeMemoria,
-  sugerirModelo,
-  TAMANO_MAXIMO_MODELO_MB,
+  memoryWarning,
+  suggestModel,
+  MAX_MODEL_SIZE_MB,
 } from '@/services/capabilities'
 import { getChunkSizeReason, pagesPerChunk } from '@/services/chunkSize'
 import { useCapabilitiesStore } from '@/stores/capabilities'
@@ -48,125 +48,125 @@ const permissions = usePermissionsStore()
 const capabilities = useCapabilitiesStore()
 
 /** The scope being edited. */
-const ambito = ref<ConfigurationScope>('usuario')
+const scope = ref<ConfigurationScope>('user')
 
 /** Form values. Chunk size is not included because it is derived. */
 const selectedModel = ref('')
-const ventana = ref(4096)
-const solapamiento = ref(1)
-const temperatura = ref(0.1)
+const contextWindow = ref(4096)
+const overlap = ref(1)
+const temperature = ref(0.1)
 
 /** Device capability. Detection never throws; failures are reported. */
-const capabilitiesEquipo = computed(() => capabilities.capabilities)
+const deviceCapabilities = computed(() => capabilities.capabilities)
 
 /** Notice for the last action. Errors stay on the screen instead of using toasts. */
-const aviso = ref<{ texto: string; tono: 'error' | 'warning' | 'success' } | null>(null)
+const notice = ref<{ text: string; tone: 'error' | 'warning' | 'success' } | null>(null)
 
 /** Whether a save is in progress. */
-const guardando = ref(false)
+const saving = ref(false)
 
 /** Whether the deletion dialog is open. */
-const confirmandoBorrado = ref(false)
+const confirmingRemoval = ref(false)
 
 /** Whether the organization-save confirmation dialog is open. */
-const confirmandoGuardado = ref(false)
-const confirmandoProveedorExterno = ref(false)
+const confirmingSave = ref(false)
+const confirmingExternalProvider = ref(false)
 
 onMounted(() => {
   void (async () => {
-    await modelStore.cargar()
-    aplicar(modelStore.configuracion)
+    await modelStore.load()
+    apply(modelStore.configuration)
     await capabilities.detect()
   })()
 })
 
 /** Scopes the user can edit. */
-const opcionesDeAmbito = computed(() => {
-  const options = [{ value: 'usuario', text: 'My configuration' }]
+const scopeOptions = computed(() => {
+  const options = [{ value: 'user', text: 'My configuration' }]
   if (permissions.has('model_configuration.edit')) {
-    options.push({ value: 'organizacion', text: 'Organization policy' })
+    options.push({ value: 'organization', text: 'Organization policy' })
   }
   return options
 })
 
 /** The selected model, or `null` if it is no longer in the catalog (SP-08). */
-const modeloActual = computed<EngineModel | null>(
-  () => modelStore.modelos.find((unModelo) => unModelo.key === selectedModel.value) ?? null,
+const currentModel = computed<EngineModel | null>(
+  () => modelStore.models.find((aModel: EngineModel) => aModel.key === selectedModel.value) ?? null,
 )
 
 /** Downloadable options; keep the current model visible even if it exceeds the limit. */
-const opcionesDeModelo = computed(() =>
-  modelStore.modelos
+const modelOptions = computed(() =>
+  modelStore.models
     .filter(
-        (unModelo) =>
-        unModelo.estimated_vram_mb <= TAMANO_MAXIMO_MODELO_MB ||
-        unModelo.key === selectedModel.value,
+        (aModel: EngineModel) =>
+        aModel.estimated_vram_mb <= MAX_MODEL_SIZE_MB ||
+        aModel.key === selectedModel.value,
     )
-    .map((unModelo) => ({
-      value: unModelo.key,
+    .map((aModel: EngineModel) => ({
+      value: aModel.key,
       text:
-        unModelo.estimated_vram_mb > TAMANO_MAXIMO_MODELO_MB
-          ? `${unModelo.name} (exceeds the ${TAMANO_MAXIMO_MODELO_MB} MB limit)`
-          : unModelo.name,
+        aModel.estimated_vram_mb > MAX_MODEL_SIZE_MB
+          ? `${aModel.name} (exceeds the ${MAX_MODEL_SIZE_MB} MB limit)`
+          : aModel.name,
     })),
 )
 
-const modeloSuperaLimite = computed(
+const modelExceedsLimit = computed(
   () =>
-    modeloActual.value !== null &&
-    modeloActual.value.estimated_vram_mb > TAMANO_MAXIMO_MODELO_MB,
+    currentModel.value !== null &&
+    currentModel.value.estimated_vram_mb > MAX_MODEL_SIZE_MB,
 )
 
 /** Maximum window: the model's context window. */
-const maximoVentana = computed(() => modeloActual.value?.context_window ?? 4096)
+const maxContextWindow = computed(() => currentModel.value?.context_window ?? 4096)
 
 /** Pages per chunk for the selected context window. */
-const paginas = computed(() => pagesPerChunk(ventana.value))
+const pages = computed(() => pagesPerChunk(contextWindow.value))
 
 /** Explanation for the derived chunk size (capability 5). */
-const motivo = computed(() => getChunkSizeReason(ventana.value))
+const chunkSizeReason = computed(() => getChunkSizeReason(contextWindow.value))
 
 /** Overlap must be smaller than the chunk size. */
-const maximoSolapamiento = computed(() => Math.max(0, paginas.value - 1))
+const maxOverlap = computed(() => Math.max(0, pages.value - 1))
 
 /** The largest model the device can run, when it can be determined. */
-const sugerencia = computed(() =>
-  sugerirModelo(modelStore.modelos, capabilities.estimatedVramMb),
+const suggestion = computed(() =>
+  suggestModel(modelStore.models, capabilities.estimatedVramMb),
 )
 
 /** Warning when the selected model may not fit the device (CA-07). */
-const advertenciaMemoria = computed(() =>
-  modeloActual.value === null
+const memoryWarningText = computed(() =>
+  currentModel.value === null
     ? null
-    : advertenciaDeMemoria(modeloActual.value, capabilities.estimatedVramMb),
+    : memoryWarning(currentModel.value, capabilities.estimatedVramMb),
 )
 
 /** Whether the saved model is no longer in the catalog (SP-08). */
-const modeloNoDisponible = computed(
-  () => selectedModel.value !== '' && modeloActual.value === null,
+const modelUnavailable = computed(
+  () => selectedModel.value !== '' && currentModel.value === null,
 )
 
 /** Whether the model uses thinking mode, which slows extraction (assumption 6). */
-const modeloPensador = computed(() => modeloActual.value?.thinking_mode === true)
+const thinkingModel = computed(() => currentModel.value?.thinking_mode === true)
 
 /** A model absent from the catalog cannot be saved. */
-const puedeGuardar = computed(
+const canSave = computed(
   () =>
     selectedModel.value !== '' &&
-    modeloActual.value !== null &&
-    !modeloSuperaLimite.value &&
-    !guardando.value,
+    currentModel.value !== null &&
+    !modelExceedsLimit.value &&
+    !saving.value,
 )
 
 /** Populate the form from a configuration. */
-function aplicar(configuracion: typeof modelStore.configuracion): void {
-  if (configuracion === null) {
+function apply(configuration: typeof modelStore.configuration): void {
+  if (configuration === null) {
     return
   }
-  selectedModel.value = configuracion.model
-  ventana.value = configuracion.context_window
-  solapamiento.value = configuracion.overlap_pages
-  temperatura.value = configuracion.temperature
+  selectedModel.value = configuration.model
+  contextWindow.value = configuration.context_window
+  overlap.value = configuration.overlap_pages
+  temperature.value = configuration.temperature
 }
 
 /**
@@ -175,41 +175,41 @@ function aplicar(configuracion: typeof modelStore.configuracion): void {
  * When the model changes, reset the context window to that model's window:
  * the window **belongs** to the model (HU-04 assumption 4).
  */
-function elegirModelo(nuevo: string): void {
-  const elegido = modelStore.modelos.find((unModelo) => unModelo.key === nuevo)
-  if (elegido !== undefined && elegido.estimated_vram_mb > TAMANO_MAXIMO_MODELO_MB) {
-    aviso.value = {
-      texto: `The model exceeds the ${TAMANO_MAXIMO_MODELO_MB} MB download limit. Choose a smaller model.`, tono: 'error',
+function selectModel(next: string): void {
+  const chosen = modelStore.models.find((aModel: EngineModel) => aModel.key === next)
+  if (chosen !== undefined && chosen.estimated_vram_mb > MAX_MODEL_SIZE_MB) {
+    notice.value = {
+      text: `The model exceeds the ${MAX_MODEL_SIZE_MB} MB download limit. Choose a smaller model.`, tone: 'error',
     }
     return
   }
 
-  selectedModel.value = nuevo
-  if (elegido !== undefined) {
-    ventana.value = elegido.context_window
+  selectedModel.value = next
+  if (chosen !== undefined) {
+    contextWindow.value = chosen.context_window
   }
 }
 
 /** Change scope. Load organization scope from the server. */
-async function cambiarAmbito(nuevo: string): Promise<void> {
-  if (nuevo !== 'organizacion') {
-    ambito.value = 'usuario'
-    aplicar(modelStore.configuracion)
+async function changeScope(next: string): Promise<void> {
+  if (next !== 'organization') {
+    scope.value = 'user'
+    apply(modelStore.configuration)
     return
   }
 
-  ambito.value = 'organizacion'
-  await modelStore.cargarDeOrganizacion()
-  aplicar(modelStore.configuracionDeOrganizacion)
+  scope.value = 'organization'
+  await modelStore.loadOrganization()
+  apply(modelStore.organizationConfiguration)
 }
 
-async function confirmarProveedorExterno(): Promise<void> {
-  confirmandoProveedorExterno.value = false
-  if (ambito.value === 'organizacion') {
-    confirmandoGuardado.value = true
+async function confirmExternalProvider(): Promise<void> {
+  confirmingExternalProvider.value = false
+  if (scope.value === 'organization') {
+    confirmingSave.value = true
     return
   }
-  await ejecutarGuardado()
+  await runSave()
 }
 
 /**
@@ -218,41 +218,41 @@ async function confirmarProveedorExterno(): Promise<void> {
  * In **organization** scope, the change affects the whole team, so ask for
  * confirmation before saving (HU-04, 7.3).
  */
-async function guardar(): Promise<void> {
-  if (modeloActual.value?.provider === 'deepseek') {
-    confirmandoProveedorExterno.value = true
+async function save(): Promise<void> {
+  if (currentModel.value?.provider === 'deepseek') {
+    confirmingExternalProvider.value = true
     return
   }
-  if (ambito.value === 'organizacion') {
-    confirmandoGuardado.value = true
+  if (scope.value === 'organization') {
+    confirmingSave.value = true
     return
   }
-  await ejecutarGuardado()
+  await runSave()
 }
 
 /** Persist the configuration. */
-async function ejecutarGuardado(): Promise<void> {
-  guardando.value = true
-  const resultado = await modelStore.guardar({
-    ambito: ambito.value,
-    modelo: selectedModel.value,
-    ventana_contexto: ventana.value,
-    overlap_paginas: solapamiento.value,
-    temperatura: temperatura.value,
+async function runSave(): Promise<void> {
+  saving.value = true
+  const result = await modelStore.save({
+    scope: scope.value,
+    model: selectedModel.value,
+    context_window: contextWindow.value,
+    overlap_pages: overlap.value,
+    temperature: temperature.value,
   })
-  guardando.value = false
-  confirmandoGuardado.value = false
+  saving.value = false
+  confirmingSave.value = false
 
-  if (!resultado.ok) {
-    aviso.value = { texto: resultado.message, tono: 'error' }
+  if (!result.ok) {
+    notice.value = { text: result.message, tone: 'error' }
     return
   }
 
-  aviso.value = { texto: resultado.message, tono: 'success' }
-  aplicar(
-    ambito.value === 'organizacion'
-      ? modelStore.configuracionDeOrganizacion
-      : modelStore.configuracion,
+  notice.value = { text: result.message, tone: 'success' }
+  apply(
+    scope.value === 'organization'
+      ? modelStore.organizationConfiguration
+      : modelStore.configuration,
   )
 }
 
@@ -261,32 +261,32 @@ async function ejecutarGuardado(): Promise<void> {
  *
  * Deletion is explicit: the organization configuration applies again (CA-04).
  */
-async function borrarPersonal(): Promise<void> {
-  const resultado = await modelStore.borrarPersonal()
-  confirmandoBorrado.value = false
+async function deletePersonal(): Promise<void> {
+  const result = await modelStore.deletePersonal()
+  confirmingRemoval.value = false
 
-  if (!resultado.ok) {
-    aviso.value = { texto: resultado.message, tono: 'error' }
+  if (!result.ok) {
+    notice.value = { text: result.message, tone: 'error' }
     return
   }
 
-  aviso.value = { texto: resultado.message, tono: 'success' }
-  aplicar(modelStore.configuracion)
+  notice.value = { text: result.message, tone: 'success' }
+  apply(modelStore.configuration)
 }
 
 /** Format the context window in tokens. */
-function formatoTokens(valor: number): string {
-  return `${valor} tokens`
+function formatTokens(value: number): string {
+  return `${value} tokens`
 }
 
 /** Format overlap in pages. */
-function formatoPaginas(valor: number): string {
-  return `${valor} ${valor === 1 ? 'page' : 'pages'}`
+function formatPages(value: number): string {
+  return `${value} ${value === 1 ? 'page' : 'pages'}`
 }
 
 /** Format temperature to two decimal places. */
-function formatoTemperatura(valor: number): string {
-  return valor.toFixed(2)
+function formatTemperature(value: number): string {
+  return value.toFixed(2)
 }
 </script>
 
@@ -304,20 +304,20 @@ function formatoTemperatura(valor: number): string {
 
       <div class="flex items-end gap-2">
         <SelectField
-          id="ambito"
+          id="scope"
           label="Configuration scope"
-          ocultar-etiqueta
-          v-model="ambito"
-          :options="opcionesDeAmbito"
-          :disabled="guardando"
-          @update:model-value="cambiarAmbito"
+          hide-label
+          v-model="scope"
+          :options="scopeOptions"
+          :disabled="saving"
+          @update:model-value="changeScope"
         />
 
         <Button
-          id="guardar-configuracion"
+          id="save-configuration"
           variant="primary"
-          :disabled="!puedeGuardar"
-          @click="guardar"
+          :disabled="!canSave"
+          @click="save"
         >
           Save
         </Button>
@@ -331,96 +331,96 @@ function formatoTemperatura(valor: number): string {
     />
 
     <InlineNotice
-      v-if="aviso !== null"
+      v-if="notice !== null"
       class="mt-6"
-      :message="aviso.texto"
-      :tone="aviso.tono"
+      :message="notice.text"
+      :tone="notice.tone"
     />
 
     <Loading
-      v-if="!modelStore.cargados && modelStore.error === null"
+      v-if="!modelStore.loaded && modelStore.error === null"
       class="mt-6"
     />
 
-    <template v-if="modelStore.cargados">
+    <template v-if="modelStore.loaded">
       <Panel
         class="mt-6"
         title="Engine model"
       >
         <SelectField
-          id="modelo"
+          id="model"
           label="Model"
           v-model="selectedModel"
-          :options="opcionesDeModelo"
-          :disabled="guardando"
-          @update:model-value="elegirModelo"
+          :options="modelOptions"
+          :disabled="saving"
+          @update:model-value="selectModel"
         />
 
         <InlineNotice
-          v-if="modeloActual?.provider === 'deepseek'"
+          v-if="currentModel?.provider === 'deepseek'"
           class="mt-3"
           tone="warning"
           message="Cloud inference sends document text to DeepSeek. Use synthetic or non-confidential documents only. This temporary local-test model is not private."
         />
 
         <p
-          v-if="modeloActual !== null && modeloActual.note != null"
+          v-if="currentModel !== null && currentModel.note != null"
           class="mt-2 text-xs text-text-3"
         >
-          {{ modeloActual.note }}
+          {{ currentModel.note }}
         </p>
 
         <InlineNotice
-          v-if="modeloPensador"
+          v-if="thinkingModel"
           class="mt-3"
           tone="warning"
           message="Thinking mode: this model generates reasoning tokens that consume context and slow extraction. For structured extraction, Phi-4 mini and Llama 3.2 3B are recommended."
         />
 
         <InlineNotice
-          v-if="modeloNoDisponible"
+          v-if="modelUnavailable"
           class="mt-3"
           tone="error"
           message="The saved model is no longer in the catalog. The configuration is still valid to read, but it can no longer be saved with it."
         />
 
         <InlineNotice
-          v-if="modeloSuperaLimite"
+          v-if="modelExceedsLimit"
           class="mt-3"
           tone="error"
-          :message="`The saved model exceeds the ${TAMANO_MAXIMO_MODELO_MB} MB download limit. Choose a smaller one to save another configuration.`"
+          :message="`The saved model exceeds the ${MAX_MODEL_SIZE_MB} MB download limit. Choose a smaller one to save another configuration.`"
         />
 
         <InlineNotice
-          v-if="advertenciaMemoria !== null"
+          v-if="memoryWarningText !== null"
           class="mt-3"
           tone="warning"
-          :message="advertenciaMemoria"
+          :message="memoryWarningText"
         />
 
         <div
-          v-if="sugerencia !== null && sugerencia.key !== selectedModel"
+          v-if="suggestion !== null && suggestion.key !== selectedModel"
           class="mt-3 border-t border-border pt-3"
         >
           <p class="text-sm text-text-2">
             For this device, the largest model that fits is
-            {{ sugerencia.name }} ({{ sugerencia.estimated_vram_mb }} MB estimated VRAM).
+            {{ suggestion.name }} ({{ suggestion.estimated_vram_mb }} MB estimated VRAM).
           </p>
           <Button
-            id="usar-sugerido"
+            id="use-suggested"
             variant="ghost"
             class="mt-1"
-            @click="elegirModelo(sugerencia.key)"
+            @click="selectModel(suggestion.key)"
           >
             Use this model
           </Button>
         </div>
 
         <p
-          v-if="capabilitiesEquipo !== null && capabilitiesEquipo.motivo !== null"
+          v-if="deviceCapabilities !== null && deviceCapabilities.reason !== null"
           class="mt-3 text-xs text-text-3"
         >
-          {{ capabilitiesEquipo.motivo }}
+          {{ deviceCapabilities.reason }}
         </p>
       </Panel>
 
@@ -429,14 +429,14 @@ function formatoTemperatura(valor: number): string {
         title="Model on this device"
       >
         <ModelOnDevice
-          v-if="modeloActual?.provider !== 'deepseek'"
-          :modelo="modeloActual"
+          v-if="currentModel?.provider !== 'deepseek'"
+          :model="currentModel"
           :compatible="capabilities.compatible"
-          :motivo="capabilities.reason"
+          :reason="capabilities.reason"
         />
 
         <p
-          v-if="modeloActual === null"
+          v-if="currentModel === null"
           class="text-sm text-text-2"
         >
           No model is available to prepare on this device. Choose one from the
@@ -450,38 +450,38 @@ function formatoTemperatura(valor: number): string {
       >
         <div class="grid gap-4 lg:grid-cols-3">
           <Slider
-            id="ventana-contexto"
-            v-model="ventana"
+            id="context-window"
+            v-model="contextWindow"
             label="Context window"
             :min="2048"
-            :max="maximoVentana"
+            :max="maxContextWindow"
             :step="128"
-            :formato-valor="formatoTokens"
-            :disabled="guardando"
+            :format-value="formatTokens"
+            :disabled="saving"
             help="It is the model's context window. Lowering it makes the chunk smaller."
           />
 
           <Slider
-            id="solapamiento"
-            v-model="solapamiento"
+            id="overlap"
+            v-model="overlap"
             label="Overlap between blocks"
             :min="0"
-            :max="maximoSolapamiento"
+            :max="maxOverlap"
             :step="1"
-            :formato-valor="formatoPaginas"
-            :disabled="guardando"
+            :format-value="formatPages"
+            :disabled="saving"
             help="Pages repeated between consecutive chunks. With zero overlap, information at a chunk boundary can be lost."
           />
 
           <Slider
-            id="temperatura"
-            v-model="temperatura"
+            id="temperature"
+            v-model="temperature"
             label="Temperature"
             :min="0"
             :max="1"
             :step="0.05"
-            :formato-valor="formatoTemperatura"
-            :disabled="guardando"
+            :format-value="formatTemperature"
+            :disabled="saving"
             help="Keep it low for risk analysis: the model extracts; it does not invent."
           />
         </div>
@@ -491,19 +491,19 @@ function formatoTemperatura(valor: number): string {
             Block size
           </p>
           <p class="font-mono text-sm tabular-nums text-text">
-            {{ paginas }} {{ paginas === 1 ? 'page per chunk' : 'pages per chunk' }}
+            {{ pages }} {{ pages === 1 ? 'page per chunk' : 'pages per chunk' }}
           </p>
           <p class="mt-1 text-xs text-text-3">
-            {{ motivo }}
+            {{ chunkSizeReason }}
           </p>
         </div>
 
         <div class="mt-4 border-t border-border pt-3">
           <Button
-            id="borrar-configuracion"
+            id="remove-configuration"
             variant="ghost"
-            :disabled="guardando || ambito !== 'usuario'"
-            @click="confirmandoBorrado = true"
+            :disabled="saving || scope !== 'user'"
+            @click="confirmingRemoval = true"
           >
             Remove my configuration
           </Button>
@@ -512,9 +512,9 @@ function formatoTemperatura(valor: number): string {
     </template>
 
     <Dialog
-      :open="confirmandoGuardado"
+      :open="confirmingSave"
       title="Change the device configuration"
-      @close="confirmandoGuardado = false"
+      @close="confirmingSave = false"
     >
       <p class="text-sm text-text-2">
         This change affects everyone in the organization: their analyses will
@@ -522,18 +522,18 @@ function formatoTemperatura(valor: number): string {
         use their own.
       </p>
 
-      <template #acciones>
+      <template #actions>
         <Button
           variant="secondary"
-          @click="confirmandoGuardado = false"
+          @click="confirmingSave = false"
         >
           Cancel
         </Button>
         <Button
-          id="confirmar-guardado"
+          id="confirm-save"
           variant="primary"
-          :disabled="guardando"
-          @click="ejecutarGuardado"
+          :disabled="saving"
+          @click="runSave"
         >
           Save for the organization
         </Button>
@@ -541,23 +541,23 @@ function formatoTemperatura(valor: number): string {
     </Dialog>
 
     <Dialog
-      :open="confirmandoProveedorExterno"
+      :open="confirmingExternalProvider"
       title="Send document text to DeepSeek?"
-      @close="confirmandoProveedorExterno = false"
+      @close="confirmingExternalProvider = false"
     >
       <p class="text-sm text-text-2">
         DeepSeek is a public external service. The text extracted from each document block will be sent outside this project. Continue only with synthetic or non-confidential data.
       </p>
-      <template #acciones>
+      <template #actions>
         <Button
           variant="secondary"
-          @click="confirmandoProveedorExterno = false"
+          @click="confirmingExternalProvider = false"
         >
           Cancel
         </Button>
         <Button
           variant="danger"
-          @click="confirmarProveedorExterno"
+          @click="confirmExternalProvider"
         >
           I understand; enable DeepSeek
         </Button>
@@ -565,26 +565,26 @@ function formatoTemperatura(valor: number): string {
     </Dialog>
 
     <Dialog
-      :open="confirmandoBorrado"
+      :open="confirmingRemoval"
       title="Remove the personal configuration"
-      @close="confirmandoBorrado = false"
+      @close="confirmingRemoval = false"
     >
       <p class="text-sm text-text-2">
         This removes the personal configuration. If the organization has one,
         it will apply again; otherwise, the system defaults will be used.
       </p>
 
-      <template #acciones>
+      <template #actions>
         <Button
           variant="secondary"
-          @click="confirmandoBorrado = false"
+          @click="confirmingRemoval = false"
         >
           Cancel
         </Button>
         <Button
-          id="confirmar-borrado"
+          id="confirm-removal"
           variant="danger"
-          @click="borrarPersonal"
+          @click="deletePersonal"
         >
           Remove
         </Button>

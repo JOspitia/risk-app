@@ -1,9 +1,6 @@
 const CONFIDENCE_LABELS: Record<string, string> = {
-  alta: 'High',
   high: 'High',
-  media: 'Medium',
   medium: 'Medium',
-  baja: 'Low',
   low: 'Low',
 }
 

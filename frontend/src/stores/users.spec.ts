@@ -17,8 +17,8 @@ const USER = {
   last_name: 'Ramirez',
   second_last_name: 'Osorio',
   display_name: 'Luis Ramirez Osorio',
-  email: 'luis@ejemplo.com',
-  role: 'analist',
+  email: 'luis@example.com',
+  role: 'analyst',
   organization_id: 'c41a0000-0000-0000-0000-000000000000',
   must_change_password: true,
   active: true,
@@ -30,8 +30,8 @@ const NEW_USER = {
   first_name: 'Luis',
   last_name: 'Ramirez',
   second_last_name: '',
-  email: 'luis@ejemplo.com',
-  role: 'analist',
+  email: 'luis@example.com',
+  role: 'analyst',
   organization_id: ORGANIZATION,
 }
 
@@ -74,7 +74,7 @@ function errorEnvelope(message: string, code: string, status: number): Response 
       success: false,
       message,
       data: null,
-      errors: [{ codigo: code, detail: message }],
+      errors: [{ code: code, detail: message }],
       timestamp: '2026-11-28T12:00:00Z',
     },
     status,
@@ -86,7 +86,7 @@ describe('user store', () => {
 
   beforeEach(() => {
     setActivePinia(createPinia())
-    setToken('token-de-prueba')
+    setToken('test-token')
     requests = []
   })
 
@@ -109,7 +109,7 @@ describe('user store', () => {
 
     expect(requests[0]?.url).toContain('/api/v1/users')
     expect(users.users).toHaveLength(1)
-    expect(users.users[0]?.role).toBe('analist')
+    expect(users.users[0]?.role).toBe('analyst')
     expect(users.users[0]?.active).toBe(true)
     expect(users.loaded).toBe(true)
   })
@@ -128,7 +128,6 @@ describe('user store', () => {
 
     expect(result.ok).toBe(true)
     const body = await requests[0]?.text()
-    expect(body).not.toContain('contrasena')
     expect(body).not.toContain('password')
     // An empty second surname is sent as null, not as a string.
     expect(body).toContain('"second_last_name":null')
@@ -213,7 +212,7 @@ describe('user store', () => {
       vi.fn(async () =>
         errorEnvelope(
           "Missing required permission 'users.manage'",
-          'prohibido',
+          'forbidden',
           403,
         ),
       ),

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import ModelOnDevice from '@/components/ModelOnDevice.vue'
 import type { EngineModel } from '@/stores/model'
-import { simularAlmacenamiento } from '@/testing/mockStorage'
+import { simulateStorage } from '@/testing/mockStorage'
 import { mockWebllmCoordination } from '@/testing/mockWebllmBrowser'
 
 /**
@@ -14,19 +14,19 @@ import { mockWebllmCoordination } from '@/testing/mockWebllmBrowser'
  * are simulated here.
  */
 const model = vi.hoisted(() => ({
-  enCache: new Set<string>(),
-  crear: vi.fn(),
-  borrar: vi.fn(),
-  tiene: vi.fn(),
+  cached: new Set<string>(),
+  create: vi.fn(),
+  remove: vi.fn(),
+  has: vi.fn(),
 }))
 
 vi.mock('@mlc-ai/web-llm', () => ({
-  CreateWebWorkerMLCEngine: model.crear,
-  hasModelInCache: model.tiene,
-  deleteModelAllInfoInCache: model.borrar,
+  CreateWebWorkerMLCEngine: model.create,
+  hasModelInCache: model.has,
+  deleteModelAllInfoInCache: model.remove,
 }))
 
-const MODELO: EngineModel = {
+const MODEL: EngineModel = {
   key: 'Llama-3.2-3B-Instruct-q4f16_1-MLC',
   name: 'Llama 3.2 3B',
   context_window: 4096,
@@ -39,16 +39,16 @@ const MODELO: EngineModel = {
   status: 'active',
 }
 
-const MOTIVO =
+const REASON =
   'This browser has no WebGPU, which the engine needs to run on this device. Chrome or Edge on a device with a compatible GPU has it.'
-let restaurarCoordinacion: () => void
+let restoreCoordination: () => void
 
-async function montar(compatible = true, modelo = MODELO) {
+async function mountComponent(compatible = true, modelProp = MODEL) {
   const wrapper = mount(ModelOnDevice, {
     props: {
-      modelo,
+      model: modelProp,
       compatible,
-      motivo: compatible ? null : MOTIVO,
+      reason: compatible ? null : REASON,
     },
   })
   await flushPromises()
@@ -57,70 +57,70 @@ async function montar(compatible = true, modelo = MODELO) {
 
 describe('ModelOnDevice', () => {
   beforeEach(() => {
-    restaurarCoordinacion = mockWebllmCoordination()
+    restoreCoordination = mockWebllmCoordination()
     setActivePinia(createPinia())
-    model.enCache.clear()
-    model.crear.mockReset()
-    model.borrar.mockReset()
-    model.tiene.mockReset()
-    model.tiene.mockImplementation(async (modeloId: string) => model.enCache.has(modeloId))
-    model.borrar.mockResolvedValue(undefined)
-    model.crear.mockResolvedValue({})
+    model.cached.clear()
+    model.create.mockReset()
+    model.remove.mockReset()
+    model.has.mockReset()
+    model.has.mockImplementation(async (modelId: string) => model.cached.has(modelId))
+    model.remove.mockResolvedValue(undefined)
+    model.create.mockResolvedValue({})
   })
 
   afterEach(() => {
-    restaurarCoordinacion()
+    restoreCoordination()
     vi.restoreAllMocks()
   })
 
   it('blocks analysis and does not offer a download when WebGPU is unavailable', async () => {
     // SP-01: the notice explains what is missing, why, and what to do; no download is offered.
-    const wrapper = await montar(false)
+    const wrapper = await mountComponent(false)
 
     expect(wrapper.text()).toContain('WebGPU')
     expect(wrapper.text()).toContain('Chrome or Edge')
     expect(wrapper.text()).toContain('WebGPU documentation')
-    expect(wrapper.find('#descargar-modelo').exists()).toBe(false)
+    expect(wrapper.find('#download-model').exists()).toBe(false)
   })
 
   it('shows a cached model as ready when offline', async () => {
     // CA-11: with the model cached, local analysis works offline; there is
     // nothing to download.
-    model.enCache.add(MODELO.key)
-    const wrapper = await montar()
+    model.cached.add(MODEL.key)
+    const wrapper = await mountComponent()
 
     expect(wrapper.text()).toContain('Ready')
     expect(wrapper.text()).toContain('without a connection')
-    expect(wrapper.find('#descargar-modelo').exists()).toBe(false)
-    expect(model.crear).not.toHaveBeenCalled()
+    expect(wrapper.find('#download-model').exists()).toBe(false)
+    expect(model.create).not.toHaveBeenCalled()
   })
 
   it('frees up space by removing the model from the cache', async () => {
     // CA-10.
-    model.enCache.add(MODELO.key)
-    const wrapper = await montar()
+    model.cached.add(MODEL.key)
+    const wrapper = await mountComponent()
 
-    await wrapper.find('#borrar-modelo').trigger('click')
-    await wrapper.find('#confirmar-borrar-modelo').trigger('click')
+    await wrapper.find('#remove-model').trigger('click')
+    await wrapper.find('#confirm-remove-model').trigger('click')
     await flushPromises()
 
-    expect(model.borrar).toHaveBeenCalledWith(MODELO.key)
+    expect(model.remove).toHaveBeenCalledWith(MODEL.key)
     expect(wrapper.text()).toContain('Not downloaded')
   })
 
   it('downloads the model again after it has been manually removed', async () => {
     // SP-09: the model should be downloaded again on the next run.
-    const wrapper = await montar()
+    const wrapper = await mountComponent()
 
-    expect(wrapper.find('#descargar-modelo').exists()).toBe(true)
+    expect(wrapper.find('#download-model').exists()).toBe(true)
 
-    await wrapper.find('#descargar-modelo').trigger('click')
-    await wrapper.find('#confirmar-descarga').trigger('click')
+    await wrapper.find('#download-model').trigger('click')
+    await wrapper.find('#confirm-download').trigger('click')
     await flushPromises()
 
-    expect(model.crear).toHaveBeenCalledWith(
+    expect(model.create).toHaveBeenCalledWith(
       expect.anything(),
-      MODELO.key,
+      MODEL.key,
       expect.anything(),
     )
     expect(wrapper.text()).toContain('Ready')
@@ -128,26 +128,26 @@ describe('ModelOnDevice', () => {
 
   it('downloads the model and shows a notice if the browser denies persistence', async () => {
     // SP-05: the model is downloaded, but its persistence is not guaranteed.
-    const storage = simularAlmacenamiento({ persistenciasConcedidas: false })
+    const storage = simulateStorage({ persistenceGranted: false })
 
-    const wrapper = await montar()
-    await wrapper.find('#descargar-modelo').trigger('click')
-    await wrapper.find('#confirmar-descarga').trigger('click')
+    const wrapper = await mountComponent()
+    await wrapper.find('#download-model').trigger('click')
+    await wrapper.find('#confirm-download').trigger('click')
     await flushPromises()
 
-    expect(model.crear).toHaveBeenCalled()
+    expect(model.create).toHaveBeenCalled()
     expect(wrapper.text()).toContain('The browser did not confirm persistent storage')
     expect(wrapper.text()).toContain('while it stays in the cache you can use it without downloading it again')
     expect(wrapper.text()).toContain('may delete it if it needs space')
     expect(wrapper.text()).not.toContain('download it again next session')
-    storage.restaurar()
+    storage.restore()
   })
 
   it('blocks downloads for models larger than 3072 MB', async () => {
-    const modeloGrande = { ...MODELO, estimated_vram_mb: 3400 }
-    const wrapper = await montar(true, modeloGrande)
+    const largeModel = { ...MODEL, estimated_vram_mb: 3400 }
+    const wrapper = await mountComponent(true, largeModel)
 
     expect(wrapper.text()).toContain('exceeds the 3072 MB download limit')
-    expect(wrapper.find('#descargar-modelo').exists()).toBe(false)
+    expect(wrapper.find('#download-model').exists()).toBe(false)
   })
 })

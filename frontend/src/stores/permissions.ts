@@ -30,14 +30,14 @@ export const usePermissionsStore = defineStore('permissions', () => {
   /** API error message, displayed by the page. */
   const error = ref<string | null>(null)
 
-  let enCurso: Promise<void> | null = null
+  let inProgress: Promise<void> | null = null
 
   async function load(): Promise<void> {
     if (loaded.value) {
       return
     }
-    if (enCurso !== null) {
-      await enCurso
+    if (inProgress !== null) {
+      await inProgress
       return
     }
 
@@ -46,11 +46,11 @@ export const usePermissionsStore = defineStore('permissions', () => {
 
     const request = (async () => {
       try {
-        const resultado = await apiClient.GET('/api/v1/permissions')
-        if (!resultado.response.ok) {
-          throw errorFromResponse(resultado.error, resultado.response.status)
+        const result = await apiClient.GET('/api/v1/permissions')
+        if (!result.response.ok) {
+          throw errorFromResponse(result.error, result.response.status)
         }
-        permissions.value = resultado.data?.data?.permissions ?? []
+        permissions.value = result.data?.data?.permissions ?? []
         loaded.value = true
         try {
           const { data } = await supabase.auth.getSession()
@@ -61,7 +61,7 @@ export const usePermissionsStore = defineStore('permissions', () => {
         } catch {
           // Permission loading succeeded; offline caching is best-effort.
         }
-      } catch (fallo) {
+      } catch (failure) {
         let cached: unknown = null
         if (!navigator.onLine) {
           try {
@@ -79,17 +79,17 @@ export const usePermissionsStore = defineStore('permissions', () => {
           loaded.value = true
         } else {
           error.value =
-            fallo instanceof ApiError
-              ? fallo.detail
+            failure instanceof ApiError
+              ? failure.detail
               : 'The permissions could not be loaded. Check the connection and try again.'
         }
       } finally {
         loading.value = false
-        enCurso = null
+        inProgress = null
       }
     })()
 
-    enCurso = request
+    inProgress = request
     await request
   }
 
@@ -104,7 +104,7 @@ export const usePermissionsStore = defineStore('permissions', () => {
     loaded.value = false
     loading.value = false
     error.value = null
-    enCurso = null
+    inProgress = null
     for (let index = localStorage.length - 1; index >= 0; index -= 1) {
       const key = localStorage.key(index)
       if (key?.startsWith(CACHE_PREFIX)) localStorage.removeItem(key)

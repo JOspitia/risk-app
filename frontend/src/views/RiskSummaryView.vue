@@ -11,14 +11,14 @@ import RiskPortfolioSummaryView from '@/views/RiskPortfolioSummaryView.vue'
 import { getRiskSummary } from '@/services/risks'
 import type { RiskSummary } from '@/services/risks'
 
-const resumen = ref<RiskSummary | null>(null)
+const summary = ref<RiskSummary | null>(null)
 const loading = ref(true)
 const error = ref('')
 const router = useRouter()
 
 onMounted(async () => {
   try {
-    resumen.value = await getRiskSummary()
+    summary.value = await getRiskSummary()
   } catch (failure) {
     error.value = failure instanceof Error ? failure.message : 'Could not load the vulnerability summary.'
   } finally {
@@ -85,7 +85,7 @@ function deadlineContext(risk: RiskSummary['requiring_attention'][number]): {
 
 /** The severity as it was reported. It does not set the priority. */
 function visibleSeverity(data: Record<string, unknown>): string | null {
-  const value = data['severity'] ?? data['severidad']
+  const value = data['severity']
   return typeof value === 'string' && value.trim() ? value.trim() : null
 }
 
@@ -124,30 +124,30 @@ function deadlineBorder(risk: RiskSummary['requiring_attention'][number]): strin
       {{ error }}
     </p>
     <Loading v-if="loading" />
-    <template v-else-if="resumen">
-      <RiskPortfolioSummaryView :summary="resumen" />
+    <template v-else-if="summary">
+      <RiskPortfolioSummaryView :summary="summary" />
       <section
         class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"
         aria-label="Current status indicators"
       >
         <MetricCard
           label="Open vulnerabilities"
-          :value="resumen.open"
+          :value="summary.open"
           description="Current status"
         />
         <MetricCard
           label="Overdue"
-          :value="resumen.overdue"
+          :value="summary.overdue"
           description="Target date has passed"
         />
         <MetricCard
           label="Pending follow-ups"
-          :value="resumen.pending_follow_ups"
+          :value="summary.pending_follow_ups"
           description="No follow-up recorded this month"
         />
         <MetricCard
           label="Active acceptances"
-          :value="resumen.current_acceptances"
+          :value="summary.current_acceptances"
           description="Decision is still valid"
         />
       </section>
@@ -156,7 +156,7 @@ function deadlineBorder(risk: RiskSummary['requiring_attention'][number]): strin
           Ordered by overdue status and nearest remediation target. Severity is shown as reported and does not determine priority.
         </p>
         <p
-          v-if="resumen.requiring_attention.length === 0"
+          v-if="summary.requiring_attention.length === 0"
           class="text-sm text-text-3"
         >
           No vulnerabilities need attention.
@@ -166,7 +166,7 @@ function deadlineBorder(risk: RiskSummary['requiring_attention'][number]): strin
           class="divide-y divide-border"
         >
           <li
-            v-for="risk in resumen.requiring_attention"
+            v-for="risk in summary.requiring_attention"
             :key="risk.id"
             class="flex items-start justify-between gap-3 border-l-2 py-3 pl-3"
             :class="deadlineBorder(risk)"
@@ -174,7 +174,7 @@ function deadlineBorder(risk: RiskSummary['requiring_attention'][number]): strin
             <div>
               <RouterLink
                 :to="{ path: '/risks', query: { document_id: risk.document_id, risk_id: risk.id } }"
-                class="text-sm font-medium text-enlace hover:underline"
+                class="text-sm font-medium text-link hover:underline"
               >
                 {{ visibleCode(risk) }} · {{ risk.title }}
               </RouterLink>

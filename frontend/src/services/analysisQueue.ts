@@ -1,4 +1,4 @@
-const QUEUE_STORAGE_KEY = 'riskapp.cola-analisis'
+const QUEUE_STORAGE_KEY = 'riskapp.analysis-queue'
 
 /** The local queue stores identifiers only, never files or extracted text. */
 export function getQueuedDocuments(): string[] {

@@ -14,7 +14,7 @@
  */
 import { computed, useId } from 'vue'
 
-const idGenerado = useId()
+const generatedId = useId()
 
 const props = withDefaults(
   defineProps<{
@@ -55,18 +55,18 @@ const props = withDefaults(
   },
 )
 
-const modelo = defineModel<string>({ default: '' })
+const model = defineModel<string>({ default: '' })
 
-const id = computed(() => props.id ?? idGenerado)
+const id = computed(() => props.id ?? generatedId)
 const describedBy = computed(() => {
-  const partes: string[] = []
+  const parts: string[] = []
   if (props.help !== '') {
-    partes.push(`${id.value}-help`)
+    parts.push(`${id.value}-help`)
   }
   if (props.error !== null && props.error !== '') {
-    partes.push(`${id.value}-error`)
+    parts.push(`${id.value}-error`)
   }
-  return partes.length > 0 ? partes.join(' ') : undefined
+  return parts.length > 0 ? parts.join(' ') : undefined
 })
 </script>
 
@@ -79,7 +79,7 @@ const describedBy = computed(() => {
 
     <input
       :id="id"
-      v-model="modelo"
+      v-model="model"
       class="h-8 w-full border bg-background px-2 text-text placeholder:text-text-4 disabled:opacity-60"
       :class="error ? 'border-error' : 'border-control-border'"
       :type="type"

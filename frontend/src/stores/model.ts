@@ -4,37 +4,37 @@ import { ref } from 'vue'
 import { apiClient, ApiError, errorFromResponse } from '@/api/client'
 import type { components } from '@/api/types'
 
-export type EngineConfiguration = components['schemas']['ConfiguracionMotorResource']
+export type EngineConfiguration = components['schemas']['EngineConfigurationResource']
 export type EngineModel = components['schemas']['EngineModelResource']
 
 /**
  * Scope of the configuration.
  *
- * `usuario` is the personal preference; `organizacion` is the team policy,
+ * `user` is the personal preference; `organization` is the team policy,
  * editable by users with `model_configuration.edit` (HU-04, SP-01).
  */
-export type ConfigurationScope = 'usuario' | 'organizacion'
+export type ConfigurationScope = 'user' | 'organization'
 
 /** Configuration values submitted to the API. Wire field names are intentional. */
 export type ConfigurationToSave = {
-  ambito: ConfigurationScope
-  modelo: string
-  ventana_contexto: number
-  overlap_paginas: number
-  temperatura: number
+  scope: ConfigurationScope
+  model: string
+  context_window: number
+  overlap_pages: number
+  temperature: number
 }
 
 /**
  * Result of a store action.
  *
  * `code` is the machine-readable identifier returned by the API
- * (`prohibido`, `modelo_desconocido`, `ventana_de_contexto_invalida`,
- * `temperatura_fuera_de_rango`, `solapamiento_invalido`,
- * `modo_ejecucion_invalido`, ...). **The view branches on this, not on the
+ * (`forbidden`, `unknown_model`, `invalid_context_window`,
+ * `temperature_out_of_range`, `invalid_overlap`,
+ * `invalid_execution_mode`, ...). **The view branches on this, not on the
  * text**: the message is for the user and the code is for the machine.
  */
 export type ActionResult =
-  | { ok: true; message: string; configuracion: EngineConfiguration | null }
+  | { ok: true; message: string; configuration: EngineConfiguration | null }
   | { ok: false; code: string; status: number; message: string }
 
 /** Fallback message for a failure without a machine-readable code. */
@@ -50,7 +50,7 @@ function mapFailureToResult(error: unknown): ActionResult {
       message: error.detail,
     }
   }
-  return { ok: false, code: 'error_desconocido', status: 0, message: MESSAGE_WITHOUT_CODE }
+  return { ok: false, code: 'unexpected_error', status: 0, message: MESSAGE_WITHOUT_CODE }
 }
 
 /**
@@ -60,7 +60,7 @@ function mapFailureToResult(error: unknown): ActionResult {
  * endpoints are:
  *
  * - `GET /api/v1/configuration/model`: the **effective** configuration, with
- *   the source of each value (`usuario`, `organizacion`, or `default`).
+ *   the source of each value (`user`, `organization`, or `default`).
  * - `GET /api/v1/configuration/models`: the model catalog, including
  *   estimated VRAM. The backend validates it and the browser displays it.
  * - `PUT /api/v1/configuration/model`: saves the configuration. The backend
@@ -71,18 +71,18 @@ function mapFailureToResult(error: unknown): ActionResult {
  */
 export const useModelStore = defineStore('model', () => {
   /** Effective configuration: personal, organization, or defaults. */
-  const configuracion = ref<EngineConfiguration | null>(null)
+  const configuration = ref<EngineConfiguration | null>(null)
   /** Organization configuration, when requested for that scope. */
-  const configuracionDeOrganizacion = ref<EngineConfiguration | null>(null)
+  const organizationConfiguration = ref<EngineConfiguration | null>(null)
   /** Model catalog. */
-  const modelos = ref<EngineModel[]>([])
+  const models = ref<EngineModel[]>([])
   /** Whether the configuration has been loaded. */
-  const cargados = ref(false)
-  const cargando = ref(false)
+  const loaded = ref(false)
+  const loading = ref(false)
   /** API error message, if loading failed. Displayed by the screen. */
   const error = ref<string | null>(null)
 
-  let enCurso: Promise<void> | null = null
+  let inProgress: Promise<void> | null = null
 
   /**
    * Loads the effective configuration and model catalog.
@@ -91,13 +91,13 @@ export const useModelStore = defineStore('model', () => {
    * notice, and the next analysis must use the latest values (CA-09). Only
    * duplicate in-flight requests are avoided.
    */
-  async function cargar(): Promise<void> {
-    if (enCurso !== null) {
-      await enCurso
+  async function load(): Promise<void> {
+    if (inProgress !== null) {
+      await inProgress
       return
     }
 
-    cargando.value = true
+    loading.value = true
     error.value = null
 
     const request = (async () => {
@@ -115,21 +115,21 @@ export const useModelStore = defineStore('model', () => {
         if (!modelCatalog.response.ok) {
           throw errorFromResponse(modelCatalog.error, modelCatalog.response.status)
         }
-        configuracion.value = currentConfiguration.data?.data ?? null
-        modelos.value = modelCatalog.data?.data ?? []
-        cargados.value = true
+        configuration.value = currentConfiguration.data?.data ?? null
+        models.value = modelCatalog.data?.data ?? []
+        loaded.value = true
       } catch (failure) {
         error.value =
           failure instanceof ApiError
             ? failure.detail
             : 'The engine configuration could not be loaded. Check the connection and try again.'
       } finally {
-        cargando.value = false
-        enCurso = null
+        loading.value = false
+        inProgress = null
       }
     })()
 
-    enCurso = request
+    inProgress = request
     await request
   }
 
@@ -139,17 +139,17 @@ export const useModelStore = defineStore('model', () => {
    * The screen requests it when the user selects the organization scope;
    * otherwise, the team tab would show the viewer's personal values.
    */
-  async function cargarDeOrganizacion(): Promise<void> {
+  async function loadOrganization(): Promise<void> {
     try {
-      const resultado = await apiClient.GET('/api/v1/configuration/model', {
+      const result = await apiClient.GET('/api/v1/configuration/model', {
         params: { query: { scope: 'organization' } },
       })
-      if (!resultado.response.ok) {
-        throw errorFromResponse(resultado.error, resultado.response.status)
+      if (!result.response.ok) {
+        throw errorFromResponse(result.error, result.response.status)
       }
-      configuracionDeOrganizacion.value = resultado.data?.data ?? null
+      organizationConfiguration.value = result.data?.data ?? null
     } catch (failure) {
-      configuracionDeOrganizacion.value = null
+      organizationConfiguration.value = null
       error.value =
         failure instanceof ApiError
           ? failure.detail
@@ -158,30 +158,30 @@ export const useModelStore = defineStore('model', () => {
   }
 
   /** Saves configuration for the requested scope. */
-  async function guardar(datos: ConfigurationToSave): Promise<ActionResult> {
+  async function save(data: ConfigurationToSave): Promise<ActionResult> {
     try {
-      const resultado = await apiClient.PUT('/api/v1/configuration/model', {
+      const result = await apiClient.PUT('/api/v1/configuration/model', {
         body: {
-          scope: datos.ambito === 'organizacion' ? 'organization' : 'user',
-          model: datos.modelo,
+          scope: data.scope === 'organization' ? 'organization' : 'user',
+          model: data.model,
           execution_mode: 'browser_local',
-          context_window: datos.ventana_contexto,
-          overlap_pages: datos.overlap_paginas,
-          temperature: datos.temperatura,
+          context_window: data.context_window,
+          overlap_pages: data.overlap_pages,
+          temperature: data.temperature,
         },
       })
-      if (!resultado.response.ok) {
-        throw errorFromResponse(resultado.error, resultado.response.status)
+      if (!result.response.ok) {
+        throw errorFromResponse(result.error, result.response.status)
       }
-      const guardada = resultado.data?.data ?? null
-      configuracion.value = guardada
-      if (datos.ambito === 'organizacion') {
-        configuracionDeOrganizacion.value = guardada
+      const saved = result.data?.data ?? null
+      configuration.value = saved
+      if (data.scope === 'organization') {
+        organizationConfiguration.value = saved
       }
       return {
         ok: true,
-        message: resultado.data?.message ?? 'Configuration saved',
-        configuracion: guardada,
+        message: result.data?.message ?? 'Configuration saved',
+        configuration: saved,
       }
     } catch (failure) {
       return mapFailureToResult(failure)
@@ -194,44 +194,44 @@ export const useModelStore = defineStore('model', () => {
    * Deletion is explicit: after deleting it, the organization configuration
    * applies again (CA-04).
    */
-  async function borrarPersonal(): Promise<ActionResult> {
+  async function deletePersonal(): Promise<ActionResult> {
     try {
-      const resultado = await apiClient.DELETE('/api/v1/configuration/model')
-      if (!resultado.response.ok) {
-        throw errorFromResponse(resultado.error, resultado.response.status)
+      const result = await apiClient.DELETE('/api/v1/configuration/model')
+      if (!result.response.ok) {
+        throw errorFromResponse(result.error, result.response.status)
       }
-      configuracion.value = resultado.data?.data ?? null
+      configuration.value = result.data?.data ?? null
       return {
         ok: true,
-        message: resultado.data?.message ?? 'Personal configuration removed',
-        configuracion: configuracion.value,
+        message: result.data?.message ?? 'Personal configuration removed',
+        configuration: configuration.value,
       }
     } catch (failure) {
       return mapFailureToResult(failure)
     }
   }
 
-  function limpiar(): void {
-    configuracion.value = null
-    configuracionDeOrganizacion.value = null
-    modelos.value = []
-    cargados.value = false
-    cargando.value = false
+  function clear(): void {
+    configuration.value = null
+    organizationConfiguration.value = null
+    models.value = []
+    loaded.value = false
+    loading.value = false
     error.value = null
-    enCurso = null
+    inProgress = null
   }
 
   return {
-    configuracion,
-    configuracionDeOrganizacion,
-    modelos,
-    cargados,
-    cargando,
+    configuration,
+    organizationConfiguration,
+    models,
+    loaded,
+    loading,
     error,
-    cargar,
-    cargarDeOrganizacion,
-    guardar,
-    borrarPersonal,
-    limpiar,
+    load,
+    loadOrganization,
+    save,
+    deletePersonal,
+    clear,
   }
 })

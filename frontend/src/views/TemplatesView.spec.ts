@@ -35,14 +35,14 @@ vi.mock('@/api/client', () => {
       const first = envelope?.errors?.[0]
       const detail =
         first?.detail ?? envelope?.message ?? `The API returned status ${status}`
-      return new ApiError(status, first?.code ?? 'error_desconocido', detail)
+      return new ApiError(status, first?.code ?? 'unexpected_error', detail)
     },
   }
 })
 
 import TemplatesView from '@/views/TemplatesView.vue'
 
-const PLANTILLA = {
+const TEMPLATE = {
   template_id: '9f0c0000-0000-0000-0000-000000000000',
   name: 'Credit risk v1',
   version: 2,
@@ -53,7 +53,7 @@ const PLANTILLA = {
   schema: { type: 'object', properties: {} },
 }
 
-const PLANTILLA_DEL_SISTEMA = {
+const SYSTEM_TEMPLATE = {
   template_id: '1a2b0000-0000-0000-0000-000000000000',
   name: 'Generic v1',
   version: 1,
@@ -65,12 +65,12 @@ const PLANTILLA_DEL_SISTEMA = {
 }
 
 /** API response with its envelope. */
-function envelope(recurso: unknown): unknown {
+function envelope(resource: unknown): unknown {
   return {
     data: {
       success: true,
       message: 'Templates retrieved',
-      data: recurso,
+      data: resource,
       errors: null,
       timestamp: '2026-11-29T12:00:00Z',
     },
@@ -95,25 +95,25 @@ function envelopeError(message: string, code: string, status: number): unknown {
 }
 
 /** Effective permissions response requested by the permissions store. */
-function envelopePermisos(permissions: string[]): unknown {
+function envelopePermissions(permissions: string[]): unknown {
   return envelope({ permissions: permissions })
 }
 
 describe('TemplatesView', () => {
   let router: Router
   /** Effective session permissions, determined by the backend. */
-  let permissionsEfectivos: string[]
+  let effectivePermissions: string[]
   /** Templates returned by the API. */
   let templates: unknown[]
 
   beforeEach(() => {
-    permissionsEfectivos = ['templates.view']
-    templates = [PLANTILLA, PLANTILLA_DEL_SISTEMA]
+    effectivePermissions = ['templates.view']
+    templates = [TEMPLATE, SYSTEM_TEMPLATE]
     apiClient.GET.mockReset()
     apiClient.GET.mockImplementation((path: string) => {
-      if (path === '/api/v1/permissions') return envelopePermisos(permissionsEfectivos)
+      if (path === '/api/v1/permissions') return envelopePermissions(effectivePermissions)
       if (path === '/api/v1/templates') return envelope(templates)
-      return envelopeError('Ruta sin stub', 'desconocido', 500)
+      return envelopeError('Unstubbed route', 'unknown', 500)
     })
 
     router = createRouter({
@@ -129,7 +129,7 @@ describe('TemplatesView', () => {
     })
   })
 
-  async function montar() {
+  async function mountView() {
     setActivePinia(createPinia())
     await router.push('/templates')
     await router.isReady()
@@ -139,7 +139,7 @@ describe('TemplatesView', () => {
   }
 
   it('lists templates with their version and status', async () => {
-    const wrapper = await montar()
+    const wrapper = await mountView()
 
     expect(wrapper.text()).toContain('Credit risk v1')
     expect(wrapper.text()).toContain('Generic v1')
@@ -148,52 +148,52 @@ describe('TemplatesView', () => {
   })
 
   it('distinguishes the system template from the organization template', async () => {
-    const wrapper = await montar()
+    const wrapper = await mountView()
 
     // The system template has a label; the organization template does not.
     expect(wrapper.text()).toContain('System')
     const systemTemplateRow = wrapper
       .findAll('tr')
-      .find((fila) => fila.text().includes('Generic v1'))
+      .find((row) => row.text().includes('Generic v1'))
     expect(systemTemplateRow?.text()).toContain('System')
 
     const organizationTemplateRow = wrapper
       .findAll('tr')
-      .find((fila) => fila.text().includes('Credit risk v1'))
+      .find((row) => row.text().includes('Credit risk v1'))
     expect(organizationTemplateRow?.text()).not.toContain('System')
   })
 
   it('does not offer editing for system templates', async () => {
-    permissionsEfectivos = ['templates.view', 'templates.edit']
+    effectivePermissions = ['templates.view', 'templates.edit']
 
-    const wrapper = await montar()
+    const wrapper = await mountView()
 
-    expect(wrapper.find(`a[href="/templates/${PLANTILLA.template_id}"]`).exists()).toBe(true)
-    expect(wrapper.find(`a[href="/templates/${PLANTILLA_DEL_SISTEMA.template_id}"]`).exists()).toBe(
+    expect(wrapper.find(`a[href="/templates/${TEMPLATE.template_id}"]`).exists()).toBe(true)
+    expect(wrapper.find(`a[href="/templates/${SYSTEM_TEMPLATE.template_id}"]`).exists()).toBe(
       false,
     )
   })
 
   it('does not offer editing without the edit permission', async () => {
-    const wrapper = await montar()
+    const wrapper = await mountView()
 
-    expect(wrapper.find(`a[href="/templates/${PLANTILLA.template_id}"]`).exists()).toBe(false)
+    expect(wrapper.find(`a[href="/templates/${TEMPLATE.template_id}"]`).exists()).toBe(false)
   })
 
   it('navigates to the editor from the create button', async () => {
-    permissionsEfectivos = ['templates.view', 'templates.edit']
+    effectivePermissions = ['templates.view', 'templates.edit']
 
-    const wrapper = await montar()
+    const wrapper = await mountView()
 
-    const crear = wrapper.find('a[href="/templates/nueva"]')
-    expect(crear.exists()).toBe(true)
-    expect(crear.text()).toContain('Create template')
+    const createLink = wrapper.find('a[href="/templates/new"]')
+    expect(createLink.exists()).toBe(true)
+    expect(createLink.text()).toContain('Create template')
   })
 
   it('shows an empty state rather than an error when there are no templates', async () => {
     templates = []
 
-    const wrapper = await montar()
+    const wrapper = await mountView()
 
     expect(wrapper.text()).toContain('No templates yet')
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
@@ -201,11 +201,11 @@ describe('TemplatesView', () => {
 
   it('displays API errors in the view', async () => {
     apiClient.GET.mockImplementation((path: string) => {
-      if (path === '/api/v1/permissions') return envelopePermisos(permissionsEfectivos)
-      return envelopeError('Could not retrieve the template list', 'error_inesperado', 500)
+      if (path === '/api/v1/permissions') return envelopePermissions(effectivePermissions)
+      return envelopeError('Could not retrieve the template list', 'unexpected_error', 500)
     })
 
-    const wrapper = await montar()
+    const wrapper = await mountView()
 
     expect(wrapper.text()).toContain('Could not retrieve the template list')
     expect(wrapper.find('[role="alert"]').exists()).toBe(true)

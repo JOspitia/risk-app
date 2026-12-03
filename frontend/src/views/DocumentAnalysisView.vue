@@ -45,7 +45,7 @@ import Panel from '@/components/Panel.vue'
 import { confidenceLabel } from '@/shared/confidence'
 import { createWebLLMAnalysisEngine } from '@/services/webllmAnalysisEngine'
 import { createDeepSeekAnalysisEngine } from '@/services/deepseekAnalysisEngine'
-import { bytesDeModelo, isModelCached } from '@/services/browserAnalysisEngine'
+import { modelSizeInBytes, isModelCached } from '@/services/browserAnalysisEngine'
 import {
   analyzePages,
   calculateMapInputTokenBudget,
@@ -53,7 +53,7 @@ import {
   type AnalysisEngine,
   type AnalysisTemplate,
   type AnalysisProgress,
-  type Riesgo,
+  type Risk,
   type AnalysisResult,
 } from '@/services/analysisPipeline'
 import { extractPdfPages } from '@/services/pdfPipeline'
@@ -61,8 +61,8 @@ import { cleanPageText } from '@/services/textPipeline'
 import {
   evaluateReanalysis,
   readAnalysisComparison,
-  type ComparacionAnalisis,
-  type EstadoReanalisis,
+  type AnalysisComparison,
+  type ReanalysisStatus,
 } from '@/services/reanalysis'
 import { pagesPerChunk } from '@/services/chunkSize'
 import { listTemplates, type Template } from '@/services/templates'
@@ -132,11 +132,11 @@ let reportQueue: Promise<void> = Promise.resolve()
 const result = ref<AnalysisResult | null>(null)
 /**
   * Comparison with the previous analysis, when returned by the API.
- *
+  *
   * It is **informational**: it alerts but does not block or roll back (S8).
   * No comparison is shown for the document's first analysis.
  */
-const comparison = ref<ComparacionAnalisis | null>(null)
+const comparison = ref<AnalysisComparison | null>(null)
 /** Analysis completed, but the result could not be submitted (SP-09). */
 const pendingSubmission = ref(false)
 /** Whether the model is on this device; `null` until checked. */
@@ -153,18 +153,18 @@ let inferenceTimer: ReturnType<typeof setInterval> | null = null
 
 const inferenceStatus = computed(() => {
   if (!inferenceRunning.value) return null
-  const minutos = String(Math.floor(inferenceSeconds.value / 60)).padStart(2, '0')
-  const segundos = String(inferenceSeconds.value % 60).padStart(2, '0')
-  return `Inference in progress: ${minutos}:${segundos}; no response from the model yet. This timer measures waiting time, not generated tokens. Each request is limited to 2 minutes.`
+  const minutes = String(Math.floor(inferenceSeconds.value / 60)).padStart(2, '0')
+  const seconds = String(inferenceSeconds.value % 60).padStart(2, '0')
+  return `Inference in progress: ${minutes}:${seconds}; no response from the model yet. This timer measures waiting time, not generated tokens. Each request is limited to 2 minutes.`
 })
 
 function logConsoleEvent(message: string): void {
-  const hora = new Date().toLocaleTimeString('en-US', { hour12: false })
-  consoleEvents.value = [...consoleEvents.value, `[${hora}] ${message}`].slice(-30)
+  const time = new Date().toLocaleTimeString('en-US', { hour12: false })
+  consoleEvents.value = [...consoleEvents.value, `[${time}] ${message}`].slice(-30)
 }
 
 /** Document being analyzed, identified by the route. */
-const documentoId = computed(() => {
+const documentId = computed(() => {
   const value = route.params['id']
   if (Array.isArray(value)) return value[0] ?? ''
   return value ?? ''
@@ -172,12 +172,12 @@ const documentoId = computed(() => {
 
 /** The model configuration determines the model and chunk size. */
 const configuration = computed(() => {
-  if (modelStore.configuracion !== null) {
+  if (modelStore.configuration !== null) {
     return {
-      model: modelStore.configuracion.model,
-      contextWindow: modelStore.configuracion.context_window,
-      overlapPages: modelStore.configuracion.overlap_pages,
-      temperature: modelStore.configuracion.temperature,
+      model: modelStore.configuration.model,
+      contextWindow: modelStore.configuration.context_window,
+      overlapPages: modelStore.configuration.overlap_pages,
+      temperature: modelStore.configuration.temperature,
     }
   }
   const offlineModel = offlinePackage.value?.model
@@ -191,16 +191,16 @@ const configuration = computed(() => {
 
 /** The chosen model, in the role catalog. */
 const selectedModel = computed(
-  () => modelStore.modelos.find((item) => item.key === configuration.value?.model) ?? null,
+  () => modelStore.models.find((item) => item.key === configuration.value?.model) ?? null,
 )
 const usesExternalProvider = computed(() => selectedModel.value?.provider === 'deepseek')
 
 /** The bytes the model takes on the device. */
-const modelBytes = computed(() => bytesDeModelo(selectedModel.value?.estimated_vram_mb ?? 0))
+const modelBytes = computed(() => modelSizeInBytes(selectedModel.value?.estimated_vram_mb ?? 0))
 
 /** The status of the model on this device. */
 const modelStatus = computed(() =>
-  configuration.value === null ? null : downloads.statusDe(configuration.value.model),
+  configuration.value === null ? null : downloads.statusOf(configuration.value.model),
 )
 
 /** The pages per chunk: they come from the context window (CA-03). */
@@ -209,7 +209,7 @@ const modelPagesPerChunk = computed(() =>
 )
 
 /** Analysis is available when a template and selected model are available. */
-const puedeAnalizar = computed(
+const canAnalyze = computed(
   () => phase.value === 'ready' && template.value !== null
     && (documentHasArchivedFile.value || offlinePackage.value !== null)
     && (usesExternalProvider.value || modelReady.value === true),
@@ -218,40 +218,40 @@ const puedeAnalizar = computed(
 /** What the pipeline is doing right now. */
 const progressDescription = computed(() => {
   if (inferenceStatus.value !== null) return inferenceStatus.value
-  const evento = progress.value
-  if (evento === null) return ''
-  switch (evento.etapa) {
-    case 'extraccion':
+  const event = progress.value
+  if (event === null) return ''
+  switch (event.stage) {
+    case 'extraction':
       return 'Extracting PDF text page by page on this device.'
-    case 'bloque':
-      return `Block ${evento.completados} of ${evento.total} analyzed. Pages ${evento.paginaInicio}-${evento.paginaFin}.`
+    case 'block':
+      return `Block ${event.completed} of ${event.total} analyzed. Pages ${event.startPage}-${event.endPage}.`
     case 'reduce':
-      return `Consolidating partial summaries: ${evento.completados} of ${evento.total}.`
+      return `Consolidating partial summaries: ${event.completed} of ${event.total}.`
     default:
       return ''
   }
 })
 
 /** The text of any error. */
-function messageOf(fallo: unknown, porDefecto: string): string {
-  return fallo instanceof Error ? fallo.message : porDefecto
+function messageOf(failure: unknown, fallback: string): string {
+  return failure instanceof Error ? failure.message : fallback
 }
 
 onMounted(() => {
   window.addEventListener('online', updateNetworkState)
   window.addEventListener('offline', updateNetworkState)
-  window.addEventListener('online', reintentarPendientes)
-  void preparar()
+  window.addEventListener('online', retryPending)
+  void prepare()
 })
 
-watch(documentoId, (nuevo, anterior) => {
-  if (nuevo !== anterior) void preparar()
+watch(documentId, (next, previous) => {
+  if (next !== previous) void prepare()
 })
 
 onUnmounted(() => {
   window.removeEventListener('online', updateNetworkState)
   window.removeEventListener('offline', updateNetworkState)
-  window.removeEventListener('online', reintentarPendientes)
+  window.removeEventListener('online', retryPending)
   stopInferenceTimer()
   stopJobPolling()
   if (redirectTimer !== null) clearTimeout(redirectTimer)
@@ -268,7 +268,7 @@ onUnmounted(() => {
  * reanalyzed (S5): if it cannot, the reason is shown on screen and the flow
  * ends, without opening a job and without downloading the PDF.
  */
-async function preparar(): Promise<void> {
+async function prepare(): Promise<void> {
   phase.value = 'preparing'
   documentHasArchivedFile.value = false
   error.value = null
@@ -279,7 +279,7 @@ async function preparar(): Promise<void> {
     if (userId === undefined) throw new Error('The authenticated user could not be identified.')
     if (navigator.onLine) {
       const documentResponse = await apiClient.GET('/api/v1/documents/{document_id}', {
-        params: { path: { document_id: documentoId.value } },
+        params: { path: { document_id: documentId.value } },
       })
       if (!documentResponse.response.ok) {
         throw errorFromResponse(documentResponse.error, documentResponse.response.status)
@@ -293,21 +293,21 @@ async function preparar(): Promise<void> {
     }
     if (!navigator.onLine) {
       if (isReanalysis.value) throw new Error('Reanalysis requires a connection. Only prepared first-time analyses are available offline.')
-      const savedPackage = await getOfflinePackage(userId, documentoId.value)
+      const savedPackage = await getOfflinePackage(userId, documentId.value)
       if (savedPackage === null) {
         throw new Error('This document is not prepared for offline analysis. Connect and prepare it first.')
       }
       offlinePackage.value = savedPackage
       template.value = {
-        plantillaId: savedPackage.template.templateId,
+        templateId: savedPackage.template.templateId,
         version: savedPackage.template.version,
-        instruccion: savedPackage.template.instruction,
-        esquema: savedPackage.template.schema,
+        instruction: savedPackage.template.instruction,
+        schema: savedPackage.template.schema,
       }
       selectedTemplateId.value = savedPackage.template.templateId
       modelReady.value = await isModelCached(savedPackage.model.key)
       if (!modelReady.value) throw new Error('The model for this offline package is no longer available on this device.')
-      const pending = await getPendingResult(userId, documentoId.value)
+      const pending = await getPendingResult(userId, documentId.value)
       if (pending !== null) {
         result.value = pending.result
         pendingSubmission.value = true
@@ -317,38 +317,38 @@ async function preparar(): Promise<void> {
       phase.value = 'ready'
       return
     }
-    await modelStore.cargar()
-    if (modelStore.configuracion === null) {
+    await modelStore.load()
+    if (modelStore.configuration === null) {
       throw new Error(
         'Could not load model configuration. Check your connection and try again.',
       )
     }
     await capabilities.detect()
-    const templatesVisibles = await listTemplates()
-const templatesOrganizacion = templatesVisibles.filter((option) => !option.isSystemTemplate)
-    const grupoDisponible = templatesOrganizacion.length > 0
-      ? templatesOrganizacion
-      : templatesVisibles.filter((option) => option.isSystemTemplate)
-    availableTemplates.value = grupoDisponible.filter((option) => option.activa)
+    const visibleTemplates = await listTemplates()
+const organizationTemplates = visibleTemplates.filter((option) => !option.isSystemTemplate)
+    const availableGroup = organizationTemplates.length > 0
+      ? organizationTemplates
+      : visibleTemplates.filter((option) => option.isSystemTemplate)
+    availableTemplates.value = availableGroup.filter((option) => option.active)
     if (isReanalysis.value) {
       template.value = await requestActiveTemplate()
-      selectedTemplateId.value = template.value.plantillaId
+      selectedTemplateId.value = template.value.templateId
     } else {
-      const predeterminada =
-        availableTemplates.value.find((option) => option.activa && !option.isSystemTemplate) ??
-        availableTemplates.value.find((option) => option.activa) ??
+      const defaultTemplate =
+        availableTemplates.value.find((option) => option.active && !option.isSystemTemplate) ??
+        availableTemplates.value.find((option) => option.active) ??
         availableTemplates.value[0]
-      if (predeterminada === undefined) {
+      if (defaultTemplate === undefined) {
         throw new Error('No active template versions are available for analysis.')
       }
-      seleccionarTemplate(predeterminada.plantilla_id)
+      selectTemplate(defaultTemplate.template_id)
     }
     modelReady.value = selectedModel.value?.provider === 'deepseek'
       ? true
-      : await isModelCached(modelStore.configuracion.model)
+      : await isModelCached(modelStore.configuration.model)
     if (isReanalysis.value) {
       const status = await readReanalysisStatus()
-      if (!status.sePuede) {
+      if (!status.canReanalyze) {
 // Without reanalysis, there is no job or PDF: keep the reason on screen and
 // stop the flow here.
         errorTone.value = 'warning'
@@ -357,49 +357,49 @@ const templatesOrganizacion = templatesVisibles.filter((option) => !option.isSys
       }
     }
     phase.value = 'ready'
-    offlinePackageSaved.value = (await getOfflinePackage(userId, documentoId.value)) !== null
-    const pending = await getPendingResult(userId, documentoId.value)
+    offlinePackageSaved.value = (await getOfflinePackage(userId, documentId.value)) !== null
+    const pending = await getPendingResult(userId, documentId.value)
     if (pending !== null) {
       result.value = pending.result
       pendingSubmission.value = true
       phase.value = 'finished'
     }
-    if (!isReanalysis.value && getNextQueuedDocument() === documentoId.value) void analizar()
-  } catch (fallo) {
+    if (!isReanalysis.value && getNextQueuedDocument() === documentId.value) void analyze()
+  } catch (failure) {
     errorTone.value = 'error'
-    error.value = messageOf(fallo, 'Could not prepare document analysis.')
+    error.value = messageOf(failure, 'Could not prepare document analysis.')
   }
 }
 
 /** The analysis choice is local to the document; it does not activate the global template. */
-function seleccionarTemplate(plantillaId: string): void {
-  selectedTemplateId.value = plantillaId
+function selectTemplate(templateId: string): void {
+  selectedTemplateId.value = templateId
   const selected = availableTemplates.value.find(
-    (option) => option.plantilla_id === plantillaId,
+    (option) => option.template_id === templateId,
   )
   template.value = selected === undefined
     ? null
     : {
-        plantillaId: selected.plantilla_id,
+        templateId: selected.template_id,
         version: selected.version,
-        instruccion: selected.instruccion,
-        esquema: selected.esquema,
+        instruction: selected.instruction,
+        schema: selected.schema,
       }
 }
 
 const selectedTemplateText = computed(() => {
   const selected = availableTemplates.value.find(
-    (option) => option.plantilla_id === template.value?.plantillaId,
+    (option) => option.template_id === template.value?.templateId,
   )
   return selected === undefined
-    ? (template.value?.plantillaId ?? 'No template selected')
-    : `${selected.nombre} · v${selected.version}`
+    ? (template.value?.templateId ?? 'No template selected')
+    : `${selected.name} · v${selected.version}`
 })
 
-const opcionesTemplate = computed(() =>
+const templateOptions = computed(() =>
   availableTemplates.value.map((option) => ({
-    value: option.plantilla_id,
-    text: `${option.nombre} · v${option.version}${option.activa ? ' · active' : ''}`,
+    value: option.template_id,
+    text: `${option.name} · v${option.version}${option.active ? ' · active' : ''}`,
   })),
 )
 
@@ -409,9 +409,9 @@ const opcionesTemplate = computed(() =>
  * It is a read-only query: the UI decides if it offers the action (CA-04)
  * without depending on the results query.
  */
-async function readReanalysisStatus(): Promise<EstadoReanalisis> {
+async function readReanalysisStatus(): Promise<ReanalysisStatus> {
   const response = await apiClient.GET('/api/v1/documents/{document_id}/reanalyze', {
-    params: { path: { document_id: documentoId.value } },
+    params: { path: { document_id: documentId.value } },
   })
   if (!response.response.ok) {
     throw errorFromResponse(response.error, response.response.status)
@@ -425,15 +425,15 @@ async function requestActiveTemplate(): Promise<AnalysisTemplate> {
   if (!response.response.ok) {
     throw errorFromResponse(response.error, response.response.status)
   }
-  const datos = response.data?.data
-  if (datos === null || datos === undefined) {
+  const data = response.data?.data
+  if (data === null || data === undefined) {
     throw new Error('The API did not return the active template.')
   }
   return {
-    plantillaId: datos.template_id,
-    version: datos.version,
-    instruccion: datos.instruction,
-    esquema: datos.schema,
+    templateId: data.template_id,
+    version: data.version,
+    instruction: data.instruction,
+    schema: data.schema,
   }
 }
 
@@ -449,20 +449,20 @@ async function requestPdf(): Promise<File> {
     return new File([offlinePackage.value.pdf], 'document.pdf', { type: 'application/pdf' })
   }
   const response = await apiClient.GET('/api/v1/documents/{document_id}/download', {
-    params: { path: { document_id: documentoId.value } },
+    params: { path: { document_id: documentId.value } },
   })
   if (!response.response.ok) {
     throw errorFromResponse(response.error, response.response.status)
   }
-  const datos = response.data?.data
-  if (datos === null || datos === undefined) {
+  const data = response.data?.data
+  if (data === null || data === undefined) {
     throw new Error('The API did not return a document download URL.')
   }
-  const descarga = await fetch(datos.signed_url)
-  if (!descarga.ok) {
+  const download = await fetch(data.signed_url)
+  if (!download.ok) {
     throw new Error('Could not download the PDF from private storage.')
   }
-  const bytes = await descarga.blob()
+  const bytes = await download.blob()
   return new File([bytes], 'document.pdf', { type: 'application/pdf' })
 }
 
@@ -477,29 +477,29 @@ async function requestPdf(): Promise<File> {
  */
 async function openJob(): Promise<{ id: string; status: string }> {
   if (isReanalysis.value) {
-    const apertura = await apiClient.POST('/api/v1/documents/{document_id}/reanalyze', {
-      params: { path: { document_id: documentoId.value } },
+    const opening = await apiClient.POST('/api/v1/documents/{document_id}/reanalyze', {
+      params: { path: { document_id: documentId.value } },
     })
-    if (!apertura.response.ok) {
-      throw errorFromResponse(apertura.error, apertura.response.status)
+    if (!opening.response.ok) {
+      throw errorFromResponse(opening.error, opening.response.status)
     }
-    const datos = apertura.data?.data
-    if (datos === null || datos === undefined) {
+    const data = opening.data?.data
+    if (data === null || data === undefined) {
       throw new Error('The API did not return the reanalysis job.')
     }
-    return { id: datos.trabajo_id, status: 'queued' }
+    return { id: data.job_id, status: 'queued' }
   }
-  const apertura = await apiClient.POST('/api/v1/jobs', {
-    body: { document_id: documentoId.value },
+  const opening = await apiClient.POST('/api/v1/jobs', {
+    body: { document_id: documentId.value },
   })
-  if (!apertura.response.ok) {
-    throw errorFromResponse(apertura.error, apertura.response.status)
+  if (!opening.response.ok) {
+    throw errorFromResponse(opening.error, opening.response.status)
   }
-  const trabajo = apertura.data?.data
-  if (trabajo === null || trabajo === undefined) {
+  const job = opening.data?.data
+  if (job === null || job === undefined) {
     throw new Error('The API did not return the job.')
   }
-  return { id: trabajo.id, status: trabajo.status }
+  return { id: job.id, status: job.status }
 }
 
 /**
@@ -508,11 +508,11 @@ async function openJob(): Promise<{ id: string; status: string }> {
  * The order is the one of the user story: the PDF, the text, the chunks, the
  * map and the reduce, and finally the submission.
  */
-async function analizar(): Promise<void> {
-  if (!puedeAnalizar.value) return
+async function analyze(): Promise<void> {
+  if (!canAnalyze.value) return
   const config = configuration.value
-  const plantillaActiva = template.value
-  if (config === null || plantillaActiva === null) return
+  const activeTemplate = template.value
+  if (config === null || activeTemplate === null) return
 
   error.value = null
   result.value = null
@@ -527,9 +527,9 @@ async function analizar(): Promise<void> {
   )
   phase.value = 'analyzing'
 
-// Local engines must be downloaded. A remote proveedor uses no device storage
+// Local engines must be downloaded. A remote provider uses no device storage
 // and is not checked against the Cache API.
-  const configuredModel = modelStore.modelos.find((item) => item.key === config.model)
+  const configuredModel = modelStore.models.find((item) => item.key === config.model)
   if (configuredModel?.provider !== 'deepseek' && !(await isModelCached(config.model))) {
     modelReady.value = false
     phase.value = 'ready'
@@ -542,41 +542,41 @@ async function analizar(): Promise<void> {
 
   if (navigator.onLine && offlinePackage.value === null) {
     try {
-      const trabajo = await openJob()
-      jobId.value = trabajo.id
-      jobStatus.value = trabajo.status
-      await reportJob(0, 'Analysis started', 'extraccion', 'Analysis queued.')
+      const job = await openJob()
+      jobId.value = job.id
+      jobStatus.value = job.status
+      await reportJob(0, 'Analysis started', 'extraction', 'Analysis queued.')
       startJobPolling()
-    } catch (fallo) {
+    } catch (failure) {
       errorTone.value = 'error'
-      error.value = messageOf(fallo, 'Could not start analysis tracking.')
+      error.value = messageOf(failure, 'Could not start analysis tracking.')
       phase.value = 'ready'
       return
     }
   }
 
-  let browserModel: { model: AnalysisEngine; cerrar: () => void } | null = null
+  let browserModel: { model: AnalysisEngine; close: () => void } | null = null
   try {
 // 1. The PDF on this device.
     logConsoleEvent('Requesting the PDF from private storage.')
-    const archivo = await requestPdf()
+    const file = await requestPdf()
     logConsoleEvent('PDF downloaded to this device.')
 // 2. Extract text page by page.
-    const paginas = await extractPdfPages(archivo)
-    const texto = paginas.map(cleanPageText)
-    logConsoleEvent(`Text extracted locally: ${paginas.length} pages.`)
-    await reportJob(5, 'Extracting text', 'extraccion', 'Text extracted locally.')
+    const pages = await extractPdfPages(file)
+    const text = pages.map(cleanPageText)
+    logConsoleEvent(`Text extracted locally: ${pages.length} pages.`)
+    await reportJob(5, 'Extracting text', 'extraction', 'Text extracted locally.')
 // 3. Create chunks using the size derived from the model's context window.
-    const bloquesPorBloque = pagesPerChunk(config.contextWindow)
-    const tokensDisponiblesEntrada = calculateMapInputTokenBudget(
+    const chunkPages = pagesPerChunk(config.contextWindow)
+    const availableInputTokens = calculateMapInputTokenBudget(
       config.contextWindow,
-      plantillaActiva,
+      activeTemplate,
     )
     totalChunks.value = countInferenceBlocks(
-      texto,
-      bloquesPorBloque,
+      text,
+      chunkPages,
       config.overlapPages,
-      tokensDisponiblesEntrada,
+      availableInputTokens,
     )
     logConsoleEvent(`Planned inference requests: ${totalChunks.value}.`)
 // 4. Run map and reduce with the browser engine.
@@ -587,34 +587,34 @@ async function analizar(): Promise<void> {
       ? 'Warning: document text is being sent to DeepSeek for cloud inference.'
       : 'Local model ready. Inference started; generating and validating JSON.')
     startInferenceTimer()
-    const salida = await analyzePages(texto, {
-      plantilla: plantillaActiva,
-      pagesPerChunk: bloquesPorBloque,
-      solapamiento: config.overlapPages,
-      tokensDisponiblesEntrada,
-      temperatura: config.temperature,
+    const output = await analyzePages(text, {
+      template: activeTemplate,
+      pagesPerChunk: chunkPages,
+      overlap: config.overlapPages,
+      availableInputTokens,
+      temperature: config.temperature,
       model: browserModel.model,
-      alProgresar: recordProgress,
+      onProgress: recordProgress,
     })
-    result.value = salida
+    result.value = output
     logConsoleEvent('Inference completed and output validated.')
     const userId = session.session?.user.id
     if (userId === undefined) throw new Error('The authenticated user could not be identified.')
-    await savePendingResult(userId, documentoId.value, salida)
+    await savePendingResult(userId, documentId.value, output)
     if (!navigator.onLine) {
       pendingSubmission.value = true
       phase.value = 'finished'
       successMessage.value = 'Analysis completed offline. The result is saved on this device and will be sent when the connection returns.'
-      await deleteOfflinePackage(userId, documentoId.value)
+      await deleteOfflinePackage(userId, documentId.value)
       offlinePackageSaved.value = false
       return
     }
 // 5. Submit the results: the only request containing document content.
     phase.value = 'sending'
     logConsoleEvent('Sending only the processed result to the server.')
-    await sendResult(salida)
-    await deletePendingResult(userId, documentoId.value)
-    await deleteOfflinePackage(userId, documentoId.value)
+    await sendResult(output)
+    await deletePendingResult(userId, documentId.value)
+    await deleteOfflinePackage(userId, documentId.value)
     offlinePackageSaved.value = false
     await waitForReports()
     pendingSubmission.value = false
@@ -624,13 +624,13 @@ async function analizar(): Promise<void> {
         ? 'Reanalysis completed and results saved.'
         : 'Analysis completed and results saved.',
     )
-    const esCabezaDeCola =
-      !isReanalysis.value && getNextQueuedDocument() === documentoId.value
-    const siguiente = esCabezaDeCola
-      ? completeQueuedDocument(documentoId.value)
+    const isQueueHead =
+      !isReanalysis.value && getNextQueuedDocument() === documentId.value
+    const next = isQueueHead
+      ? completeQueuedDocument(documentId.value)
       : null
-    if (siguiente !== null) {
-      await router.push({ name: 'document-analysis', params: { id: siguiente } })
+    if (next !== null) {
+      await router.push({ name: 'document-analysis', params: { id: next } })
     } else {
       successMessage.value = isReanalysis.value
         ? 'Reanalysis completed and saved successfully. Returning to reports...'
@@ -639,14 +639,14 @@ async function analizar(): Promise<void> {
         void router.push({ name: 'documents' })
       }, 1200)
     }
-  } catch (fallo) {
+  } catch (failure) {
 // A submission failure is not an analysis failure: the local result exists;
 // it still needs to be sent (SP-09).
     if (result.value !== null) {
       const userId = session.session?.user.id
       if (userId !== undefined) {
         try {
-          await savePendingResult(userId, documentoId.value, result.value)
+          await savePendingResult(userId, documentId.value, result.value)
         } catch {
           error.value = 'The analysis finished, but this device could not save the result locally. Keep this tab open and retry sending.'
         }
@@ -660,14 +660,14 @@ async function analizar(): Promise<void> {
         void reportJob(
           percentage.value,
           'Analysis stopped',
-          'persistencia',
+          'persistence',
           'Analysis ended with an error.',
           'error',
           'Analysis failed in the browser.',
         )
       }
       errorTone.value = 'error'
-      error.value = messageOf(fallo, 'Could not complete document analysis.')
+      error.value = messageOf(failure, 'Could not complete document analysis.')
       logConsoleEvent('Analysis stopped. See the error details above.')
     }
     phase.value = result.value === null ? 'ready' : 'finished'
@@ -675,7 +675,7 @@ async function analizar(): Promise<void> {
     stopInferenceTimer()
 // Always close the engine; otherwise the Web Worker remains active on the
 // device and the next analysis cannot start.
-    browserModel?.cerrar()
+    browserModel?.close()
   }
 }
 
@@ -695,78 +695,78 @@ function stopInferenceTimer(): void {
 }
 
 /** Records the progress of the pipeline. The percentage never goes down. */
-function recordProgress(evento: AnalysisProgress): void {
-  progress.value = evento
-  if (evento.etapa === 'bloque') {
+function recordProgress(event: AnalysisProgress): void {
+  progress.value = event
+  if (event.stage === 'block') {
     logConsoleEvent(
-      `Block ${evento.completados} of ${evento.total} completed (pages ${evento.paginaInicio}-${evento.paginaFin}).`,
+      `Block ${event.completed} of ${event.total} completed (pages ${event.startPage}-${event.endPage}).`,
     )
-  } else if (evento.etapa === 'reduce') {
-    logConsoleEvent(`Consolidation: ${evento.completados} of ${evento.total}.`)
+  } else if (event.stage === 'reduce') {
+    logConsoleEvent(`Consolidation: ${event.completed} of ${event.total}.`)
   }
-  const avance = evento.total > 0
-    ? evento.etapa === 'bloque'
-      ? Math.floor(5 + (evento.completados * 85) / evento.total)
-      : Math.floor(90 + (evento.completados * 8) / evento.total)
+  const advance = event.total > 0
+    ? event.stage === 'block'
+      ? Math.floor(5 + (event.completed * 85) / event.total)
+      : Math.floor(90 + (event.completed * 8) / event.total)
     : 0
-  if (avance > percentage.value) percentage.value = avance
-  const tipo = evento.etapa === 'bloque' ? 'bloque' : 'reduce'
-  const message = evento.etapa === 'bloque'
-     ? `Block ${evento.completados} of ${evento.total} completed.`
-     : `Consolidation ${evento.completados} of ${evento.total}.`
+  if (advance > percentage.value) percentage.value = advance
+  const type = event.stage === 'block' ? 'block' : 'reduce'
+  const message = event.stage === 'block'
+     ? `Block ${event.completed} of ${event.total} completed.`
+     : `Consolidation ${event.completed} of ${event.total}.`
   reportQueue = reportQueue.then(() => reportJob(
     percentage.value,
     progressDescription.value,
-    tipo,
+    type,
     message,
-    'en_proceso',
+    'in_progress',
     undefined,
-    evento.paginaInicio,
-    evento.paginaFin,
+    event.startPage,
+    event.endPage,
   ))
 }
 
 async function reportJob(
-  avance: number,paso: string,tipo: 'extraccion' | 'bloque' | 'reduce' | 'persistencia',
+  progressValue: number,step: string,type: 'extraction' | 'block' | 'reduce' | 'persistence',
   message: string,
-  status: 'en_proceso' | 'error' = 'en_proceso',
-  errorMensaje?: string,
-  paginaInicio?: number,
-  paginaFin?: number,
+  status: 'in_progress' | 'error' = 'in_progress',
+  errorMessage?: string,
+  startPage?: number,
+  endPage?: number,
 ): Promise<void> {
   const id = jobId.value
   if (id === null) return
-  const actividad = {
+  const activity = {
     report_id: crypto.randomUUID(),
-    tipo: tipo,
+    type: type,
     message: message,
-    ...(paginaInicio === undefined ? {} : { start_page: paginaInicio }),
-    ...(paginaFin === undefined ? {} : { end_page: paginaFin }),
+    ...(startPage === undefined ? {} : { start_page: startPage }),
+    ...(endPage === undefined ? {} : { end_page: endPage }),
   }
   const activityType = {
-    extraccion: 'extraction',
-    bloque: 'chunk',
+    extraction: 'extraction',
+    block: 'chunk',
     reduce: 'reduce',
-    persistencia: 'persistence',
-  } as const satisfies Record<typeof tipo, 'extraction' | 'chunk' | 'reduce' | 'persistence'>
-  const tipoApi = activityType[tipo]
-  for (let intento = 0; intento < 3; intento += 1) {
+    persistence: 'persistence',
+  } as const satisfies Record<typeof type, 'extraction' | 'chunk' | 'reduce' | 'persistence'>
+  const apiType = activityType[type]
+  for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
       const response = await apiClient.POST('/api/v1/jobs/{job_id}/progress', {
         params: { path: { job_id: id } },
         body: {
-          status: status === 'en_proceso' ? 'in_progress' : status,
-          progress: avance,
-          current_step: paso,
-          error_message: errorMensaje ?? null,
-          activities: [{ report_id: actividad.report_id, type: tipoApi, message: actividad.message, ...(paginaInicio === undefined ? {} : { start_page: paginaInicio }), ...(paginaFin === undefined ? {} : { end_page: paginaFin }) }],
+          status: status,
+          progress: progressValue,
+          current_step: step,
+          error_message: errorMessage ?? null,
+          activities: [{ report_id: activity.report_id, type: apiType, message: activity.message, ...(startPage === undefined ? {} : { start_page: startPage }), ...(endPage === undefined ? {} : { end_page: endPage }) }],
         },
       })
       if (response.response.ok) return
     } catch {
 // Retry this operation; analysis results do not depend on the progress channel.
     }
-    if (intento < 2) await new Promise((resolver) => setTimeout(resolver, 250 * (intento + 1)))
+    if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)))
   }
 // Persisting the result is the source of truth for analysis success. A failed
 // auxiliary progress report must not turn a persisted analysis into a false
@@ -778,13 +778,13 @@ async function waitForReports(): Promise<void> {
   await reportQueue
 }
 
-function toApiRisk(risk: Riesgo) {
+function toApiRisk(risk: Risk) {
   return {
-    key: risk.clave,
-    title: risk.titulo,
-    description: risk.descripcion,
-    data: risk.datos,
-    evidence: { pages: risk.evidencia.paginas, quote: risk.evidencia.cita },
+    key: risk.key,
+    title: risk.title,
+    description: risk.description,
+    data: risk.data,
+    evidence: { pages: risk.evidence.pages, quote: risk.evidence.quote },
     confidence: risk.confidence,
   }
 }
@@ -808,13 +808,13 @@ async function readJob(): Promise<void> {
       params: { path: { job_id: id } },
     })
     if (!response.response.ok) return
-    const trabajo = response.data?.data
-    if (trabajo === null || trabajo === undefined) return
-    jobStatus.value = trabajo.status
-    percentage.value = Math.max(percentage.value, trabajo.progress)
-    const segundos = Math.floor((trabajo.duration_ms ?? 0) / 1000)
-    elapsedTime.value = `${String(Math.floor(segundos / 60)).padStart(2, '0')}:${String(Math.max(0, segundos % 60)).padStart(2, '0')}`
-    jobActivities.value = (trabajo.activities ?? []).map((activity) => ({
+    const job = response.data?.data
+    if (job === null || job === undefined) return
+    jobStatus.value = job.status
+    percentage.value = Math.max(percentage.value, job.progress)
+    const seconds = Math.floor((job.duration_ms ?? 0) / 1000)
+    elapsedTime.value = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(Math.max(0, seconds % 60)).padStart(2, '0')}`
+    jobActivities.value = (job.activities ?? []).map((activity) => ({
       report_id: activity.report_id,
       type: activity.type,
       message: activity.message,
@@ -823,7 +823,7 @@ async function readJob(): Promise<void> {
       duration_ms: activity.duration_ms,
       created_at: activity.created_at,
     }))
-    if (!['queued', 'in_progress'].includes(trabajo.status)) stopJobPolling()
+    if (!['queued', 'in_progress'].includes(job.status)) stopJobPolling()
   } catch {
 // Analysis continues in the Worker; the next cycle retries the read.
   }
@@ -835,21 +835,21 @@ async function readJob(): Promise<void> {
  * What is sent is the already processed result: the document text does not
  * travel (CA-10). The backend validates everything again (CA-05).
  */
-async function sendResult(salida: AnalysisResult): Promise<void> {
+async function sendResult(output: AnalysisResult): Promise<void> {
   const response = await apiClient.POST('/api/v1/documents/{document_id}/analysis', {
-    params: { path: { document_id: documentoId.value } },
+    params: { path: { document_id: documentId.value } },
     body: {
-// The API contract uses camelCase (defined by `RegistrarAnalisisRequest`).
-      template_id: salida.plantillaId,
-      template_version: salida.plantillaVersion,
-      executive_summary: salida.resumenEjecutivo,
-      risks: salida.risks.map(toApiRisk),
-      summaries: salida.bloques.map((bloque) => ({
-        index: bloque.indice,
-        startPage: bloque.paginaInicio,
-        endPage: bloque.paginaFin,
-        summary: bloque.resumen,
-        risks: bloque.risks.map(toApiRisk),
+// The API contract uses the ratified English names of `RegisterAnalysisRequest`.
+      template_id: output.templateId,
+      template_version: output.templateVersion,
+      executive_summary: output.executiveSummary,
+      risks: output.risks.map(toApiRisk),
+      summaries: output.blocks.map((block) => ({
+        index: block.index,
+        start_page: block.startPage,
+        end_page: block.endPage,
+        summary: block.summary,
+        structured_data: block.risks.map(toApiRisk),
       })),
     },
   })
@@ -870,8 +870,8 @@ async function resendResult(): Promise<void> {
     await sendResult(result.value)
     const userId = session.session?.user.id
     if (userId !== undefined) {
-      await deletePendingResult(userId, documentoId.value)
-      await deleteOfflinePackage(userId, documentoId.value)
+      await deletePendingResult(userId, documentId.value)
+      await deleteOfflinePackage(userId, documentId.value)
       offlinePackageSaved.value = false
     }
     pendingSubmission.value = false
@@ -901,13 +901,13 @@ async function prepareForOfflineUse(): Promise<void> {
     const pdf = await requestPdf()
     await saveOfflinePackage(
       userId,
-      documentoId.value,
+      documentId.value,
       pdf,
       {
-        templateId: selectedTemplate.plantillaId,
+        templateId: selectedTemplate.templateId,
         version: selectedTemplate.version,
-        instruction: selectedTemplate.instruccion,
-        schema: selectedTemplate.esquema,
+        instruction: selectedTemplate.instruction,
+        schema: selectedTemplate.schema,
       },
       {
         key: config.model,
@@ -916,20 +916,20 @@ async function prepareForOfflineUse(): Promise<void> {
         overlapPages: config.overlapPages,
       },
     )
-    offlinePackage.value = await getOfflinePackage(userId, documentoId.value)
+    offlinePackage.value = await getOfflinePackage(userId, documentId.value)
     offlinePackageSaved.value = true
     successMessage.value = 'This document is ready for offline analysis on this device.'
-  } catch (fallo) {
+  } catch (failure) {
     errorTone.value = 'error'
-    error.value = messageOf(fallo, 'Could not prepare this document for offline analysis.')
+    error.value = messageOf(failure, 'Could not prepare this document for offline analysis.')
   }
 }
 
-function reintentarPendientes(): void {
+function retryPending(): void {
   const userId = session.session?.user.id
   if (userId === undefined) return
   void syncPendingResults(userId).then(async () => {
-    const pending = await getPendingResult(userId, documentoId.value)
+    const pending = await getPendingResult(userId, documentId.value)
     if (pending === null && pendingSubmission.value) {
       pendingSubmission.value = false
       successMessage.value = 'The pending analysis result was sent to the server.'
@@ -943,13 +943,13 @@ function updateNetworkState(): void {
 
 /** Downloads the model on this device (HU-05). */
 async function downloadModel(): Promise<void> {
-  const config = modelStore.configuracion
+  const config = modelStore.configuration
   if (config === null || usesExternalProvider.value) return
-  await downloads.descargar(
+  await downloads.download(
     config.model,
     modelBytes.value,
     undefined,
-    capabilities.espacio?.libreMb,
+    capabilities.space?.freeMb,
   )
   modelReady.value = await isModelCached(config.model)
   if (modelReady.value) {
@@ -959,17 +959,17 @@ async function downloadModel(): Promise<void> {
 }
 
 /** Returns the badge tone for a risk's confidence level. */
-function confidenceTone(confidence: string): 'success' | 'warning' | 'neutro' {
-  if (confidence === 'alta' || confidence === 'high') return 'success'
-  if (confidence === 'media' || confidence === 'medium') return 'warning'
-  return 'neutro'
+function confidenceTone(confidence: string): 'success' | 'warning' | 'neutral' {
+  if (confidence === 'high') return 'success'
+  if (confidence === 'medium') return 'warning'
+  return 'neutral'
 }
 
 /** The text of the main button: according to the mode and the phase of the screen. */
 const buttonText = computed(() => {
-  const enCurso = phase.value === 'analyzing' || phase.value === 'sending'
-  if (isReanalysis.value) return enCurso ? 'Reanalyzing...' : 'Reanalyze document'
-  return enCurso ? 'Analyzing...' : 'Analyze document'
+  const inProgress = phase.value === 'analyzing' || phase.value === 'sending'
+  if (isReanalysis.value) return inProgress ? 'Reanalyzing...' : 'Reanalyze document'
+  return inProgress ? 'Analyzing...' : 'Analyze document'
 })
 
 const visibleJobStatus = computed(() => {
@@ -991,21 +991,21 @@ const visibleJobStatus = computed(() => {
  * is only sorted for the screen.
  */
 const comparisonGroups = computed(() => {
-  const comparacionActual = comparison.value
-  if (comparacionActual === null) return []
+  const currentComparison = comparison.value
+  if (currentComparison === null) return []
   return [
-    { titulo: 'Unchanged', risks: comparacionActual.persisten },
-    { titulo: 'New', risks: comparacionActual.nuevos },
-    { titulo: 'No longer detected', risks: comparacionActual.desaparecidos },
+    { title: 'Unchanged', risks: currentComparison.persisting },
+    { title: 'New', risks: currentComparison.new },
+    { title: 'No longer detected', risks: currentComparison.disappeared },
   ]
 })
 
 /** The notice of the drop in findings, empty when there is no notice. */
-const comparisonNotice = computed(() => comparison.value?.aviso ?? '')
+const comparisonNotice = computed(() => comparison.value?.notice ?? '')
 
 /** The warning about different templates, empty when there is none. */
 const comparisonWarning = computed(
-  () => comparison.value?.advertencia_plantilla ?? '',
+  () => comparison.value?.template_warning ?? '',
 )
 </script>
 
@@ -1102,17 +1102,17 @@ const comparisonWarning = computed(
           id="analysis-template"
           v-model="selectedTemplateId"
           label="Template for this analysis"
-          :options="opcionesTemplate"
-          :disabled="phase !== 'ready' || opcionesTemplate.length === 0 || offlinePackageSaved"
+          :options="templateOptions"
+          :disabled="phase !== 'ready' || templateOptions.length === 0 || offlinePackageSaved"
           help="Only active versions are shown. The selection applies to this analysis and does not change other templates."
-          @update:model-value="seleccionarTemplate"
+          @update:model-value="selectTemplate"
         />
 
         <div class="flex flex-wrap items-center gap-2">
           <StatusBadge
             v-if="usesExternalProvider"
             text="Cloud model · no download required"
-            tone="neutro"
+            tone="neutral"
           />
           <StatusBadge
             v-else-if="modelReady === true"
@@ -1144,8 +1144,8 @@ const comparisonWarning = computed(
           <Button
             :id="isReanalysis ? 'reanalyze-document' : 'analyze-document'"
             variant="primary"
-            :disabled="!puedeAnalizar"
-            @click="analizar"
+            :disabled="!canAnalyze"
+            @click="analyze"
           >
             {{ buttonText }}
           </Button>
@@ -1171,10 +1171,10 @@ const comparisonWarning = computed(
             role="log"
           >
             <li
-              v-for="(evento, indice) in consoleEvents"
-              :key="`${indice}-${evento}`"
+              v-for="(event, index) in consoleEvents"
+              :key="`${index}-${event}`"
             >
-              {{ evento }}
+              {{ event }}
             </li>
           </ol>
           <p
@@ -1236,7 +1236,7 @@ const comparisonWarning = computed(
         Executive summary
       </h2>
       <p class="mt-1 text-sm text-text-2">
-        {{ result.resumenEjecutivo }}
+        {{ result.executiveSummary }}
       </p>
 
       <h2 class="mt-4 text-base font-semibold text-text">
@@ -1286,26 +1286,26 @@ const comparisonWarning = computed(
         </thead>
         <tbody>
           <tr
-            v-for="riesgo in result.risks"
-            :key="riesgo.clave"
+            v-for="risk in result.risks"
+            :key="risk.key"
             class="border-b border-border"
           >
             <td class="px-2 py-1.5 align-top">
               <p class="font-medium text-text">
-                {{ riesgo.titulo }}
+                {{ risk.title }}
               </p>
               <p class="text-text-2">
-                {{ riesgo.descripcion }}
+                {{ risk.description }}
               </p>
             </td>
             <td class="px-2 py-1.5 align-top">
               <StatusBadge
-                :text="confidenceLabel(riesgo.confidence)"
-                :tone="confidenceTone(riesgo.confidence)"
+                :text="confidenceLabel(risk.confidence)"
+                :tone="confidenceTone(risk.confidence)"
               />
             </td>
             <td class="px-2 py-1.5 align-top text-text-2">
-              Pages {{ riesgo.evidencia.paginas.join(', ') }}
+              Pages {{ risk.evidence.pages.join(', ') }}
             </td>
           </tr>
         </tbody>
@@ -1335,7 +1335,7 @@ const comparisonWarning = computed(
             Fields detected before
           </dt>
           <dd class="text-text">
-            {{ comparison?.fields_detectados_anterior ?? 0 }}
+            {{ comparison?.previous_fields ?? 0 }}
           </dd>
         </div>
         <div>
@@ -1343,7 +1343,7 @@ const comparisonWarning = computed(
             Fields detected now
           </dt>
           <dd class="text-text">
-            {{ comparison?.fields_detectados_actual ?? 0 }}
+            {{ comparison?.current_fields ?? 0 }}
           </dd>
         </div>
         <div>
@@ -1351,7 +1351,7 @@ const comparisonWarning = computed(
             Fields lost
           </dt>
           <dd class="text-text">
-            {{ comparison?.fields_perdidos ?? 0 }}
+            {{ comparison?.lost_fields ?? 0 }}
           </dd>
         </div>
       </dl>
@@ -1372,26 +1372,26 @@ const comparisonWarning = computed(
 
       <div class="mt-4 grid gap-4 sm:grid-cols-3">
         <div
-          v-for="grupo in comparisonGroups"
-          :key="grupo.titulo"
+          v-for="group in comparisonGroups"
+          :key="group.title"
         >
           <h3 class="text-sm font-semibold text-text-2">
-            {{ grupo.titulo }}
+            {{ group.title }}
           </h3>
           <ul
-            v-if="grupo.risks.length > 0"
+            v-if="group.risks.length > 0"
             class="mt-2 space-y-1 text-sm text-text-2"
           >
             <li
-              v-for="riesgo in grupo.risks"
-              :key="riesgo.clave"
+              v-for="risk in group.risks"
+              :key="risk.key"
             >
               <span class="font-mono text-xs text-text-3">
-                {{ riesgo.clave }}
+                {{ risk.key }}
               </span>
-              <span class="text-text">{{ riesgo.titulo }}</span>
+              <span class="text-text">{{ risk.title }}</span>
               <span
-                v-if="riesgo.datos_cambiaron"
+                v-if="risk.data_changed"
                 class="text-text-3"
               > · extracted data changed</span>
             </li>
@@ -1408,22 +1408,22 @@ const comparisonWarning = computed(
 
     <ModelDownloadDialog
       :open="modelDialog"
-      :nombre-modelo="selectedModel?.name ?? configuration?.model ?? ''"
-      :bytes-totales="modelBytes"
-      :downloading="modelStatus?.status === 'descargando'"
+      :model-name="selectedModel?.name ?? configuration?.model ?? ''"
+      :total-bytes="modelBytes"
+      :downloading="modelStatus?.status === 'downloading'"
       :progress="
         modelStatus === null
           ? null
-          : {porcentaje: modelStatus.porcentaje,
-            bytesDescargados: modelStatus.bytesDescargados,
-            bytesTotales: modelStatus.bytesTotales,
-            segundosRestantes: modelStatus.segundosRestantes,
+          : {percentage: modelStatus.percentage,
+            downloadedBytes: modelStatus.downloadedBytes,
+            totalBytes: modelStatus.totalBytes,
+            remainingSeconds: modelStatus.remainingSeconds,
           }
       "
       :error="modelStatus?.error?.message ?? null"
       @close="modelDialog = false"
-      @descargar="downloadModel"
-      @reintentar="downloadModel"
+      @download="downloadModel"
+      @retry="downloadModel"
     />
   </div>
 </template>

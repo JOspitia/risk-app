@@ -49,12 +49,6 @@ const summary = computed(() => props.summary ?? loadedSummary.value)
 const standalone = computed(() => props.summary === null)
 
 const statusLabels: Record<string, string> = {
-  abierta: 'Open',
-  en_remediacion: 'In remediation',
-  pendiente_retest: 'Pending retest',
-  pendiente_validacion: 'Pending validation',
-  aceptada: 'Accepted',
-  cerrada: 'Closed',
   open: 'Open',
   in_remediation: 'In remediation',
   pending_retest: 'Pending retest',
@@ -170,7 +164,7 @@ async function togglePentestFindings(documentId: string): Promise<void> {
               class="flex items-center justify-between gap-3 py-2"
             >
               <RouterLink
-                class="text-sm text-enlace hover:underline"
+                class="text-sm text-link hover:underline"
                 :to="{ path: '/risks', query: { status: String(status) } }"
               >
                 {{ visibleStatus(String(status)) }}
@@ -221,7 +215,7 @@ async function togglePentestFindings(documentId: string): Promise<void> {
                   class="border border-border bg-surface p-3"
                 >
                   <RouterLink
-                    class="font-medium text-enlace hover:underline"
+                    class="font-medium text-link hover:underline"
                     :to="{ path: '/risks', query: { document_id: pentest.document_id } }"
                   >
                     {{ pentest.evaluation_name }}
@@ -265,7 +259,7 @@ async function togglePentestFindings(documentId: string): Promise<void> {
                       class="py-2"
                     >
                       <RouterLink
-                        class="text-sm text-enlace hover:underline"
+                        class="text-sm text-link hover:underline"
                         :to="{ path: '/risks', query: { document_id: pentest.document_id, risk_id: risk.id } }"
                       >
                         {{ visibleCode(risk) }} · {{ risk.title }}

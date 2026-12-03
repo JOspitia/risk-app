@@ -201,16 +201,16 @@ async function syncPendingResultsForUser(userId: string): Promise<void> {
       const response = await apiClient.POST('/api/v1/documents/{document_id}/analysis', {
         params: { path: { document_id: item.documentId } },
         body: {
-          template_id: item.result.plantillaId,
-          template_version: item.result.plantillaVersion,
-          executive_summary: item.result.resumenEjecutivo,
+          template_id: item.result.templateId,
+          template_version: item.result.templateVersion,
+          executive_summary: item.result.executiveSummary,
           risks: item.result.risks.map(toApiRisk),
-          summaries: item.result.bloques.map((block) => ({
-            index: block.indice,
-            startPage: block.paginaInicio,
-            endPage: block.paginaFin,
-            summary: block.resumen,
-            risks: block.risks.map(toApiRisk),
+          summaries: item.result.blocks.map((block) => ({
+            index: block.index,
+            start_page: block.startPage,
+            end_page: block.endPage,
+            summary: block.summary,
+            structured_data: block.risks.map(toApiRisk),
           })),
         },
       })
@@ -225,11 +225,11 @@ async function syncPendingResultsForUser(userId: string): Promise<void> {
 
 function toApiRisk(risk: AnalysisResult['risks'][number]) {
   return {
-    key: risk.clave,
-    title: risk.titulo,
-    description: risk.descripcion,
-    data: risk.datos,
-    evidence: { pages: risk.evidencia.paginas, quote: risk.evidencia.cita },
+    key: risk.key,
+    title: risk.title,
+    description: risk.description,
+    data: risk.data,
+    evidence: { pages: risk.evidence.pages, quote: risk.evidence.quote },
     confidence: risk.confidence,
   }
 }

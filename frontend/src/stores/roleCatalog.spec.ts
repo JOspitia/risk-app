@@ -20,7 +20,7 @@ const ROLES = [
     permissions: ['documents.view', 'organization.manage'],
   },
   {
-    key: 'analist',
+    key: 'analyst',
     name: 'Risk Analyst',
     description: 'Analyzes documents',
     is_system: true,
@@ -59,7 +59,7 @@ function forbiddenResponse(): Response {
       data: null,
       errors: [
         {
-          codigo: 'forbidden',
+          code: 'forbidden',
           detail: 'The organization.manage permission is required',
         },
       ],
@@ -72,7 +72,7 @@ function forbiddenResponse(): Response {
 describe('role catalog store', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
-    setToken('token-de-prueba')
+    setToken('test-token')
   })
 
   afterEach(() => {

@@ -3,14 +3,14 @@ import createClient from 'openapi-fetch'
 import { supabase } from './supabase'
 import type { components, paths } from './types'
 
-export type ErrorDetail = components['schemas']['DetalleError']
+export type ErrorDetail = components['schemas']['ErrorDetail']
 
 /**
  * API error.
  *
  * The API always returns the same envelope (`success`, `message`, `data`,
  * `errors`, `timestamp`). The error includes the HTTP status and a
- * machine-readable code: `no_autenticado`, `perfil_inexistente`, ...
+ * machine-readable code: `unauthenticated`, `profile_not_found`, ...
  */
 export class ApiError extends Error {
   readonly status: number
@@ -165,12 +165,12 @@ function readErrorEnvelope(error: unknown): ErrorEnvelope | null {
         continue
       }
       const fields = item as Record<string, unknown>
-      const code = fields['codigo']
-      // The API emits `detail` (`DetalleError`); `codigo` stays as it is:
+      const code = fields['code']
+      // The API emits `detail` (`ErrorDetail`); `code` stays as it is:
       // the machine-readable code is a public contract.
       const detail = fields['detail']
       if (typeof code === 'string' && typeof detail === 'string') {
-        errors.push({ codigo: code, detail: detail })
+        errors.push({ code: code, detail: detail })
       }
     }
   }
@@ -188,13 +188,13 @@ export function errorFromResponse(error: unknown, status: number): ApiError {
   if (envelope === null) {
     return new ApiError(
       status,
-      'error_desconocido',
+      'unexpected_error',
       `The API returned status ${status}`,
     )
   }
   const first = envelope.errors[0]
   if (first === undefined) {
-    return new ApiError(status, 'error_desconocido', envelope.message)
+    return new ApiError(status, 'unexpected_error', envelope.message)
   }
-  return new ApiError(status, first.codigo, first.detail)
+  return new ApiError(status, first.code, first.detail)
 }

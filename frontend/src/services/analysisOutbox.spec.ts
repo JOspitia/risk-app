@@ -22,11 +22,11 @@ import {
 import type { AnalysisResult } from '@/services/analysisPipeline'
 
 const RESULT = {
-  plantillaId: 'template-1',
-  plantillaVersion: 3,
-  resumenEjecutivo: 'Summary',
+  templateId: 'template-1',
+  templateVersion: 3,
+  executiveSummary: 'Summary',
   risks: [],
-  bloques: [],
+  blocks: [],
 } satisfies AnalysisResult
 
 describe('analysis outbox', () => {
@@ -44,7 +44,7 @@ describe('analysis outbox', () => {
 
   it('persists pending results across database connections and scopes them to the user', async () => {
     await savePendingResult('user-a', 'document-1', RESULT)
-    await savePendingResult('user-b', 'document-1', { ...RESULT, resumenEjecutivo: 'Other user' })
+    await savePendingResult('user-b', 'document-1', { ...RESULT, executiveSummary: 'Other user' })
 
     expect(await getPendingResult('user-a', 'document-1')).toMatchObject({
       userId: 'user-a',

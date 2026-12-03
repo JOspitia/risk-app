@@ -48,7 +48,7 @@ function forbiddenEnvelope(): Response {
       data: null,
       errors: [
         {
-          codigo: 'forbidden',
+          code: 'forbidden',
           detail: 'The account is deactivated and cannot perform any actions',
         },
       ],
@@ -83,7 +83,7 @@ describe('permissions store', () => {
 
     expect(permissions.permissions).toEqual(PERMISSIONS)
     expect(permissions.has('documents.view')).toBe(true)
-    expect(permissions.has('auditoria.ver')).toBe(false)
+    expect(permissions.has('audit_log.view')).toBe(false)
   })
 
   it('stores the API denial message without granting permissions', async () => {

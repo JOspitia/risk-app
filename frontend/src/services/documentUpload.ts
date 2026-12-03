@@ -122,14 +122,14 @@ export async function validateAndReadPdf(file: File): Promise<PdfMetadata> {
 /**
  * The ID of the existing document, if returned by the API.
  *
- * A 409 for duplicate content includes `data.documento_existente_id` in the
+ * A 409 for duplicate content includes `data.existing_document_id` in the
  * error envelope.
  */
 function existingDocumentIdFrom(error: unknown): string | null {
   if (typeof error !== 'object' || error === null) return null
   const data = (error as Record<string, unknown>)['data']
   if (typeof data !== 'object' || data === null) return null
-  const id = (data as Record<string, unknown>)['documento_existente_id']
+  const id = (data as Record<string, unknown>)['existing_document_id']
   return typeof id === 'string' && id !== '' ? id : null
 }
 
@@ -282,4 +282,4 @@ export async function uploadAndConfirmFile(
   await confirmArchivedFile(documentId)
 }
 
-export type RegisteredDocument = components['schemas']['DocumentoRegistradoResource']
+export type RegisteredDocument = components['schemas']['RegisteredDocumentResource']

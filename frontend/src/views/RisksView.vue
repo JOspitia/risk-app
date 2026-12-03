@@ -33,9 +33,9 @@ type Pentest = {
   reportDate?: string | null
   dueDate?: string | null
 }
-type GrupoPentests = {
+type PentestGroup = {
   service: string
-  versiones: { version: string; reportes: Pentest[] }[]
+  versions: { version: string; reports: Pentest[] }[]
 }
 
 const route = useRoute()
@@ -64,21 +64,21 @@ const filteredVulnerabilities = computed(() => {
 const followUpNote = ref('')
 const savingFollowUp = ref(false)
 const message = ref('')
-const tonoMensaje = ref<'error' | 'success'>('success')
+const messageTone = ref<'error' | 'success'>('success')
 const editingPentest = ref(false)
 const savingPentest = ref(false)
 const pentestForm = ref<PentestData | null>(null)
-const borradorSeguimiento = ref<{
+const followUpDraft = ref<{
   documentId: string
   riskIds: string[]
-  asunto: string
-  nota: string
+  subject: string
+  note: string
   recipients: string
 } | null>(null)
 const selectedPentest = computed(() => typeof route.query.document_id === 'string'
   ? pentests.value.find((pentest) => pentest.documentId === route.query.document_id) ?? null
   : null)
-const groupedPentests = computed<GrupoPentests[]>(() => {
+const groupedPentests = computed<PentestGroup[]>(() => {
   const services = new Map<string, Map<string, Pentest[]>>()
   const query = pentestSearch.value.trim().toLocaleLowerCase()
   const filteredPentests = pentests.value.filter((pentest) =>
@@ -88,15 +88,15 @@ const groupedPentests = computed<GrupoPentests[]>(() => {
   for (const pentest of filteredPentests) {
     const service = pentest.service || 'Service not specified'
     const version = pentest.serviceVersion || 'Version not specified'
-    const versiones = services.get(service) ?? new Map<string, Pentest[]>()
-    const reportes = versiones.get(version) ?? []
-    reportes.push(pentest)
-    versiones.set(version, reportes)
-    services.set(service, versiones)
+    const versions = services.get(service) ?? new Map<string, Pentest[]>()
+    const reports = versions.get(version) ?? []
+    reports.push(pentest)
+    versions.set(version, reports)
+    services.set(service, versions)
   }
-  return [...services.entries()].map(([service, versiones]) => ({
+  return [...services.entries()].map(([service, versions]) => ({
     service,
-    versiones: [...versiones.entries()].map(([version, reportes]) => ({ version, reportes })),
+    versions: [...versions.entries()].map(([version, reports]) => ({ version, reports })),
   }))
 })
 
@@ -107,12 +107,6 @@ function visibleCode(risk: Risk): string {
 }
 
 const statusLabels: Record<string, string> = {
-  abierta: 'Open',
-  en_remediacion: 'In remediation',
-  pendiente_retest: 'Pending retest',
-  pendiente_validacion: 'Pending validation',
-  aceptada: 'Accepted',
-  cerrada: 'Closed',
   open: 'Open',
   in_remediation: 'In remediation',
   pending_retest: 'Pending retest',
@@ -177,16 +171,16 @@ onMounted(async () => {
   try {
     const response = await apiClient.GET('/api/v1/documents', { params: { query: { page: 1, size: 100 } } })
     if (!response.response.ok) throw errorFromResponse(response.error, response.response.status)
-    pentests.value = (response.data?.data?.documents ?? []).map((documento) => ({
-      documentId: documento.document_id,
-      ...(documento.service !== undefined ? { service: documento.service } : {}),
-      fileName: documento.file_name,
-      ...(documento.service_version !== undefined ? { serviceVersion: documento.service_version } : {}),
-      ...(documento.evaluation_name !== undefined ? { evaluationName: documento.evaluation_name } : {}),
-      ...(documento.default_owner_name !== undefined ? { defaultOwnerName: documento.default_owner_name } : {}),
-      ...(documento.default_owner_email !== undefined ? { defaultOwnerEmail: documento.default_owner_email } : {}),
-      ...(documento.report_date !== undefined ? { reportDate: documento.report_date } : {}),
-      ...(documento.due_date !== undefined ? { dueDate: documento.due_date } : {}),
+    pentests.value = (response.data?.data?.documents ?? []).map((document) => ({
+      documentId: document.document_id,
+      ...(document.service !== undefined ? { service: document.service } : {}),
+      fileName: document.file_name,
+      ...(document.service_version !== undefined ? { serviceVersion: document.service_version } : {}),
+      ...(document.evaluation_name !== undefined ? { evaluationName: document.evaluation_name } : {}),
+      ...(document.default_owner_name !== undefined ? { defaultOwnerName: document.default_owner_name } : {}),
+      ...(document.default_owner_email !== undefined ? { defaultOwnerEmail: document.default_owner_email } : {}),
+      ...(document.report_date !== undefined ? { reportDate: document.report_date } : {}),
+      ...(document.due_date !== undefined ? { dueDate: document.due_date } : {}),
     }))
     const documentId = route.query.document_id
     if (typeof documentId === 'string') {
@@ -226,13 +220,13 @@ function startPentestEdit(): void {
 
 async function savePentest(): Promise<void> {
   const pentest = selectedPentest.value
-  const formulario = pentestForm.value
-  if (!pentest || !formulario) return
+  const form = pentestForm.value
+  if (!pentest || !form) return
   savingPentest.value = true
   error.value = ''
   message.value = ''
   try {
-    const updatedPentest = await updatePentest(pentest.documentId, formulario)
+    const updatedPentest = await updatePentest(pentest.documentId, form)
     if (updatedPentest) {
       pentests.value = pentests.value.map((row) => row.documentId === updatedPentest.documentId
         ? { ...row, ...updatedPentest }
@@ -241,7 +235,7 @@ async function savePentest(): Promise<void> {
     editingPentest.value = false
     pentestForm.value = null
     message.value = 'Pentest details updated. Existing vulnerability owners were not changed.'
-    tonoMensaje.value = 'success'
+    messageTone.value = 'success'
   } catch (failure) {
     error.value = failure instanceof Error ? failure.message : 'Could not update pentest details.'
   } finally {
@@ -253,15 +247,15 @@ async function loadPentestRisks(documentId: string): Promise<void> {
   try {
     const result = await listRisks({ documentId, size: 100 })
     pentestRisks.value = result.items
-    const [archivosPentest, archivosVulnerabilidades] = await Promise.all([
+    const [pentestFiles, vulnerabilityFiles] = await Promise.all([
       listPentestResponseFiles(documentId),
       Promise.all(result.items.map(async (risk) => [
         risk.id,
         await listRiskResponses(risk.id),
       ] as const)),
     ])
-    responsesPentest.value = archivosPentest
-    responses.value = Object.fromEntries(archivosVulnerabilidades)
+    responsesPentest.value = pentestFiles
+    responses.value = Object.fromEntries(vulnerabilityFiles)
     selectedRiskIds.value = []
   } catch (failure) {
     error.value = failure instanceof Error ? failure.message : 'Could not load pentest findings.'
@@ -277,7 +271,7 @@ async function uploadPentestResponsePdf(event: Event): Promise<void> {
     await uploadPentestResponse(documentId, file)
     responsesPentest.value = await listPentestResponseFiles(documentId)
     message.value = 'Pentest response PDF uploaded privately.'
-    tonoMensaje.value = 'success'
+    messageTone.value = 'success'
   } catch (errorValue) {
     error.value = errorValue instanceof Error ? errorValue.message : 'Could not upload the pentest response PDF.'
   } finally {
@@ -311,27 +305,27 @@ async function openResponsePdf(storagePath: string): Promise<void> {
 
 function openFollowUpDraft(): void {
   const pentest = selectedPentest.value
-  const seleccionados = pentestRisks.value.filter((risk) =>
+  const selected = pentestRisks.value.filter((risk) =>
     selectedRiskIds.value.includes(risk.id),
   )
-  if (!pentest || seleccionados.length === 0) return
-  const nombre = pentest.evaluationName || pentest.fileName
-  const vulnerabilidades = seleccionados
+  if (!pentest || selected.length === 0) return
+  const name = pentest.evaluationName || pentest.fileName
+  const vulnerabilities = selected
     .map((risk) => `- ${visibleCode(risk)} · ${risk.title}`)
     .join('\n')
-  borradorSeguimiento.value = {
+  followUpDraft.value = {
     documentId: pentest.documentId,
-    riskIds: seleccionados.map((risk) => risk.id),
-    asunto: `Follow-up - ${nombre}`,
-    nota: [
-      `Follow-up - ${nombre}`,
-      `Pentest: ${nombre}`,
+    riskIds: selected.map((risk) => risk.id),
+    subject: `Follow-up - ${name}`,
+    note: [
+      `Follow-up - ${name}`,
+      `Pentest: ${name}`,
       `Service: ${pentest.service || 'Service not specified'}`,
       `Service version: ${pentest.serviceVersion || 'Version not specified'}`,
       `Owner: ${pentest.defaultOwnerName || 'Unassigned'}`,
       '',
       'Selected vulnerabilities:',
-      vulnerabilidades,
+      vulnerabilities,
       '',
       followUpNote.value.trim(),
     ].join('\n'),
@@ -339,19 +333,19 @@ function openFollowUpDraft(): void {
   }
 }
 
-async function saveFollowUp(enviarCorreo: boolean): Promise<void> {
-  const borrador = borradorSeguimiento.value
-  if (!borrador) return
+async function saveFollowUp(sendEmail: boolean): Promise<void> {
+  const draft = followUpDraft.value
+  if (!draft) return
   savingFollowUp.value = true
   error.value = ''
   message.value = ''
   try {
     const emailStatus = await addPentestFollowUp(
-      borrador.documentId,
-      borrador.riskIds,
-      borrador.nota,
-      enviarCorreo
-        ? borrador.recipients.split(/[;,\n]/).map((value) => value.trim()).filter(Boolean)
+      draft.documentId,
+      draft.riskIds,
+      draft.note,
+      sendEmail
+        ? draft.recipients.split(/[;,\n]/).map((value) => value.trim()).filter(Boolean)
         : [],
     )
     message.value = emailStatus === 'error'
@@ -359,9 +353,9 @@ async function saveFollowUp(enviarCorreo: boolean): Promise<void> {
       : emailStatus === 'sent'
         ? 'Follow-up saved and email sent.'
         : 'Follow-up saved.'
-    tonoMensaje.value = emailStatus === 'error' ? 'error' : 'success'
+    messageTone.value = emailStatus === 'error' ? 'error' : 'success'
     followUpNote.value = ''
-    borradorSeguimiento.value = null
+    followUpDraft.value = null
     selectedRiskIds.value = []
   } catch (failure) {
     error.value = failure instanceof Error ? failure.message : 'Could not save the follow-up.'
@@ -422,28 +416,28 @@ async function saveFollowUp(enviarCorreo: boolean): Promise<void> {
           <TextField
             v-model="pentestForm.service"
             label="Service"
-            requerido
+            required
           />
           <TextField
             v-model="pentestForm.serviceVersion"
             label="Service version"
-            requerido
+            required
           />
           <TextField
             v-model="pentestForm.evaluationName"
             label="Report name"
-            requerido
+            required
           />
           <TextField
             v-model="pentestForm.defaultOwnerName"
             label="Owner name"
-            requerido
+            required
           />
           <TextField
             v-model="pentestForm.defaultOwnerEmail"
             label="Owner email"
             type="email"
-            requerido
+            required
           />
           <label class="flex flex-col gap-1 text-sm font-semibold text-text-2">
             Report date
@@ -484,7 +478,7 @@ async function saveFollowUp(enviarCorreo: boolean): Promise<void> {
       <InlineNotice
         v-if="message"
         :message="message"
-        :tone="tonoMensaje"
+        :tone="messageTone"
       />
       <section class="space-y-3 border-b border-border pb-4">
         <h3 class="font-semibold text-text">
@@ -502,7 +496,7 @@ async function saveFollowUp(enviarCorreo: boolean): Promise<void> {
             :key="response.id"
           >
             <button
-              class="text-enlace underline"
+              class="text-link underline"
               type="button"
               @click="openResponsePdf(response.file_path)"
             >
@@ -583,7 +577,7 @@ async function saveFollowUp(enviarCorreo: boolean): Promise<void> {
                 :key="response.id"
               >
                 <button
-                  class="text-enlace underline"
+                  class="text-link underline"
                   type="button"
                   @click="openResponsePdf(response.file_path)"
                 >
@@ -633,7 +627,7 @@ async function saveFollowUp(enviarCorreo: boolean): Promise<void> {
         </div>
       </section>
       <section
-        v-if="borradorSeguimiento"
+        v-if="followUpDraft"
         class="space-y-3 border border-border bg-surface p-4"
         aria-labelledby="follow-up-draft-title"
       >
@@ -647,28 +641,28 @@ async function saveFollowUp(enviarCorreo: boolean): Promise<void> {
           This exact message will be saved. Choose whether to send it by email.
         </p>
         <p class="text-sm font-medium text-text-2">
-          {{ borradorSeguimiento.asunto }}
+          {{ followUpDraft.subject }}
         </p>
         <TextAreaField
-          v-model="borradorSeguimiento.nota"
+          v-model="followUpDraft.note"
           label="Follow-up email and saved note"
           :rows="12"
         />
         <TextField
-          v-model="borradorSeguimiento.recipients"
+          v-model="followUpDraft.recipients"
           label="Email recipients"
           help="Separate multiple addresses with commas or semicolons."
         />
         <div class="flex flex-wrap justify-end gap-2">
           <Button
             variant="secondary"
-            :disabled="savingFollowUp || !borradorSeguimiento.nota.trim()"
+            :disabled="savingFollowUp || !followUpDraft.note.trim()"
             @click="saveFollowUp(false)"
           >
             Save without sending
           </Button>
           <Button
-            :disabled="savingFollowUp || !borradorSeguimiento.nota.trim() || !borradorSeguimiento.recipients.trim()"
+            :disabled="savingFollowUp || !followUpDraft.note.trim() || !followUpDraft.recipients.trim()"
             @click="saveFollowUp(true)"
           >
             Save and send email
@@ -676,7 +670,7 @@ async function saveFollowUp(enviarCorreo: boolean): Promise<void> {
           <Button
             variant="ghost"
             :disabled="savingFollowUp"
-            @click="borradorSeguimiento = null"
+            @click="followUpDraft = null"
           >
             Cancel
           </Button>
@@ -715,7 +709,7 @@ async function saveFollowUp(enviarCorreo: boolean): Promise<void> {
           {{ service.service }}
         </h2>
         <section
-          v-for="version in service.versiones"
+          v-for="version in service.versions"
           :key="version.version"
           class="space-y-2 border-l-2 border-border pl-4"
         >
@@ -723,7 +717,7 @@ async function saveFollowUp(enviarCorreo: boolean): Promise<void> {
             Version {{ version.version }}
           </h3>
           <article
-            v-for="pentest in version.reportes"
+            v-for="pentest in version.reports"
             :key="pentest.documentId"
             class="border border-border bg-surface p-4"
           >
@@ -768,7 +762,7 @@ async function saveFollowUp(enviarCorreo: boolean): Promise<void> {
                     >
                       <RouterLink
                         :to="{ path: '/risks', query: { document_id: pentest.documentId, risk_id: risk.id } }"
-                        class="text-sm font-medium text-enlace hover:underline"
+                        class="text-sm font-medium text-link hover:underline"
                       >
                         {{ visibleCode(risk) }} · {{ risk.title }}
                       </RouterLink>

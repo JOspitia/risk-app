@@ -1,81 +1,82 @@
 /**
- * El model en el navegador (HU-05).
+ * The model in the browser (HU-05).
  *
- * Este es el **unico** archivo que conoce WebLLM. El resto de la aplicacion
- * habla con `downloadModel()`, `isModelCached()` y `deleteModelFromCache()`,
- * que no dependen del model concreto: si manana el model es otro, cambia este
- * archivo y no la pantalla.
+ * This is the **only** file that knows WebLLM. The rest of the application
+ * talks to `downloadModel()`, `isModelCached()` and `deleteModelFromCache()`,
+ * which do not depend on the specific model: if tomorrow the model is another
+ * one, this file changes and the screen does not.
  *
- * **El modulo se carga con `import()` dinamico**: el bundle del model pesa
- * cientos de megabytes, y bajarlo en cada visita haria la aplicacion
- * inutilizable. El chunk sale aparte en el build (`manualChunks` de
- * `vite.config.ts`) y solo se pide cuando alguien va a usar el model.
+ * **The module is loaded with a dynamic `import()`**: the model bundle weighs
+ * hundreds of megabytes, and downloading it on every visit would make the
+ * application unusable. The chunk goes out separately in the build
+ * (`manualChunks` in `vite.config.ts`) and is only requested when someone is
+ * going to use the model.
  *
- * **Los pesos van a la Cache API**, no a cookies: una cookie tiene un limite
- * de 4 KB, y un modelo son gigabytes (CA-06). WebLLM escribe en la cache del
- * navegador; este modulo no escribe en `document.cookie` en ningun lado.
+ * **The weights go to the Cache API**, not to cookies: a cookie has a 4 KB
+ * limit, and a model is gigabytes (CA-06). WebLLM writes to the browser cache;
+ * this module does not write to `document.cookie` anywhere.
  */
 
-import { bytesDeMegabytes } from '@/services/storage'
-import { TAMANO_MAXIMO_MODELO_MB } from '@/services/capabilities'
+import { bytesFromMegabytes } from '@/services/storage'
+import { MAX_MODEL_SIZE_MB } from '@/services/capabilities'
 
 /**
- * El tiempo maximo de una descarga, en milisegundos (HU-05, seccion 4).
+ * The maximum time of a download, in milliseconds (HU-05, section 4).
  *
- * Pasado ese tiempo la descarga se cancela y se reintenta. Son diez minutos:
- * por encima de una conexion de casa, y por debajo de la paciencia de una
- * persona que espera.
+ * Past that time the download is cancelled and retried. Ten minutes: above a
+ * home connection, and below the patience of a person waiting.
  */
 export const DOWNLOAD_TIMEOUT_MS = 600000
 
 /**
- * Cuantos reintentos hace una descarga que falla por red (HU-05, seccion 4).
+ * How many retries a download that fails because of the network makes
+ * (HU-05, section 4).
  *
- * Acotados a proposito: un reintento infinito es una descarga infinita.
+ * Bounded on purpose: an infinite retry is an infinite download.
  */
 export const DOWNLOAD_RETRIES = 2
 
 /**
- * La velocidad de conexion que se supone para calcular el tiempo estimado
+ * The connection speed assumed to calculate the estimated time
  * (HU-05, CA-03).
  *
- * Es un **supuesto**, y la interfaz lo dice: el tiempo que se muestra antes de
- * empezar sale de esta cifra, no de una medicion. Durante la descarga, el
- * tiempo restante se calcula con la velocidad **real**.
+ * It is an **assumption**, and the interface says so: the time shown before
+ * starting comes from this figure, not from a measurement. During the
+ * download, the remaining time is calculated with the **real** speed.
  */
 export const ESTIMATED_DOWNLOAD_SPEED_MB_S = 5
 
 /**
- * Los codes de una falla del model.
+ * The codes of a model failure.
  *
- * Son legibles por maquina: la vista decide con el, no con el texto. El
- * texto es para la persona.
+ * They are machine-readable: the view decides with them, not with the text.
+ * The text is for the person.
  */
 export type EngineErrorCode =
-  /** El navegador no puede ejecutar el model (SP-01). */
+  /** The browser cannot run the model (SP-01). */
   | 'no_webgpu'
-  /** No hay espacio en el disco para el modelo (SP-06). */
+  /** There is no space on the disk for the model (SP-06). */
   | 'insufficient_storage'
-  /** La red fallo (SP-03). */
+  /** The network failed (SP-03). */
   | 'network_error'
-  /** La descarga supero el tiempo maximo (SP-04). */
+  /** The download exceeded the maximum time (SP-04). */
   | 'timeout'
-  /** La cache del modelo esta danada (SP-07). */
+  /** The model cache is damaged (SP-07). */
   | 'corrupt_cache'
-  /** El modelo supera el limite estricto de descarga de la HU-05. */
+  /** The model exceeds the strict download limit of HU-05. */
   | 'model_size_exceeds_limit'
-  /** El navegador no ofrece un bloqueo seguro entre pestanas. */
+  /** The browser does not offer a secure lock between tabs. */
   | 'cross_tab_lock_unsupported'
-  /** El modelo no esta en el roleCatalog de WebLLM (CE-05). */
+  /** The model is not in the WebLLM catalog (CE-05). */
   | 'unknown_model'
-  /** Una falla que no se sabe clasificar. */
+  /** A failure that cannot be classified. */
   | 'unknown_error'
 
 /**
- * Una falla del model.
+ * A model failure.
  *
- * El code es lo que la vista decide con; el message es lo que la persona
- * lee.
+ * The code is what the view decides with; the message is what the person
+ * reads.
  */
 export class EngineError extends Error {
   readonly code: EngineErrorCode
@@ -88,155 +89,154 @@ export class EngineError extends Error {
 }
 
 /**
- * Lo que WebLLM reporta mientras carga el modelo.
+ * What WebLLM reports while loading the model.
  *
- * Es una copia de su reporte, y no el tipo del paquete: el archivo no importa
- * a WebLLM de forma estatica, porque el paquete se carga con `import()`
- * dinamico.
+ * It is a copy of its report, not the package type: the file does not import
+ * WebLLM statically, because the package is loaded with a dynamic `import()`.
  */
 export type ProgressReport = {
-  /** El porcentaje, de 0 a 100. */
+  /** The percentage, from 0 to 100. */
   progress: number
-  /** Los segundos que lleva. */
+  /** The seconds it has taken. */
   timeElapsed: number
-  /** Lo que el model esta haciendo, en texto. */
+  /** What the model is doing, in text. */
   text: string
 }
 
-/** El avance de una descarga, en los terminos que la interfaz entiende. */
+/** The progress of a download, in the terms the interface understands. */
 export type DownloadProgress = {
-  /** El porcentaje, de 0 a 100. */
-  porcentaje: number
-  /** Los bytes que ya se descargaron. */
-  bytesDescargados: number
-  /** Los bytes que se esperan en total. */
-  bytesTotales: number
-  /** Los segundos que faltan, si se pueden calcular. */
-  segundosRestantes: number | null
+  /** The percentage, from 0 to 100. */
+  percentage: number
+  /** The bytes already downloaded. */
+  downloadedBytes: number
+  /** The bytes expected in total. */
+  totalBytes: number
+  /** The seconds remaining, if they can be calculated. */
+  remainingSeconds: number | null
 }
 
-/** Lo que la descarga necesita saber. */
+/** What the download needs to know. */
 export type DownloadOptions = {
-  /** Los bytes que se esperan en total. */
-  bytesTotales: number
-  /** Se llama con cada avance. */
-  alProgresar?: (progreso: DownloadProgress) => void
-  /** El tiempo maximo. Por defecto, `DOWNLOAD_TIMEOUT_MS`. */
+  /** The bytes expected in total. */
+  totalBytes: number
+  /** Called with every advance. */
+  onProgress?: (progress: DownloadProgress) => void
+  /** The maximum time. By default, `DOWNLOAD_TIMEOUT_MS`. */
   timeoutMs?: number
-  /** Espacio libre que reporto el navegador, en megabytes. */
-  espacioLibreMb?: number
+  /** Free space reported by the browser, in megabytes. */
+  freeSpaceMb?: number
 }
 
-/** La forma del paquete de WebLLM que este modulo usa. */
-type MotorDeWebllm = {
+/** The shape of the WebLLM package that this module uses. */
+type WebLLMEnginePackage = {
   CreateWebWorkerMLCEngine: (
     worker: Worker,
-    modeloId: string,
-    configuracion: {
-      initProgressCallback?: (reporte: ProgressReport) => void
+    modelId: string,
+    configuration: {
+      initProgressCallback?: (report: ProgressReport) => void
       logLevel?: string
     },
   ) => Promise<unknown>
-  hasModelInCache: (modeloId: string) => Promise<boolean>
-  deleteModelAllInfoInCache: (modeloId: string) => Promise<void>
+  hasModelInCache: (modelId: string) => Promise<boolean>
+  deleteModelAllInfoInCache: (modelId: string) => Promise<void>
 }
 
-/** El Web Lock compartido por todas las pestanas de este origen. */
-const BLOQUEO_MOTOR = 'risk-app:webllm-engine'
+/** The Web Lock shared by every tab of this origin. */
+const ENGINE_LOCK = 'risk-app:webllm-engine'
 
-function gestorDeBloqueos(): LockManager | undefined {
+function lockManager(): LockManager | undefined {
   return (navigator as Navigator & { locks?: LockManager }).locks
 }
 
 /**
- * Carga el model.
+ * Loads the model.
  *
- * El `import()` es dinamico a proposito: el bundle del model no debe entrar en
- * la primera descarga de la aplicacion.
+ * The `import()` is dynamic on purpose: the model bundle must not enter the
+ * first download of the application.
  */
-async function cargarMotor(): Promise<MotorDeWebllm> {
-  return (await import('@mlc-ai/web-llm')) as unknown as MotorDeWebllm
+async function loadEngine(): Promise<WebLLMEnginePackage> {
+  return (await import('@mlc-ai/web-llm')) as unknown as WebLLMEnginePackage
 }
 
 /**
- * Dice si el modelo ya esta en la cache del navegador.
+ * Says whether the model is already in the browser cache.
  *
- * Es una operacion **local**: no usa la red. Por eso la segunda visita
- * funciona sin conexion (CA-07, CA-11).
+ * It is a **local** operation: it does not use the network. That is why the
+ * second visit works without a connection (CA-07, CA-11).
  */
-export async function isModelCached(modeloId: string): Promise<boolean> {
-  const model = await cargarMotor()
-  return model.hasModelInCache(modeloId).catch(() => false)
+export async function isModelCached(modelId: string): Promise<boolean> {
+  const model = await loadEngine()
+  return model.hasModelInCache(modelId).catch(() => false)
 }
 
 /**
- * Borra el modelo de la cache del navegador.
+ * Deletes the model from the browser cache.
  *
- * Borra los pesos, el tokenizador, la configuracion del chat y el wasm: todo
- * lo que WebLLM guardo de ese modelo. Es lo que libera el espacio (CA-10) y
- * lo que limpia una cache a medias (SP-03, CA-08).
+ * It deletes the weights, the tokenizer, the chat configuration and the wasm:
+ * everything WebLLM stored for that model. That is what frees the space
+ * (CA-10) and what cleans a half-finished cache (SP-03, CA-08).
  */
-export async function deleteModelFromCache(modeloId: string): Promise<void> {
-  const model = await cargarMotor()
-  await model.deleteModelAllInfoInCache(modeloId).catch(() => undefined)
+export async function deleteModelFromCache(modelId: string): Promise<void> {
+  const model = await loadEngine()
+  await model.deleteModelAllInfoInCache(modelId).catch(() => undefined)
 }
 
 /**
- * Traduce el reporte del model a los numeros que la interfaz muestra.
+ * Translates the model report into the numbers the interface shows.
  *
- * WebLLM reporta el porcentaje y el texto; los **bytes** salen del texto
- * ("... 200MB fetched") cuando estan, y del porcentaje cuando no. El tiempo
- * restante sale de lo que lleva y lo que falta: es una **estimacion**, y por
- * eso se muestra como tal.
+ * WebLLM reports the percentage and the text; the **bytes** come from the text
+ * ("... 200MB fetched") when they are there, and from the percentage when they
+ * are not. The remaining time comes from what has elapsed and what is missing:
+ * it is an **estimate**, and that is why it is shown as such.
  */
 export function parseDownloadProgress(
-  reporte: ProgressReport,
-  bytesTotales: number,
+  report: ProgressReport,
+  totalBytes: number,
 ): DownloadProgress {
-  const porcentaje = Math.max(0, Math.min(100, reporte.progress))
+  const percentage = Math.max(0, Math.min(100, report.progress))
 
-  const encontrado = /([\d.]+)\s*MB\s+fetched/.exec(reporte.text)
-  const dato = encontrado?.[1]
-  const bytesDescargados =
-    dato === undefined
-      ? Math.round((bytesTotales * porcentaje) / 100)
-      : Math.round(Number(dato) * 1024 * 1024)
+  const found = /([\d.]+)\s*MB\s+fetched/.exec(report.text)
+  const value = found?.[1]
+  const downloadedBytes =
+    value === undefined
+      ? Math.round((totalBytes * percentage) / 100)
+      : Math.round(Number(value) * 1024 * 1024)
 
-  const segundosRestantes =
-    porcentaje > 0 && porcentaje < 100
-      ? Math.round((reporte.timeElapsed / porcentaje) * (100 - porcentaje))
+  const remainingSeconds =
+    percentage > 0 && percentage < 100
+      ? Math.round((report.timeElapsed / percentage) * (100 - percentage))
       : null
 
   return {
-    porcentaje,
-    bytesDescargados,
-    bytesTotales,
-    segundosRestantes,
+    percentage,
+    downloadedBytes,
+    totalBytes,
+    remainingSeconds,
   }
 }
 
 /**
- * Traduce una falla del model a un error con code.
+ * Translates a model failure into an error with a code.
  *
- * WebLLM no expone codes de error: solo messages. La clasificacion es por
- * message, y es **a proposito**: un `catch` que se traga el error y devuelve
- * "algo fallo" deja a la persona sin saber si reintentar, cambiar de modelo
- * o liberar espacio.
+ * WebLLM does not expose error codes: only messages. The classification is by
+ * message, and it is **on purpose**: a `catch` that swallows the error and
+ * returns "something failed" leaves the person without knowing whether to
+ * retry, change the model, or free space.
  *
- * `estabaEnCache` distingue el caso de SP-07: si el modelo ya estaba en la
- * cache y no se puede inicializar, la cache esta danada.
+ * `wasCached` distinguishes the SP-07 case: if the model was already in the
+ * cache and cannot be initialized, the cache is damaged.
  */
 export function classifyEngineError(
-  fallo: unknown,
-  estabaEnCache: boolean,
-  bytesTotales: number,
-  espacioLibreMb?: number,
+  failure: unknown,
+  wasCached: boolean,
+  totalBytes: number,
+  freeSpaceMb?: number,
 ): EngineError {
-  if (fallo instanceof EngineError) {
-    return fallo
+  if (failure instanceof EngineError) {
+    return failure
   }
 
-  const message = fallo instanceof Error ? fallo.message : String(fallo)
+  const message = failure instanceof Error ? failure.message : String(failure)
 
   if (/webgpu/i.test(message)) {
     return new EngineError(
@@ -253,13 +253,13 @@ export function classifyEngineError(
   }
 
   if (/quota|not enough space|no space|disk full/i.test(message)) {
-    const espacio =
-      espacioLibreMb === undefined
+    const space =
+      freeSpaceMb === undefined
         ? 'The browser does not report how much space is available.'
-        : `The browser reports ${formatoTamano(bytesDeMegabytes(espacioLibreMb))} available.`
+        : `The browser reports ${formatSize(bytesFromMegabytes(freeSpaceMb))} available.`
     return new EngineError(
       'insufficient_storage',
-      `There is no space on this device for the model: ${formatoTamano(bytesTotales)} are needed. ${espacio}`,
+      `There is no space on this device for the model: ${formatSize(totalBytes)} are needed. ${space}`,
     )
   }
 
@@ -270,7 +270,7 @@ export function classifyEngineError(
     )
   }
 
-  if (estabaEnCache) {
+  if (wasCached) {
     return new EngineError(
       'corrupt_cache',
       'The model copy on this device is damaged. It was cleaned and has to be downloaded again.',
@@ -284,28 +284,28 @@ export function classifyEngineError(
 }
 
 /**
- * Espera una promesa, pero no mas de `timeoutMs`. Al vencer, termina el
- * Web Worker antes de borrar la cache: asi el model no puede seguir
- * escribiendo despues de que otro intento empiece (SP-04, EC-03).
+ * Waits for a promise, but no longer than `timeoutMs`. On expiry, it terminates
+ * the Web Worker before clearing the cache: that way the model cannot keep
+ * writing after another attempt starts (SP-04, EC-03).
  */
-async function conTimeout<T>(
-  promesa: Promise<T>,
+async function withTimeout<T>(
+  promise: Promise<T>,
   timeoutMs: number,
-  alAbandonar: () => Promise<void>,
+  onAbandon: () => Promise<void>,
 ): Promise<T> {
-  let temporizador: ReturnType<typeof setTimeout> | undefined
+  let timer: ReturnType<typeof setTimeout> | undefined
 
-  const tiempo = new Promise<never>((_resolver, rechazar) => {
-      temporizador = setTimeout(() => {
+  const timeout = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => {
         void (async () => {
           try {
-            await alAbandonar()
+            await onAbandon()
           } finally {
-            const minutos = Math.max(1, Math.round(timeoutMs / 60000))
-            rechazar(
+            const minutes = Math.max(1, Math.round(timeoutMs / 60000))
+            reject(
               new EngineError(
                 'timeout',
-                `The download exceeded the time limit (${minutos} ${minutos === 1 ? 'minute' : 'minutes'}). It can be retried.`,
+                `The download exceeded the time limit (${minutes} ${minutes === 1 ? 'minute' : 'minutes'}). It can be retried.`,
               ),
             )
           }
@@ -314,45 +314,46 @@ async function conTimeout<T>(
   })
 
   try {
-    return await Promise.race([promesa, tiempo])
+    return await Promise.race([promise, timeout])
   } finally {
-    if (temporizador !== undefined) {
-      clearTimeout(temporizador)
+    if (timer !== undefined) {
+      clearTimeout(timer)
     }
   }
 }
 
 /**
- * Deja el modelo listo en este equipo.
+ * Leaves the model ready on this device.
  *
- * Si el modelo ya esta en la cache, WebLLM lo carga de ahi y **no descarga
- * nada** (CA-07). Si no esta, lo descarga, con el progreso que se le pida.
+ * If the model is already in the cache, WebLLM loads it from there and
+ * **downloads nothing** (CA-07). If it is not, it downloads it, with the
+ * progress that is requested.
  *
- * Ante una falla:
+ * On a failure:
  *
- * - **La cache a medias se limpia** antes de reintentar (SP-03, CA-08): una
- *   cache a medias no sirve y ocupa espacio.
- * - **Una cache danada se limpia y se vuelve a descargar** (SP-07).
- * - **Una falla de red se reintenta**, hasta `DOWNLOAD_RETRIES` veces
- *   (HU-05, seccion 4). Las demas no se reintentan: sin WebGPU o sin espacio
- *   en disco, reintentar es volver a fallar.
+ * - **The half-finished cache is cleared** before retrying (SP-03, CA-08): a
+ *   half-finished cache is useless and takes space.
+ * - **A damaged cache is cleared and downloaded again** (SP-07).
+ * - **A network failure is retried**, up to `DOWNLOAD_RETRIES` times
+ *   (HU-05, section 4). The others are not retried: without WebGPU or without
+ *   disk space, retrying is failing again.
  *
- * El timeout termina el worker y limpia la cache bajo el bloqueo del origen.
- * Despues se reintenta hasta el limite configurado; el ultimo fallo se muestra
- * en la pantalla (SP-04, EC-03).
+ * The timeout terminates the worker and clears the cache under the origin lock.
+ * Then it retries up to the configured limit; the last failure is shown on the
+ * screen (SP-04, EC-03).
  */
 export async function downloadModel(
-  modeloId: string,opciones: DownloadOptions,
+  modelId: string,options: DownloadOptions,
 ): Promise<void> {
-  const limiteEnBytes = bytesDeMegabytes(TAMANO_MAXIMO_MODELO_MB)
-  if (opciones.bytesTotales > limiteEnBytes) {
+  const limitInBytes = bytesFromMegabytes(MAX_MODEL_SIZE_MB)
+  if (options.totalBytes > limitInBytes) {
     throw new EngineError(
       'model_size_exceeds_limit',
-      `The model exceeds the ${TAMANO_MAXIMO_MODELO_MB} MB download limit. Choose a smaller one.`,
+      `The model exceeds the ${MAX_MODEL_SIZE_MB} MB download limit. Choose a smaller one.`,
     )
   }
 
-  const locks = gestorDeBloqueos()
+  const locks = lockManager()
   if (locks === undefined) {
     throw new EngineError(
       'cross_tab_lock_unsupported',
@@ -360,66 +361,66 @@ export async function downloadModel(
     )
   }
 
-  const model = await cargarMotor()
-  const timeoutMs = opciones.timeoutMs ?? DOWNLOAD_TIMEOUT_MS
+  const model = await loadEngine()
+  const timeoutMs = options.timeoutMs ?? DOWNLOAD_TIMEOUT_MS
 
-  await locks.request(BLOQUEO_MOTOR, { mode: 'exclusive' }, async () => {
+  await locks.request(ENGINE_LOCK, { mode: 'exclusive' }, async () => {
     // Check inside the lock: another tab may have completed the cache while
     // this one was waiting (EC-03).
-    const estabaEnCache = await model.hasModelInCache(modeloId).catch(() => false)
+    const wasCached = await model.hasModelInCache(modelId).catch(() => false)
 
-    for (let intento = 0; intento <= DOWNLOAD_RETRIES; intento += 1) {
+    for (let attempt = 0; attempt <= DOWNLOAD_RETRIES; attempt += 1) {
       let worker: Worker | undefined
-      let workerTerminado = false
-      const terminarWorker = (): void => {
-        if (worker !== undefined && !workerTerminado) {
+      let workerTerminated = false
+      const terminateWorker = (): void => {
+        if (worker !== undefined && !workerTerminated) {
           worker.terminate()
-          workerTerminado = true
+          workerTerminated = true
         }
       }
       try {
         worker = new Worker(new URL('./webllm.worker.ts', import.meta.url), {
           type: 'module',
         })
-        const carga = model.CreateWebWorkerMLCEngine(worker, modeloId, {
-          initProgressCallback: (reporte: ProgressReport) => {
-            opciones.alProgresar?.(parseDownloadProgress(reporte, opciones.bytesTotales))
+        const load = model.CreateWebWorkerMLCEngine(worker, modelId, {
+          initProgressCallback: (report: ProgressReport) => {
+            options.onProgress?.(parseDownloadProgress(report, options.totalBytes))
           },
           logLevel: 'WARN',
         })
 
-        await conTimeout(carga, timeoutMs, async () => {
-          terminarWorker()
-          await deleteModelFromCache(modeloId)
+        await withTimeout(load, timeoutMs, async () => {
+          terminateWorker()
+          await deleteModelFromCache(modelId)
         })
-        terminarWorker()
+        terminateWorker()
         return
-      } catch (fallo) {
-        terminarWorker()
+      } catch (failure) {
+        terminateWorker()
         const error = classifyEngineError(
-          fallo,
-          estabaEnCache,
-          opciones.bytesTotales,
-          opciones.espacioLibreMb,
+          failure,
+          wasCached,
+          options.totalBytes,
+          options.freeSpaceMb,
         )
 
         // The timeout already terminated the worker and cleared the cache
         // before releasing the lock. Retries are bounded by the user story.
         if (error.code === 'timeout') {
-          if (intento < DOWNLOAD_RETRIES) {
+          if (attempt < DOWNLOAD_RETRIES) {
             continue
           }
           throw error
         }
 
         // A partial cache is unusable: clear it before retrying.
-        await deleteModelFromCache(modeloId)
+        await deleteModelFromCache(modelId)
 
-        const seReintenta =
-          (error.code === 'corrupt_cache' && intento === 0) ||
-          (error.code === 'network_error' && intento < DOWNLOAD_RETRIES)
+        const isRetried =
+          (error.code === 'corrupt_cache' && attempt === 0) ||
+          (error.code === 'network_error' && attempt < DOWNLOAD_RETRIES)
 
-        if (!seReintenta) {
+        if (!isRetried) {
           throw error
         }
       }
@@ -432,24 +433,24 @@ export async function downloadModel(
   })
 }
 
-/** El tamano de un modelo, en bytes, a partir de los megabytes del roleCatalog. */
-export function bytesDeModelo(megabytes: number): number {
-  return bytesDeMegabytes(megabytes)
+/** The size of a model, in bytes, from the megabytes in the catalog. */
+export function modelSizeInBytes(megabytes: number): number {
+  return bytesFromMegabytes(megabytes)
 }
 
 /**
- * El tamano en palabras.
+ * The size in words.
  *
- * El roleCatalog no trae el tamano del archivo: trae la VRAM estimada del
- * modelo, que es la cifra que la HU usa como tamano de la descarga ("2.2 GB"
- * para Llama 3.2 3B, que son 2200 MB en el roleCatalog). El gigabyte se cuenta
- * en base 10, como en la HU, y el megabyte en base 2, como los bytes que
- * reporta el model.
+ * The catalog does not carry the file size: it carries the estimated VRAM of
+ * the model, which is the figure the HU uses as the download size ("2.2 GB"
+ * for Llama 3.2 3B, which is 2200 MB in the catalog). The gigabyte is counted
+ * in base 10, as in the HU, and the megabyte in base 2, as the bytes the model
+ * reports.
  *
- * El tamano se muestra como **aproximado**, porque lo es: es la memoria que
- * el modelo necesita para correr, no el tamano exacto del archivo.
+ * The size is shown as **approximate**, because it is: it is the memory the
+ * model needs to run, not the exact file size.
  */
-export function formatoTamano(bytes: number): string {
+export function formatSize(bytes: number): string {
   const megabytes = bytes / (1024 * 1024)
   if (megabytes >= 1000) {
     return `${(megabytes / 1000).toFixed(1)} GB`
@@ -463,27 +464,28 @@ export function formatoTamano(bytes: number): string {
  * `null` means the estimate is not available yet: remaining time is based on
  * measured speed, which is unavailable at the beginning of a download.
  */
-export function formatoTiempoRestante(segundos: number | null): string {
-  if (segundos === null) {
+export function formatRemainingTime(seconds: number | null): string {
+  if (seconds === null) {
     return 'calculating the remaining time'
   }
-  if (segundos < 60) {
+  if (seconds < 60) {
     return 'less than a minute'
   }
-  if (segundos < 3600) {
-    const minutes = Math.round(segundos / 60)
+  if (seconds < 3600) {
+    const minutes = Math.round(seconds / 60)
     return `about ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`
   }
-  const hours = Math.round(segundos / 3600)
+  const hours = Math.round(seconds / 3600)
   return `about ${hours} ${hours === 1 ? 'hour' : 'hours'}`
 }
 
 /**
- * El tiempo que se espera que tarde la descarga, en segundos.
+ * The time the download is expected to take, in seconds.
  *
- * Sale de la velocidad **supuesta** (`ESTIMATED_DOWNLOAD_SPEED_MB_S`): antes de
- * empezar no hay ninguna medicion, y un numero sin base seria mentira.
+ * It comes from the **assumed** speed (`ESTIMATED_DOWNLOAD_SPEED_MB_S`): before
+ * starting there is no measurement, and a number without a basis would be a
+ * lie.
  */
-export function segundosEstimados(bytes: number): number {
+export function estimatedSeconds(bytes: number): number {
   return Math.round(bytes / (ESTIMATED_DOWNLOAD_SPEED_MB_S * 1024 * 1024))
 }

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import ModelDownloadDialog from '@/components/ModelDownloadDialog.vue'
 
-const MODELO = 'Llama 3.2 3B'
+const MODEL = 'Llama 3.2 3B'
 const BYTES = 2200 * 1024 * 1024
 
 describe('ModelDownloadDialog', () => {
@@ -13,13 +13,13 @@ describe('ModelDownloadDialog', () => {
     const wrapper = mount(ModelDownloadDialog, {
       props: {
         open: true,
-        nombreModelo: MODELO,
-        bytesTotales: BYTES,
+        modelName: MODEL,
+        totalBytes: BYTES,
       },
     })
 
     const text = wrapper.text()
-    expect(text).toContain(MODELO)
+    expect(text).toContain(MODEL)
     expect(text).toContain('2.2 GB')
     expect(text).toContain('downloaded once')
     expect(text).toContain('minutes')
@@ -28,8 +28,8 @@ describe('ModelDownloadDialog', () => {
     expect(text).toContain('Document text is not sent to public AI services')
 
     // Nothing is downloaded until the button is clicked.
-    expect(wrapper.emitted('descargar')).toBeUndefined()
-    await wrapper.find('#confirmar-descarga').trigger('click')
-    expect(wrapper.emitted('descargar')).toHaveLength(1)
+    expect(wrapper.emitted('download')).toBeUndefined()
+    await wrapper.find('#confirm-download').trigger('click')
+    expect(wrapper.emitted('download')).toHaveLength(1)
   })
 })

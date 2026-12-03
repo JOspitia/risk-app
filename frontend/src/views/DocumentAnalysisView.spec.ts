@@ -23,7 +23,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
  * The pipeline, `pdf.js`, and browser model are mocked: this tests the view's
  * decisions, not the model.
  */
-const dobles = vi.hoisted(() => ({
+const doubles = vi.hoisted(() => ({
   get: vi.fn(),
   post: vi.fn(),
   isModelCached: vi.fn(),
@@ -37,16 +37,16 @@ const dobles = vi.hoisted(() => ({
  * The model store is mocked: this tests the configuration used by the view,
  * not how the store retrieves it.
  */
-const tiendaMotor = vi.hoisted(() => ({
-  configuracion: null as EngineConfiguration | null,
-  modelos: [] as EngineModel[],
-  cargados: true,
+const modelStore = vi.hoisted(() => ({
+  configuration: null as EngineConfiguration | null,
+  models: [] as EngineModel[],
+  loaded: true,
   loading: false,
   error: null as string | null,
-  cargar: vi.fn(async () => {}),
+  load: vi.fn(async () => {}),
 }))
 
-const sessionDePrueba = vi.hoisted(() => ({
+const testSession = vi.hoisted(() => ({
   session: { user: { id: 'user-test' } },
   profile: null,
 }))
@@ -58,31 +58,31 @@ vi.mock('@/api/client', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/api/client')>()
   return {
     ...original,
-    apiClient: { GET: dobles.get, POST: dobles.post },
+    apiClient: { GET: doubles.get, POST: doubles.post },
   }
 })
 vi.mock('@/services/browserAnalysisEngine', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/services/browserAnalysisEngine')>()
-  return { ...original, isModelCached: dobles.isModelCached }
+  return { ...original, isModelCached: doubles.isModelCached }
 })
 vi.mock('@/services/webllmAnalysisEngine', () => ({
-  createWebLLMAnalysisEngine: dobles.createWebLLMAnalysisEngine,
+  createWebLLMAnalysisEngine: doubles.createWebLLMAnalysisEngine,
 }))
 vi.mock('@/services/deepseekAnalysisEngine', () => ({
-  createDeepSeekAnalysisEngine: dobles.createDeepSeekAnalysisEngine,
+  createDeepSeekAnalysisEngine: doubles.createDeepSeekAnalysisEngine,
 }))
 vi.mock('@/services/analysisPipeline', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/services/analysisPipeline')>()
-  return { ...original, analyzePages: dobles.analyzePages }
+  return { ...original, analyzePages: doubles.analyzePages }
 })
 vi.mock('@/services/pdfPipeline', () => ({
-  extractPdfPages: dobles.extractPdfPages,
+  extractPdfPages: doubles.extractPdfPages,
 }))
 vi.mock('@/stores/model', () => ({
-  useModelStore: () => tiendaMotor,
+  useModelStore: () => modelStore,
 }))
 vi.mock('@/stores/session', () => ({
-  useSessionStore: () => sessionDePrueba,
+  useSessionStore: () => testSession,
 }))
 
 import type {
@@ -98,23 +98,23 @@ import { getPendingResult, saveOfflinePackage } from '@/services/analysisOutbox'
 
 /** What the screen receives from the pipeline. */
 type AnalysisOptions = {
-  plantilla: AnalysisTemplate
+  template: AnalysisTemplate
   pagesPerChunk: number
-  solapamiento: number
-  temperatura: number
+  overlap: number
+  temperature: number
   model: AnalysisEngine
-  alProgresar?: (evento: AnalysisProgress) => void
+  onProgress?: (event: AnalysisProgress) => void
 }
 
 const DOCUMENT_ID = 'd0c00000-0000-0000-0000-000000000000'
 const JOB_ID = 'a0b00000-0000-0000-0000-000000000000'
 const SIGNED_URL = 'https://storage.example/document.pdf?signature=abc'
 
-const MODELO = 'Llama-3.2-3B-Instruct-q4f16_1-MLC'
+const MODEL = 'Llama-3.2-3B-Instruct-q4f16_1-MLC'
 
 const CONFIGURATION: EngineConfiguration = {
-  model: MODELO,
-  model_source: 'usuario',
+  model: MODEL,
+  model_source: 'user',
   execution_mode: 'browser_local',
   context_window: 4096,
   chunk_size_pages: 3,
@@ -122,13 +122,13 @@ const CONFIGURATION: EngineConfiguration = {
   overlap_pages: 1,
   temperature: 0.1,
   model_available: true,
-  suggested_model: MODELO,
+  suggested_model: MODEL,
   can_use_suggested: true,
 }
 
 const MODELS: EngineModel[] = [
   {
-    key: MODELO,
+    key: MODEL,
     name: 'Llama 3.2 3B',
     context_window: 4096,
     estimated_vram_mb: 2200,
@@ -160,7 +160,7 @@ const ALTERNATIVE_TEMPLATE = {
   template_id: 'e5f00000-0000-0000-0000-000000000001',
   name: 'Prioritized summary of vulnerabilities',
   active: true,
-  schema: { type: 'object', properties: { prioridad: { type: 'string' } } },
+  schema: { type: 'object', properties: { priority: { type: 'string' } } },
 }
 const INACTIVE_TEMPLATE = {
   ...ALTERNATIVE_TEMPLATE,
@@ -172,41 +172,41 @@ const INACTIVE_TEMPLATE = {
 const PAGES = ['Page one text', 'Page two text']
 
 const RISK = {
-  clave: 'r-1',
-  titulo: 'Plaintext credentials',
-  descripcion: 'The document exposes a password in plaintext.',
-  datos: { category: 'operational' },
-  evidencia: { paginas: [2], cita: 'Password: example-secret' },
-  confidence: 'alta' as const,
+  key: 'r-1',
+  title: 'Plaintext credentials',
+  description: 'The document exposes a password in plaintext.',
+  data: { category: 'operational' },
+  evidence: { pages: [2], quote: 'Password: example-secret' },
+  confidence: 'high' as const,
 }
 
 const RESULT: AnalysisResult = {
-  plantillaId: TEMPLATE.template_id,
-  plantillaVersion: TEMPLATE.version,
-  resumenEjecutivo: 'The document contains a plaintext credential.',
+  templateId: TEMPLATE.template_id,
+  templateVersion: TEMPLATE.version,
+  executiveSummary: 'The document contains a plaintext credential.',
   risks: [RISK],
-  bloques: [
+  blocks: [
     {
-      indice: 0,
-      paginaInicio: 1,
-      paginaFin: 2,
-      texto: 'Page one text\nPage two text',
-      resumen: 'Summary of the first block.',
+      index: 0,
+      startPage: 1,
+      endPage: 2,
+      text: 'Page one text\nPage two text',
+      summary: 'Summary of the first block.',
       risks: [RISK],
     },
   ],
 }
 
 /** The browser model: nothing is generated here. */
-const ENGINE: AnalysisEngine = { generarJson: vi.fn() }
+const ENGINE: AnalysisEngine = { generateJson: vi.fn() }
 
 /** How the API answers when everything goes well. */
-function responseOk(datos: unknown): {
+function responseOk(data: unknown): {
   data: { data: unknown }
   response: { ok: true; status: number }
   error: undefined
 } {
-  return { data: { data: datos }, response: { ok: true, status: 200 }, error: undefined }
+  return { data: { data: data }, response: { ok: true, status: 200 }, error: undefined }
 }
 
 /** How the API answers when something fails. */
@@ -227,9 +227,9 @@ function responseError(
 }
 
 /** The download URLs that were requested from the private storage. */
-let urlsDescargadas: string[] = []
+let downloadedUrls: string[] = []
 
-async function montar(modo: 'analisis' | 'reanalysis' = 'analisis'): Promise<VueWrapper> {
+async function mountView(mode: 'analysis' | 'reanalysis' = 'analysis'): Promise<VueWrapper> {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -256,7 +256,7 @@ async function montar(modo: 'analisis' | 'reanalysis' = 'analisis'): Promise<Vue
     ],
   })
   await router.push(
-    modo === 'reanalysis'
+    mode === 'reanalysis'
       ? `/documents/${DOCUMENT_ID}/reanalysis`
       : `/documents/${DOCUMENT_ID}/analysis`,
   )
@@ -267,25 +267,25 @@ async function montar(modo: 'analisis' | 'reanalysis' = 'analisis'): Promise<Vue
 }
 
 /** Presses the analyze button and waits for the screen to settle. */
-async function pulsaAnalizar(wrapper: VueWrapper): Promise<void> {
+async function pressAnalyze(wrapper: VueWrapper): Promise<void> {
   await wrapper.find('#analyze-document').trigger('click')
   await flushPromises()
   await vi.waitFor(() => {
-    const resultadoEnviado = dobles.post.mock.calls.some(
+    const resultSent = doubles.post.mock.calls.some(
       ([route]) => route === '/api/v1/documents/{document_id}/analysis',
     )
     const errorVisible = wrapper.find('[role="alert"]').exists()
-    const resultadoOffline = wrapper.text().includes('Analysis completed offline')
-    expect(resultadoEnviado || errorVisible || resultadoOffline).toBe(true)
+    const offlineResult = wrapper.text().includes('Analysis completed offline')
+    expect(resultSent || errorVisible || offlineResult).toBe(true)
   }, { timeout: 7000 })
 }
 
 /** Presses the reanalyze button and waits for the screen to settle. */
-async function pulsaReanalizar(wrapper: VueWrapper): Promise<void> {
+async function pressReanalyze(wrapper: VueWrapper): Promise<void> {
   await wrapper.find('#reanalyze-document').trigger('click')
   await flushPromises()
   await vi.waitFor(() => {
-    const saved = dobles.post.mock.calls.some(
+    const saved = doubles.post.mock.calls.some(
       ([route]) => route === '/api/v1/documents/{document_id}/analysis',
     )
     expect(saved || wrapper.find('[role="alert"]').exists()).toBe(true)
@@ -293,11 +293,11 @@ async function pulsaReanalizar(wrapper: VueWrapper): Promise<void> {
 }
 
 /** The call to the pipeline, with the text and the options it received. */
-function llamadaAlPipeline(): { paginas: string[]; opciones: AnalysisOptions } {
-  const llamada = dobles.analyzePages.mock.calls[0] as unknown[] | undefined
-  const [paginas, opciones] = llamada ?? []
+function pipelineCall(): { pages: string[]; options: AnalysisOptions } {
+  const call = doubles.analyzePages.mock.calls[0] as unknown[] | undefined
+  const [pages, options] = call ?? []
   return {
-    paginas: paginas as string[],opciones: opciones as AnalysisOptions,
+    pages: pages as string[], options: options as AnalysisOptions,
   }
 }
 
@@ -308,20 +308,20 @@ describe('DocumentAnalysisView', () => {
     vi.stubGlobal('Blob', NodeBlob)
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
 
-    dobles.get.mockReset()
-    dobles.post.mockReset()
-    dobles.isModelCached.mockReset()
-    dobles.extractPdfPages.mockReset()
-    dobles.analyzePages.mockReset()
-    dobles.createWebLLMAnalysisEngine.mockReset()
-    dobles.createDeepSeekAnalysisEngine.mockReset()
+    doubles.get.mockReset()
+    doubles.post.mockReset()
+    doubles.isModelCached.mockReset()
+    doubles.extractPdfPages.mockReset()
+    doubles.analyzePages.mockReset()
+    doubles.createWebLLMAnalysisEngine.mockReset()
+    doubles.createDeepSeekAnalysisEngine.mockReset()
 
-    urlsDescargadas = []
+    downloadedUrls = []
     localStorage.clear()
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string) => {
-        urlsDescargadas.push(url)
+        downloadedUrls.push(url)
         return {
           ok: true,
           blob: async () => new Blob([new Uint8Array([1])], { type: 'application/pdf' }),
@@ -329,12 +329,12 @@ describe('DocumentAnalysisView', () => {
       }),
     )
 
-    tiendaMotor.configuracion = CONFIGURATION
-    tiendaMotor.modelos = [...MODELS]
-    tiendaMotor.cargar.mockClear()
+    modelStore.configuration = CONFIGURATION
+    modelStore.models = [...MODELS]
+    modelStore.load.mockClear()
 
     // The API returns the visible options; the analyst picks one.
-    dobles.get.mockImplementation(async (path: string) => {
+    doubles.get.mockImplementation(async (path: string) => {
       if (path === '/api/v1/documents/{document_id}') {
         return responseOk({ document_id: DOCUMENT_ID, file_name: 'report.pdf', has_file: true, total_pages: 2, state: 'queued' })
       }
@@ -343,7 +343,7 @@ describe('DocumentAnalysisView', () => {
       }
       if (path === '/api/v1/templates/active') return responseOk(TEMPLATE)
       if (path === '/api/v1/documents/{document_id}/reanalyze') {
-        return responseOk({ can_reanalyze: true, motivo: null })
+        return responseOk({ can_reanalyze: true, reason: null })
       }
       if (path === '/api/v1/documents/{document_id}/download') {
         return responseOk({ signed_url: SIGNED_URL, expires_in: 3600 })
@@ -366,14 +366,14 @@ describe('DocumentAnalysisView', () => {
       }
       throw new Error(`Unstubbed route: ${path}`)
     })
-    dobles.post.mockImplementation(async (path: string) => {
+    doubles.post.mockImplementation(async (path: string) => {
       if (path === '/api/v1/jobs') {
-        return { ...responseOk({ id: JOB_ID, status: 'en_cola', progreso: 0 }), response: { ok: true, status: 201 } }
+        return { ...responseOk({ id: JOB_ID, status: 'queued' }), response: { ok: true, status: 201 } }
       }
       if (path === '/api/v1/documents/{document_id}/reanalyze') {
         return {
           ...responseOk({
-            trabajo_id: JOB_ID,
+            job_id: JOB_ID,
             document_id: DOCUMENT_ID,
             template_id: TEMPLATE.template_id,
             template_version: TEMPLATE.version,
@@ -384,11 +384,11 @@ describe('DocumentAnalysisView', () => {
       if (path === '/api/v1/jobs/{job_id}/progress') return responseOk({ id: JOB_ID })
       return responseOk({ document_id: DOCUMENT_ID })
     })
-    dobles.isModelCached.mockResolvedValue(true)
-  dobles.extractPdfPages.mockResolvedValue([...PAGES])
-    dobles.createWebLLMAnalysisEngine.mockResolvedValue({ model: ENGINE, cerrar: vi.fn() })
-    dobles.createDeepSeekAnalysisEngine.mockReturnValue({ model: ENGINE, cerrar: vi.fn() })
-    dobles.analyzePages.mockResolvedValue(RESULT)
+    doubles.isModelCached.mockResolvedValue(true)
+    doubles.extractPdfPages.mockResolvedValue([...PAGES])
+    doubles.createWebLLMAnalysisEngine.mockResolvedValue({ model: ENGINE, close: vi.fn() })
+    doubles.createDeepSeekAnalysisEngine.mockReturnValue({ model: ENGINE, close: vi.fn() })
+    doubles.analyzePages.mockResolvedValue(RESULT)
   })
 
   afterEach(() => {
@@ -398,9 +398,9 @@ describe('DocumentAnalysisView', () => {
   })
 
   it('lists readable templates and requests the PDF through a signed URL', async () => {
-    const wrapper = await montar()
+    const wrapper = await mountView()
 
-    expect(dobles.get).toHaveBeenCalledWith('/api/v1/templates')
+    expect(doubles.get).toHaveBeenCalledWith('/api/v1/templates')
     expect(wrapper.text()).toContain('Vulnerability report v1 · v3')
     expect(wrapper.find('#analysis-template').text()).toContain(
       'Prioritized summary of vulnerabilities · v3',
@@ -409,24 +409,25 @@ describe('DocumentAnalysisView', () => {
       'Inactive test template',
     )
 
-    await pulsaAnalizar(wrapper)
+    await pressAnalyze(wrapper)
 
-    // El PDF se pide por la URL firmada: los bytes no pasan por la API (CA-10).
-    expect(dobles.get).toHaveBeenCalledWith('/api/v1/documents/{document_id}/download', {
+    // The PDF is requested through the signed URL: the bytes do not go through
+    // the API (CA-10).
+    expect(doubles.get).toHaveBeenCalledWith('/api/v1/documents/{document_id}/download', {
       params: { path: { document_id: DOCUMENT_ID } },
     })
-    expect(urlsDescargadas).toEqual([SIGNED_URL])
+    expect(downloadedUrls).toEqual([SIGNED_URL])
   })
 
   it('blocks analysis setup when the document has no archived PDF', async () => {
-    dobles.get.mockImplementation(async (path: string) => {
+    doubles.get.mockImplementation(async (path: string) => {
       if (path === '/api/v1/documents/{document_id}') {
         return responseOk({ document_id: DOCUMENT_ID, file_name: 'report.pdf', has_file: false, total_pages: 2, state: 'queued' })
       }
       throw new Error(`Unexpected request: ${path}`)
     })
 
-    const wrapper = await montar()
+    const wrapper = await mountView()
 
     const notice = wrapper
       .findAll('p.border-warning')
@@ -435,9 +436,9 @@ describe('DocumentAnalysisView', () => {
     if (notice === undefined) throw new Error('Expected the archived PDF notice')
     expect(notice.text()).toContain('This document has no archived PDF')
     expect(notice.classes()).toContain('text-warning-text')
-    expect(dobles.get.mock.calls.some(([path]) => path === '/api/v1/templates')).toBe(false)
-    expect(dobles.post).not.toHaveBeenCalled()
-    expect(urlsDescargadas).toEqual([])
+    expect(doubles.get.mock.calls.some(([path]) => path === '/api/v1/templates')).toBe(false)
+    expect(doubles.post).not.toHaveBeenCalled()
+    expect(downloadedUrls).toEqual([])
   })
 
   it('analyzes a prepared document offline and persists its result without API requests', async () => {
@@ -452,7 +453,7 @@ describe('DocumentAnalysisView', () => {
         schema: TEMPLATE.schema,
       },
       {
-        key: MODELO,
+        key: MODEL,
         contextWindow: CONFIGURATION.context_window,
         temperature: CONFIGURATION.temperature,
         overlapPages: CONFIGURATION.overlap_pages,
@@ -460,14 +461,14 @@ describe('DocumentAnalysisView', () => {
     )
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
 
-    const wrapper = await montar()
+    const wrapper = await mountView()
     await vi.waitFor(() => expect(wrapper.text()).toContain('Model available on this device'))
     expect(wrapper.text()).toContain('Model available on this device')
-    await pulsaAnalizar(wrapper)
+    await pressAnalyze(wrapper)
 
-    expect(dobles.analyzePages).toHaveBeenCalledOnce()
-    expect(dobles.get).not.toHaveBeenCalled()
-    expect(dobles.post).not.toHaveBeenCalled()
+    expect(doubles.analyzePages).toHaveBeenCalledOnce()
+    expect(doubles.get).not.toHaveBeenCalled()
+    expect(doubles.post).not.toHaveBeenCalled()
     expect(await getPendingResult('user-test', DOCUMENT_ID)).toMatchObject({
       result: RESULT,
     })
@@ -476,7 +477,7 @@ describe('DocumentAnalysisView', () => {
   })
 
   it('does not require a local model download when DeepSeek is selected', async () => {
-    const modeloDeepseek: EngineModel = {
+    const deepseekModel: EngineModel = {
       key: 'deepseek-chat',
       name: 'DeepSeek Chat (cloud test)',
       context_window: 65536,
@@ -488,45 +489,45 @@ describe('DocumentAnalysisView', () => {
       provider: 'deepseek',
       status: 'active',
     }
-    tiendaMotor.configuracion = {
+    modelStore.configuration = {
       ...CONFIGURATION,
-      model: modeloDeepseek.key,
-      context_window: modeloDeepseek.context_window,
+      model: deepseekModel.key,
+      context_window: deepseekModel.context_window,
     }
-    tiendaMotor.modelos = [modeloDeepseek]
+    modelStore.models = [deepseekModel]
 
-    const wrapper = await montar()
+    const wrapper = await mountView()
 
     expect(wrapper.text()).toContain('no model download is needed')
     expect(wrapper.text()).toContain('text extracted from this document will be sent to DeepSeek')
     expect(wrapper.text()).not.toContain('Model not downloaded')
     expect(wrapper.find('#analyze-document').attributes('disabled')).toBeUndefined()
 
-    await pulsaAnalizar(wrapper)
+    await pressAnalyze(wrapper)
 
-    expect(dobles.isModelCached).not.toHaveBeenCalled()
-    expect(dobles.createDeepSeekAnalysisEngine).toHaveBeenCalledOnce()
-    expect(dobles.createWebLLMAnalysisEngine).not.toHaveBeenCalled()
+    expect(doubles.isModelCached).not.toHaveBeenCalled()
+    expect(doubles.createDeepSeekAnalysisEngine).toHaveBeenCalledOnce()
+    expect(doubles.createWebLLMAnalysisEngine).not.toHaveBeenCalled()
   })
 
   it('uses the selected template for the pipeline and result', async () => {
-    const wrapper = await montar()
+    const wrapper = await mountView()
 
     await wrapper.find('#analysis-template').setValue(ALTERNATIVE_TEMPLATE.template_id)
-    dobles.analyzePages.mockResolvedValue({
+    doubles.analyzePages.mockResolvedValue({
       ...RESULT,
-      plantillaId: ALTERNATIVE_TEMPLATE.template_id,
-      plantillaVersion: ALTERNATIVE_TEMPLATE.version,
+      templateId: ALTERNATIVE_TEMPLATE.template_id,
+      templateVersion: ALTERNATIVE_TEMPLATE.version,
     })
-    await pulsaAnalizar(wrapper)
+    await pressAnalyze(wrapper)
 
-    const opciones = dobles.analyzePages.mock.calls[0]?.[1]
-    expect(opciones?.plantilla.plantillaId).toBe(ALTERNATIVE_TEMPLATE.template_id)
-    expect(opciones?.plantilla.esquema).toEqual(ALTERNATIVE_TEMPLATE.schema)
-    const envio = dobles.post.mock.calls.find(
+    const options = doubles.analyzePages.mock.calls[0]?.[1]
+    expect(options?.template.templateId).toBe(ALTERNATIVE_TEMPLATE.template_id)
+    expect(options?.template.schema).toEqual(ALTERNATIVE_TEMPLATE.schema)
+    const submission = doubles.post.mock.calls.find(
       ([path]) => path === '/api/v1/documents/{document_id}/analysis',
     )
-    expect(envio?.[1]).toMatchObject({
+    expect(submission?.[1]).toMatchObject({
       body: {
         template_id: ALTERNATIVE_TEMPLATE.template_id,
         template_version: ALTERNATIVE_TEMPLATE.version,
@@ -535,80 +536,80 @@ describe('DocumentAnalysisView', () => {
   })
 
   it('processes queued documents sequentially and creates one job per document', async () => {
-    const documentos = [
+    const documents = [
       DOCUMENT_ID,
-      ...Array.from({ length: 4 }, (_, indice) =>
-        `d0c00000-0000-0000-0000-${String(indice + 2).padStart(12, '0')}`,
+      ...Array.from({ length: 4 }, (_, index) =>
+        `d0c00000-0000-0000-0000-${String(index + 2).padStart(12, '0')}`,
       ),
     ]
-    documentos.forEach(enqueueDocument)
+    documents.forEach(enqueueDocument)
 
-    const wrapper = await montar()
+    const wrapper = await mountView()
     await vi.waitFor(() => {
-      expect(dobles.post.mock.calls.filter(([path]) => path === '/api/v1/documents/{document_id}/analysis'))
+      expect(doubles.post.mock.calls.filter(([path]) => path === '/api/v1/documents/{document_id}/analysis'))
         .toHaveLength(5)
     }, { timeout: 10000 })
 
-    const aperturas = dobles.post.mock.calls.filter(([path]) => path === '/api/v1/jobs')
-    const resultados = dobles.post.mock.calls.filter(
+    const openings = doubles.post.mock.calls.filter(([path]) => path === '/api/v1/jobs')
+    const results = doubles.post.mock.calls.filter(
       ([path]) => path === '/api/v1/documents/{document_id}/analysis',
     )
-    expect(aperturas).toHaveLength(5)
-    expect(aperturas.map(([, opciones]) => (opciones as { body: { document_id: string } }).body.document_id))
-      .toEqual(documentos)
-    expect(resultados).toHaveLength(5)
-    expect(resultados.map(([, opciones]) =>
-      (opciones as { params: { path: { document_id: string } } }).params.path.document_id,
-    )).toEqual(documentos)
+    expect(openings).toHaveLength(5)
+    expect(openings.map(([, options]) => (options as { body: { document_id: string } }).body.document_id))
+      .toEqual(documents)
+    expect(results).toHaveLength(5)
+    expect(results.map(([, options]) =>
+      (options as { params: { path: { document_id: string } } }).params.path.document_id,
+    )).toEqual(documents)
     expect(wrapper.text()).toContain('Analyze document')
   })
 
   it('passes page text, template, and model to the pipeline and submits the result', async () => {
-    const wrapper = await montar()
+    const wrapper = await mountView()
 
-    await pulsaAnalizar(wrapper)
+    await pressAnalyze(wrapper)
 
-    const { paginas, opciones } = llamadaAlPipeline()
-    expect(paginas).toEqual(PAGES)
-    expect(opciones.plantilla).toEqual({
-      plantillaId: TEMPLATE.template_id,
+    const { pages, options } = pipelineCall()
+    expect(pages).toEqual(PAGES)
+    expect(options.template).toEqual({
+      templateId: TEMPLATE.template_id,
       version: TEMPLATE.version,
-      instruccion: TEMPLATE.instruction,
-      esquema: TEMPLATE.schema,
+      instruction: TEMPLATE.instruction,
+      schema: TEMPLATE.schema,
     })
-    expect(opciones.model).toBe(ENGINE)
+    expect(options.model).toBe(ENGINE)
     // Chunk size is derived from the model context window (CA-03).
-    expect(opciones.pagesPerChunk).toBe(3)
-    expect(opciones.solapamiento).toBe(CONFIGURATION.overlap_pages)
+    expect(options.pagesPerChunk).toBe(3)
+    expect(options.overlap).toBe(CONFIGURATION.overlap_pages)
 
     // The submission uses the contract body.
-    expect(dobles.post).toHaveBeenCalledWith('/api/v1/documents/{document_id}/analysis', {
+    expect(doubles.post).toHaveBeenCalledWith('/api/v1/documents/{document_id}/analysis', {
       params: { path: { document_id: DOCUMENT_ID } },
       body: {
-        template_id: RESULT.plantillaId,
-        template_version: RESULT.plantillaVersion,
-        executive_summary: RESULT.resumenEjecutivo,
+        template_id: RESULT.templateId,
+        template_version: RESULT.templateVersion,
+        executive_summary: RESULT.executiveSummary,
         risks: RESULT.risks.map((risk) => ({
-          key: risk.clave,
-          title: risk.titulo,
-          description: risk.descripcion,
-          data: risk.datos,
-          evidence: { pages: risk.evidencia.paginas, quote: risk.evidencia.cita },
+          key: risk.key,
+          title: risk.title,
+          description: risk.description,
+          data: risk.data,
+          evidence: { pages: risk.evidence.pages, quote: risk.evidence.quote },
           confidence: risk.confidence,
         })),
         summaries: [
           {
             index: 0,
-            startPage: 1,
-            endPage: 2,
+            start_page: 1,
+            end_page: 2,
             summary: 'Summary of the first block.',
-            risks: [
+            structured_data: [
               {
-                key: RISK.clave,
-                title: RISK.titulo,
-                description: RISK.descripcion,
-                data: RISK.datos,
-                evidence: { pages: RISK.evidencia.paginas, quote: RISK.evidencia.cita },
+                key: RISK.key,
+                title: RISK.title,
+                description: RISK.description,
+                data: RISK.data,
+                evidence: { pages: RISK.evidence.pages, quote: RISK.evidence.quote },
                 confidence: RISK.confidence,
               },
             ],
@@ -617,44 +618,44 @@ describe('DocumentAnalysisView', () => {
       },
     })
     // Document text is not sent; only the processed result is submitted.
-    const llamadaAnalisis = dobles.post.mock.calls.find(
+    const analysisCall = doubles.post.mock.calls.find(
       ([path]) => path === '/api/v1/documents/{document_id}/analysis',
     )
-    const body = llamadaAnalisis?.[1] as { body: Record<string, unknown> }
+    const body = analysisCall?.[1] as { body: Record<string, unknown> }
     expect(JSON.stringify(body.body)).not.toContain('Page one text')
   })
 
   it('shows the pipeline stages below the button without exposing extracted text', async () => {
-    dobles.analyzePages.mockImplementation(
-      async (_paginas: string[],opciones: AnalysisOptions) => {
-        opciones.alProgresar?.({
-          etapa: 'bloque',
-          completados: 1,
+    doubles.analyzePages.mockImplementation(
+      async (_pages: string[], options: AnalysisOptions) => {
+        options.onProgress?.({
+          stage: 'block',
+          completed: 1,
           total: 1,
-          paginaInicio: 1,
-          paginaFin: 1,
+          startPage: 1,
+          endPage: 1,
         })
         return RESULT
       },
     )
-    const wrapper = await montar()
+    const wrapper = await mountView()
 
-    await pulsaAnalizar(wrapper)
+    await pressAnalyze(wrapper)
 
     // The job status comes from the API in English: the view labels it.
     expect(wrapper.text()).toContain('Status: In progress')
-    const consola = wrapper.find('[aria-label="Analysis console"]')
-    expect(consola.exists()).toBe(true)
-    expect(consola.text()).toContain('PDF downloaded to this device')
-    expect(consola.text()).toContain('Planned inference requests: 1.')
-    expect(consola.text()).toContain('Inference started')
-    expect(consola.text()).toContain('Block 1 of 1 completed')
-    expect(consola.text()).not.toContain('Page one text')
+    const consolePanel = wrapper.find('[aria-label="Analysis console"]')
+    expect(consolePanel.exists()).toBe(true)
+    expect(consolePanel.text()).toContain('PDF downloaded to this device')
+    expect(consolePanel.text()).toContain('Planned inference requests: 1.')
+    expect(consolePanel.text()).toContain('Inference started')
+    expect(consolePanel.text()).toContain('Block 1 of 1 completed')
+    expect(consolePanel.text()).not.toContain('Page one text')
   })
 
   it('shows ongoing inference time without displaying generated text', async () => {
-    dobles.analyzePages.mockImplementation(() => new Promise(() => {}))
-    const wrapper = await montar()
+    doubles.analyzePages.mockImplementation(() => new Promise(() => {}))
+    const wrapper = await mountView()
     vi.useFakeTimers()
 
     await wrapper.find('#analyze-document').trigger('click')
@@ -671,42 +672,42 @@ describe('DocumentAnalysisView', () => {
 
   it('displays the current chunk and total in progress', async () => {
     // CA-09: progress is reported for each chunk, including current and total.
-    dobles.analyzePages.mockImplementation(
-      async (_paginas: string[],opciones: AnalysisOptions) => {
-        opciones.alProgresar?.({
-          etapa: 'bloque',
-          completados: 17,
+    doubles.analyzePages.mockImplementation(
+      async (_pages: string[], options: AnalysisOptions) => {
+        options.onProgress?.({
+          stage: 'block',
+          completed: 17,
           total: 50,
-          paginaInicio: 1,
-          paginaFin: 2,
+          startPage: 1,
+          endPage: 2,
         })
         return RESULT
       },
     )
 
-    const wrapper = await montar()
+    const wrapper = await mountView()
 
-    await pulsaAnalizar(wrapper)
+    await pressAnalyze(wrapper)
 
     expect(wrapper.text()).toContain('Block 17 of 50 analyzed')
-    const barra = wrapper.find('[role="progressbar"]')
-    expect(barra.exists()).toBe(true)
-    expect(barra.attributes('aria-valuenow')).toBe('33')
+    const bar = wrapper.find('[role="progressbar"]')
+    expect(bar.exists()).toBe(true)
+    expect(bar.attributes('aria-valuenow')).toBe('33')
   })
 
   it('reports a submission failure and allows retry without rerunning analysis', async () => {
     // SP-09: analysis is complete; only submission remains.
-    dobles.post.mockImplementation(async (path: string) => {
+    doubles.post.mockImplementation(async (path: string) => {
       if (path === '/api/v1/jobs') {
-        return { ...responseOk({ id: JOB_ID, status: 'en_cola', progreso: 0 }), response: { ok: true, status: 201 } }
+        return { ...responseOk({ id: JOB_ID, status: 'queued' }), response: { ok: true, status: 201 } }
       }
       if (path === '/api/v1/jobs/{job_id}/progress') return responseOk({ id: JOB_ID })
       return responseError('Analysis does not match the template.', 'invalid_analysis', 422)
     })
 
-    const wrapper = await montar()
+    const wrapper = await mountView()
 
-    await pulsaAnalizar(wrapper)
+    await pressAnalyze(wrapper)
 
     expect(wrapper.text()).toContain('the result could not be sent')
     const retry = wrapper.find('#retry-result')
@@ -717,109 +718,109 @@ describe('DocumentAnalysisView', () => {
 
     // Retry submission without rerunning analysis.
     expect(
-      dobles.post.mock.calls.filter(([path]) => path === '/api/v1/documents/{document_id}/analysis'),
+      doubles.post.mock.calls.filter(([path]) => path === '/api/v1/documents/{document_id}/analysis'),
     ).toHaveLength(2)
-    expect(dobles.analyzePages).toHaveBeenCalledTimes(1)
+    expect(doubles.analyzePages).toHaveBeenCalledTimes(1)
   })
 
   it('a progress-reporting failure does not show a false failure after the result was saved', async () => {
-    dobles.post.mockImplementation(async (path: string) => {
+    doubles.post.mockImplementation(async (path: string) => {
       if (path === '/api/v1/jobs') {
-        return { ...responseOk({ id: JOB_ID, status: 'en_cola', progreso: 0 }), response: { ok: true, status: 201 } }
+        return { ...responseOk({ id: JOB_ID, status: 'queued' }), response: { ok: true, status: 201 } }
       }
       if (path === '/api/v1/jobs/{job_id}/progress') {
-        return responseError('Progress unavailable.', 'no_disponible', 503)
+        return responseError('Progress unavailable.', 'service_unavailable', 503)
       }
       return responseOk({ document_id: DOCUMENT_ID })
     })
 
-    const wrapper = await montar()
-    await pulsaAnalizar(wrapper)
+    const wrapper = await mountView()
+    await pressAnalyze(wrapper)
     await vi.waitFor(() => {
       expect(wrapper.text()).toContain('Analysis completed and saved successfully. Returning to reports...')
     }, { timeout: 4000 })
 
     expect(wrapper.text()).not.toContain('the result could not be sent')
-    expect(wrapper.find('#reenviar-result').exists()).toBe(false)
+    expect(wrapper.find('#retry-result').exists()).toBe(false)
   })
 
   it('displays pipeline failures and does not submit a result', async () => {
     // A PDF without a text layer stops ETL; nothing is persisted.
-    dobles.extractPdfPages.mockRejectedValue(
+    doubles.extractPdfPages.mockRejectedValue(
       new Error(
         'This document has no selectable text. It needs an OCR that is not available yet.',
       ),
     )
 
-    const wrapper = await montar()
+    const wrapper = await mountView()
 
-    await pulsaAnalizar(wrapper)
+    await pressAnalyze(wrapper)
 
     const notice = wrapper.find('[role="alert"]')
     expect(notice.exists()).toBe(true)
     expect(notice.text()).toContain('This document has no selectable text')
     expect(
-      dobles.post.mock.calls.some(([path]) => path === '/api/v1/documents/{document_id}/analysis'),
+      doubles.post.mock.calls.some(([path]) => path === '/api/v1/documents/{document_id}/analysis'),
     ).toBe(false)
   })
 
   it('opens reanalysis through its dedicated endpoint instead of the jobs endpoint', async () => {
-    const wrapper = await montar('reanalysis')
+    const wrapper = await mountView('reanalysis')
 
-    await pulsaReanalizar(wrapper)
+    await pressReanalyze(wrapper)
 
-    const aperturas = dobles.post.mock.calls.filter(
+    const openings = doubles.post.mock.calls.filter(
       ([path]) => path === '/api/v1/documents/{document_id}/reanalyze',
     )
-    expect(aperturas).toHaveLength(1)
-    expect(dobles.post.mock.calls.some(([path]) => path === '/api/v1/jobs')).toBe(false)
+    expect(openings).toHaveLength(1)
+    expect(doubles.post.mock.calls.some(([path]) => path === '/api/v1/jobs')).toBe(false)
 
     // Reanalysis does not ask the user for the file: the PDF is downloaded
     // from private storage through its signed URL (CA-01).
-    expect(dobles.get).toHaveBeenCalledWith('/api/v1/documents/{document_id}/download', {
+    expect(doubles.get).toHaveBeenCalledWith('/api/v1/documents/{document_id}/download', {
       params: { path: { document_id: DOCUMENT_ID } },
     })
-    expect(urlsDescargadas).toEqual([SIGNED_URL])
+    expect(downloadedUrls).toEqual([SIGNED_URL])
   })
 
   it('does not open a job or download the PDF when reanalysis is unavailable', async () => {
-    dobles.get.mockImplementation(async (path: string) => {
+    doubles.get.mockImplementation(async (path: string) => {
       if (path === '/api/v1/documents/{document_id}') {
         return responseOk({ document_id: DOCUMENT_ID, file_name: 'report.pdf', has_file: true, total_pages: 2, state: 'completed' })
       }
       if (path === '/api/v1/templates') {
         return responseOk([TEMPLATE_RESOURCE, ALTERNATIVE_TEMPLATE, INACTIVE_TEMPLATE])
       }
-       if (path === '/api/v1/templates/active') return responseOk(TEMPLATE)
-       if (path === '/api/v1/documents/{document_id}/reanalyze') {
-        return responseOk({ se_puede_reanalizar: false, motivo: 'template_unchanged' })
+      if (path === '/api/v1/templates/active') return responseOk(TEMPLATE)
+      if (path === '/api/v1/documents/{document_id}/reanalyze') {
+        return responseOk({ can_reanalyze: false, reason: 'template_unchanged' })
       }
       throw new Error(`Unstubbed route: ${path}`)
     })
 
-    const wrapper = await montar('reanalysis')
+    const wrapper = await mountView('reanalysis')
 
     expect(wrapper.text()).toContain('The template did not change since the previous analysis')
     expect(
-      dobles.post.mock.calls.some(
+      doubles.post.mock.calls.some(
         ([path]) => path === '/api/v1/documents/{document_id}/reanalyze',
       ),
     ).toBe(false)
-    expect(dobles.get.mock.calls.some(([path]) => path === '/api/v1/documents/{document_id}/download')).toBe(false)
-    expect(urlsDescargadas).toEqual([])
+    expect(doubles.get.mock.calls.some(([path]) => path === '/api/v1/documents/{document_id}/download')).toBe(false)
+    expect(downloadedUrls).toEqual([])
     // The button is disabled because there is nothing to reanalyze.
     expect(wrapper.find('#reanalyze-document').attributes('disabled')).toBeDefined()
   })
 
   it('shows the prior-analysis comparison when the API returns one', async () => {
-    dobles.post.mockImplementation(async (path: string) => {
+    doubles.post.mockImplementation(async (path: string) => {
       if (path === '/api/v1/jobs') {
-        return { ...responseOk({ id: JOB_ID, status: 'en_cola', progreso: 0 }), response: { ok: true, status: 201 } }
+        return { ...responseOk({ id: JOB_ID, status: 'queued' }), response: { ok: true, status: 201 } }
       }
       if (path === '/api/v1/documents/{document_id}/reanalyze') {
         return {
           ...responseOk({
-            trabajo_id: JOB_ID,
+            job_id: JOB_ID,
             document_id: DOCUMENT_ID,
             template_id: TEMPLATE.template_id,
             template_version: TEMPLATE.version,
@@ -831,18 +832,18 @@ describe('DocumentAnalysisView', () => {
       if (path === '/api/v1/documents/{document_id}/analysis') {
         return responseOk({
           document_id: DOCUMENT_ID,
-            executive_summary: 'The document contains a plaintext credential.',
-            total_chunks: 1,
-            comparacion: {
-            fields_detected_previous: 5,
-            fields_detected_current: 3,
-            fields_lost: 2,
-            persisten: [{ key: 'r-a', title: 'Persisting risk', datos_cambiaron: false }],
-            nuevos: [{ key: 'r-c', title: 'New risk', datos_cambiaron: false }],
-            desaparecidos: [
-              { key: 'r-d', title: 'Risk that disappeared', datos_cambiaron: false },
+          executive_summary: 'The document contains a plaintext credential.',
+          total_chunks: 1,
+          comparison: {
+            previous_fields: 5,
+            current_fields: 3,
+            lost_fields: 2,
+            persisting: [{ key: 'r-a', title: 'Persisting risk', data_changed: false }],
+            new: [{ key: 'r-c', title: 'New risk', data_changed: false }],
+            disappeared: [
+              { key: 'r-d', title: 'Risk that disappeared', data_changed: false },
             ],
-            aviso: 'Reanalysis detected 2 fewer fields than the previous analysis.',
+            notice: 'Reanalysis detected 2 fewer fields than the previous analysis.',
             template_warning:
               'The templates differ: the risks were extracted using different criteria.',
           },
@@ -851,9 +852,9 @@ describe('DocumentAnalysisView', () => {
       return responseOk({ document_id: DOCUMENT_ID })
     })
 
-    const wrapper = await montar('reanalysis')
+    const wrapper = await mountView('reanalysis')
 
-    await pulsaReanalizar(wrapper)
+    await pressReanalyze(wrapper)
 
     expect(wrapper.text()).toContain('Comparison with previous analysis')
     expect(wrapper.text()).toContain('Fields detected before')

@@ -48,7 +48,7 @@ vi.mock('@/api/client', () => {
         first?.detail ??
         envelope?.message ??
          `The API returned status ${status}`
-      return new ApiError(status, first?.code ?? 'error_desconocido', detail)
+      return new ApiError(status, first?.code ?? 'unexpected_error', detail)
     },
   }
 })
@@ -69,31 +69,31 @@ const DOCUMENT = {
 }
 
 /** API envelope with pagination metadata (SKILL.md 8). */
-function envelopeListado(
-  documentos: unknown[],
-  metadatos: Record<string, unknown> = {},
+function envelopeList(
+  documents: unknown[],
+  metadata: Record<string, unknown> = {},
 ): unknown {
   return {
     data: {
       success: true,
       message: 'Documents retrieved',
-      data: { documents: documentos },
+      data: { documents: documents },
       errors: null,
       timestamp: '2026-11-29T12:00:00Z',
       page: 1,
       size: 20,
-      total: documentos.length,
+      total: documents.length,
       totalPages: 1,
       hasNext: false,
       hasPrevious: false,
-      ...metadatos,
+      ...metadata,
     },
     error: undefined,
     response: new Response(null, { status: 200 }),
   }
 }
 
-function envelopeOpcionesTemplate(): unknown {
+function envelopeTemplateOptions(): unknown {
   return {
     data: {
       success: true,
@@ -123,7 +123,7 @@ function envelopeError(message: string, code: string, status: number): unknown {
 }
 
 /** Effective permissions response requested by the permissions store. */
-function envelopePermisos(permissions: string[]): unknown {
+function envelopePermissions(permissions: string[]): unknown {
   return {
     data: {
       success: true,
@@ -140,15 +140,15 @@ function envelopePermisos(permissions: string[]): unknown {
 describe('DocumentsView', () => {
   let router: Router
   /** Effective session permissions, determined by the backend. */
-  let permissionsEfectivos: string[]
+  let effectivePermissions: string[]
 
   beforeEach(() => {
-    permissionsEfectivos = []
+    effectivePermissions = []
     apiClient.GET.mockReset()
     apiClient.GET.mockImplementation((path: string) => {
-      if (path === '/api/v1/permissions') return envelopePermisos(permissionsEfectivos)
-      if (path === '/api/v1/templates/filter-options') return envelopeOpcionesTemplate()
-      if (path === '/api/v1/documents') return envelopeListado([DOCUMENT])
+      if (path === '/api/v1/permissions') return envelopePermissions(effectivePermissions)
+      if (path === '/api/v1/templates/filter-options') return envelopeTemplateOptions()
+      if (path === '/api/v1/documents') return envelopeList([DOCUMENT])
       return envelopeError('Unstubbed API route', 'unknown_error', 500)
     })
 
@@ -171,9 +171,9 @@ describe('DocumentsView', () => {
     vi.restoreAllMocks()
   })
 
-  async function montar(path = '/documents') {
-    // Una session de pinia por montaje: los permissions son de la session y no se
-    // cachean entre una pantalla y otra.
+  async function mountView(path = '/documents') {
+    // One pinia session per mount: permissions belong to the session and are
+    // not cached between one screen and the next.
     setActivePinia(createPinia())
     await router.push(path)
     await router.isReady()
@@ -183,17 +183,17 @@ describe('DocumentsView', () => {
   }
 
   /** Most recent list request and its parameters. */
-  function llamadaAlListado(): { path: string; options: unknown } | undefined {
-    const llamadas = apiClient.GET.mock.calls.filter((c) => c[0] === '/api/v1/documents')
-    const llamada = llamadas[llamadas.length - 1]
-    if (llamada === undefined) return undefined
-    return { path: llamada[0] as string,options: llamada[1] }
+  function listCall(): { path: string; options: unknown } | undefined {
+    const calls = apiClient.GET.mock.calls.filter((c) => c[0] === '/api/v1/documents')
+    const call = calls[calls.length - 1]
+    if (call === undefined) return undefined
+    return { path: call[0] as string, options: call[1] }
   }
 
   it('requests documents using URL filters and pagination', async () => {
-    await montar('/documents?status=completed&scope=organization&page=2&size=20')
+    await mountView('/documents?status=completed&scope=organization&page=2&size=20')
 
-    expect(llamadaAlListado()?.options).toEqual({
+    expect(listCall()?.options).toEqual({
       params: {
         query: {
           page: 2,
@@ -206,7 +206,7 @@ describe('DocumentsView', () => {
   })
 
   it('renders rows with document name, status, and page count', async () => {
-    const wrapper = await montar()
+    const wrapper = await mountView()
 
     expect(wrapper.text()).toContain('sample-contract.pdf')
     expect(wrapper.text()).toContain('Completed')
@@ -217,40 +217,40 @@ describe('DocumentsView', () => {
 
   it('does not offer analysis for a document whose PDF is not archived', async () => {
     apiClient.GET.mockImplementation((path: string) => {
-      if (path === '/api/v1/permissions') return envelopePermisos(permissionsEfectivos)
-      if (path === '/api/v1/templates/filter-options') return envelopeOpcionesTemplate()
-      if (path === '/api/v1/documents') return envelopeListado([{ ...DOCUMENT, has_file: false }])
+      if (path === '/api/v1/permissions') return envelopePermissions(effectivePermissions)
+      if (path === '/api/v1/templates/filter-options') return envelopeTemplateOptions()
+      if (path === '/api/v1/documents') return envelopeList([{ ...DOCUMENT, has_file: false }])
       return envelopeError('Unstubbed API route', 'unknown_error', 500)
     })
 
-    const wrapper = await montar()
+    const wrapper = await mountView()
 
     expect(wrapper.findAll('a').some((link) => link.text().includes('Extract / reanalyze'))).toBe(false)
     expect(wrapper.text()).toContain('Archive the PDF before analysis')
   })
 
   it('links each row to its document details', async () => {
-    const wrapper = await montar()
+    const wrapper = await mountView()
 
-    const enlace = wrapper.find(`a[href="/documents/${DOCUMENT.document_id}"]`)
-    expect(enlace.exists()).toBe(true)
+    const link = wrapper.find(`a[href="/documents/${DOCUMENT.document_id}"]`)
+    expect(link.exists()).toBe(true)
   })
 
   it('View findings opens the pentest using the document_id query parameter', async () => {
-    const wrapper = await montar()
+    const wrapper = await mountView()
 
-    const enlace = wrapper.find(`a[href="/risks?document_id=${DOCUMENT.document_id}"]`)
-    expect(enlace.exists()).toBe(true)
+    const link = wrapper.find(`a[href="/risks?document_id=${DOCUMENT.document_id}"]`)
+    expect(link.exists()).toBe(true)
   })
 
   it('writes filter changes to the URL and reloads the list', async () => {
-    const wrapper = await montar()
+    const wrapper = await mountView()
 
     await wrapper.find('#filter-status').setValue('error')
     await flushPromises()
 
     expect(router.currentRoute.value.query['status']).toBe('error')
-    expect(llamadaAlListado()?.options).toEqual({
+    expect(listCall()?.options).toEqual({
       params: {
         query: {
           page: 1,
@@ -263,7 +263,7 @@ describe('DocumentsView', () => {
   })
 
   it('writes the template filter to the URL and requests it from the API', async () => {
-    const wrapper = await montar()
+    const wrapper = await mountView()
 
     await wrapper.find('#filter-template').setValue(TEMPLATE_OPTION.template_id)
     await flushPromises()
@@ -271,12 +271,12 @@ describe('DocumentsView', () => {
     expect(router.currentRoute.value.query['template']).toBe(
       '9f0c0000-0000-0000-0000-000000000000',
     )
-    expect(llamadaAlListado()?.options).toEqual({
+    expect(listCall()?.options).toEqual({
       params: {
         query: {
           page: 1,
           size: 20,
-          status: 'todos',
+          status: 'all',
           scope: 'organization',
           template_id: '9f0c0000-0000-0000-0000-000000000000',
         },
@@ -285,7 +285,7 @@ describe('DocumentsView', () => {
   })
 
   it('shows the template name and version instead of its UUID', async () => {
-    const wrapper = await montar()
+    const wrapper = await mountView()
 
     expect(wrapper.find('#filter-template').text()).toContain('Vulnerability findings · v1')
     expect(wrapper.find('#filter-template').text()).not.toContain(TEMPLATE_OPTION.template_id)
@@ -294,9 +294,9 @@ describe('DocumentsView', () => {
 
   it('opens the signed PDF in an in-app preview dialog', async () => {
     apiClient.GET.mockImplementation((path: string) => {
-      if (path === '/api/v1/permissions') return envelopePermisos(permissionsEfectivos)
-      if (path === '/api/v1/templates/filter-options') return envelopeOpcionesTemplate()
-      if (path === '/api/v1/documents') return envelopeListado([DOCUMENT])
+      if (path === '/api/v1/permissions') return envelopePermissions(effectivePermissions)
+      if (path === '/api/v1/templates/filter-options') return envelopeTemplateOptions()
+      if (path === '/api/v1/documents') return envelopeList([DOCUMENT])
       if (path === '/api/v1/documents/{document_id}/download') {
         return {
           data: { data: { signed_url: 'https://storage.example/report.pdf?download=report.pdf' } },
@@ -307,7 +307,7 @@ describe('DocumentsView', () => {
       return envelopeError('Unstubbed API route', 'unknown_error', 500)
     })
 
-    const wrapper = await montar()
+    const wrapper = await mountView()
     await wrapper.get('button').trigger('click')
     await flushPromises()
 
@@ -317,15 +317,15 @@ describe('DocumentsView', () => {
   })
 
   it('ignores a template filter that is not a UUID', async () => {
-    await montar('/documents?template=12')
+    await mountView('/documents?template=12')
 
     expect(router.currentRoute.value.query['template']).toBe('12')
-    expect(llamadaAlListado()?.options).toEqual({
+    expect(listCall()?.options).toEqual({
       params: {
         query: {
           page: 1,
           size: 20,
-          status: 'todos',
+          status: 'all',
           scope: 'organization',
         },
       },
@@ -333,38 +333,38 @@ describe('DocumentsView', () => {
   })
 
   it('offers organization scope only when the user has permission', async () => {
-    const wrapper = await montar()
+    const wrapper = await mountView()
 
     const options = wrapper
       .find('#filter-scope')
       .findAll('option')
-      .map((opcion) => opcion.text())
+      .map((option) => option.text())
 
     expect(options).not.toContain('Organization')
   })
 
   it('offers organization scope when the user has permission', async () => {
-    permissionsEfectivos = ['analyses.view_all']
+    effectivePermissions = ['analyses.view_all']
 
-    const wrapper = await montar()
+    const wrapper = await mountView()
 
     const options = wrapper
       .find('#filter-scope')
       .findAll('option')
-      .map((opcion) => opcion.text())
+      .map((option) => option.text())
 
     expect(options).toContain('Organization')
   })
 
   it('shows an empty state instead of an error when there are no documents', async () => {
     apiClient.GET.mockImplementation((path: string) => {
-      if (path === '/api/v1/permissions') return envelopePermisos(permissionsEfectivos)
-      if (path === '/api/v1/templates/filter-options') return envelopeOpcionesTemplate()
-      if (path === '/api/v1/documents') return envelopeListado([])
+      if (path === '/api/v1/permissions') return envelopePermissions(effectivePermissions)
+      if (path === '/api/v1/templates/filter-options') return envelopeTemplateOptions()
+      if (path === '/api/v1/documents') return envelopeList([])
       return envelopeError('Unstubbed API route', 'unknown_error', 500)
     })
 
-    const wrapper = await montar()
+    const wrapper = await mountView()
 
     expect(wrapper.text()).toContain('No documents yet')
     expect(wrapper.text()).toContain('Analyzing documents requires the documents.analyze permission.')
@@ -373,9 +373,9 @@ describe('DocumentsView', () => {
   })
 
   it('offers the analysis action when the permission is granted', async () => {
-    permissionsEfectivos = ['documents.analyze']
+    effectivePermissions = ['documents.analyze']
 
-    const wrapper = await montar()
+    const wrapper = await mountView()
 
     expect(wrapper.find('a[href="/documents/new"]').text()).toContain('Upload report')
     expect(wrapper.text()).not.toContain('Analyzing documents requires the documents.analyze permission.')
@@ -383,10 +383,10 @@ describe('DocumentsView', () => {
 
   it('shows an empty list rather than an error beyond the last page', async () => {
     apiClient.GET.mockImplementation((path: string) => {
-      if (path === '/api/v1/permissions') return envelopePermisos(permissionsEfectivos)
-      if (path === '/api/v1/templates/filter-options') return envelopeOpcionesTemplate()
+      if (path === '/api/v1/permissions') return envelopePermissions(effectivePermissions)
+      if (path === '/api/v1/templates/filter-options') return envelopeTemplateOptions()
       if (path === '/api/v1/documents') {
-        return envelopeListado([], {
+        return envelopeList([], {
           page: 5,
           total: 47,
           totalPages: 3,
@@ -397,7 +397,7 @@ describe('DocumentsView', () => {
       return envelopeError('Unstubbed API route', 'unknown_error', 500)
     })
 
-    const wrapper = await montar('/documents?page=5')
+    const wrapper = await mountView('/documents?page=5')
 
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
     expect(wrapper.text()).toContain('No documents on this page')
@@ -405,9 +405,9 @@ describe('DocumentsView', () => {
 
   it('uses API metadata for pagination', async () => {
     apiClient.GET.mockImplementation((path: string) => {
-      if (path === '/api/v1/permissions') return envelopePermisos(permissionsEfectivos)
+      if (path === '/api/v1/permissions') return envelopePermissions(effectivePermissions)
       if (path === '/api/v1/documents') {
-        return envelopeListado([DOCUMENT], {
+        return envelopeList([DOCUMENT], {
           page: 1,
           total: 47,
           totalPages: 3,
@@ -418,7 +418,7 @@ describe('DocumentsView', () => {
       return envelopeError('Unstubbed API route', 'unknown_error', 500)
     })
 
-    const wrapper = await montar()
+    const wrapper = await mountView()
 
     expect(wrapper.text()).toContain('Page 1 of 3')
     expect(wrapper.text()).toContain('47')
@@ -431,35 +431,35 @@ describe('DocumentsView', () => {
 
   it('displays API errors in the view', async () => {
     apiClient.GET.mockImplementation((path: string) => {
-      if (path === '/api/v1/permissions') return envelopePermisos(permissionsEfectivos)
+      if (path === '/api/v1/permissions') return envelopePermissions(effectivePermissions)
       if (path === '/api/v1/documents') {
-         return envelopeError('The documents.view permission is required', 'prohibido', 403)
+         return envelopeError('The documents.view permission is required', 'forbidden', 403)
       }
       return envelopeError('Unstubbed API route', 'unknown_error', 500)
     })
 
-    const wrapper = await montar()
+    const wrapper = await mountView()
 
     expect(wrapper.text()).toContain('The documents.view permission is required')
     expect(wrapper.find('[role="alert"]').exists()).toBe(true)
   })
 
   it('offers document upload when the user can analyze', async () => {
-    permissionsEfectivos = ['documents.analyze']
+    effectivePermissions = ['documents.analyze']
 
-    const wrapper = await montar()
+    const wrapper = await mountView()
 
     expect(wrapper.find('a[href="/documents/new"]').exists()).toBe(true)
   })
 
   it('does not offer document upload without analysis permission', async () => {
-    const wrapper = await montar()
+    const wrapper = await mountView()
 
     expect(wrapper.find('a[href="/documents/new"]').exists()).toBe(false)
   })
 
   it('does not display the bucket path in the list', async () => {
-    const wrapper = await montar()
+    const wrapper = await mountView()
 
     expect(wrapper.text()).not.toContain('organizations/c41a')
     expect(wrapper.text()).not.toContain('storage_path')

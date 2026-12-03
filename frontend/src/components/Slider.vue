@@ -42,7 +42,7 @@ const props = withDefaults(
      * on the control: the context window is shown in tokens and temperature to
      * two decimal places.
      */
-    formatValue?: ((valor: number) => string) | undefined
+    formatValue?: ((value: number) => string) | undefined
   }>(),
   {
     id: undefined,
@@ -54,23 +54,23 @@ const props = withDefaults(
   },
 )
 
-const modelo = defineModel<number>({ required: true })
+const model = defineModel<number>({ required: true })
 
-const idGenerado = useId()
+const generatedId = useId()
 
-const id = computed(() => props.id ?? idGenerado)
+const id = computed(() => props.id ?? generatedId)
 const describedBy = computed(() => {
-  const partes: string[] = []
+  const parts: string[] = []
   if (props.help !== '') {
-    partes.push(`${id.value}-help`)
+    parts.push(`${id.value}-help`)
   }
   if (props.error !== null && props.error !== '') {
-    partes.push(`${id.value}-error`)
+    parts.push(`${id.value}-error`)
   }
-  return partes.length > 0 ? partes.join(' ') : undefined
+  return parts.length > 0 ? parts.join(' ') : undefined
 })
-const textoDelValor = computed(() =>
-  props.formatValue === undefined ? String(modelo.value) : props.formatValue(modelo.value),
+const valueText = computed(() =>
+  props.formatValue === undefined ? String(model.value) : props.formatValue(model.value),
 )
 </script>
 
@@ -82,12 +82,12 @@ const textoDelValor = computed(() =>
         :for="id"
       >{{ label }}</label>
 
-      <span class="font-mono text-sm tabular-nums text-text-3">{{ textoDelValor }}</span>
+      <span class="font-mono text-sm tabular-nums text-text-3">{{ valueText }}</span>
     </div>
 
     <input
       :id="id"
-      v-model.number="modelo"
+      v-model.number="model"
       type="range"
       class="h-8 w-full accent-primary disabled:opacity-60"
       :min="min"

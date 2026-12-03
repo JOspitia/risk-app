@@ -225,7 +225,7 @@ async function resendCredentials(user: User): Promise<void> {
                 :id="`role-${user.id}`"
                 :model-value="proposedRoles[user.id] ?? user.role"
                 :label="`Role of ${displayName(user)}`"
-                ocultar-etiqueta
+                hide-label
                 :options="roleOptions.map(({ value, label }) => ({ value, text: label }))"
                 :disabled="busyUserId === user.id"
                 @update:model-value="changeRole(user, $event)"
@@ -235,7 +235,7 @@ async function resendCredentials(user: User): Promise<void> {
             <td class="px-2 py-1.5">
               <StatusBadge
                 :text="user.active ? 'Active' : 'Inactive'"
-                :tone="user.active ? 'success' : 'neutro'"
+                :tone="user.active ? 'success' : 'neutral'"
               />
             </td>
 
@@ -311,7 +311,7 @@ async function resendCredentials(user: User): Promise<void> {
         :message="deactivationError"
       />
 
-      <template #acciones>
+      <template #actions>
         <Button
           variant="secondary"
           @click="closeDeactivationDialog"

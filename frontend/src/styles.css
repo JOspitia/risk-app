@@ -13,7 +13,7 @@
  * HOW THE TWO MODES WORK
  *
  * Color tokens are declared ONCE in `@theme`; their values depend on the mode.
- * They point to a `--modo-*` variable defined in `:root` for dark mode and in
+ * They point to a `--mode-*` variable defined in `:root` for dark mode and in
  * `[data-theme='light']` for light mode.
  *
  * The `data-theme` attribute is set on `<html>` by `stores/theme.ts`, which
@@ -34,8 +34,8 @@
    * ------------------------------------------------------------------ */
 
   /* Surfaces, from deepest to highest. */
-  --color-background: var(--modo-background);
-  --color-deep-background: var(--modo-deep-background);
+  --color-background: var(--mode-background);
+  --color-deep-background: var(--mode-deep-background);
   /*
    * Dialog overlay (section 7 of `docs/FRONTEND-ARCHITECTURE.md`).
    *
@@ -45,25 +45,25 @@
    * layer by name; an unnamed alias would be caught by the translucent
    * background rule.
    */
-  --color-overlay: var(--modo-deep-background);
-  --color-surface: var(--modo-surface);
-  --color-surface-2: var(--modo-surface-2);
-  --color-surface-3: var(--modo-surface-3);
+  --color-overlay: var(--mode-deep-background);
+  --color-surface: var(--mode-surface);
+  --color-surface-2: var(--mode-surface-2);
+  --color-surface-3: var(--mode-surface-3);
 
   /* Borders. `--color-control-border` is visible against the background
    * (WCAG 1.4.11 requires 3:1). */
-  --color-border: var(--modo-border);
-  --color-control-border: var(--modo-control-border);
+  --color-border: var(--mode-border);
+  --color-control-border: var(--mode-control-border);
 
   /* Text. Pure white is for headings; body text uses `--color-text-2`. */
-  --color-text: var(--modo-text);
-  --color-text-2: var(--modo-text-2);
-  --color-text-3: var(--modo-text-3);
+  --color-text: var(--mode-text);
+  --color-text-2: var(--mode-text-2);
+  --color-text-3: var(--mode-text-3);
   /*
    * `--color-text-4` is the most subdued gray in the scale: level four.
    *
-   * A diferencia de los otros tres, **no** es de la familia azul: es un gris
-   * neutral. This is calculated, not a matter of taste: a blue that still
+   * Unlike the other three, it is **not** part of the blue family: it is a
+   * neutral gray. This is calculated, not a matter of taste: a blue that still
    * meets 4.5:1 against `--color-surface-3` falls within the perceptual
    * range of `--color-text-3`, making the two levels look the same. Neutral
    * gray is distinct from muted blue, so it reads as the final scale step.
@@ -71,7 +71,7 @@
    * Verified on 2026-11-28 with the WCAG calculation: 4.92:1 in dark mode
    * and 5.22:1 in light mode on the lightest surface, the worst case.
    */
-  --color-text-4: var(--modo-text-4);
+  --color-text-4: var(--mode-text-4);
 
   /* Action blue: the only saturated blue on the screen.
    *
@@ -79,26 +79,26 @@
    * is blue TEXT. They are not the same color: verified on 2026-11-28 with
    * the WCAG calculation, no blue works as text on both dark and light
    * backgrounds and with white text on top. */
-  --color-primary: var(--modo-primary);
-  --color-primary-hover: var(--modo-primary-hover);
-  --color-primary-active: var(--modo-primary-active);
-  --color-primary-text: var(--modo-primary-text);
-  --color-primary-subtle: var(--modo-primary-subtle);
-  --color-primary-border: var(--modo-primary);
-  --color-enlace: var(--modo-primary-text);
+  --color-primary: var(--mode-primary);
+  --color-primary-hover: var(--mode-primary-hover);
+  --color-primary-active: var(--mode-primary-active);
+  --color-primary-text: var(--mode-primary-text);
+  --color-primary-subtle: var(--mode-primary-subtle);
+  --color-primary-border: var(--mode-primary);
+  --color-link: var(--mode-primary-text);
 
   /* Semantic colors: subdued, never neon. Background and text change with
    * the mode; meaning does not. */
-  --color-success: var(--modo-success);
-  --color-success-text: var(--modo-success-text);
-  --color-success-subtle: var(--modo-success-subtle);
+  --color-success: var(--mode-success);
+  --color-success-text: var(--mode-success-text);
+  --color-success-subtle: var(--mode-success-subtle);
   --color-warning: #8a6413;
-  --color-warning-text: var(--modo-warning-text);
-  --color-warning-subtle: var(--modo-warning-subtle);
+  --color-warning-text: var(--mode-warning-text);
+  --color-warning-subtle: var(--mode-warning-subtle);
   --color-error: #a83232;
-  --color-error-text: var(--modo-error-text);
-  --color-error-subtle: var(--modo-error-subtle);
-  --color-info-text: var(--modo-primary-text);
+  --color-error-text: var(--mode-error-text);
+  --color-error-subtle: var(--mode-error-subtle);
+  --color-info-text: var(--mode-primary-text);
 
   /* ------------------------------------------------------------------
    * Typography: section 5 of the design document.
@@ -161,58 +161,58 @@
 [data-theme='dark'] {
   color-scheme: dark;
 
-  --modo-background: #0d1626;
-  --modo-deep-background: #080e1a;
-  --modo-surface: #15223a;
-  --modo-surface-2: #1b2b47;
-  --modo-surface-3: #23354f;
-  --modo-border: #26364f;
-  --modo-control-border: #5a7299;
-  --modo-text: #f4f8fd;
-  --modo-text-2: #c2d0e2;
-  --modo-text-3: #92a5be;
-  --modo-text-4: #a3a3a3;
-  --modo-primary: #2a6fd4;
-  --modo-primary-hover: #2159b0;
-  --modo-primary-active: #1b4a93;
-  --modo-primary-text: #8ab4f0;
-  --modo-primary-subtle: #16294a;
-  --modo-success: #2e7d52;
-  --modo-success-text: #8fd3ae;
-  --modo-success-subtle: #14301f;
-  --modo-warning-text: #e3bc63;
-  --modo-warning-subtle: #332611;
-  --modo-error-text: #ee8f8b;
-  --modo-error-subtle: #3a1a1a;
+  --mode-background: #0d1626;
+  --mode-deep-background: #080e1a;
+  --mode-surface: #15223a;
+  --mode-surface-2: #1b2b47;
+  --mode-surface-3: #23354f;
+  --mode-border: #26364f;
+  --mode-control-border: #5a7299;
+  --mode-text: #f4f8fd;
+  --mode-text-2: #c2d0e2;
+  --mode-text-3: #92a5be;
+  --mode-text-4: #a3a3a3;
+  --mode-primary: #2a6fd4;
+  --mode-primary-hover: #2159b0;
+  --mode-primary-active: #1b4a93;
+  --mode-primary-text: #8ab4f0;
+  --mode-primary-subtle: #16294a;
+  --mode-success: #2e7d52;
+  --mode-success-text: #8fd3ae;
+  --mode-success-subtle: #14301f;
+  --mode-warning-text: #e3bc63;
+  --mode-warning-subtle: #332611;
+  --mode-error-text: #ee8f8b;
+  --mode-error-subtle: #3a1a1a;
 }
 
 /* Light mode. */
 [data-theme='light'] {
   color-scheme: light;
 
-  --modo-background: #f4f6f9;
-  --modo-deep-background: #e4e8ef;
-  --modo-surface: #ffffff;
-  --modo-surface-2: #eef1f6;
-  --modo-surface-3: #e2e7ef;
-  --modo-border: #d3dae4;
-  --modo-control-border: #728599;
-  --modo-text: #0d1626;
-  --modo-text-2: #2a3a52;
-  --modo-text-3: #4d5f78;
-  --modo-text-4: #4d4d4d;
-  --modo-primary: #1d5fbf;
-  --modo-primary-hover: #174c99;
-  --modo-primary-active: #123d7d;
-  --modo-primary-text: #174c99;
-  --modo-primary-subtle: #e3ecfa;
-  --modo-success: #1f6b45;
-  --modo-success-text: #12502f;
-  --modo-success-subtle: #dcf0e4;
-  --modo-warning-text: #6b4c0c;
-  --modo-warning-subtle: #f8eed6;
-  --modo-error-text: #8f2626;
-  --modo-error-subtle: #f8e2e2;
+  --mode-background: #f4f6f9;
+  --mode-deep-background: #e4e8ef;
+  --mode-surface: #ffffff;
+  --mode-surface-2: #eef1f6;
+  --mode-surface-3: #e2e7ef;
+  --mode-border: #d3dae4;
+  --mode-control-border: #728599;
+  --mode-text: #0d1626;
+  --mode-text-2: #2a3a52;
+  --mode-text-3: #4d5f78;
+  --mode-text-4: #4d4d4d;
+  --mode-primary: #1d5fbf;
+  --mode-primary-hover: #174c99;
+  --mode-primary-active: #123d7d;
+  --mode-primary-text: #174c99;
+  --mode-primary-subtle: #e3ecfa;
+  --mode-success: #1f6b45;
+  --mode-success-text: #12502f;
+  --mode-success-subtle: #dcf0e4;
+  --mode-warning-text: #6b4c0c;
+  --mode-warning-subtle: #f8eed6;
+  --mode-error-text: #8f2626;
+  --mode-error-subtle: #f8e2e2;
 }
 
 body {

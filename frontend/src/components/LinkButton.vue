@@ -32,7 +32,7 @@ const classes = computed(() => {
   const variants: Record<Variant, string> = {
     primary: 'bg-primary text-white hover:bg-primary-hover active:bg-primary-active',
     secondary: 'border border-control-border bg-surface-2 text-text hover:bg-surface-3',
-    ghost: 'bg-transparent text-enlace hover:bg-surface-2',
+    ghost: 'bg-transparent text-link hover:bg-surface-2',
     danger: 'bg-error text-white hover:opacity-90',
   }
   return `${base} ${variants[props.variant]}`

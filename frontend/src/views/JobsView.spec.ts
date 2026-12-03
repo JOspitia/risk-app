@@ -15,7 +15,7 @@ function responseOk(data: unknown) {
   return { response: { ok: true, status: 200 }, data: { data } }
 }
 
-const trabajo = {
+const job = {
   id: 'a0b00000-0000-0000-0000-000000000000',
   document_id: 'd0c00000-0000-0000-0000-000000000000',
   file_name: 'pentest-report.pdf',
@@ -43,9 +43,9 @@ describe('JobsView', () => {
     vi.useFakeTimers()
     api.get.mockReset()
     api.get.mockImplementation(async (path: string) => {
-      if (path === '/api/v1/jobs') return responseOk([trabajo])
-  return responseOk({ ...trabajo, activities: [{
-        report_id: 'reporte-1',
+      if (path === '/api/v1/jobs') return responseOk([job])
+  return responseOk({ ...job, activities: [{
+        report_id: 'report-1',
         type: 'chunk',
         message: 'Block 2 completed.',
         start_page: 4,
@@ -71,8 +71,8 @@ describe('JobsView', () => {
     expect(wrapper.text()).toContain('Quarterly pentest')
     expect(wrapper.text()).toContain('Cloud platform')
     expect(wrapper.text()).toContain('Security team')
-    expect(wrapper.text()).not.toContain(trabajo.id)
-    expect(wrapper.text()).not.toContain(trabajo.document_id)
+    expect(wrapper.text()).not.toContain(job.id)
+    expect(wrapper.text()).not.toContain(job.document_id)
 
     const viewActivity = wrapper.findAll('button').find((button) => button.text() === 'View activity')
     expect(viewActivity).toBeDefined()
@@ -81,8 +81,8 @@ describe('JobsView', () => {
 
     expect(wrapper.text()).toContain('Block 2 completed.')
     expect(wrapper.text()).toContain('pages 4–6')
-    expect(wrapper.text()).not.toContain(trabajo.id)
-    expect(wrapper.text()).not.toContain(trabajo.document_id)
+    expect(wrapper.text()).not.toContain(job.id)
+    expect(wrapper.text()).not.toContain(job.document_id)
   })
 
   it('shows an empty state when no jobs have started', async () => {
@@ -95,7 +95,7 @@ describe('JobsView', () => {
 
   it('offers retry for an interrupted job and hides the action at the limit', async () => {
     api.get.mockResolvedValue(responseOk([
-      { ...trabajo, status: 'interrupted', retry_count: 2 },
+      { ...job, status: 'interrupted', retry_count: 2 },
     ]))
     const wrapper = mount(JobsView)
     await flushPromises()
@@ -105,11 +105,11 @@ describe('JobsView', () => {
     await retryButton?.trigger('click')
     expect(api.push).toHaveBeenCalledWith({
       name: 'document-analysis',
-      params: { id: trabajo.document_id },
+      params: { id: job.document_id },
     })
 
     api.get.mockResolvedValue(responseOk([
-      { ...trabajo, status: 'interrupted', retry_count: 3 },
+      { ...job, status: 'interrupted', retry_count: 3 },
     ]))
     await wrapper.find('button').trigger('click')
     await flushPromises()
@@ -120,11 +120,11 @@ describe('JobsView', () => {
     let detail = 0
     api.get.mockImplementation(async (path: string) => {
       if (path === '/api/v1/jobs') {
-        return responseOk([{ ...trabajo, progress: detail === 0 ? 45 : 70 }])
+        return responseOk([{ ...job, progress: detail === 0 ? 45 : 70 }])
       }
       detail += 1
       return responseOk({
-        ...trabajo,
+        ...job,
         progress: detail === 1 ? 45 : 70,
         activities: [{
           report_id: `report-${detail}`,

@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
   loaded: true,
   load: vi.fn(async () => {}),
   has: vi.fn((permission: string) => ['documents.view', 'documents.analyze'].includes(permission)),
-  obtenerResumen: vi.fn(),
+  getSummary: vi.fn(),
 }))
 
 vi.mock('@/stores/permissions', () => ({
@@ -14,12 +14,12 @@ vi.mock('@/stores/permissions', () => ({
 }))
 
 vi.mock('@/services/risks', () => ({
-  getRiskSummary: mocks.obtenerResumen,
+  getRiskSummary: mocks.getSummary,
 }))
 
 import HomeView from '@/views/HomeView.vue'
 
-const resumen = {
+const summary = {
   open: 2,
   overdue: 1,
   pending_follow_ups: 0,
@@ -48,7 +48,7 @@ const resumen = {
   }],
 }
 
-async function montarInicio() {
+async function mountHome() {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -69,11 +69,11 @@ describe('HomeView', () => {
   beforeEach(() => {
     mocks.load.mockClear()
     mocks.has.mockImplementation((permission: string) => ['documents.view', 'documents.analyze'].includes(permission))
-    mocks.obtenerResumen.mockReset().mockResolvedValue(resumen)
+    mocks.getSummary.mockReset().mockResolvedValue(summary)
   })
 
   it('prioritizes the portfolio breakdown and attention queue over technical diagnostics', async () => {
-    const { wrapper } = await montarInicio()
+    const { wrapper } = await mountHome()
 
     expect(wrapper.text()).toContain('Portfolio by report')
     expect(wrapper.text()).toContain('Payments · 2.1')
@@ -86,14 +86,14 @@ describe('HomeView', () => {
   })
 
   it('provides actionable links to a report and a finding', async () => {
-    const { wrapper } = await montarInicio()
+    const { wrapper } = await mountHome()
 
     expect(wrapper.find('a[href="/risks?document_id=report-1"]').exists()).toBe(true)
     expect(wrapper.find('a[href="/risks?document_id=report-1&risk_id=risk-1"]').exists()).toBe(true)
   })
 
   it('uses the available attention action to open the risk portfolio', async () => {
-    const { wrapper, router } = await montarInicio()
+    const { wrapper, router } = await mountHome()
 
     const action = wrapper.findAll('button').find((button) => button.text() === 'Review attention items')
     expect(action).toBeDefined()
@@ -104,7 +104,7 @@ describe('HomeView', () => {
   })
 
   it('offers report creation when the user can analyze', async () => {
-    const { wrapper } = await montarInicio()
+    const { wrapper } = await mountHome()
 
     expect(wrapper.find('a[href="/documents/new"]').exists()).toBe(false)
     expect(wrapper.text()).toContain('New report')
@@ -112,16 +112,16 @@ describe('HomeView', () => {
 
   it('does not request or reveal the portfolio without permission', async () => {
     mocks.has.mockReturnValue(false)
-    const { wrapper } = await montarInicio()
+    const { wrapper } = await mountHome()
 
-    expect(mocks.obtenerResumen).not.toHaveBeenCalled()
+    expect(mocks.getSummary).not.toHaveBeenCalled()
     expect(wrapper.text()).not.toContain('Payments')
     expect(wrapper.text()).not.toContain('documents.view')
   })
 
   it('shows the API error and offers retry', async () => {
-    mocks.obtenerResumen.mockRejectedValueOnce(new Error('Portfolio unavailable'))
-    const { wrapper } = await montarInicio()
+    mocks.getSummary.mockRejectedValueOnce(new Error('Portfolio unavailable'))
+    const { wrapper } = await mountHome()
 
     expect(wrapper.text()).toContain('Portfolio unavailable')
     expect(wrapper.text()).toContain('Retry')

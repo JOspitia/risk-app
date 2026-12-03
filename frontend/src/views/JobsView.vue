@@ -11,128 +11,124 @@ import StatusBadge from '@/components/StatusBadge.vue'
 import Panel from '@/components/Panel.vue'
 import type { components } from '@/api/types'
 
-type TrabajoApi = components['schemas']['app__adapters__http__schemas__jobs__TrabajoResource']
-type Actividad = {
-  id_reporte: string; tipo: string; message: string | null; pagina_inicio: number | null
-  pagina_fin: number | null; duracion_ms: number | null; creado_en: string
+type JobApi = components['schemas']['app__adapters__http__schemas__jobs__JobResource']
+type Activity = {
+  report_id: string; type: string; message: string | null; start_page: number | null
+  end_page: number | null; duration_ms: number | null; created_at: string
 }
-type Trabajo = {
-  id: string; documento_id: string; status: string; progreso: number; paso_actual: string | null
-  duracion_ms: number | null; creado_en: string; iniciado_en: string | null
-  reintentos_reanudacion: number; actividades?: Actividad[]
-  nombre_evaluacion?: string | null; nombre_archivo?: string | null; servicio?: string | null
-  version_servicio?: string | null; owner_defecto_nombre?: string | null
+type Job = {
+  id: string; document_id: string; status: string; progress: number; current_step: string | null
+  duration_ms: number | null; created_at: string; started_at: string | null
+  retry_count: number; activities?: Activity[]
+  evaluation_name?: string | null; file_name?: string | null; service?: string | null
+  service_version?: string | null; default_owner_name?: string | null
 }
 
-function mapearTrabajo(trabajo: TrabajoApi): Trabajo {
-  const actividades = trabajo.activities?.map((actividad): Actividad => ({
-    id_reporte: actividad.report_id,tipo: actividad.type, message: actividad.message,
-    pagina_inicio: actividad.start_page, pagina_fin: actividad.end_page,
-    duracion_ms: actividad.duration_ms, creado_en: actividad.created_at ?? '',
+function mapJob(job: JobApi): Job {
+  const activities = job.activities?.map((activity): Activity => ({
+    report_id: activity.report_id, type: activity.type, message: activity.message,
+    start_page: activity.start_page, end_page: activity.end_page,
+    duration_ms: activity.duration_ms, created_at: activity.created_at ?? '',
   }))
-  const statusLocal: Record<string, string> = {
-    queued: 'en_cola', in_progress: 'en_proceso', completed: 'completado',
-    error: 'error', canceled: 'cancelado', interrupted: 'interrumpido',
-  }
   return {
-    id: trabajo.id, documento_id: trabajo.document_id, status: statusLocal[trabajo.status] ?? trabajo.status,
-    progreso: trabajo.progress, paso_actual: trabajo.current_step, duracion_ms: trabajo.duration_ms,
-    creado_en: trabajo.created_at, iniciado_en: trabajo.started_at,
-    reintentos_reanudacion: trabajo.retry_count, ...(actividades ? { actividades } : {}),
-    ...(trabajo.evaluation_name !== undefined ? { nombre_evaluacion: trabajo.evaluation_name } : {}),
-    ...(trabajo.file_name !== undefined ? { nombre_archivo: trabajo.file_name } : {}),
-    ...(trabajo.service !== undefined ? { servicio: trabajo.service } : {}),
-    ...(trabajo.service_version !== undefined ? { version_servicio: trabajo.service_version } : {}),
-    ...(trabajo.default_owner_name !== undefined ? { owner_defecto_nombre: trabajo.default_owner_name } : {}),
+    id: job.id, document_id: job.document_id, status: job.status,
+    progress: job.progress, current_step: job.current_step, duration_ms: job.duration_ms,
+    created_at: job.created_at, started_at: job.started_at,
+    retry_count: job.retry_count, ...(activities ? { activities } : {}),
+    ...(job.evaluation_name !== undefined ? { evaluation_name: job.evaluation_name } : {}),
+    ...(job.file_name !== undefined ? { file_name: job.file_name } : {}),
+    ...(job.service !== undefined ? { service: job.service } : {}),
+    ...(job.service_version !== undefined ? { service_version: job.service_version } : {}),
+    ...(job.default_owner_name !== undefined ? { default_owner_name: job.default_owner_name } : {}),
   }
 }
 
-const trabajos = ref<Trabajo[]>([])
+const jobs = ref<Job[]>([])
 const router = useRouter()
-const trabajoSeleccionado = ref<Trabajo | null>(null)
-const cargando = ref(true)
+const selectedJob = ref<Job | null>(null)
+const loading = ref(true)
 const error = ref<string | null>(null)
-const consultandoDetalle = ref(false)
-let intervalo: ReturnType<typeof setInterval> | null = null
-let consultaEnCurso = false
+const loadingDetail = ref(false)
+let interval: ReturnType<typeof setInterval> | null = null
+let requestInProgress = false
 
-const hayTrabajosActivos = computed(() =>
-  trabajos.value.some((trabajo) => ['en_cola', 'en_proceso'].includes(trabajo.status)),
+const hasActiveJobs = computed(() =>
+  jobs.value.some((job) => ['queued', 'in_progress'].includes(job.status)),
 )
 
 onMounted(() => {
-  void cargarTrabajos()
-  intervalo = setInterval(() => {
-    if (hayTrabajosActivos.value) void cargarTrabajos()
-    const seleccionado = trabajoSeleccionado.value
-    if (seleccionado !== null && ['en_cola', 'en_proceso'].includes(seleccionado.status)) {
-      void verActividades(seleccionado.id, false)
+  void loadJobs()
+  interval = setInterval(() => {
+    if (hasActiveJobs.value) void loadJobs()
+    const selected = selectedJob.value
+    if (selected !== null && ['queued', 'in_progress'].includes(selected.status)) {
+      void viewActivities(selected.id, false)
     }
   }, 2000)
 })
 
 onUnmounted(() => {
-  if (intervalo !== null) clearInterval(intervalo)
+  if (interval !== null) clearInterval(interval)
 })
 
-async function cargarTrabajos(): Promise<void> {
-  if (consultaEnCurso) return
-  consultaEnCurso = true
+async function loadJobs(): Promise<void> {
+  if (requestInProgress) return
+  requestInProgress = true
   try {
     const response = await apiClient.GET('/api/v1/jobs', { params: { query: { limit: 20 } } })
     if (!response.response.ok) throw errorFromResponse(response.error, response.response.status)
-    trabajos.value = (response.data?.data ?? []).map(mapearTrabajo)
-    if (trabajoSeleccionado.value !== null) {
-      const actualizado = trabajos.value.find((trabajo) => trabajo.id === trabajoSeleccionado.value?.id)
-      if (actualizado !== undefined) {
-        trabajoSeleccionado.value = {
-          ...actualizado,
-          actividades: trabajoSeleccionado.value.actividades ?? [],
+    jobs.value = (response.data?.data ?? []).map(mapJob)
+    if (selectedJob.value !== null) {
+      const updated = jobs.value.find((job) => job.id === selectedJob.value?.id)
+      if (updated !== undefined) {
+        selectedJob.value = {
+          ...updated,
+          activities: selectedJob.value.activities ?? [],
         }
       }
     }
     error.value = null
-  } catch (fallo) {
-    error.value = fallo instanceof Error ? fallo.message : 'Could not load analysis jobs.'
+  } catch (failure) {
+    error.value = failure instanceof Error ? failure.message : 'Could not load analysis jobs.'
   } finally {
-    cargando.value = false
-    consultaEnCurso = false
+    loading.value = false
+    requestInProgress = false
   }
 }
 
-async function verActividades(trabajoId: string, mostrarCarga = true): Promise<void> {
-  if (mostrarCarga) consultandoDetalle.value = true
+async function viewActivities(jobId: string, showLoading = true): Promise<void> {
+  if (showLoading) loadingDetail.value = true
   try {
     const response = await apiClient.GET('/api/v1/jobs/{job_id}', {
-      params: { path: { job_id: trabajoId } },
+      params: { path: { job_id: jobId } },
     })
     if (!response.response.ok) throw errorFromResponse(response.error, response.response.status)
-    trabajoSeleccionado.value = response.data?.data ? mapearTrabajo(response.data.data) : null
-  } catch (fallo) {
-    error.value = fallo instanceof Error ? fallo.message : 'Could not load job details.'
+    selectedJob.value = response.data?.data ? mapJob(response.data.data) : null
+  } catch (failure) {
+    error.value = failure instanceof Error ? failure.message : 'Could not load job details.'
   } finally {
-    if (mostrarCarga) consultandoDetalle.value = false
+    if (showLoading) loadingDetail.value = false
   }
 }
 
 function statusVisible(status: string): string {
-  const etiquetas: Record<string, string> = {
-    en_cola: 'Queued',
-    en_proceso: 'In progress',
-    completado: 'Completed',
+  const labels: Record<string, string> = {
+    queued: 'Queued',
+    in_progress: 'In progress',
+    completed: 'Completed',
     error: 'Error',
-    cancelado: 'Canceled',
-    interrumpido: 'Interrupted',
+    canceled: 'Canceled',
+    interrupted: 'Interrupted',
   }
-  return etiquetas[status] ?? status
+  return labels[status] ?? status
 }
 
-function tonoEstado(status: string): 'success' | 'warning' | 'error' | 'info' | 'neutro' {
-  if (status === 'completado') return 'success'
-  if (status === 'error' || status === 'interrumpido') return 'error'
-  if (status === 'en_proceso') return 'info'
-  if (status === 'en_cola') return 'warning'
-  return 'neutro'
+function statusTone(status: string): 'success' | 'warning' | 'error' | 'info' | 'neutral' {
+  if (status === 'completed') return 'success'
+  if (status === 'error' || status === 'interrupted') return 'error'
+  if (status === 'in_progress') return 'info'
+  if (status === 'queued') return 'warning'
+  return 'neutral'
 }
 
 /**
@@ -146,25 +142,25 @@ function visibleStep(step: string | null): string {
   return step
 }
 
-function duracion(trabajo: Trabajo): string {
-  const segundos = Math.floor((trabajo.duracion_ms ?? 0) / 1000)
-  return `${String(Math.floor(segundos / 60)).padStart(2, '0')}:${String(segundos % 60).padStart(2, '0')}`
+function duration(job: Job): string {
+  const seconds = Math.floor((job.duration_ms ?? 0) / 1000)
+  return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
 }
 
-function fecha(valor: string | null | undefined): string {
-  if (valor == null) return '—'
-  const fechaIntento = new Date(valor)
-  return Number.isNaN(fechaIntento.getTime())
+function formatDate(value: string | null | undefined): string {
+  if (value == null) return '—'
+  const attemptDate = new Date(value)
+  return Number.isNaN(attemptDate.getTime())
     ? '—'
-    : new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(fechaIntento)
+    : new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(attemptDate)
 }
 
-function nombrePentest(trabajo: Trabajo): string {
-  return trabajo.nombre_evaluacion || trabajo.nombre_archivo || 'Pentest report'
+function pentestName(job: Job): string {
+  return job.evaluation_name || job.file_name || 'Pentest report'
 }
 
-function reintentar(trabajo: Trabajo): void {
-  void router.push({ name: 'document-analysis', params: { id: trabajo.documento_id } })
+function retry(job: Job): void {
+  void router.push({ name: 'document-analysis', params: { id: job.document_id } })
 }
 </script>
 
@@ -181,7 +177,7 @@ function reintentar(trabajo: Trabajo): void {
       </div>
       <Button
         variant="secondary"
-        @click="cargarTrabajos"
+        @click="loadJobs"
       >
         Refresh
       </Button>
@@ -196,9 +192,9 @@ function reintentar(trabajo: Trabajo): void {
     </p>
 
     <Panel title="Recent jobs">
-      <Loading v-if="cargando" />
+      <Loading v-if="loading" />
       <EmptyState
-        v-else-if="trabajos.length === 0"
+        v-else-if="jobs.length === 0"
         title="No analyses started"
         text="When you start an analysis from a document, its status will appear here."
       />
@@ -252,53 +248,53 @@ function reintentar(trabajo: Trabajo): void {
           </thead>
           <tbody>
             <tr
-              v-for="trabajo in trabajos"
-              :key="trabajo.id"
+              v-for="job in jobs"
+              :key="job.id"
               class="border-b border-border"
             >
               <td class="px-2 py-3 text-text-2">
-                <p>{{ nombrePentest(trabajo) }}</p>
+                <p>{{ pentestName(job) }}</p>
                 <p class="text-xs text-text-3">
-                  {{ trabajo.servicio || '—' }}<span v-if="trabajo.version_servicio"> · {{ trabajo.version_servicio }}</span>
-                  <span v-if="trabajo.owner_defecto_nombre"> · {{ trabajo.owner_defecto_nombre }}</span>
+                  {{ job.service || '—' }}<span v-if="job.service_version"> · {{ job.service_version }}</span>
+                  <span v-if="job.default_owner_name"> · {{ job.default_owner_name }}</span>
                 </p>
                 <p class="text-xs text-text-3">
-                  {{ trabajo.nombre_archivo || '—' }}
+                  {{ job.file_name || '—' }}
                 </p>
               </td>
               <td class="whitespace-nowrap px-2 py-3 text-xs text-text-2">
-                {{ fecha(trabajo.iniciado_en ?? trabajo.creado_en) }}
+                {{ formatDate(job.started_at ?? job.created_at) }}
               </td>
               <td class="px-2 py-3">
                 <StatusBadge
-                  :text="statusVisible(trabajo.status)"
-                  :tone="tonoEstado(trabajo.status)"
+                  :text="statusVisible(job.status)"
+                  :tone="statusTone(job.status)"
                 />
               </td>
               <td class="min-w-40 px-2 py-3">
                 <ProgressBar
-                  :percentage="trabajo.progreso"
-                  :label="`Progress ${trabajo.progreso}%`"
+                  :percentage="job.progress"
+                  :label="`Progress ${job.progress}%`"
                 />
                 <p class="mt-1 text-xs text-text-3">
-                  {{ visibleStep(trabajo.paso_actual) }}
+                  {{ visibleStep(job.current_step) }}
                 </p>
               </td>
               <td class="px-2 py-3 font-mono text-xs text-text-2">
-                {{ duracion(trabajo) }}
+                {{ duration(job) }}
               </td>
               <td class="px-2 py-3">
                 <div class="flex flex-wrap justify-end gap-2">
                   <Button
                     variant="ghost"
-                    @click="verActividades(trabajo.id)"
+                    @click="viewActivities(job.id)"
                   >
                     View activity
                   </Button>
                   <Button
-                    v-if="trabajo.status === 'interrumpido' && trabajo.reintentos_reanudacion < 3"
+                    v-if="job.status === 'interrupted' && job.retry_count < 3"
                     variant="secondary"
-                    @click="reintentar(trabajo)"
+                    @click="retry(job)"
                   >
                     Retry analysis
                   </Button>
@@ -311,41 +307,41 @@ function reintentar(trabajo: Trabajo): void {
     </Panel>
 
     <Panel
-      v-if="trabajoSeleccionado"
+      v-if="selectedJob"
       title="Job activity"
     >
-      <Loading v-if="consultandoDetalle" />
+      <Loading v-if="loadingDetail" />
       <template v-else>
         <dl class="mb-3 grid gap-2 text-sm text-text-2 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <dt class="text-xs text-text-3">
               Pentest / report
             </dt>
-            <dd>{{ nombrePentest(trabajoSeleccionado) }}</dd>
+            <dd>{{ pentestName(selectedJob) }}</dd>
           </div>
           <div>
             <dt class="text-xs text-text-3">
               Service / version
             </dt>
             <dd>
-              {{ trabajoSeleccionado.servicio || '—' }}<span v-if="trabajoSeleccionado.version_servicio"> · {{ trabajoSeleccionado.version_servicio }}</span>
+              {{ selectedJob.service || '—' }}<span v-if="selectedJob.service_version"> · {{ selectedJob.service_version }}</span>
             </dd>
           </div>
           <div>
             <dt class="text-xs text-text-3">
               Owner
             </dt>
-            <dd>{{ trabajoSeleccionado.owner_defecto_nombre || '—' }}</dd>
+            <dd>{{ selectedJob.default_owner_name || '—' }}</dd>
           </div>
           <div>
             <dt class="text-xs text-text-3">
               Attempt date
             </dt>
-            <dd>{{ fecha(trabajoSeleccionado.iniciado_en ?? trabajoSeleccionado.creado_en) }}</dd>
+            <dd>{{ formatDate(selectedJob.started_at ?? selectedJob.created_at) }}</dd>
           </div>
         </dl>
         <EmptyState
-          v-if="(trabajoSeleccionado.actividades ?? []).length === 0"
+          v-if="(selectedJob.activities ?? []).length === 0"
           title="This job has no activity yet"
         />
         <ol
@@ -353,16 +349,16 @@ function reintentar(trabajo: Trabajo): void {
           class="space-y-2 border-l border-border pl-4"
         >
           <li
-            v-for="actividad in trabajoSeleccionado.actividades"
-            :key="actividad.id_reporte"
+            v-for="activity in selectedJob.activities"
+            :key="activity.report_id"
             class="text-sm text-text-2"
           >
-            {{ actividad.message ?? actividad.tipo }}
+            {{ activity.message ?? activity.type }}
             <span
-              v-if="actividad.pagina_inicio !== null"
+              v-if="activity.start_page !== null"
               class="text-xs text-text-3"
             >
-              · pages {{ actividad.pagina_inicio }}–{{ actividad.pagina_fin }}
+              · pages {{ activity.start_page }}–{{ activity.end_page }}
             </span>
           </li>
         </ol>

@@ -226,12 +226,12 @@ function visibleStatus(value: string): string {
   return statusOptions.find((option) => option.value === value)?.text ?? value
 }
 
-function statusTone(value: string): 'success' | 'warning' | 'error' | 'info' | 'neutro' {
+function statusTone(value: string): 'success' | 'warning' | 'error' | 'info' | 'neutral' {
   if (value === 'closed') return 'success'
   if (value === 'accepted') return 'info'
   if (value === 'open') return 'warning'
   if (value === 'in_remediation') return 'info'
-  return 'neutro'
+  return 'neutral'
 }
 
 async function loadAcceptanceResponse(riskId: string, event: Event): Promise<void> {
@@ -277,7 +277,7 @@ function chooseAcceptancePdf(riskId: string): void {
         @update:model-value="searchAsYouType"
       />
       <details class="min-w-40">
-        <summary class="cursor-pointer pb-1 text-sm font-medium text-enlace">
+        <summary class="cursor-pointer pb-1 text-sm font-medium text-link">
           More filters
         </summary>
         <div class="grid gap-3 border border-border bg-surface p-3 sm:grid-cols-3">
@@ -375,7 +375,7 @@ function chooseAcceptancePdf(riskId: string): void {
               <div class="space-y-1">
                 <button
                   type="button"
-                  class="text-left text-enlace underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+                  class="text-left text-link underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
                   @click="openRisk(risk)"
                 >
                   <span class="font-mono text-xs">{{ visibleCode(risk) }}</span>
