@@ -2,7 +2,7 @@
  * Verificador del sistema de diseno del frontend.
  *
  * Comprueba, contra el codigo real, las reglas de
- * `docs/ARQUITECTURA-FRONTEND.md`. No es una guia: es lo que decide si un
+ * `docs/FRONTEND-ARCHITECTURE.md`. No es una guia: es lo que decide si un
  * componente cumple o no.
  *
  * Uso:
@@ -92,7 +92,7 @@ function sinComentarios(texto, extension) {
 const REGLAS_DE_CODIGO = [
   {
     nombre: 'Sin glassmorfismo (3.1)',
-    motivo: 'El desenfoque y la traslucidez son el efecto. La profundidad va con bordes.',
+    motivo: 'El desenfoque y la traslucidez son el efecto. La profundidad va con borders.',
     patron: /\bbackdrop-(blur|filter|brightness|contrast|saturate|opacity)\b/,
   },
   {
@@ -103,7 +103,7 @@ const REGLAS_DE_CODIGO = [
   },
   {
     nombre: 'Sin sombra (7)',
-    motivo: 'La profundidad se construye con bordes de 1 pixel, no con sombras.',
+    motivo: 'La profundidad se construye con borders de 1 pixel, no con sombras.',
     patron: /\b(?:shadow|drop-shadow)-[a-zA-Z0-9-]+\b/,
   },
   {
@@ -219,8 +219,8 @@ if (theme === null) {
       'rounded-4xl',
       'rounded-none',
       'rounded-full',
-      'rounded-insignia',
-      'rounded-barra',
+      'rounded-badge',
+      'rounded-bar',
     ])
     const variables = Object.fromEntries(
       [...salida.matchAll(/(--radius[\w-]*):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]),
@@ -231,8 +231,8 @@ if (theme === null) {
       'rounded-4xl': '0px',
       'rounded-none': '0',
       'rounded-full': 'calc(infinity * 1px)',
-      'rounded-insignia': '2px',
-      'rounded-barra': '2px',
+      'rounded-badge': '2px',
+      'rounded-bar': '2px',
     }
     for (const [utilidad, valor] of Object.entries(esperado)) {
       const regla = [...salida.matchAll(/\.rounded[\w-]*\s*\{[^}]*\}/g)]
@@ -316,32 +316,32 @@ function tinteDe(color) {
  * Cada entrada dice que color va sobre que, y el minimo que tiene que dar.
  */
 const COMPARACIONES = [
-  { sobre: '--modo-texto', con: '--modo-fondo', minimo: 4.5, que: 'texto de enfasis' },
-  { sobre: '--modo-texto-2', con: '--modo-fondo', minimo: 4.5, que: 'texto normal' },
-  { sobre: '--modo-texto-3', con: '--modo-fondo', minimo: 4.5, que: 'texto secundario' },
-  { sobre: '--modo-texto-2', con: '--modo-superficie', minimo: 4.5, que: 'texto normal sobre panel' },
-  { sobre: '--modo-texto-3', con: '--modo-superficie', minimo: 4.5, que: 'texto secundario sobre panel' },
-  { sobre: '--modo-texto-3', con: '--modo-superficie-2', minimo: 4.5, que: 'texto secundario sobre encabezado' },
-  { sobre: '--modo-texto-3', con: '--modo-superficie-3', minimo: 4.5, que: 'texto secundario sobre elemento elegido' },
-  { sobre: '--modo-texto-4', con: '--modo-fondo', minimo: 4.5, que: 'texto apagado' },
-  { sobre: '--modo-texto-4', con: '--modo-superficie', minimo: 4.5, que: 'texto apagado sobre panel' },
-  { sobre: '--modo-texto-4', con: '--modo-superficie-2', minimo: 4.5, que: 'texto apagado sobre encabezado' },
-  { sobre: '--modo-texto-4', con: '--modo-superficie-3', minimo: 4.5, que: 'texto apagado sobre elemento elegido' },
-  { sobre: '--modo-primario-texto', con: '--modo-fondo', minimo: 4.5, que: 'texto azul' },
-  { sobre: '--modo-primario-texto', con: '--modo-superficie', minimo: 4.5, que: 'texto azul sobre panel' },
-  { sobre: '--modo-primario-texto', con: '--modo-superficie-2', minimo: 4.5, que: 'texto azul sobre encabezado' },
-  { sobre: '--modo-borde-control', con: '--modo-fondo', minimo: 3, que: 'borde de control' },
-  { sobre: '--modo-borde-control', con: '--modo-superficie', minimo: 3, que: 'borde de control sobre panel' },
-  { sobre: '--modo-exito-texto', con: '--modo-exito-tenue', minimo: 4.5, que: 'texto de exito' },
-  { sobre: '--modo-alerta-texto', con: '--modo-alerta-tenue', minimo: 4.5, que: 'texto de alerta' },
-  { sobre: '--modo-error-texto', con: '--modo-error-tenue', minimo: 4.5, que: 'texto de error' },
-  { sobre: '--modo-primario-texto', con: '--modo-primario-tenue', minimo: 4.5, que: 'texto azul sobre azul tenue' },
+  { sobre: '--modo-text', con: '--modo-background', minimo: 4.5, que: 'texto de enfasis' },
+  { sobre: '--modo-text-2', con: '--modo-background', minimo: 4.5, que: 'texto normal' },
+  { sobre: '--modo-text-3', con: '--modo-background', minimo: 4.5, que: 'texto secundario' },
+  { sobre: '--modo-text-2', con: '--modo-surface', minimo: 4.5, que: 'texto normal sobre panel' },
+  { sobre: '--modo-text-3', con: '--modo-surface', minimo: 4.5, que: 'texto secundario sobre panel' },
+  { sobre: '--modo-text-3', con: '--modo-surface-2', minimo: 4.5, que: 'texto secundario sobre encabezado' },
+  { sobre: '--modo-text-3', con: '--modo-surface-3', minimo: 4.5, que: 'texto secundario sobre elemento elegido' },
+  { sobre: '--modo-text-4', con: '--modo-background', minimo: 4.5, que: 'texto apagado' },
+  { sobre: '--modo-text-4', con: '--modo-surface', minimo: 4.5, que: 'texto apagado sobre panel' },
+  { sobre: '--modo-text-4', con: '--modo-surface-2', minimo: 4.5, que: 'texto apagado sobre encabezado' },
+  { sobre: '--modo-text-4', con: '--modo-surface-3', minimo: 4.5, que: 'texto apagado sobre elemento elegido' },
+  { sobre: '--modo-primary-text', con: '--modo-background', minimo: 4.5, que: 'texto azul' },
+  { sobre: '--modo-primary-text', con: '--modo-surface', minimo: 4.5, que: 'texto azul sobre panel' },
+  { sobre: '--modo-primary-text', con: '--modo-surface-2', minimo: 4.5, que: 'texto azul sobre encabezado' },
+  { sobre: '--modo-control-border', con: '--modo-background', minimo: 3, que: 'border de control' },
+  { sobre: '--modo-control-border', con: '--modo-surface', minimo: 3, que: 'border de control sobre panel' },
+  { sobre: '--modo-success-text', con: '--modo-success-subtle', minimo: 4.5, que: 'texto de success' },
+  { sobre: '--modo-warning-text', con: '--modo-warning-subtle', minimo: 4.5, que: 'texto de warning' },
+  { sobre: '--modo-error-text', con: '--modo-error-subtle', minimo: 4.5, que: 'texto de error' },
+  { sobre: '--modo-primary-text', con: '--modo-primary-subtle', minimo: 4.5, que: 'texto azul sobre azul subtle' },
 ]
 
 /** Los dos modos, con el bloque de CSS que los define. */
 const MODOS = [
-  { nombre: 'oscuro', bloque: /:root,\s*\n\[data-tema='oscuro'\]\s*\{([\s\S]*?)\n\}/ },
-  { nombre: 'claro', bloque: /\[data-tema='claro'\]\s*\{([\s\S]*?)\n\}/ },
+  { nombre: 'dark', bloque: /:root,\s*\n\[data-theme='dark'\]\s*\{([\s\S]*?)\n\}/ },
+  { nombre: 'light', bloque: /\[data-theme='light'\]\s*\{([\s\S]*?)\n\}/ },
 ]
 
 for (const modo of MODOS) {
@@ -386,9 +386,9 @@ for (const modo of MODOS) {
   }
 
   // El texto blanco sobre el boton principal, en los dos modos.
-  const primario = valorDe(bloque, '--modo-primario')
-  if (primario !== null) {
-    const valor = contraste('#ffffff', primario)
+  const primary = valorDe(bloque, '--modo-primary')
+  if (primary !== null) {
+    const valor = contraste('#ffffff', primary)
     if (valor < 4.5) {
       problema(
         'Los dos modos (4.5)',
@@ -400,17 +400,17 @@ for (const modo of MODOS) {
 
   // La escala de texto tiene que seguir siendo una escala.
   //
-  // El contraste garantiza que `texto-4` se lea. No garantiza que se lea
-  // **distinto** de `texto-3`: si los dos colores coinciden, hay contraste
+  // El contraste garantiza que `text-4` se lea. No garantiza que se lea
+  // **distinto** de `text-3`: si los dos colores coinciden, hay contraste
   // pero no jerarquia, y el cuarto nivel de la escala deja de existir.
   //
-  // La progresion NO se mide con la razon de contraste. `texto-3` es un azul
-  // y `texto-4` es un gris neutro: tienen casi la misma luminancia (por eso
+  // La progresion NO se mide con la razon de contraste. `text-3` es un azul
+  // y `text-4` es un gris neutro: tienen casi la misma luminancia (por eso
   // la razon da ~1.00:1), y lo que los distingue es el **tinte**. Por eso
   // la comprobacion mide la diferencia entre canales: el tinte de
-  // `texto-4` tiene que ser menor que el de `texto-3`.
-  const texto3 = valorDe(bloque, '--modo-texto-3')
-  const texto4 = valorDe(bloque, '--modo-texto-4')
+  // `text-4` tiene que ser menor que el de `text-3`.
+  const texto3 = valorDe(bloque, '--modo-text-3')
+  const texto4 = valorDe(bloque, '--modo-text-4')
   if (texto3 !== null && texto4 !== null) {
     const tinte3 = tinteDe(texto3)
     const tinte4 = tinteDe(texto4)
@@ -418,7 +418,7 @@ for (const modo of MODOS) {
       problema(
         'La escala de texto (4.1)',
         'src/styles.css',
-        `Modo \`${modo.nombre}\`: \`--modo-texto-4\` (${texto4}) tiene un tinte de ${tinte4} y \`--modo-texto-3\` (${texto3}) uno de ${tinte3}. El cuarto nivel tiene que ser mas neutro que el tercero, o los dos se leen igual.`,
+        `Modo \`${modo.nombre}\`: \`--modo-text-4\` (${texto4}) tiene un tinte de ${tinte4} y \`--modo-text-3\` (${texto3}) uno de ${tinte3}. El cuarto nivel tiene que ser mas neutro que el tercero, o los dos se leen igual.`,
       )
     }
   }
@@ -429,7 +429,7 @@ for (const modo of MODOS) {
 // ---------------------------------------------------------------------------
 
 /** Componentes que pueden usar `rounded-full`. */
-const CON_CIRCULO = ['Avatar', 'Interruptor', 'RiesgoDetalleDialogo', 'SeguimientosView']
+const CON_CIRCULO = ['Avatar', 'ThemeToggle']
 
 for (const archivo of ARCHIVOS) {
   const bruto = readFileSync(archivo, 'utf8')
