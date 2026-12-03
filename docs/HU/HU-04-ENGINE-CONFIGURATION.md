@@ -485,7 +485,7 @@ server's suggestion is offered.
 Temperature, context window, and overlap are adjusted with a range control:
 `frontend/src/components/Slider.vue`. **It was not in the inventory in
 `docs/FRONTEND-ARCHITECTURE.md`**, and that document was not changed in this user story. The
-component uses the theme tokens (label above, 32 px control, monospace value, always-visible
+component uses the theme tokens (label above, 40 px control, monospace value, always-visible
 error), and `npm run build` runs the design verifier and accepts it.
 
 ### 11.9 Coverage: which test covers each criterion and path

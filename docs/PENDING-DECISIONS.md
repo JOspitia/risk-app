@@ -37,6 +37,9 @@ When a question is closed, record the answer here, add it as an ADR in
 | PP-25 | Report and pentest cardinality | High | **Closed** — one PDF per version/report; cloning creates the next report and links its source |
 | PP-26 | Manual expiration date and follow-up grouping | Medium | **Closed** — optional/manual expiration; repeatable follow-ups without calculated periodicity |
 | PP-27 | Reusable email templates | Medium | **Open** — scope, permissions, and editable fields |
+| PP-28 | The name of the active organization in the profile contract | Low | **Open** — the top bar draws nothing until the contract provides it |
+| PP-29 | Whether `/documents` and `/documents/:id` declare `documents.view` in the router | Medium | **Open** — the screen map assigns the permission and the router does not declare it |
+| PP-30 | ADR-76, cited by HU-06, does not exist in the ADR table | Low | **Open** — documentation gap; the decision must be identified, not reconstructed |
 
 ---
 
@@ -441,9 +444,57 @@ is covered by the test that documents it.
 
 # Open
 
-_No open questions with architectural impact. All are closed in the section above.
-The following are configuration questions, not design questions, and will be answered with
-customer data when available._
+_No open question with architectural impact remains. The three items below are product and
+documentation questions: they change what is displayed or which route is protected, not the
+architecture. The configuration questions that need customer data are listed after them._
+
+### PP-28 — The Name of the Active Organization in the Profile Contract
+
+**What is being decided.** Whether `ProfileResource` exposes the **name** of the active
+organization, and not only its `organization_id`.
+
+**Assumption until closed.** The top bar draws no organization label. `ProfileResource`
+carries `organization_id` only, and a literal placeholder such as "Active organization" tells
+the reader nothing (ADR-79).
+
+**Why it matters.** A person who works in a single organization does not need the name; a
+person who belongs to several does, and PP-01 already leaves open how the active organization
+is chosen. The change is additive in the contract: one field in the schema, one regenerated
+`openapi.json`, and one regenerated `frontend/src/api/types.ts`.
+
+**What it blocks.** Nothing. The top bar simply says less until the field exists.
+
+### PP-29 — Whether `/documents` and `/documents/:id` Declare `documents.view`
+
+**What is being decided.** Whether those two routes declare `meta.permission: 'documents.view'`
+in the router. The screen map assigns that permission to both; the router declares it only on
+the HU-13 routes.
+
+**Assumption until closed.** Nothing is changed. The router is not the authority: the backend
+use case denies a missing permission even when the route exists (AGENTS.md rule 2.2), so the
+current behavior is safe, only less clear. A route guard is a behavior change and the owner
+has not decided it.
+
+**Why it matters.** Without the guard, a user without `documents.view` opens the screen and
+reads an error from the API. With it, the same user is returned to the home page before
+seeing anything.
+
+**What to ask the owner.** Should the router redirect to the home page, or should the screen
+say that the portfolio is unavailable?
+
+### PP-30 — ADR-76 Is Cited by HU-06 and Does Not Exist
+
+**What is being decided.** Which decision ADR-76 recorded. The ADR table jumps from ADR-75 to
+ADR-77, and `docs/HU/HU-06-UPLOAD-AND-ARCHIVING.md` cites ADR-76.
+
+**Assumption until closed.** Nothing is reconstructed. The gap was reported as a known gap in
+the pull request that merged the English migration, and inventing a decision would be worse
+than leaving the citation dangling.
+
+**Why it matters.** Traceability: a reader who follows the citation from HU-06 finds nothing.
+
+**What to ask the owner.** What did ADR-76 decide? If the decision is still valid, it is
+recorded with its real date; if it was never made, the citation is removed from HU-06.
 
 ---
 

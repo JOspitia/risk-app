@@ -44,10 +44,14 @@ What this document **is not**:
 1. **Solid before decorative.** A panel is a rectangle with a border. It is not a floating
    card with a diffuse shadow, glass, or a gradient. Depth is built with **1-pixel borders**,
    not shadows.
-2. **Enterprise application density.** The screen is filled with useful information. There
-   is no single box in the middle of an empty page. The user is an administrator: they read
-   tables, compare rows, and filter. Whitespace is earned with margins, not isolated cards
-   on an empty canvas.
+2. **The audience decides what is shown.** The user is administrative and management staff,
+   not engineering staff. A screen shows what a decision needs, in the order the decision
+   needs it; whatever the system can produce but the decision does not need stays behind a
+   detail, a disclosure, or another screen. Technical artifacts — raw payloads, internal
+   identifiers, machine counters, raw status and role keys — are not drawn on a reading
+   surface. Density follows from this principle: `[DECIDED]` the base typography, the
+   control height, and the space between blocks are the management scale of ADR-80
+   (sections 5 and 6).
 3. **Blue and white.** The palette belongs to one family, in two modes: dark and light.
    Color marks state and action; it does not decorate.
 4. **One visual language.** A table in the document list and a table in the user panel are
@@ -101,7 +105,7 @@ What **is** rounded, and **only** these:
 |---|---|---|
 | Person avatar | Full (circle) | A circle is the universal convention for "this is a person." A square with initials reads as a document |
 | Switch knob | Full (circle) | A switch with a square knob is not recognized as a switch |
-| Status dot (6 px) | Full (circle) | It is a dot. A square dot is an artifact |
+| Status dot (7.5 px) | Full (circle) | It is a dot. A square dot is an artifact |
 | Timeline node (8 px) | Full (circle) | Distinguishes each event from the vertical line without adding a decorative icon |
 | Status badge | 2 px | Distinguishes the label from the rest of the cell. Without a radius, a badge is confused with another table cell |
 | Progress bar (ends) | 2 px | Communicates "bar." A sharply cut end reads as a block of color |
@@ -324,22 +328,22 @@ They go inside the `@theme` block (section 15), making them available as `font-s
 
 ### 5.1 Scale
 
-Dense by design. The base is **14 px**, not 16: 16 px text in a document table takes too much screen space and requires scrolling to see five rows.
+`[DECIDED]` The base is **16 px** (ADR-80). The previous 14 px base was chosen for density: it fit more rows on a screen. The audience of this application is administrative and management staff who read a screen in order to decide, and a decision is not taken by scanning twenty rows as fast as possible. The scale keeps its six steps and their uses; only the sizes change.
 
 | Token | Size | Line height | Use |
 |---|---|---|---|
-| `--text-xs` | 12 px | 16 px | Field help, table footer, metadata, badge |
-| `--text-sm` | 13 px | 18 px | **Table cell**, menu content |
-| `--text-base` | 14 px | 20 px | Body, form, button |
-| `--text-lg` | 16 px | 24 px | Section heading, panel heading |
-| `--text-xl` | 20 px | 28 px | Page heading |
-| `--text-2xl` | 24 px | 32 px | Highlighted KPI number. Nothing else |
+| `--text-xs` | 13 px | 18 px | Field help, table footer, metadata, badge |
+| `--text-sm` | 14 px | 20 px | **Table cell**, menu content |
+| `--text-base` | 16 px | 24 px | Body, form, button |
+| `--text-lg` | 18 px | 26 px | Section heading, panel heading |
+| `--text-xl` | 24 px | 32 px | Page heading |
+| `--text-2xl` | 32 px | 40 px | Highlighted KPI number. Nothing else |
 
 ### 5.2 Rules
 
 - **Cell data uses `--text-sm` and `--font-mono` when it is an
   identifier**: document hash, session ID, template version. A hash is easier to read in monospace and distinguish from a name.
-- **Headings use weight 600 (semibold), never 700.** Weight 700 at 14 px on a dark background appears to vibrate.
+- **Headings use weight 600 (semibold), never 700.** Weight 700 at 16 px on a dark background appears to vibrate.
 - **Uppercase text is only for column and section labels.** Use slightly increased `letter-spacing`, never increased `font-weight`.
 - **Numbers in a column are right-aligned and use tabular figures**
   (`font-variant-numeric: tabular-nums`). Digits in a number column must align vertically.
@@ -349,22 +353,36 @@ Dense by design. The base is **14 px**, not 16: 16 px text in a document table t
 
 ## 6. Spacing and density
 
-`[DECIDED]` A 4 px base (Tailwind). Use steps 1, 2, 3, 4, 5, 6, 8, and 12.
+`[DECIDED]` A **5 px unit** (ADR-80), declared once as `--spacing: 0.3125rem` in the `@theme`
+block. Tailwind derives every numeric spacing utility from it, so `h-8` is 40 px, `p-4` is
+20 px, and `gap-4` is 20 px. Use steps 1, 2, 3, 4, 5, 6, 8, and 12.
 Do not go above 12: add space to the **panel padding**, not the block margin.
+
+A component that needs a measure of its own declares it in pixels (`w-[260px]`); it does not
+redefine the unit.
 
 | Measure | Value | Where |
 |---|---|---|
-| Control height (field, button, selector) | 32 px | Forms and toolbars |
-| Table row height | 32 px | All tables |
-| Top bar height | 48 px | Shell |
-| Sidebar width | 232 px | Shell |
-| Panel padding | 16 px | Panels |
-| Content area padding | 20 px | Shell |
-| Cell padding | 8 px horizontal, 6 px vertical | Tables |
-| Spacing between form groups | 16 px | Forms |
-| Spacing between page sections | 24 px | Pages |
+| Control height (field, button, selector) | 40 px | Forms and toolbars |
+| Table row height | 50 px | Tables built with `TableColumn` |
+| Top bar height | 60 px | Shell |
+| Sidebar width | 260 px | Shell |
+| Panel padding | 20 px | Panels |
+| Content area padding | 25 px | Shell |
+| Cell padding | 15 px horizontal, 15 px vertical | `TableColumn` |
+| Spacing between form groups | 20 px | Forms |
+| Spacing between page sections | 30 px | Pages |
 
-**The 32 px control height is a decision, not a whim.** A 40 px control is designed for touch in a consumer product. In an application where users read 20-row tables and filter with four fields, 40 px per filter row wastes half the screen.
+A table that groups its rows under service and version headings sets its own cell padding
+(10 px horizontal, 7.5 px vertical): the group rows are already a heading, and the table
+reads as a hierarchy rather than as a list.
+
+**The 40 px control height is a decision, not a whim.** The previous 32 px control was
+justified by density: twenty rows and four filters on one screen. That argument holds for an
+operator who processes rows; it does not hold for someone who reads a screen in order to
+decide. The extra 8 px costs a row or two per screen and returns a control that can be hit
+without aiming. Because the unit is one token, a future change of density is a change of
+`--spacing`, not of every component.
 
 ---
 
@@ -390,8 +408,8 @@ There is exactly one exception: a **dialog overlay** uses `--color-deep-backgrou
 
 `[DECIDED]`
 
-- **Inline SVG**, monochrome, 16 px by default (20 px in the top bar, 24 px in
-  an empty state).
+- **Inline SVG**, monochrome, 20 px by default (`h-4`) and 30 px in
+  an empty state (`h-6`). The size follows the spacing unit of section 6.
 - **1.5 px stroke**, square corners. A rounded icon in a square-cornered sidebar stands
   out, and icons are not among the cases where a radius is allowed (3.2).
 - **One color**: `currentColor`. The icon takes the color of its accompanying text.
@@ -410,27 +428,36 @@ it. Public screens (sign-in, credential change) are displayed without the shell.
 
 ```
 ┌────────────────────────────────────────────────────────────┐
-│ Top bar  48 px                                             │
-│ brand · organization · user · sign out                     │
+│ Top bar  60 px                                             │
+│ brand · user · sign out                                    │
 ├──────────────┬─────────────────────────────────────────────┤
 │ Sidebar      │ Content area                                │
-│ 232 px       │ page title + actions                       │
+│ 260 px       │ page title + actions                       │
 │              │ panel / table                               │
-│ Home         │                                             │
+│ Attention    │                                             │
+│ Vulnerability│                                             │
 │ Documents    │                                             │
-│ Templates    │                                             │
-│ Engine       │                                             │
+│ Analysis jobs│                                             │
+│ Organization │                                             │
 │ Users        │                                             │
 └──────────────┴─────────────────────────────────────────────┘
 ```
 
+Below `lg` the sidebar is a drawer over the content, and the top bar carries its toggle
+(section 18.2).
+
 ### 9.1 Top bar
 
 - Background `--color-surface-2`, with a 1 px bottom border `--color-border`.
-- **Left:** the brand (text, in `--color-text`, 600) and the active organization's name
-  in `--color-text-3`.
+- **Left:** the drawer toggle (below `lg`), then the brand (text, in `--color-text`, 600). The
+  active organization's name is drawn
+  in `--color-text-3` **only when the contract provides it**. `ProfileResource` carries
+  `organization_id` and no name, so nothing is drawn in its place: a literal placeholder such
+  as "Active organization" tells the reader nothing (ADR-79, PP-28).
 - **Right:** the mode switch (`ThemeToggle`), the user's name, their role in
-  `--color-text-3`, and the sign-out button.
+  `--color-text-3`, and the sign-out button. The role is a **readable label** (`Administrator`,
+  `Analyst`, `Auditor`), never the role key, and it is not set in monospace. Below `sm` the
+  name, the role, and the mode labels are not drawn, so the bar fits at 360 px (section 18.1).
 - **No global search.** There is no global search in v1, so do not add a decorative field
   to the bar. Search belongs inside each screen, above its table.
 
@@ -441,11 +468,19 @@ it. Public screens (sign-in, credential change) are displayed without the shell.
 ### 9.2 Sidebar
 
 - Background `--color-surface`, with a 1 px right border `--color-border`.
+- **Below `lg` it is a drawer, not a column** (section 18.2): hidden until the top bar toggle
+  opens it, over the content, behind the dialog veil.
 - Sections have an uppercase title in `--text-xs` and `--color-text-4`.
-- Navigation item: 16 px icon + 13 px text, 32 px high.
+- Navigation item: 20 px icon + 14 px text, 40 px high.
 - **Active item:** `--color-surface-3` background and a **2 px left border** in
   `--color-primary`. No blue background or rounded pill: use a border.
 - **Items without permission are not shown.** Do not show them as disabled; hide them.
+- **The order follows how often a decision is taken, not how the system is organized**
+  (ADR-79). Main: `Attention`, `Vulnerability`, `Documents`, `Analysis jobs`. Administration:
+  `Organization`, `Users`, `Templates`, `Model configuration`. Technical configuration is the
+  last entry of the administration section.
+- **The home entry is labeled `Attention`, not `Home`.** The label says what the screen is
+  for; the route stays `/` and the route name stays `home`.
 
 ### 9.3 Content area
 
@@ -453,14 +488,14 @@ it. Public screens (sign-in, credential change) are displayed without the shell.
   make full use of the screen rather than constrain its content.
 - Page header: title in `--text-xl` (600) on the left, actions on the right. Separate them
   with a 1 px line, as elsewhere.
-- 20 px padding.
+- 25 px padding from `lg`, 20 px below it.
 
 > **The `main` element and its padding belong to the shell, not the screen.** `AppShell`
-> already provides `<main>` with 20 px of padding. An authenticated screen must **not**
+> already provides `<main>` with 25 px of padding. An authenticated screen must **not**
 > declare another `<main class="p-5">`; it only places its content in a `<div>`.
 >
-> The error is not immediately obvious: the content looks fine, but has 40 px of padding
-> instead of 20, making those screens look more spacious than the others. The inconsistency
+> The error is not immediately obvious: the content looks fine, but has 50 px of padding
+> instead of 25, making those screens look more spacious than the others. The inconsistency
 > becomes clear when adjacent screens are compared.
 >
 > Public screens (sign-in, credential change) **do** declare their own `<main>`: they do
@@ -481,7 +516,7 @@ twice; at three uses, it becomes part of the system.
 | Component | Description | Style notes |
 |---|---|---|
 | `AppShell` | Application shell | Top bar, sidebar, and content area |
-| `Panel` | Content container | 1 px border, 16 px padding, optional title with bottom border |
+| `Panel` | Content container | 1 px border, 20 px padding, content scrolls sideways when it does not fit, optional title with bottom border |
 | `PanelTitle` | Panel heading | `--text-lg` 600, bottom border, actions on the right |
 | `DataTable` | Table with header, rows, sorting, and empty state | Sticky header, selectable rows |
 | `TableColumn` | Table column | Alignment, width, format (text, number, date, badge) |
@@ -491,22 +526,22 @@ twice; at three uses, it becomes part of the system.
 | `Button` | Button with variants | See 10.2 |
 | `LinkButton` | Navigation link with a button appearance; keeps link semantics | Shares visual variants with `Button` |
 | `Toolbar` | Row of filters and actions for a table | Table header or toolbar above the table |
-| `Pagination` | Previous/next controls and total page count | Square 32 px controls |
+| `Pagination` | Previous/next controls and total page count | Square 40 px controls |
 | `StatusBadge` | Status label with a dot | **2 px radius.** The only element with a small radius |
-| `ProgressBar` | Progress bar | 6 px high, 2 px radius at the ends |
-| `EmptyState` | No data yet | 24 px icon in `--color-text-4`, title, text, action |
+| `ProgressBar` | Progress bar | 7.5 px high, 2 px radius at the ends |
+| `EmptyState` | No data yet | 30 px icon in `--color-text-4`, title, text, action |
 | `InlineNotice` | Error or success message within the content | 3 px **left** border in the semantic color, `--color-surface-2` background |
 | `Dialog` | Modal window | `--color-surface` background, `--color-control-border` border, opaque overlay |
 | `ThemeToggle` | Dark/light mode switch | 36x20 track, circular knob, "Light" and "Dark" labels on either side |
-| `Loading` | Loading state for a block | "Loading..." text in `--color-text-3` + 2 px bar. **No animated skeleton** |
+| `Loading` | Loading state for a block | "Loading..." text in `--color-text-3` + 2.5 px bar. **No animated skeleton** |
 | the analysis progress view | Live analysis progress | Activity list, progress bar, timestamps (HU-08) |
 | `SignInPanel` | Informational panel on the sign-in screen | `--color-surface` background, 1 px right border, square corners. See 11.2 |
 
 ### 10.1 Form fields
 
 - **Label above**, in `--text-sm` 600, in `--color-text-2`.
-- Field is 32 px high, with `--color-background` background and a 1 px `--color-control-border` border,
-  padding 0 8 px.
+- Field is 40 px high, with `--color-background` background and a 1 px `--color-control-border` border,
+  padding 0 10 px.
 - **Square corners.** See section 3.2.
 - Field text uses `--color-text`; placeholder text uses `--color-text-4`.
 - **Focus:** `outline: 2px solid var(--color-primary-border)` with `outline-offset: -1px`
@@ -527,7 +562,7 @@ twice; at three uses, it becomes part of the system.
 | Ghost | Transparent | `--color-link` | None | Tertiary actions, table actions |
 | Danger | `--color-error` | White | None | Delete, revoke |
 
-- 32 px high, 0 12 px padding, **square corners**, `--text-base` 500.
+- 40 px high, 0 15 px padding, **square corners**, `--text-base` 500.
 - States: `hover`, `active` (darker), `focus` (2 px ring), `disabled`
   (60% opacity, no `hover`).
 - **One primary button per screen.** If there are two, one is not the priority.
@@ -550,7 +585,7 @@ cannot be styled with the tokens, and the design system is the standard.
 | Thumb | `--color-primary-text`, 16 px diameter, with a 2 px focus ring |
 | Value | `--text-base` 500, aligned to the right of the track |
 
-- 32 px high, **square corners** on the track; the rounded end comes from
+- 40 px high, **square corners** on the track; the rounded end comes from
   `--radius-bar`, not the general radius.
 - States: `hover`, `active` (darker), `focus` (2 px ring), `disabled`
   (60% opacity).
@@ -568,7 +603,7 @@ cannot be styled with the tokens, and the design system is the standard.
 |---|---|---|---|---|
 | `/login` | Sign-in | HU-01 | -- | Complete |
 | `/change-password` | Credential change | HU-01 | -- | Complete |
-| `/` | Home | -- | Authenticated | Complete |
+| `/` | Attention inbox (home) | -- | Authenticated | Complete: the four indicators and the attention list with the date, the countdown, the status, the owner, and the next action per item. No per-status counters and no panel that repeats its own button (ADR-79) |
 | `/documents` | History grouped by service, version, and report | HU-09 / HU-13 | `documents.view` | Complete: groups reports by service/version and provides details, findings, reanalysis, and cloning; `View PDF` opens a preview in a dialog without starting the download |
 | `/documents/:id` | Analysis details and results | HU-09 | `documents.view` | Skeleton |
 | `/documents/new` | Pentest/report modal, PDF upload, and local extraction | HU-06 / HU-13 | `documents.analyze` | Complete: captures metadata/owner and clones to a new version without copying findings |
@@ -580,13 +615,12 @@ cannot be styled with the tokens, and the design system is the standard.
 | `/users` | User administration | HU-03 | `users.manage` | Complete |
 | `/organization` | Roles, permissions, and members | HU-02 | `organization.manage` | Complete |
 | `/reports` | Indicators and attention inbox | HU-13 | `documents.view` | Complete: quick indicators and the actionable inbox, with the pending items, status, responsible person, and due dates in view. Each finding opens its report and detail directly; no exports in the summary (ADR-72) |
-| `/portfolio-summary` | Portfolio breakdown | HU-13 | `documents.view` | Complete: pentests grouped by service/version, with the findings expandable inline by target date and no additional disclosure (ADR-69) |
 | `/vulnerability/reports` | General or detailed vulnerability export | HU-13 | `documents.view` | Complete: dedicated section to choose the scope and the format, with general/detailed XLSX/JSON/CSV exports (ADR-72) |
 | `/risks` | Pentests grouped by service/version; each pentest expands inline to show vulnerabilities, which open directly in management details | HU-13 | `documents.view` | Complete: pentests grouped by service/version; each report expands its findings inline by target date. Full management access and the direct links to the detail are preserved (ADR-72) |
 | `/follow-ups` | Pentest follow-ups, vulnerability selection, and response PDFs | HU-13 | `documents.view` | Complete: pending pentests and history visible; the vulnerability management is in `/risks` to avoid a duplicated table (ADR-69) |
 | `/acceptances` | Acceptances and their due dates | HU-13 | `documents.view` | Complete: compact table with status, responsible person, due date, and buttons to consult or upload associated PDF files (ADR-69) |
 
-HU-13 consultation routes are internal tabs in a single module: the sidebar shows one **Vulnerability** link that opens `/reports` and remains active on `/reports`, `/portfolio-summary`, `/risks`, `/follow-ups`, `/acceptances`, and `/vulnerability/reports`. The submenu contains Summary, All vulnerabilities, Follow-ups, Acceptances, and Reports. Exports live in their own route, `/vulnerability/reports`, outside the summary and the attention inbox; the summary retains portfolio indicators and status. Management actions are performed from the finding details; saving management updates its fields, and a follow-up adds a dated entry associated with the report and one or more vulnerabilities. The history is an informative and immutable timeline: status changes show previous status → new status, the actor's name, and the date. Scores and severity are shown when available, but do not prioritize the summary until an approved rubric exists. In “Needs attention”, the color communicates the due date (red for overdue, today, or within 7 days; amber up to 30 days), together with the date and the countdown; the items without a date stay at the end.
+HU-13 consultation routes are internal tabs in a single module: the sidebar shows one **Vulnerability** link that opens `/reports` and remains active on `/reports`, `/risks`, `/follow-ups`, `/acceptances`, and `/vulnerability/reports`. The submenu contains Summary, All vulnerabilities, Follow-ups, Acceptances, and Reports. The portfolio breakdown is embedded in the summary, so the standalone `/portfolio-summary` route is retired: no navigation element linked it, and a second entry to the same content is one more place to look (ADR-79). Exports live in their own route, `/vulnerability/reports`, outside the summary and the attention inbox; the summary retains portfolio indicators and status. Management actions are performed from the finding details; saving management updates its fields, and a follow-up adds a dated entry associated with the report and one or more vulnerabilities. The finding dialog records that follow-up directly, so recording one does not require leaving the dialog and finding the finding again (ADR-79). The history is an informative and immutable timeline: status changes show previous status → new status, the actor's name, and the date. Scores and severity are shown when available, but do not prioritize the summary until an approved rubric exists. In “Needs attention”, the color communicates the due date (red for overdue, today, or within 7 days; amber up to 30 days), together with the date and the countdown; the items without a date stay at the end.
 
 In the module, the reading order is the portfolio breakdown, the quick indicators, and then the actionable inbox. In `/risks`, each pentest can expand inline and presents its vulnerabilities by due date; the access to the detail keeps `document_id` and `risk_id`. In `/follow-ups`, the history uses a timeline: each entry separates the date and the status of the email, the selected vulnerabilities, and the saved note, keeping the action to create a new follow-up from the original record.
 
@@ -598,7 +632,8 @@ The HU-13 interface is presented in English at the customer's request. Internati
 with a language selector is deferred to a later user story; until then, this section keeps its
 text in English without adding a multilingual catalog.
 
-The **Main** section provides `Documents` and `Analysis jobs`; the `Upload report` action is
+The **Main** section provides `Attention`, `Vulnerability`, `Documents`, and `Analysis jobs`, in
+that order (ADR-79); the `Upload report` action is
 embedded in Documents and protected by `documents.analyze`. The `/documents/new` route retains
 router and API permission checks, but does not appear as a separate sidebar item. The portfolio
 section is presented as **Vulnerability**; Reports is an internal tab, not a main section.
@@ -614,11 +649,46 @@ used in the current router and is not changing.
 > skeleton without a header stands out immediately from a finished screen and makes the
 > whole application look neglected. The content is what is missing, not the structure.
 
-### 11.1 Home screen
+### 11.1 Attention inbox (home)
 
-This is not a welcome screen with a "Hello." It is the **work inbox**: the user's documents
-in progress, failed documents, and anything requiring attention. Three blocks, displayed
-as tables. If there is nothing to show, an empty state says there is no pending work.
+`[DECIDED]` (ADR-79) This is not a welcome screen with a "Hello." It answers one question:
+**what requires a decision now.** Two blocks, in this order:
+
+1. **Four indicators**, reusing `MetricCard`: open vulnerabilities, overdue, pending
+   follow-ups, and active acceptances. They come from `GET /api/v1/risks/summary`, the same
+   call the summary screen uses, so the two screens can never disagree.
+2. **The attention list**, ordered by due date exactly as the summary orders it (ADR-71).
+   Each row shows the finding, its report, the status, the owner, the date with its countdown,
+   and **the next action**. The row has two columns: the finding with its context on the left,
+   and the deadline with the next action on the right, so the deadline column is scanned
+   without reading the finding. Below the `md` breakpoint the two columns stack.
+
+The next action is a link that opens the finding detail directly. Its label is derived from
+the fields the row already carries; it changes no behavior and adds no rule, because the link
+always opens the same detail. The first condition that matches wins:
+
+| Condition | Next action |
+|---|---|
+| No owner | Assign an owner |
+| No target date | Set a target date |
+| Overdue, due today, or due within 7 days | Record a follow-up |
+| Status `pending_validation` | Validate the closure |
+| Status `pending_retest` | Review the retest |
+| Status `open` | Start remediation |
+| Status `in_remediation` | Record a follow-up |
+| Any other status | Review the finding |
+
+What the home does **not** show, and why:
+
+- **No per-status counters.** A count per status of every report answers "how many are in
+  each state," not "what do I have to do."
+- **No panel that repeats its own button.** A "Next action" panel whose button carries the
+  same text as its title adds a click and communicates nothing.
+- **No operational activity.** Jobs, failures, and retries stay in `Analysis jobs`: they are
+  the process, not the decision.
+
+If there is nothing to show, an empty state says there is no pending work. A user without
+`documents.view` sees that the portfolio is unavailable and nothing else.
 
 ### 11.2 Sign-in screen
 
@@ -664,7 +734,7 @@ in the component; they are not improvised in the screen.
 
 | State | Appearance |
 |---|---|
-| **Loading** | "Loading..." text in `--color-text-3` and a 2 px bar. **No animated skeleton**: in a 20-row table, a flashing skeleton is noise |
+| **Loading** | "Loading..." text in `--color-text-3` and a 2.5 px bar. **No animated skeleton**: in a 20-row table, a flashing skeleton is noise |
 | **Empty** | `EmptyState`: icon, indication that there is no data, and what to do next |
 | **Error** | `InlineNotice` in the semantic color, the API message, and a retry button if applicable |
 
@@ -708,6 +778,16 @@ identifiers, code comments, product documentation, user stories, and technical c
 - **UI text does not use "your" or "your user."** It addresses the person neutrally:
   "Sign in," "Log out," "The document is being analyzed."
 - **No emojis in text.**
+- **A reading surface does not show a raw payload** (ADR-79). A `JSON.stringify` dump inside
+  a `<pre>` is a developer tool; a detail screen shows the fields with their labels instead.
+- **A raw key is never a label.** Statuses, roles, and extracted fields are shown with a
+  readable label. When a key is unknown, the fallback is the key humanized — underscores
+  replaced by spaces, first letter capitalized — and never the key as the system stores it.
+- **An error does not ask the reader to inspect the server** (ADR-79). A message such as
+  "Check the API logs for the SMTP failure category" is addressed to an engineer; the message
+  states what happened and what the person can do next.
+- **The extracted `data` fields are labeled by humanizing their key.** They are
+  customer-defined (PP-13), so no catalog of field names is invented for them.
 
 ---
 
@@ -764,18 +844,21 @@ All tokens live in `frontend/src/styles.css`, inside an `@theme` block.
   /* Typography: section 5 */
   --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
-  --text-xs: 12px;
-  --text-xs--line-height: 16px;
-  --text-sm: 13px;
-  --text-sm--line-height: 18px;
-  --text-base: 14px;
-  --text-base--line-height: 20px;
-  --text-lg: 16px;
-  --text-lg--line-height: 24px;
-  --text-xl: 20px;
-  --text-xl--line-height: 28px;
-  --text-2xl: 24px;
-  --text-2xl--line-height: 32px;
+  --text-xs: 13px;
+  --text-xs--line-height: 18px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 26px;
+  --text-xl: 24px;
+  --text-xl--line-height: 32px;
+  --text-2xl: 32px;
+  --text-2xl--line-height: 40px;
+
+  /* Spacing: the unit every numeric utility is derived from (section 6) */
+  --spacing: 0.3125rem;
 
   /* Radius: the Tailwind scale is set to zero (section 3.2) */
   --radius: 0px;
@@ -941,6 +1024,7 @@ corners; `rounded-full` retains `calc(infinity * 1px)`; `rounded-badge` and
 | Contrast | WCAG calculation on token pairs: 4.5:1 for text and 3:1 for control borders, across **all four surfaces** in each mode, not just the background |
 | Text scale | The tint (blue channel minus red channel) of `--color-text-4` must be **less** than that of `--color-text-3` |
 | System typography | No fonts loaded over the network: no `@font-face` or `<link>` to a font CDN |
+| Spacing unit | `--spacing` is declared in the `@theme` block. The verifier does not measure it: a change of density is a decision (ADR-80), not an accident, and a pixel threshold in a script would turn a documented decision into a failing build |
 | Custom theme | `color-scheme: dark` in `styles.css`, not `light dark` |
 
 > **The progression of the text scale is measured by tint, not contrast.** It is the
@@ -985,7 +1069,7 @@ accident.
 | Question | Where it is noted |
 |---|---|
 | How many records per page and whether the table uses virtualization | Depends on HU-09. The table will be designed with server-side pagination |
-| Whether the sidebar can be collapsed | Depends on the declared minimum width. With a fixed 232 px sidebar and 1024 px minimum width, it is not needed |
+| The name of the active organization in the top bar | Open as PP-28: `ProfileResource` carries `organization_id` and no name. Until the contract provides it, nothing is drawn in its place |
 | The exact density of the results screen | Depends on HOW MUCH of a risk is displayed (PP-13) |
 
 What is **not** left open, and why:
@@ -996,3 +1080,61 @@ What is **not** left open, and why:
 | Component library | None. The components are custom. See section 10 |
 | Native control theme | Styled with the theme variables, not left to the system. See 4.5 |
 | Corner radius | Decided per component. See 3.2 and 15.1 |
+| Sidebar collapse | Decided by ADR-81: below `lg` the sidebar is a drawer, from `lg` it is a column. See section 18 |
+
+---
+
+## 18. Responsive behavior
+
+`[DECIDED]` (ADR-81) The application is used on a desktop, a tablet, and a phone. On a phone
+the reader **consults and decides**; technical configuration is designed for a desktop. The
+rules are few and explicit, because a responsive layout is a decision, not a reflex.
+
+### 18.1 Breakpoints
+
+Tailwind's own breakpoints are the scale; the application does not define its own.
+
+| Width | Layout |
+|---|---|
+| Below `sm` (640 px) | One column. The top bar keeps the brand, the drawer toggle, the mode switch, and sign out; the user's name and role are hidden, as are the "Light" and "Dark" labels of the switch |
+| `sm` to `lg` (640 to 1024 px) | One column. The top bar shows the name and the role |
+| From `lg` (1024 px) | The sidebar is a column of the layout and the content area has its full padding |
+
+### 18.2 The sidebar is a drawer below `lg`
+
+- A fixed 260 px sidebar leaves 100 px of content at 360 px, so below `lg` the sidebar is
+  **hidden** and a toggle in the top bar opens it over the content.
+- The open drawer has the **same opaque 70% veil** a dialog uses (section 7). It is the only
+  other element that floats above content, and for the same reason: it is modal while open.
+- The drawer **closes when the route changes** and when `Escape` is pressed. A drawer that
+  stays open covers the screen the reader asked for.
+- The toggle declares `aria-expanded`, `aria-controls`, and a label that names what it does.
+- From `lg` the sidebar is a column again and the toggle is not drawn. The drawer state is
+  not persisted: it belongs to a narrow screen, not to the person.
+
+### 18.3 What never scrolls sideways
+
+- **The page never scrolls sideways.** A wide element scrolls **inside its own container**:
+  a table inside its panel, a dialog inside its own body.
+- `Panel` scrolls its content horizontally, so a table keeps its columns and the panel keeps
+  its title. A view does not add its own wrapper for that.
+- **A long word wraps.** A file name has no spaces: a title or a metadata line that carries
+  one uses `break-words` inside a `min-w-0` container, so the word breaks instead of pushing
+  the screen wider.
+
+### 18.4 Touch
+
+- The control height of section 6 (40 px) is the target size of every control: buttons,
+  fields, selectors, pagination, and the drawer toggle. A phone is not a reason to enlarge
+  the interface further; the management scale already covers it.
+- A text link inside a list or a table cell keeps the height of its line. The row around it
+  is the tap area of the destination it opens, not the link alone.
+
+### 18.5 What a phone does not do
+
+Technical configuration — the model, the templates, the organization, and the users — is
+designed for a desktop: it is a long form with precise values, and a phone is the wrong place
+to change it. Those screens remain reachable and functional on a phone; nothing is hidden and
+no permission changes. What the phone is for is **consulting and deciding**: the attention
+inbox, the findings, the follow-ups, and the acceptances.
+
