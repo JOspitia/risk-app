@@ -40,6 +40,18 @@ describe('ReportsView', () => {
     expect(navigation.find('a[aria-current="page"]').text()).toBe('Reports')
   })
 
+  it('presents the export on its own screen and generates the selected format', async () => {
+    const wrapper = await montar()
+
+    expect(wrapper.find('h1').text()).toBe('Reports')
+    expect(wrapper.text()).toContain('Export report')
+    expect(wrapper.text()).toContain('Reports include only vulnerabilities visible to your account.')
+    await wrapper.get('button').trigger('click')
+    await flushPromises()
+
+    expect(report.downloadRiskReport).toHaveBeenCalledWith('general', 'xlsx')
+  })
+
   it('downloads the selected report format and displays generation errors', async () => {
     const wrapper = await montar()
     report.downloadRiskReport.mockRejectedValueOnce(new Error('Export failed'))

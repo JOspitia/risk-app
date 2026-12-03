@@ -44,8 +44,9 @@ const pentests = ref<Pentest[]>([])
 const loading = ref(false)
 const error = ref('')
 const pentestRisks = ref<Risk[]>([])
-const expandedFindings = ref<Record<string, Risk[]>>({})
-const loadingFindingsId = ref<string | null>(null)
+const inlineRisks = ref<Record<string, Risk[]>>({})
+const loadingInline = ref<Record<string, boolean>>({})
+const inlineErrors = ref<Record<string, string>>({})
 const vulnerabilitySearch = ref('')
 const vulnerabilityStatusFilter = ref('')
 const pentestSearch = ref('')
@@ -105,6 +106,72 @@ function visibleCode(risk: Risk): string {
   return /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(risk.key) ? 'Finding' : risk.key
 }
 
+const statusLabels: Record<string, string> = {
+  abierta: 'Open',
+  en_remediacion: 'In remediation',
+  pendiente_retest: 'Pending retest',
+  pendiente_validacion: 'Pending validation',
+  aceptada: 'Accepted',
+  cerrada: 'Closed',
+  open: 'Open',
+  in_remediation: 'In remediation',
+  pending_retest: 'Pending retest',
+  pending_validation: 'Pending validation',
+  accepted: 'Accepted',
+  closed: 'Closed',
+}
+
+function visibleStatus(status: string): string {
+  return statusLabels[status] ?? status
+}
+
+/** The findings ordered by their remediation target: overdue first. */
+function sortByTargetDate(risks: Risk[]): Risk[] {
+  return [...risks].sort((first, second) => {
+    if (first.overdue !== second.overdue) return first.overdue ? -1 : 1
+    if (!first.target_date && !second.target_date) return 0
+    if (!first.target_date) return 1
+    if (!second.target_date) return -1
+    return first.target_date.localeCompare(second.target_date)
+  })
+}
+
+/** The remediation target of a finding, as a date and a remaining time. */
+function visibleTargetDate(risk: Risk): string {
+  if (!risk.target_date) return 'No target date'
+  const [year, month, day] = risk.target_date.split('-').map(Number)
+  const targetDate = Date.UTC(year ?? 0, (month ?? 1) - 1, day ?? 1)
+  const today = new Date()
+  const todayUtc = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate())
+  const days = Math.round((targetDate - todayUtc) / 86_400_000)
+  const dateText = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' })
+    .format(new Date(targetDate))
+  if (risk.overdue || days < 0) return `Overdue · ${dateText}`
+  if (days === 0) return `Due today · ${dateText}`
+  return `Due in ${days} days · ${dateText}`
+}
+
+/** Loads the findings of a pentest the first time its group is expanded. */
+async function loadPentestFindings(documentId: string): Promise<void> {
+  if (inlineRisks.value[documentId] || loadingInline.value[documentId]) return
+  loadingInline.value[documentId] = true
+  delete inlineErrors.value[documentId]
+  try {
+    const result = await listRisks({ documentId, size: 100 })
+    inlineRisks.value[documentId] = sortByTargetDate(result.items)
+  } catch (failure) {
+    inlineErrors.value[documentId] = failure instanceof Error
+      ? failure.message
+      : 'Could not load pentest vulnerabilities.'
+  } finally {
+    loadingInline.value[documentId] = false
+  }
+}
+
+function onTogglePentest(event: Event, documentId: string): void {
+  if ((event.currentTarget as HTMLDetailsElement).open) void loadPentestFindings(documentId)
+}
+
 onMounted(async () => {
   loading.value = true
   try {
@@ -112,7 +179,6 @@ onMounted(async () => {
     if (!response.response.ok) throw errorFromResponse(response.error, response.response.status)
     pentests.value = (response.data?.data?.documents ?? []).map((documento) => ({
       documentId: documento.document_id,
-      nombre_archivo: documento.file_name,
       ...(documento.service !== undefined ? { service: documento.service } : {}),
       fileName: documento.file_name,
       ...(documento.service_version !== undefined ? { serviceVersion: documento.service_version } : {}),
@@ -140,29 +206,6 @@ watch(() => route.query.document_id, (documentId) => {
 function openPentest(documentId: string): void {
   void router.push({ query: { document_id: documentId } })
   void loadPentestRisks(documentId)
-}
-
-function openPentestVulnerability(documentId: string, riskId: string): void {
-  void router.push({ path: '/risks', query: { document_id: documentId, risk_id: riskId } })
-  void loadPentestRisks(documentId)
-}
-
-async function togglePentestFindings(documentId: string): Promise<void> {
-  if (expandedFindings.value[documentId]) {
-    const next = { ...expandedFindings.value }
-    delete next[documentId]
-    expandedFindings.value = next
-    return
-  }
-  loadingFindingsId.value = documentId
-  try {
-    const result = await listRisks({ documentId, size: 100 })
-    expandedFindings.value = { ...expandedFindings.value, [documentId]: result.items }
-  } catch (failure) {
-    error.value = failure instanceof Error ? failure.message : 'Could not load pentest vulnerabilities.'
-  } finally {
-    loadingFindingsId.value = null
-  }
 }
 
 function startPentestEdit(): void {
@@ -311,12 +354,12 @@ async function saveFollowUp(enviarCorreo: boolean): Promise<void> {
         ? borrador.recipients.split(/[;,\n]/).map((value) => value.trim()).filter(Boolean)
         : [],
     )
-    message.value = emailStatus === 'failed'
+    message.value = emailStatus === 'error'
       ? 'Follow-up saved, but email delivery failed. Check the API logs for the SMTP failure category.'
       : emailStatus === 'sent'
         ? 'Follow-up saved and email sent.'
         : 'Follow-up saved.'
-    tonoMensaje.value = emailStatus === 'failed' ? 'error' : 'success'
+    tonoMensaje.value = emailStatus === 'error' ? 'error' : 'success'
     followUpNote.value = ''
     borradorSeguimiento.value = null
     selectedRiskIds.value = []
@@ -355,15 +398,15 @@ async function saveFollowUp(enviarCorreo: boolean): Promise<void> {
             {{ selectedPentest.evaluationName }} · Owner: {{ selectedPentest.defaultOwnerName }}
           </p>
         </div>
-        <div class="flex gap-2">
+        <div class="flex justify-end gap-2">
           <Button
-            variante="secundario"
+            variant="secondary"
             @click="startPentestEdit"
           >
             Edit pentest details
           </Button>
           <Button
-            variante="secundario"
+            variant="secondary"
             @click="router.replace({ query: {} })"
           >
             All pentests
@@ -422,7 +465,7 @@ async function saveFollowUp(enviarCorreo: boolean): Promise<void> {
         <p class="text-xs text-text-3">
           Changing the pentest owner does not reassign owners already set on individual vulnerabilities.
         </p>
-        <div class="flex gap-2">
+        <div class="flex justify-end gap-2">
           <Button
             type="submit"
             :disabled="savingPentest"
@@ -430,7 +473,7 @@ async function saveFollowUp(enviarCorreo: boolean): Promise<void> {
             {{ savingPentest ? 'Saving…' : 'Save pentest' }}
           </Button>
           <Button
-            variante="secundario"
+            variant="secondary"
             :disabled="savingPentest"
             @click="editingPentest = false; pentestForm = null"
           >
@@ -443,7 +486,7 @@ async function saveFollowUp(enviarCorreo: boolean): Promise<void> {
         :message="message"
         :tone="tonoMensaje"
       />
-      <section class="space-y-3 border border-border bg-surface p-4">
+      <section class="space-y-3 border-b border-border pb-4">
         <h3 class="font-semibold text-text">
           Pentest response PDFs
         </h3>
@@ -463,7 +506,7 @@ async function saveFollowUp(enviarCorreo: boolean): Promise<void> {
               type="button"
               @click="openResponsePdf(response.file_path)"
             >
-              {{ response.nombre_archivo }} · {{ new Date(response.creado_en).toLocaleDateString() }}
+              {{ response.file_name }} · {{ new Date(response.created_at).toLocaleDateString() }}
             </button>
           </li>
         </ul>
@@ -490,7 +533,7 @@ async function saveFollowUp(enviarCorreo: boolean): Promise<void> {
           <span class="text-text-3">PDF only</span>
         </div>
       </section>
-      <section class="space-y-3 border border-border bg-surface p-4">
+      <section class="space-y-3 border-b border-border pb-4">
         <h3 class="font-semibold text-text">
           Record a pentest follow-up
         </h3>
@@ -542,9 +585,9 @@ async function saveFollowUp(enviarCorreo: boolean): Promise<void> {
                 <button
                   class="text-enlace underline"
                   type="button"
-                  @click="openResponsePdf(response.ruta_archivo)"
+                  @click="openResponsePdf(response.file_path)"
                 >
-                  {{ response.nombre_archivo }} · {{ new Date(response.creado_en).toLocaleDateString() }}
+                  {{ response.file_name }} · {{ new Date(response.created_at).toLocaleDateString() }}
                 </button>
               </li>
             </ul>
@@ -580,12 +623,14 @@ async function saveFollowUp(enviarCorreo: boolean): Promise<void> {
         <p class="text-sm text-text-3">
           Save follow-up opens an editable email template. The record is saved after you choose whether to send it.
         </p>
-        <Button
-          :disabled="savingFollowUp || selectedRiskIds.length === 0"
-          @click="openFollowUpDraft"
-        >
-          Save follow-up
-        </Button>
+        <div class="flex justify-end">
+          <Button
+            :disabled="savingFollowUp || selectedRiskIds.length === 0"
+            @click="openFollowUpDraft"
+          >
+            Save follow-up
+          </Button>
+        </div>
       </section>
       <section
         v-if="borradorSeguimiento"
@@ -614,9 +659,9 @@ async function saveFollowUp(enviarCorreo: boolean): Promise<void> {
           label="Email recipients"
           help="Separate multiple addresses with commas or semicolons."
         />
-        <div class="flex flex-wrap gap-2">
+        <div class="flex flex-wrap justify-end gap-2">
           <Button
-            variante="secundario"
+            variant="secondary"
             :disabled="savingFollowUp || !borradorSeguimiento.nota.trim()"
             @click="saveFollowUp(false)"
           >
@@ -629,7 +674,7 @@ async function saveFollowUp(enviarCorreo: boolean): Promise<void> {
             Save and send email
           </Button>
           <Button
-            variante="fantasma"
+            variant="ghost"
             :disabled="savingFollowUp"
             @click="borradorSeguimiento = null"
           >
@@ -680,58 +725,71 @@ async function saveFollowUp(enviarCorreo: boolean): Promise<void> {
           <article
             v-for="pentest in version.reportes"
             :key="pentest.documentId"
-            class="flex flex-wrap items-center justify-between gap-3 border border-border bg-surface p-4"
+            class="border border-border bg-surface p-4"
           >
-            <div>
-              <p class="font-semibold text-text">
-                {{ pentest.evaluationName || pentest.fileName }}
-              </p>
-              <p class="text-xs text-text-3">
-                {{ pentest.reportDate || 'Report date not set' }} · Owner: {{ pentest.defaultOwnerName || 'Unassigned' }}
-              </p>
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <details
+                class="min-w-0 flex-1"
+                @toggle="onTogglePentest($event, pentest.documentId)"
+              >
+                <summary class="cursor-pointer">
+                  <span class="font-semibold text-text">
+                    {{ pentest.evaluationName || pentest.fileName }}
+                  </span>
+                  <span class="mt-1 block text-xs text-text-3">
+                    {{ pentest.reportDate || 'Report date not set' }} · Owner: {{ pentest.defaultOwnerName || 'Unassigned' }}
+                  </span>
+                </summary>
+                <div class="mt-3 border-t border-border pt-3">
+                  <Loading v-if="loadingInline[pentest.documentId]" />
+                  <p
+                    v-else-if="inlineErrors[pentest.documentId]"
+                    class="text-sm text-error-text"
+                    role="alert"
+                  >
+                    {{ inlineErrors[pentest.documentId] }}
+                  </p>
+                  <p
+                    v-else-if="inlineRisks[pentest.documentId]?.length === 0"
+                    class="text-sm text-text-3"
+                  >
+                    No vulnerabilities are available for this pentest.
+                  </p>
+                  <ul
+                    v-else-if="inlineRisks[pentest.documentId]"
+                    class="divide-y divide-border"
+                    aria-label="Vulnerabilities ordered by target date"
+                  >
+                    <li
+                      v-for="risk in inlineRisks[pentest.documentId]"
+                      :key="risk.id"
+                      class="border-l-2 py-2 pl-3"
+                      :class="risk.overdue ? 'border-error' : 'border-border'"
+                    >
+                      <RouterLink
+                        :to="{ path: '/risks', query: { document_id: pentest.documentId, risk_id: risk.id } }"
+                        class="text-sm font-medium text-enlace hover:underline"
+                      >
+                        {{ visibleCode(risk) }} · {{ risk.title }}
+                      </RouterLink>
+                      <p class="mt-1 text-xs text-text-3">
+                        {{ visibleStatus(risk.status) }} · {{ risk.assignee || 'Unassigned' }}
+                        <span aria-hidden="true"> · </span>
+                        <span :class="risk.overdue ? 'font-semibold text-error-text' : ''">
+                          {{ visibleTargetDate(risk) }}
+                        </span>
+                      </p>
+                    </li>
+                  </ul>
+                </div>
+              </details>
+              <Button
+                variant="secondary"
+                @click="openPentest(pentest.documentId)"
+              >
+                View findings / follow up
+              </Button>
             </div>
-            <Button
-              variante="secundario"
-              @click="openPentest(pentest.documentId)"
-            >
-              View findings / follow up
-            </Button>
-            <Button
-              variante="fantasma"
-              :disabled="loadingFindingsId === pentest.documentId"
-              :aria-expanded="Boolean(expandedFindings[pentest.documentId])"
-              @click="togglePentestFindings(pentest.documentId)"
-            >
-              {{ loadingFindingsId === pentest.documentId
-                ? 'Loading vulnerabilities…'
-                : expandedFindings[pentest.documentId]
-                  ? 'Hide vulnerabilities'
-                  : 'Show vulnerabilities' }}
-            </Button>
-            <ul
-              v-if="expandedFindings[pentest.documentId]"
-              class="basis-full divide-y divide-border border-t border-border"
-            >
-              <li
-                v-for="risk in expandedFindings[pentest.documentId]"
-                :key="risk.id"
-                class="py-2"
-              >
-                <button
-                  class="text-left text-sm text-enlace hover:underline"
-                  type="button"
-                  @click="openPentestVulnerability(pentest.documentId, risk.id)"
-                >
-                  {{ visibleCode(risk) }} · {{ risk.title }}
-                </button>
-              </li>
-              <li
-                v-if="expandedFindings[pentest.documentId]?.length === 0"
-                class="py-2 text-sm text-text-3"
-              >
-                No vulnerabilities found in this pentest.
-              </li>
-            </ul>
           </article>
         </section>
       </section>

@@ -4,6 +4,8 @@ import { apiClient, errorFromResponse } from '@/api/client'
 import InlineNotice from '@/components/InlineNotice.vue'
 import Button from '@/components/Button.vue'
 import Loading from '@/components/Loading.vue'
+import SelectField from '@/components/SelectField.vue'
+import StatusBadge from '@/components/StatusBadge.vue'
 import TextAreaField from '@/components/TextAreaField.vue'
 import TextField from '@/components/TextField.vue'
 import RiskPortfolioList from '@/components/RiskPortfolioList.vue'
@@ -19,7 +21,7 @@ import type { PentestResponse } from '@/services/riskResponses'
 
 type Pentest = {
   documentId: string
-  nombre_archivo: string
+  fileName: string
   service?: string | null
   service_version?: string | null
   evaluation_name?: string | null
@@ -64,29 +66,39 @@ const groupedPentests = computed<PentestGroup[]>(() => {
 })
 
 const groupedFollowUps = computed(() => {
-  const grupos = new Map<string, { seguimiento: PentestFollowUp; entries: PentestFollowUp[] }>()
-  for (const seguimiento of followUps.value) {
-    const grupo = grupos.get(seguimiento.document_id) ?? { seguimiento, entries: [] }
-    grupo.entries.push(seguimiento)
-    grupos.set(seguimiento.document_id, grupo)
+  const groups = new Map<string, { followUp: PentestFollowUp; entries: PentestFollowUp[] }>()
+  for (const followUp of followUps.value) {
+    const group = groups.get(followUp.document_id) ?? { followUp, entries: [] }
+    group.entries.push(followUp)
+    groups.set(followUp.document_id, group)
   }
   const query = historySearch.value.trim().toLocaleLowerCase()
-  return [...grupos.values()].map((grupo) => ({
-    ...grupo,
-    entries: grupo.entries.filter((seguimiento) =>
-      (!historyEmailStatus.value || seguimiento.email_status === historyEmailStatus.value)
+  return [...groups.values()].map((group) => ({
+    ...group,
+    entries: group.entries.filter((followUp) =>
+      (!historyEmailStatus.value || followUp.email_status === historyEmailStatus.value)
       && (!query || [
-        seguimiento.service,
-        seguimiento.service_version,
-        seguimiento.evaluation_name,
-        seguimiento.document_name,
-        seguimiento.note,
-        ...seguimiento.vulnerabilities.map((vulnerability) =>
+        followUp.service,
+        followUp.service_version,
+        followUp.evaluation_name,
+        followUp.document_name,
+        followUp.note,
+        ...followUp.vulnerabilities.map((vulnerability) =>
           `${vulnerability.key} ${vulnerability.title}`),
       ].some((value) => value?.toLocaleLowerCase().includes(query))),
     ),
-  })).filter((grupo) => grupo.entries.length > 0)
+  })).filter((group) => group.entries.length > 0)
 })
+
+/** How many entries the current filters leave visible. */
+const visibleFollowUpCount = computed(() =>
+  groupedFollowUps.value.reduce((total, group) => total + group.entries.length, 0),
+)
+
+/** Whether a search term or an email status narrows the history. */
+const historyFiltersActive = computed(() =>
+  Boolean(historySearch.value.trim() || historyEmailStatus.value),
+)
 
 onMounted(async () => {
   try {
@@ -98,14 +110,14 @@ onMounted(async () => {
     }
     const pendingItems = await listFollowUpRisks()
     const pendingDocuments = new Set(pendingItems.map((risk) => risk.document_id))
-    pentests.value = (response.data?.data?.documents ?? []).map((documento) => ({
-      documentId: documento.document_id,
-      nombre_archivo: documento.file_name,
-      ...(documento.service === undefined ? {} : { service: documento.service }),
-      ...(documento.service_version === undefined ? {} : { service_version: documento.service_version }),
-      ...(documento.evaluation_name === undefined ? {} : { evaluation_name: documento.evaluation_name }),
-      ...(documento.due_date === undefined ? {} : { due_date: documento.due_date }),
-    })).filter((documento) => pendingDocuments.has(documento.documentId))
+    pentests.value = (response.data?.data?.documents ?? []).map((document) => ({
+      documentId: document.document_id,
+      fileName: document.file_name,
+      ...(document.service === undefined ? {} : { service: document.service }),
+      ...(document.service_version === undefined ? {} : { service_version: document.service_version }),
+      ...(document.evaluation_name === undefined ? {} : { evaluation_name: document.evaluation_name }),
+      ...(document.due_date === undefined ? {} : { due_date: document.due_date }),
+    })).filter((document) => pendingDocuments.has(document.documentId))
     followUps.value = await listPentestFollowUps()
   } catch (failure) {
     error.value = failure instanceof Error ? failure.message : 'Could not load pentests.'
@@ -136,26 +148,32 @@ async function openResponse(path: string): Promise<void> {
   }
 }
 
-function prepareFollowUp(seguimiento: PentestFollowUp): void {
-  const nombre = seguimiento.evaluation_name || seguimiento.document_name
+function prepareFollowUp(followUp: PentestFollowUp): void {
+  const name = followUp.evaluation_name || followUp.document_name
   followUpDraft.value = {
-    documentId: seguimiento.document_id,
-    riskIds: seguimiento.vulnerabilities.map((vulnerability) => vulnerability.risk_id),
-    subject: `Follow-up - ${nombre}`,
-    note: visibleNote(seguimiento.note),
-    recipients: seguimiento.recipients.join(', '),
+    documentId: followUp.document_id,
+    riskIds: followUp.vulnerabilities.map((vulnerability) => vulnerability.risk_id),
+    subject: `Follow-up - ${name}`,
+    note: visibleNote(followUp.note),
+    recipients: followUp.recipients.join(', '),
   }
 }
 
 function emailStatusLabel(status: string): string {
   if (status === 'sent') return 'Email sent'
-  if (status === 'failed') return 'Email delivery failed'
+  if (status === 'error') return 'Email delivery failed'
   return 'Email not sent'
 }
 
-function emailActionLabel(seguimiento: PentestFollowUp): string {
-  if (seguimiento.email_status === 'sent') return 'Edit and send a new email'
-  if (seguimiento.email_status === 'failed') return 'Edit and retry email'
+function emailStatusTone(status: string): 'success' | 'error' | 'neutro' {
+  if (status === 'sent') return 'success'
+  if (status === 'error') return 'error'
+  return 'neutro'
+}
+
+function emailActionLabel(followUp: PentestFollowUp): string {
+  if (followUp.email_status === 'sent') return 'Edit and send a new email'
+  if (followUp.email_status === 'error') return 'Edit and retry email'
   return 'Edit and send email'
 }
 
@@ -166,19 +184,19 @@ function visibleNote(note: string): string {
   )
 }
 
-async function saveFollowUp(enviarCorreo: boolean): Promise<void> {
-  const borrador = followUpDraft.value
-  if (!borrador) return
+async function saveFollowUp(sendEmail: boolean): Promise<void> {
+  const draft = followUpDraft.value
+  if (!draft) return
   savingFollowUp.value = true
   error.value = ''
   message.value = ''
   try {
     const emailStatus = await addPentestFollowUp(
-      borrador.documentId,
-      borrador.riskIds,
-      borrador.note,
-      enviarCorreo
-        ? borrador.recipients.split(/[;,\n]/).map((value) => value.trim()).filter(Boolean)
+      draft.documentId,
+      draft.riskIds,
+      draft.note,
+      sendEmail
+        ? draft.recipients.split(/[;,\n]/).map((value) => value.trim()).filter(Boolean)
         : [],
     )
     message.value = emailStatus === 'error'
@@ -255,23 +273,24 @@ async function saveFollowUp(enviarCorreo: boolean): Promise<void> {
           >
             <div>
               <p class="font-semibold text-text">
-                {{ pentest.evaluation_name || pentest.nombre_archivo }}
+                {{ pentest.evaluation_name || pentest.fileName }}
               </p>
               <p class="text-xs text-text-3">
                 {{ pentest.due_date ? `Expires ${pentest.due_date}` : 'No expiration date set' }}
               </p>
             </div>
-            <RouterLink
-              class="text-enlace underline"
-              :to="{ path: '/risks', query: { document_id: pentest.documentId } }"
-            >Select vulnerabilities and follow up</RouterLink>
-            <button
-              class="text-enlace underline"
-              type="button"
-              @click="loadResponses(pentest.documentId)"
-            >
-              {{ expandedPentest === pentest.documentId ? 'Hide response PDFs' : 'View response PDFs' }}
-            </button>
+            <div class="flex flex-wrap justify-end gap-2">
+              <RouterLink
+                class="text-enlace underline"
+                :to="{ path: '/risks', query: { document_id: pentest.documentId } }"
+              >Select vulnerabilities and follow up</RouterLink>
+              <Button
+                variant="ghost"
+                @click="loadResponses(pentest.documentId)"
+              >
+                {{ expandedPentest === pentest.documentId ? 'Hide response PDFs' : 'View response PDFs' }}
+              </Button>
+            </div>
             <ul
               v-if="expandedPentest === pentest.documentId"
               class="w-full space-y-1 text-sm"
@@ -286,92 +305,142 @@ async function saveFollowUp(enviarCorreo: boolean): Promise<void> {
                 v-for="file in responsesByPentest[pentest.documentId]"
                 :key="file.id"
               >
-                <button
-                  class="text-enlace underline"
-                  type="button"
+                <Button
+                  variant="ghost"
                   @click="openResponse(file.file_path)"
                 >
-                  {{ file.key }} · {{ file.title }} — {{ file.nombre_archivo }} · {{ new Date(file.creado_en).toLocaleDateString() }}
-                </button>
+                  {{ file.key }} · {{ file.title }} — {{ file.file_name }} · {{ new Date(file.created_at).toLocaleDateString() }}
+                </Button>
               </li>
             </ul>
           </article>
         </div>
       </section>
     </section>
-    <section class="space-y-3">
+    <section class="space-y-3 border-t border-border pt-4">
       <h2 class="text-lg font-semibold text-text">
-        Follow-up history
+        Follow-up history ({{ historyFiltersActive
+          ? `${visibleFollowUpCount} of ${followUps.length}`
+          : followUps.length }})
       </h2>
-      <div class="grid gap-3 md:grid-cols-[minmax(0,1fr)_14rem]">
-        <TextField
-          v-model="historySearch"
-          label="Search follow-up history"
-          placeholder="Report, vulnerability, or note"
-        />
-        <SelectField
-          v-model="historyEmailStatus"
-          label="Email status"
-          :options="[
-            { value: 'sent', text: 'Email sent' },
-            { value: 'failed', text: 'Delivery failed' },
-            { value: 'not_requested', text: 'Not sent' },
-          ]"
-          placeholder="All email statuses"
-        />
-      </div>
-      <p
-        v-if="groupedFollowUps.length === 0"
-        class="text-sm text-text-3"
-      >
-        {{ followUps.length === 0 ? 'No follow-ups have been recorded yet.' : 'No follow-ups match these filters.' }}
-      </p>
-      <article
-        v-for="grupo in groupedFollowUps"
-        :key="grupo.seguimiento.document_id"
-        class="space-y-3 border border-border bg-surface p-4"
-      >
-        <h3 class="font-semibold text-text">
-          {{ grupo.seguimiento.service || 'Service not specified' }} · {{ grupo.seguimiento.service_version || 'Version not specified' }}
-        </h3>
-        <p class="text-sm text-text-2">
-          {{ grupo.seguimiento.evaluation_name || grupo.seguimiento.document_name }}
-        </p>
-        <article
-          v-for="seguimiento in grupo.entries"
-          :key="seguimiento.id"
-          class="grid gap-3 border-t border-border pt-3 md:grid-cols-[minmax(0,1fr)_16rem]"
+      <section class="space-y-3 pt-2">
+        <div class="grid gap-3 md:grid-cols-[minmax(0,1fr)_14rem]">
+          <TextField
+            v-model="historySearch"
+            label="Search follow-up history"
+            placeholder="Report, vulnerability, or note"
+          />
+          <SelectField
+            v-model="historyEmailStatus"
+            label="Email status"
+            :options="[
+              { value: 'sent', text: 'Email sent' },
+              { value: 'error', text: 'Delivery failed' },
+              { value: 'not_requested', text: 'Not sent' },
+            ]"
+            placeholder="All email statuses"
+          />
+        </div>
+        <p
+          v-if="groupedFollowUps.length === 0"
+          class="text-sm text-text-3"
         >
-          <div class="min-w-0 space-y-2">
-            <ul class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-text-2">
-              <li
-                v-for="vulnerability in seguimiento.vulnerabilities"
-                :key="vulnerability.risk_id"
-              >
-                {{ vulnerability.key }} · {{ vulnerability.title }}
-              </li>
-            </ul>
-            <p class="whitespace-pre-wrap break-words text-sm text-text">
-              {{ visibleNote(seguimiento.note) }}
+          {{ followUps.length === 0 ? 'No follow-ups have been recorded yet.' : 'No follow-ups match these filters.' }}
+        </p>
+        <section
+          v-for="group in groupedFollowUps"
+          :key="group.followUp.document_id"
+          class="space-y-2"
+          :aria-label="`Follow-up history for ${group.followUp.service || 'service not specified'}`"
+        >
+          <header class="border-b border-border pb-2">
+            <h3 class="font-semibold text-text">
+              {{ group.followUp.service || 'Service not specified' }} · {{ group.followUp.service_version || 'Version not specified' }}
+            </h3>
+            <p class="mt-1 text-sm text-text-3">
+              {{ group.followUp.evaluation_name || group.followUp.document_name }}
             </p>
-          </div>
-          <div class="flex flex-col items-start gap-2 md:border-l md:border-border md:pl-3">
-            <p class="text-xs text-text-3">
-              {{ new Date(seguimiento.created_at).toLocaleString('en-US') }}
-            </p>
-            <p class="text-sm text-text-2">
-              {{ emailStatusLabel(seguimiento.email_status) }}
-            </p>
-            <Button
-              variante="secundario"
-              :disabled="savingFollowUp"
-              @click="prepareFollowUp(seguimiento)"
+          </header>
+          <ol class="relative space-y-0 pl-5 before:absolute before:bottom-3 before:left-[7px] before:top-3 before:w-px before:bg-border">
+            <li
+              v-for="followUp in group.entries"
+              :key="followUp.id"
+              class="relative border-b border-border py-3 first:pt-1 last:border-b-0 last:pb-1"
             >
-              {{ emailActionLabel(seguimiento) }}
-            </Button>
-          </div>
-        </article>
-      </article>
+              <svg
+                class="absolute -left-[19px] top-4 h-2 w-2 text-primary"
+                viewBox="0 0 8 8"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1"
+                aria-hidden="true"
+              >
+                <circle
+                  cx="4"
+                  cy="4"
+                  r="3.5"
+                />
+              </svg>
+              <article class="border border-border bg-surface-2 p-3">
+                <header class="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-2">
+                  <div>
+                    <h4 class="text-sm font-semibold text-text">
+                      Follow-up
+                    </h4>
+                    <time
+                      class="mt-1 block text-xs text-text-3"
+                      :datetime="followUp.created_at"
+                      :title="followUp.created_at"
+                    >
+                      {{ new Date(followUp.created_at).toLocaleString('en-US') }}
+                    </time>
+                  </div>
+                  <StatusBadge
+                    :text="emailStatusLabel(followUp.email_status)"
+                    :tone="emailStatusTone(followUp.email_status)"
+                  />
+                </header>
+                <div class="grid gap-3 pt-3 md:grid-cols-[minmax(0,1fr)_auto]">
+                  <div class="min-w-0 space-y-3">
+                    <section aria-label="Selected vulnerabilities">
+                      <h5 class="text-xs font-semibold uppercase tracking-wide text-text-3">
+                        Selected vulnerabilities ({{ followUp.vulnerabilities.length }})
+                      </h5>
+                      <ul class="mt-1 space-y-1">
+                        <li
+                          v-for="vulnerability in followUp.vulnerabilities"
+                          :key="vulnerability.risk_id"
+                          class="flex flex-wrap items-baseline gap-x-2 text-sm"
+                        >
+                          <span class="font-mono text-xs text-primary-text">{{ vulnerability.key }}</span>
+                          <span class="text-text">{{ vulnerability.title }}</span>
+                        </li>
+                      </ul>
+                    </section>
+                    <section aria-label="Follow-up note">
+                      <h5 class="text-xs font-semibold uppercase tracking-wide text-text-3">
+                        Follow-up note
+                      </h5>
+                      <blockquote class="mt-1 whitespace-pre-wrap break-words border-l-2 border-border bg-background px-3 py-2 text-sm text-text-2">
+                        {{ visibleNote(followUp.note) }}
+                      </blockquote>
+                    </section>
+                  </div>
+                  <div class="flex items-start md:border-l md:border-border md:pl-3">
+                    <Button
+                      variant="secondary"
+                      :disabled="savingFollowUp"
+                      @click="prepareFollowUp(followUp)"
+                    >
+                      {{ emailActionLabel(followUp) }}
+                    </Button>
+                  </div>
+                </div>
+              </article>
+            </li>
+          </ol>
+        </section>
+      </section>
     </section>
     <section
       v-if="followUpDraft"
@@ -402,7 +471,7 @@ async function saveFollowUp(enviarCorreo: boolean): Promise<void> {
       />
       <div class="flex flex-wrap gap-2">
         <Button
-          variante="secundario"
+          variant="secondary"
           :disabled="savingFollowUp || !followUpDraft.note.trim()"
           @click="saveFollowUp(false)"
         >
@@ -415,7 +484,7 @@ async function saveFollowUp(enviarCorreo: boolean): Promise<void> {
           Save and send email
         </Button>
         <Button
-          variante="fantasma"
+          variant="ghost"
           :disabled="savingFollowUp"
           @click="followUpDraft = null"
         >

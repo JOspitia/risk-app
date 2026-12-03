@@ -38,7 +38,7 @@ const PENTEST = {
   service: 'Synthetic web application',
   service_version: '1.0',
   evaluation_name: 'Synthetic vulnerability assessment',
-  default_owner_name: 'Admin de Prueba',
+  default_owner_name: 'Test Admin',
   default_owner_email: 'admin@example.test',
   report_date: null,
   due_date: null,
@@ -103,18 +103,40 @@ describe('RisksView pentest metadata', () => {
     expect(wrapper.text()).toContain('Pentest details updated.')
   })
 
-  it('opens a vulnerability directly from the expandable pentest list', async () => {
-    const risk = {
-      id: 'risk-1',
-      key: 'SQL-01',
-      title: 'SQL Injection in Merchant Transaction Search',
-      data: { code: 'SQL-01' },
-    }
+  it('expands findings inline in due-date order and keeps the detail shortcut', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-30T12:00:00Z'))
     doubles.get.mockResolvedValue({
       response: { ok: true },
       data: { data: { documents: [PENTEST] } },
     })
-    doubles.listRisks.mockResolvedValue({ items: [risk], page: 1, size: 100, total: 1 })
+    doubles.listRisks.mockResolvedValue({
+      items: [
+        {
+          id: 'risk-later',
+          key: 'C2',
+          data: { code: 'C2' },
+          title: 'Later target',
+          status: 'open',
+          assignee: null,
+          target_date: '2026-12-12',
+          overdue: false,
+        },
+        {
+          id: 'risk-today',
+          key: 'C1',
+          data: { code: 'C1' },
+          title: 'Due today',
+          status: 'open',
+          assignee: 'Owner',
+          target_date: '2026-11-30',
+          overdue: false,
+        },
+      ],
+      page: 1,
+      size: 100,
+      total: 2,
+    })
 
     const router = createRouter({
       history: createMemoryHistory(),
@@ -132,22 +154,27 @@ describe('RisksView pentest metadata', () => {
     })
     await flushPromises()
 
-    const expandButton = wrapper.findAll('button').find((button) => button.text() === 'Show vulnerabilities')
-    expect(expandButton).toBeDefined()
-    await expandButton!.trigger('click')
+    const pentest = wrapper.find('details')
+    expect(pentest.exists()).toBe(true)
+    ;(pentest.element as HTMLDetailsElement).open = true
+    await pentest.trigger('toggle')
     await flushPromises()
 
-    const vulnerability = wrapper.findAll('button').find((button) =>
-      button.text().includes('SQL Injection in Merchant Transaction Search'),
-    )
-    expect(vulnerability).toBeDefined()
-    await vulnerability!.trigger('click')
+    expect(doubles.listRisks).toHaveBeenCalledWith({ documentId: DOCUMENTO_ID, size: 100 })
+    expect(wrapper.text()).toContain('Due today · Nov 30, 2026')
+    const vulnerabilityLinks = wrapper.findAll('[aria-label="Vulnerabilities ordered by target date"] a')
+    expect(vulnerabilityLinks[0]?.text()).toContain('Due today')
+    expect(vulnerabilityLinks[1]?.text()).toContain('Later target')
+    expect(wrapper.text()).toContain('View findings / follow up')
+
+    await vulnerabilityLinks[0]?.trigger('click')
     await flushPromises()
 
     expect(router.currentRoute.value.query).toEqual({
       document_id: DOCUMENTO_ID,
-      risk_id: 'risk-1',
+      risk_id: 'risk-today',
     })
+    vi.useRealTimers()
   })
 
   it('filters the pentest overview by service, version, report, or owner', async () => {

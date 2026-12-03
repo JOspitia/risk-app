@@ -33,16 +33,16 @@ async function downloadReport(): Promise<void> {
   <div class="space-y-6">
     <header class="border-b border-border pb-4">
       <h1 class="text-xl font-semibold text-text">
-        Vulnerability reports
+        Reports
       </h1>
       <p class="mt-1 text-sm text-text-3">
-        Generate a report of vulnerabilities visible to your account.
+        Export vulnerability reports in the format that fits your review.
       </p>
     </header>
 
     <VulnerabilityNavigation />
 
-    <Panel title="Export vulnerability data">
+    <Panel title="Export report">
       <div class="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
         <SelectField
           v-model="reportType"
@@ -65,7 +65,7 @@ async function downloadReport(): Promise<void> {
           :disabled="downloadingReport"
           @click="downloadReport"
         >
-          {{ downloadingReport ? 'Generating report…' : 'Download report' }}
+          {{ downloadingReport ? 'Generating report…' : 'Export report' }}
         </Button>
       </div>
       <InlineNotice
