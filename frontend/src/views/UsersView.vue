@@ -99,7 +99,7 @@ async function resendCredentials(user: User): Promise<void> {
 
       <Button
         id="new-user"
-        variante="primary"
+        variant="primary"
         :disabled="organizationId === ''"
         @click="openCreateDialog"
       >
@@ -257,7 +257,7 @@ async function resendCredentials(user: User): Promise<void> {
               <div class="flex items-center gap-1">
                 <Button
                   :id="`resend-credentials-${user.id}`"
-                  variante="fantasma"
+                  variant="ghost"
                   :disabled="busyUserId === user.id"
                   @click="resendCredentials(user)"
                 >
@@ -265,7 +265,7 @@ async function resendCredentials(user: User): Promise<void> {
                 </Button>
                 <Button
                   :id="`${user.active ? 'deactivate' : 'reactivate'}-${user.id}`"
-                  variante="fantasma"
+                  variant="ghost"
                   :disabled="busyUserId === user.id"
                   @click="user.active ? requestDeactivation(user) : reactivate(user)"
                 >
@@ -313,14 +313,14 @@ async function resendCredentials(user: User): Promise<void> {
 
       <template #acciones>
         <Button
-          variante="secundario"
+          variant="secondary"
           @click="closeDeactivationDialog"
         >
           Cancel
         </Button>
         <Button
           id="confirm-deactivation"
-          variante="peligro"
+          variant="danger"
           :disabled="busyUserId !== null"
           @click="confirmDeactivation"
         >

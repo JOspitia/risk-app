@@ -90,7 +90,7 @@ async function submit(): Promise<void> {
         <Button
           id="save-password"
           type="submit"
-          variante="primary"
+          variant="primary"
           :disabled="session.loading"
           class="w-full"
         >

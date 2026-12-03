@@ -135,6 +135,17 @@ function tonoEstado(status: string): 'success' | 'warning' | 'error' | 'info' | 
   return 'neutro'
 }
 
+/**
+ * The current step of the analysis, as it is shown.
+ *
+ * The browser reports the step as free text, so the label is the reported
+ * text. A job that has not started yet has no step.
+ */
+function visibleStep(step: string | null): string {
+  if (step === null) return 'Waiting to start'
+  return step
+}
+
 function duracion(trabajo: Trabajo): string {
   const segundos = Math.floor((trabajo.duracion_ms ?? 0) / 1000)
   return `${String(Math.floor(segundos / 60)).padStart(2, '0')}:${String(segundos % 60).padStart(2, '0')}`
@@ -169,7 +180,7 @@ function reintentar(trabajo: Trabajo): void {
         </p>
       </div>
       <Button
-        variante="secundario"
+        variant="secondary"
         @click="cargarTrabajos"
       >
         Refresh
@@ -270,28 +281,28 @@ function reintentar(trabajo: Trabajo): void {
                   :label="`Progress ${trabajo.progreso}%`"
                 />
                 <p class="mt-1 text-xs text-text-3">
-                  {{ trabajo.paso_actual ?? 'Waiting to start' }}
+                  {{ visibleStep(trabajo.paso_actual) }}
                 </p>
               </td>
               <td class="px-2 py-3 font-mono text-xs text-text-2">
                 {{ duracion(trabajo) }}
               </td>
               <td class="px-2 py-3">
-                <button
-                  class="text-sm text-enlace underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
-                  type="button"
-                  @click="verActividades(trabajo.id)"
-                >
-                  View activity
-                </button>
-                <button
-                  v-if="trabajo.status === 'interrumpido' && trabajo.reintentos_reanudacion < 3"
-                  class="ml-3 text-sm text-enlace underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
-                  type="button"
-                  @click="reintentar(trabajo)"
-                >
-                  Retry analysis
-                </button>
+                <div class="flex flex-wrap justify-end gap-2">
+                  <Button
+                    variant="ghost"
+                    @click="verActividades(trabajo.id)"
+                  >
+                    View activity
+                  </Button>
+                  <Button
+                    v-if="trabajo.status === 'interrumpido' && trabajo.reintentos_reanudacion < 3"
+                    variant="secondary"
+                    @click="reintentar(trabajo)"
+                  >
+                    Retry analysis
+                  </Button>
+                </div>
               </td>
             </tr>
           </tbody>

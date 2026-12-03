@@ -315,7 +315,7 @@ function formatoTemperatura(valor: number): string {
 
         <Button
           id="guardar-configuracion"
-          variante="primary"
+          variant="primary"
           :disabled="!puedeGuardar"
           @click="guardar"
         >
@@ -408,7 +408,7 @@ function formatoTemperatura(valor: number): string {
           </p>
           <Button
             id="usar-sugerido"
-            variante="fantasma"
+            variant="ghost"
             class="mt-1"
             @click="elegirModelo(sugerencia.key)"
           >
@@ -501,7 +501,7 @@ function formatoTemperatura(valor: number): string {
         <div class="mt-4 border-t border-border pt-3">
           <Button
             id="borrar-configuracion"
-            variante="fantasma"
+            variant="ghost"
             :disabled="guardando || ambito !== 'usuario'"
             @click="confirmandoBorrado = true"
           >
@@ -524,14 +524,14 @@ function formatoTemperatura(valor: number): string {
 
       <template #acciones>
         <Button
-          variante="secundario"
+          variant="secondary"
           @click="confirmandoGuardado = false"
         >
           Cancel
         </Button>
         <Button
           id="confirmar-guardado"
-          variante="primary"
+          variant="primary"
           :disabled="guardando"
           @click="ejecutarGuardado"
         >
@@ -550,13 +550,13 @@ function formatoTemperatura(valor: number): string {
       </p>
       <template #acciones>
         <Button
-          variante="secundario"
+          variant="secondary"
           @click="confirmandoProveedorExterno = false"
         >
           Cancel
         </Button>
         <Button
-          variante="peligro"
+          variant="danger"
           @click="confirmarProveedorExterno"
         >
           I understand; enable DeepSeek
@@ -576,14 +576,14 @@ function formatoTemperatura(valor: number): string {
 
       <template #acciones>
         <Button
-          variante="secundario"
+          variant="secondary"
           @click="confirmandoBorrado = false"
         >
           Cancel
         </Button>
         <Button
           id="confirmar-borrado"
-          variante="peligro"
+          variant="danger"
           @click="borrarPersonal"
         >
           Remove

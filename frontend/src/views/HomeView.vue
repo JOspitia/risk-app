@@ -86,7 +86,7 @@ function visibleStatus(status: string): string {
       </div>
       <Button
         v-if="canCreateReport"
-        variante="primary"
+        variant="primary"
         @click="router.push('/documents/new')"
       >
         New report
@@ -100,7 +100,7 @@ function visibleStatus(status: string): string {
     />
     <Button
       v-if="error"
-      variante="secundario"
+      variant="secondary"
       @click="loadSummary"
     >
       Retry
@@ -115,7 +115,7 @@ function visibleStatus(status: string): string {
         >
           <Button
             v-if="canCreateReport"
-            variante="primary"
+            variant="primary"
             @click="router.push('/documents/new')"
           >
             New report
@@ -195,7 +195,7 @@ function visibleStatus(status: string): string {
           </p>
           <Button
             class="mt-3"
-            variante="secundario"
+            variant="secondary"
             @click="performNextAction"
           >
             {{ nextAction }}

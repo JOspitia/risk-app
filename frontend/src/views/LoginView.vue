@@ -122,7 +122,7 @@ async function submit(): Promise<void> {
             <Button
               id="sign-in"
               type="submit"
-              variante="primary"
+              variant="primary"
               :disabled="session.loading"
               class="w-full"
             >
