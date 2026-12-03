@@ -6,7 +6,7 @@
 > **Date:** 2026-11-29
 > **Branch:** this document is the roadmap. Each block is implemented on its own
 > branch, with its user story and PR.
-> **Client material:** `odd/tasks/docs/Synthetic_Vulnerability_Assessment.pdf`
+> **Client material:** `docs/synthetic/Synthetic_Vulnerability_Assessment.pdf`
 
 ---
 
@@ -29,8 +29,8 @@ This plan has three sources:
 | Source | Contribution |
 |---|---|
 | What is already built (HU-01 through HU-11) | The foundation for further work |
-| `referencias/vulnerability-tracker/` and its analysis | The risk-management model (HU-13) |
-| `odd/tasks/docs/Synthetic_Vulnerability_Assessment.pdf` | The actual shape of the document to analyze |
+| The `vulnerability-tracker` prototype and its analysis | The risk-management model (HU-13) |
+| `docs/synthetic/Synthetic_Vulnerability_Assessment.pdf` | The actual shape of the document to analyze |
 
 ---
 
@@ -331,8 +331,8 @@ One end-to-end test with the client's PDF demonstrates that the plan works:
 
 | Item | Location |
 |---|---|
-| Client PDF | `odd/tasks/docs/Synthetic_Vulnerability_Assessment.pdf` |
-| Reference prototype | `referencias/vulnerability-tracker/` |
+| Client PDF | `docs/synthetic/Synthetic_Vulnerability_Assessment.pdf` |
+| Reference prototype | `https://github.com/Mugetsuop/vulnerability-tracker.git` |
 | Prototype analysis | `docs/VULNERABILITY-TRACKER-REFERENCE-ANALYSIS.md` |
 | Risk-management user story | `docs/HU/HU-13-RISK-MANAGEMENT.md` |
 | Gate awaiting this phase | `CHECKLIST.md`, Gate 13 |

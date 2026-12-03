@@ -699,8 +699,7 @@ Form errors appear **on the field**, not at the top.
 
 `[DECIDED]` All project-maintained content is written in English, including UI copy,
 identifiers, code comments, product documentation, user stories, and technical contracts
-(see `AGENTS.md` §2.4 and ADR-74). The only excluded content is temporary third-party material
-under `referencias/`, which is scheduled for deletion.
+(see `AGENTS.md` §2.4 and ADR-74). No content is excluded.
 
 - **Error messages are specific and actionable.** "The document could not be loaded"
   does not say what to do. "The file exceeds the 50 MB limit" does.

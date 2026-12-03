@@ -31,14 +31,7 @@ supabase/.temp/
 *.mdtmp
 
 # Validation reports: working files, not project files.
-# Keep reports in `docs/legacy/` when they are part of the history.
 validation-*.md
-
-# Reference material: third-party clone kept for read-only use.
-# Version the content (the analysis object), but not its history.
-referencias/**/.git/
-referencias/**/node_modules/
-referencias/**/data/
 
 # Environment files: never version secrets.
 .env

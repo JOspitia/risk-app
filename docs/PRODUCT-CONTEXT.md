@@ -7,7 +7,7 @@
 
 - **Status:** current
 - **Last updated:** 2026-11-28
-- **Source:** consolidated from `docs/legacy/DOCUMENT-ANALYSIS-PROJECT-ARCHITECTURE.ORIGINAL.md`
+- **Source:** consolidated from the original project-architecture document
 
 ---
 
@@ -400,7 +400,6 @@ The complete data model is in [ARCHITECTURE.md](ARCHITECTURE.md#5-data-model).
 
 ## 9. References
 
-- Original, unprocessed document: `docs/legacy/DOCUMENT-ANALYSIS-PROJECT-ARCHITECTURE.ORIGINAL.md`
 - Technical decisions: [ARCHITECTURE.md](ARCHITECTURE.md)
 - Method and code contracts: [../SKILL.md](../SKILL.md)
 - Open questions: [PENDING-DECISIONS.md](PENDING-DECISIONS.md)

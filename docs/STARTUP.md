@@ -383,7 +383,7 @@ uv run python -m scripts.seed_synthetic_portfolio --simulate
 uv run python -m scripts.seed_synthetic_portfolio --email administrator@example.test
 ```
 
-By default, it uses `odd/tasks/docs/Synthetic_Vulnerability_Assessment.pdf` and the
+By default, it uses `docs/synthetic/Synthetic_Vulnerability_Assessment.pdf` and the
 `administrator@example.test` profile; both can be changed with `--pdf` and `--email`. The profile must
 exist, be active, and belong to an organization. The seeder creates a completed document,
 archives a copy in the local bucket, and adds its analysis, chunks, and risks

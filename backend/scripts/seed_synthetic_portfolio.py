@@ -30,7 +30,7 @@ import httpx
 from app.config import get_config
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_PDF = ROOT / "odd" / "tasks" / "docs" / "Synthetic_Vulnerability_Assessment.pdf"
+DEFAULT_PDF = ROOT / "docs" / "synthetic" / "Synthetic_Vulnerability_Assessment.pdf"
 NAMESPACE = UUID("e71845a2-9f47-4811-b2da-064b8292f60c")
 DOCUMENT_NAME = "Synthetic_Vulnerability_Assessment.pdf"
 DEMO_SERVICE = "Synthetic web application"
@@ -550,7 +550,7 @@ def main() -> int:
         default=DEFAULT_PDF,
         help=(
             "Path to the synthetic PDF; defaults to "
-            "odd/tasks/docs/Synthetic_Vulnerability_Assessment.pdf."
+            "docs/synthetic/Synthetic_Vulnerability_Assessment.pdf."
         ),
     )
     parser.add_argument(

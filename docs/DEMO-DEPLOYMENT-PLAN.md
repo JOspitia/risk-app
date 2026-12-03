@@ -142,7 +142,7 @@ This script creates synthetic test users in Auth; do not run it if the demo shou
 
 `supabase/seed.sql` installs the generic template. `backend/scripts/seed_sample_templates.py` is optional and requires an existing organization; review which template will be activated before using `--activate`.
 
-**Do not run** `backend/scripts/seed_synthetic_portfolio.py` against the cloud: it explicitly protects local Supabase. Do not bypass that protection. To create a remote demo analysis, upload `odd/tasks/docs/Synthetic_Vulnerability_Assessment.pdf` through the authenticated interface and run the normal flow with the DeepSeek notice and consent. The submitted text must come exclusively from that approved synthetic PDF, per ADR-66; do not use other documents or change the seeder to write with `service_role`.
+**Do not run** `backend/scripts/seed_synthetic_portfolio.py` against the cloud: it explicitly protects local Supabase. Do not bypass that protection. To create a remote demo analysis, upload `docs/synthetic/Synthetic_Vulnerability_Assessment.pdf` through the authenticated interface and run the normal flow with the DeepSeek notice and consent. The submitted text must come exclusively from that approved synthetic PDF, per ADR-66; do not use other documents or change the seeder to write with `service_role`.
 
 After running the scripts, remove cloud credentials from the local `.env` and restore the local configuration before starting Docker again.
 
