@@ -2,18 +2,26 @@ import { apiClient, errorFromResponse } from '@/api/client'
 import { supabase } from '@/api/supabase'
 import type { components } from '@/api/types'
 
-type RiskResponseApi = components['schemas']['RespuestaRiesgoResource']
-type PentestResponseApi = components['schemas']['RespuestaPentestResource']
-export type RiskResponse = Omit<RiskResponseApi, 'file_name' | 'created_at'> & { nombre_archivo: string; creado_en: string; ruta_archivo: string }
-export type PentestResponse = Omit<PentestResponseApi, 'file_name' | 'created_at'> & { nombre_archivo: string; creado_en: string; ruta_archivo: string }
+type RiskResponseApi = components['schemas']['RiskResponseResource']
+type PentestResponseApi = components['schemas']['PentestResponseResource']
 
-function mapResponse(response: RiskResponseApi): RiskResponse {
-  return { ...response, nombre_archivo: response.file_name, creado_en: response.created_at, ruta_archivo: response.file_path }
-}
+/**
+ * A response file registered for a vulnerability.
+ *
+ * The API resource is used as it is: the English names (`file_name`,
+ * `file_path` and `created_at`) are the ones the API emits, and there is no
+ * renaming layer.
+ */
+export type RiskResponse = RiskResponseApi
 
-function mapPentestResponse(response: PentestResponseApi): PentestResponse {
-  return { ...response, nombre_archivo: response.file_name, creado_en: response.created_at, ruta_archivo: response.file_path }
-}
+/**
+ * A response file registered for a pentest.
+ *
+ * The API resource is used as it is: the English names (`file_name`,
+ * `file_path` and `created_at`) are the ones the API emits, and there is no
+ * renaming layer.
+ */
+export type PentestResponse = PentestResponseApi
 
 export async function uploadRiskResponse(riskId: string, file: File): Promise<void> {
   if (file.type !== 'application/pdf' || file.size < 1 || file.size > 50 * 1024 * 1024) {
@@ -44,7 +52,7 @@ export async function listRiskResponses(riskId: string): Promise<RiskResponse[]>
     params: { path: { risk_id: riskId } },
   })
   if (!response.response.ok) throw errorFromResponse(response.error, response.response.status)
-  return response.data?.data?.map(mapResponse) ?? []
+  return response.data?.data ?? []
 }
 
 export async function uploadPentestResponse(documentId: string, file: File): Promise<void> {
@@ -75,7 +83,7 @@ export async function listPentestResponseFiles(documentId: string): Promise<Risk
     params: { path: { document_id: documentId } },
   })
   if (!response.response.ok) throw errorFromResponse(response.error, response.response.status)
-  return response.data?.data?.map(mapResponse) ?? []
+  return response.data?.data ?? []
 }
 
 export async function listPentestResponses(documentId: string): Promise<PentestResponse[]> {
@@ -83,7 +91,7 @@ export async function listPentestResponses(documentId: string): Promise<PentestR
     params: { path: { document_id: documentId } },
   })
   if (!response.response.ok) throw errorFromResponse(response.error, response.response.status)
-  return response.data?.data?.map(mapPentestResponse) ?? []
+  return response.data?.data ?? []
 }
 
 export async function openRiskResponse(storagePath: string): Promise<string> {

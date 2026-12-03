@@ -113,6 +113,12 @@ export function createAppRouter(
         meta: { permission: 'documents.view' },
       },
       {
+        path: '/portfolio-summary',
+        name: 'risk-portfolio-summary',
+        component: () => import('@/views/RiskPortfolioSummaryView.vue'),
+        meta: { permission: 'documents.view' },
+      },
+      {
         path: '/vulnerability/reports',
         name: 'vulnerability-reports',
         component: () => import('@/views/ReportsView.vue'),

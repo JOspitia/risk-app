@@ -49,7 +49,7 @@ function forbiddenEnvelope(): Response {
       errors: [
         {
           codigo: 'forbidden',
-          detalle: 'The account is deactivated and cannot perform any actions',
+          detail: 'The account is deactivated and cannot perform any actions',
         },
       ],
       timestamp: '2026-11-27T12:00:00Z',

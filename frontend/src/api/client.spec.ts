@@ -42,7 +42,7 @@ const ERROR_ENVELOPE = {
   success: false,
   message: 'No autenticado',
   data: null,
-  errors: [{ codigo: 'no_autenticado', detalle: 'Missing token' }],
+  errors: [{ codigo: 'no_autenticado', detail: 'Missing token' }],
   timestamp: '2026-11-27T12:00:00Z',
 }
 

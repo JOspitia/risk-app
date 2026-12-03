@@ -166,9 +166,11 @@ function readErrorEnvelope(error: unknown): ErrorEnvelope | null {
       }
       const fields = item as Record<string, unknown>
       const code = fields['codigo']
-      const detail = fields['detalle']
+      // The API emits `detail` (`DetalleError`); `codigo` stays as it is:
+      // the machine-readable code is a public contract.
+      const detail = fields['detail']
       if (typeof code === 'string' && typeof detail === 'string') {
-        errors.push({ codigo: code, detalle: detail })
+        errors.push({ codigo: code, detail: detail })
       }
     }
   }
@@ -194,5 +196,5 @@ export function errorFromResponse(error: unknown, status: number): ApiError {
   if (first === undefined) {
     return new ApiError(status, 'error_desconocido', envelope.message)
   }
-  return new ApiError(status, first.codigo, first.detalle)
+  return new ApiError(status, first.codigo, first.detail)
 }

@@ -1,14 +1,14 @@
 import { apiClient, errorFromResponse } from '@/api/client'
 import type { components } from '@/api/types'
 
-type RiskApi = components['schemas']['app__adapters__http__schemas__risks__RiesgoResource']
+type RiskApi = components['schemas']['RiskResource']
 
 export type Risk = RiskApi
-export type RiskDetails = components['schemas']['RiesgoDetalleResource']
-export type RiskSummary = components['schemas']['ResumenRiesgosResource']
-export type RiskHistory = components['schemas']['HistorialRiesgoResource']
-export type RiskManagementChanges = components['schemas']['GestionRiesgoRequest']
-export type PentestFollowUp = components['schemas']['SeguimientoPentestListadoResource']
+export type RiskDetails = components['schemas']['RiskDetailResource']
+export type RiskSummary = components['schemas']['RiskSummaryResource']
+export type RiskHistory = components['schemas']['RiskHistoryResource']
+export type RiskManagementChanges = components['schemas']['ManageRiskRequest']
+export type PentestFollowUp = components['schemas']['PentestFollowUpListResource']
 export type PentestData = {
   service: string
   serviceVersion: string

@@ -76,6 +76,28 @@ describe('navigation guard', () => {
     expect(router.currentRoute.value.name).toBe('documents')
   })
 
+  it('registers the separate reports route with the read permission', async () => {
+    sessionMock.authenticated = true
+    permissions.has.mockImplementation((permission: string) => permission === 'documents.view')
+    const router = createAppRouter(createMemoryHistory())
+
+    await router.push('/vulnerability/reports')
+
+    expect(router.currentRoute.value.name).toBe('vulnerability-reports')
+    expect(permissions.has).toHaveBeenCalledWith('documents.view')
+  })
+
+  it('registers the portfolio summary route with the read permission', async () => {
+    sessionMock.authenticated = true
+    permissions.has.mockImplementation((permission: string) => permission === 'documents.view')
+    const router = createAppRouter(createMemoryHistory())
+
+    await router.push('/portfolio-summary')
+
+    expect(router.currentRoute.value.name).toBe('risk-portfolio-summary')
+    expect(permissions.has).toHaveBeenCalledWith('documents.view')
+  })
+
   it('redirects to password change when the backend requires it', async () => {
     sessionMock.authenticated = true
     sessionMock.mustChangePassword = true

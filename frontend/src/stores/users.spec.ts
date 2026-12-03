@@ -74,7 +74,7 @@ function errorEnvelope(message: string, code: string, status: number): Response 
       success: false,
       message,
       data: null,
-      errors: [{ codigo: code, detalle: message }],
+      errors: [{ codigo: code, detail: message }],
       timestamp: '2026-11-28T12:00:00Z',
     },
     status,

@@ -60,7 +60,7 @@ function forbiddenResponse(): Response {
       errors: [
         {
           codigo: 'forbidden',
-          detalle: 'The organization.manage permission is required',
+          detail: 'The organization.manage permission is required',
         },
       ],
       timestamp: '2026-11-27T12:00:00Z',

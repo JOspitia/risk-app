@@ -41,7 +41,7 @@ vi.mock('@/api/client', () => {
       const first = envelope?.errors?.[0]
       const detail =
         first?.detail ?? envelope?.message ?? `The API returned status ${status}`
-      return new ApiError(status, first?.code ?? 'error_desconocido', detail)
+      return new ApiError(status, first?.code ?? 'unknown_error', detail)
     },
   }
 })
@@ -57,7 +57,7 @@ import {
   getTemplate,
 } from '@/services/templates'
 
-const PLANTILLA = {
+const TEMPLATE = {
   plantilla_id: '9f0c0000-0000-0000-0000-000000000000',
   nombre: 'Credit risk v1',
   version: 2,
@@ -68,7 +68,7 @@ const PLANTILLA = {
   esquema: { type: 'object', properties: {} },
 }
 
-const PLANTILLA_DEL_SISTEMA = {
+const SYSTEM_TEMPLATE = {
   plantilla_id: '1a2b0000-0000-0000-0000-000000000000',
   nombre: 'Generic v1',
   version: 1,
@@ -84,14 +84,14 @@ const VERSION = {
   activa: true,
   instruccion: 'Extract the risk fields from the document.',
   esquema: { type: 'object', properties: {} },
-  creado_en: '2026-11-29T10:00:00Z',
+  created_at: '2026-11-29T10:00:00Z',
   analisis: 3,
 }
 
-const DETALLE = {
-  plantilla_id: PLANTILLA.plantilla_id,
-  nombre: PLANTILLA.nombre,
-  organizacion_id: PLANTILLA.organizacion_id,
+const DETAIL = {
+  plantilla_id: TEMPLATE.plantilla_id,
+  nombre: TEMPLATE.nombre,
+  organizacion_id: TEMPLATE.organizacion_id,
   isSystemTemplate: false,
   version_activa: 2,
   instruccion: VERSION.instruccion,
@@ -99,12 +99,12 @@ const DETALLE = {
   versiones: [VERSION],
 }
 
-const DETALLE_SIN_VERSION_ACTIVA = {
-  plantilla_id: PLANTILLA.plantilla_id,
-  nombre: 'Template desactivada',
+const DETAIL_WITHOUT_ACTIVE_VERSION = {
+  plantilla_id: TEMPLATE.plantilla_id,
+  nombre: 'Deactivated template',
   version: 3,
   activa: false,
-  organizacion_id: PLANTILLA.organizacion_id,
+  organizacion_id: TEMPLATE.organizacion_id,
   isSystemTemplate: false,
   version_activa: null,
   versiones: [
@@ -119,7 +119,7 @@ const DETALLE_SIN_VERSION_ACTIVA = {
   ],
 }
 
-function aApiTemplate(template: {
+function apiTemplate(template: {
   plantilla_id: string
   nombre: string
   version: number
@@ -141,19 +141,19 @@ function aApiTemplate(template: {
   }
 }
 
-function aApiVersion(version: typeof VERSION) {
+function apiVersion(version: typeof VERSION) {
   return {
     version: version.version,
     active: version.activa,
     instruction: version.instruccion,
     schema: version.esquema,
-    created_at: version.creado_en,
-    analisis: version.analisis,
+    created_at: version.created_at,
+    analyses: version.analisis,
   }
 }
 
-function aApiDetalle(detail: typeof DETALLE | typeof DETALLE_SIN_VERSION_ACTIVA) {
-  const versions = detail.versiones.map((version) => aApiVersion(version))
+function apiDetail(detail: typeof DETAIL | typeof DETAIL_WITHOUT_ACTIVE_VERSION) {
+  const versions = detail.versiones.map((version) => apiVersion(version))
   const representative = versions[0]
   return {
     template_id: detail.plantilla_id,
@@ -166,7 +166,7 @@ function aApiDetalle(detail: typeof DETALLE | typeof DETALLE_SIN_VERSION_ACTIVA)
       ?? 1,
     instruction: representative?.instruction,
     schema: representative?.schema,
-    versiones: versions,
+    versions: versions,
   }
 }
 
@@ -206,7 +206,7 @@ describe('template service', () => {
   })
 
   it('lists visible templates', async () => {
-    vi.mocked(apiClient.GET).mockResolvedValue(envelope([aApiTemplate(PLANTILLA), aApiTemplate(PLANTILLA_DEL_SISTEMA)]) as never)
+    vi.mocked(apiClient.GET).mockResolvedValue(envelope([apiTemplate(TEMPLATE), apiTemplate(SYSTEM_TEMPLATE)]) as never)
 
     const templates = await listTemplates()
 
@@ -218,44 +218,45 @@ describe('template service', () => {
   })
 
   it('reads filter options with names and versions instead of exposing only UUIDs', async () => {
-    const opcion = {
-      template_id: PLANTILLA.plantilla_id,
-      name: PLANTILLA.nombre,
-      version: PLANTILLA.version,
+    const option = {
+      template_id: TEMPLATE.plantilla_id,
+      name: TEMPLATE.nombre,
+      version: TEMPLATE.version,
       active: true,
       is_system: false,
       analyses: 3,
     }
-    apiClient.GET.mockResolvedValue(envelope([opcion]))
+    apiClient.GET.mockResolvedValue(envelope([option]))
 
     await expect(listTemplateFilterOptions()).resolves.toEqual([{
-      plantilla_id: opcion.template_id,
-      nombre: opcion.name,
-      version: opcion.version,
-      activa: opcion.active,
-      isSystemTemplate: opcion.is_system,
-      analisis: opcion.analyses,
+      plantilla_id: option.template_id,
+      nombre: option.name,
+      version: option.version,
+      activa: option.active,
+      isSystemTemplate: option.is_system,
+      analisis: option.analyses,
     }])
     expect(apiClient.GET).toHaveBeenCalledWith('/api/v1/templates/filter-options')
   })
 
   it('gets template details by identifier', async () => {
-    vi.mocked(apiClient.GET).mockResolvedValue(envelope(aApiDetalle(DETALLE)) as never)
+    vi.mocked(apiClient.GET).mockResolvedValue(envelope(apiDetail(DETAIL)) as never)
 
-    const detail = await getTemplate(PLANTILLA.plantilla_id)
+    const detail = await getTemplate(TEMPLATE.plantilla_id)
 
     expect(apiClient.GET).toHaveBeenCalledWith('/api/v1/templates/{template_id}', {
-      params: { path: { template_id: PLANTILLA.plantilla_id } },
+      params: { path: { template_id: TEMPLATE.plantilla_id } },
     })
     expect(detail?.nombre).toBe('Credit risk v1')
     expect(detail?.versiones).toHaveLength(1)
     expect(detail?.versiones[0]?.analisis).toBe(3)
+    expect(detail?.versiones[0]?.created_at).toBe('2026-11-29T10:00:00Z')
   })
 
   it('keeps the latest instruction and schema when all versions are inactive', async () => {
-    vi.mocked(apiClient.GET).mockResolvedValue(envelope(aApiDetalle(DETALLE_SIN_VERSION_ACTIVA)) as never)
+    vi.mocked(apiClient.GET).mockResolvedValue(envelope(apiDetail(DETAIL_WITHOUT_ACTIVE_VERSION)) as never)
 
-    const detail = await getTemplate(PLANTILLA.plantilla_id)
+    const detail = await getTemplate(TEMPLATE.plantilla_id)
 
     expect(detail?.version_activa).toBeNull()
     expect(detail?.instruccion).toBe(
@@ -268,9 +269,9 @@ describe('template service', () => {
   })
 
   it('creates a template with its name, instruction, and schema', async () => {
-    vi.mocked(apiClient.POST).mockResolvedValue(envelope(aApiTemplate(PLANTILLA)) as never)
+    vi.mocked(apiClient.POST).mockResolvedValue(envelope(apiTemplate(TEMPLATE)) as never)
 
-    const creada = await createTemplate({
+    const created = await createTemplate({
       nombre: 'Credit risk v1',
       instruccion: 'Extract the risk fields from the document.',
       esquema: { type: 'object' },
@@ -283,19 +284,19 @@ describe('template service', () => {
         schema: { type: 'object' },
       },
     })
-    expect(creada?.version).toBe(2)
+    expect(created?.version).toBe(2)
   })
 
   it('updates a template without sending its name', async () => {
-    vi.mocked(apiClient.PUT).mockResolvedValue(envelope(aApiTemplate(PLANTILLA)) as never)
+    vi.mocked(apiClient.PUT).mockResolvedValue(envelope(apiTemplate(TEMPLATE)) as never)
 
-    const editada = await updateTemplate(PLANTILLA.plantilla_id, {
+    const updated = await updateTemplate(TEMPLATE.plantilla_id, {
       instruccion: 'Another instruction.',
       esquema: { type: 'object' },
     })
 
     expect(apiClient.PUT).toHaveBeenCalledWith('/api/v1/templates/{template_id}', {
-      params: { path: { template_id: PLANTILLA.plantilla_id } },
+      params: { path: { template_id: TEMPLATE.plantilla_id } },
       body: {
         instruction: 'Another instruction.',
         schema: { type: 'object' },
@@ -303,31 +304,31 @@ describe('template service', () => {
     })
     // The name identifies the template and cannot be changed (S2).
     expect(vi.mocked(apiClient.PUT).mock.calls[0]?.[1]).not.toHaveProperty('body.nombre')
-    expect(editada?.plantilla_id).toBe(PLANTILLA.plantilla_id)
+    expect(updated?.plantilla_id).toBe(TEMPLATE.plantilla_id)
   })
 
   it('activates a specific version', async () => {
-    vi.mocked(apiClient.PUT).mockResolvedValue(envelope(aApiTemplate(PLANTILLA)) as never)
+    vi.mocked(apiClient.PUT).mockResolvedValue(envelope(apiTemplate(TEMPLATE)) as never)
 
-    await activateTemplateVersion(PLANTILLA.plantilla_id, 1)
+    await activateTemplateVersion(TEMPLATE.plantilla_id, 1)
 
     expect(apiClient.PUT).toHaveBeenCalledWith(
       '/api/v1/templates/{template_id}/versions/{version}/activate',
       {
-        params: { path: { template_id: PLANTILLA.plantilla_id, version: 1 } },
+        params: { path: { template_id: TEMPLATE.plantilla_id, version: 1 } },
       },
     )
   })
 
   it('deactivates a specific version', async () => {
-    vi.mocked(apiClient.PUT).mockResolvedValue(envelope(aApiTemplate(PLANTILLA)) as never)
+    vi.mocked(apiClient.PUT).mockResolvedValue(envelope(apiTemplate(TEMPLATE)) as never)
 
-    await deactivateTemplateVersion(PLANTILLA.plantilla_id, 2)
+    await deactivateTemplateVersion(TEMPLATE.plantilla_id, 2)
 
     expect(apiClient.PUT).toHaveBeenCalledWith(
       '/api/v1/templates/{template_id}/versions/{version}/deactivate',
       {
-        params: { path: { template_id: PLANTILLA.plantilla_id, version: 2 } },
+        params: { path: { template_id: TEMPLATE.plantilla_id, version: 2 } },
       },
     )
   })
@@ -339,7 +340,7 @@ describe('template service', () => {
   })
 
   it('keeps valid entries and excludes invalid entries', async () => {
-    vi.mocked(apiClient.GET).mockResolvedValue(envelope([aApiTemplate(PLANTILLA), { name: 'a medias' }]) as never)
+    vi.mocked(apiClient.GET).mockResolvedValue(envelope([apiTemplate(TEMPLATE), { name: 'half-baked' }]) as never)
 
     const templates = await listTemplates()
 
@@ -348,24 +349,24 @@ describe('template service', () => {
   })
 
   it('returns null when template details have an unexpected shape', async () => {
-    vi.mocked(apiClient.GET).mockResolvedValue(envelope({ id: 'otra-cosa' }) as never)
+    vi.mocked(apiClient.GET).mockResolvedValue(envelope({ id: 'something-else' }) as never)
 
-    await expect(getTemplate(PLANTILLA.plantilla_id)).resolves.toBeNull()
+    await expect(getTemplate(TEMPLATE.plantilla_id)).resolves.toBeNull()
   })
 
   it('derives the active version from history when it is not sent separately', async () => {
     // The backend may send the active version separately or only the history:
     // both forms are valid, and the screen always has a version.
-    const detailSinVersionActiva = {
-      template_id: PLANTILLA.plantilla_id,
-      name: PLANTILLA.nombre,
-      organization_id: PLANTILLA.organizacion_id,
+    const detailWithoutActiveVersion = {
+      template_id: TEMPLATE.plantilla_id,
+      name: TEMPLATE.nombre,
+      organization_id: TEMPLATE.organizacion_id,
       is_system: false,
-      versiones: [aApiVersion(VERSION)],
+      versions: [apiVersion(VERSION)],
     }
-    vi.mocked(apiClient.GET).mockResolvedValue(envelope(detailSinVersionActiva) as never)
+    vi.mocked(apiClient.GET).mockResolvedValue(envelope(detailWithoutActiveVersion) as never)
 
-    const detail = await getTemplate(PLANTILLA.plantilla_id)
+    const detail = await getTemplate(TEMPLATE.plantilla_id)
 
     expect(detail?.version_activa).toBe(2)
     expect(detail?.instruccion).toBe(VERSION.instruccion)
@@ -373,7 +374,7 @@ describe('template service', () => {
   })
 
   it('returns null when a created template has an unexpected shape', async () => {
-    vi.mocked(apiClient.POST).mockResolvedValue(envelope('no soy una plantilla') as never)
+    vi.mocked(apiClient.POST).mockResolvedValue(envelope('not a template') as never)
 
     await expect(
       createTemplate({ nombre: 'X', instruccion: 'Y', esquema: {} }),
@@ -382,28 +383,28 @@ describe('template service', () => {
 
   it('propagates API errors as ApiError', async () => {
     vi.mocked(apiClient.GET).mockResolvedValue(
-      envelopeError('The templates.view permission is required', 'prohibido', 403) as never,
+      envelopeError('The templates.view permission is required', 'forbidden', 403) as never,
     )
 
-    const fallo = await listTemplates().catch((error: unknown) => error)
+    const failure = await listTemplates().catch((error: unknown) => error)
 
-    expect(fallo).toBeInstanceOf(ApiError)
-    expect((fallo as ApiError).status).toBe(403)
-    expect((fallo as ApiError).detail).toBe('The templates.view permission is required')
+    expect(failure).toBeInstanceOf(ApiError)
+    expect((failure as ApiError).status).toBe(403)
+    expect((failure as ApiError).detail).toBe('The templates.view permission is required')
   })
 
   it('propagates save errors as ApiError', async () => {
     vi.mocked(apiClient.PUT).mockResolvedValue(
-      envelopeError('The schema uses oneOf, which the model does not support', 'esquema_invalido', 422) as never,
+      envelopeError('The schema uses oneOf, which the model does not support', 'invalid_schema', 422) as never,
     )
 
-    const fallo = await updateTemplate(PLANTILLA.plantilla_id, {
+    const failure = await updateTemplate(TEMPLATE.plantilla_id, {
       instruccion: 'Y',
       esquema: {},
     }).catch((error: unknown) => error)
 
-    expect(fallo).toBeInstanceOf(ApiError)
-    expect((fallo as ApiError).status).toBe(422)
-    expect((fallo as ApiError).detail).toContain('oneOf')
+    expect(failure).toBeInstanceOf(ApiError)
+    expect((failure as ApiError).status).toBe(422)
+    expect((failure as ApiError).detail).toContain('oneOf')
   })
 })

@@ -5,7 +5,7 @@ import { apiClient, ApiError, errorFromResponse } from '@/api/client'
 import type { components } from '@/api/types'
 
 export type EngineConfiguration = components['schemas']['ConfiguracionMotorResource']
-export type EngineModel = components['schemas']['ModeloMotorResource']
+export type EngineModel = components['schemas']['EngineModelResource']
 
 /**
  * Scope of the configuration.

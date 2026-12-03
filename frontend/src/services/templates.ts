@@ -8,7 +8,7 @@ import { apiClient, errorFromResponse } from '@/api/client'
  * response does not break the view; it returns a default value (an empty
  * list or `null`) and the view remains usable.
  *
- * Los endpoints (S12):
+ * The endpoints (S12):
  *
  * - `GET /api/v1/templates`: list visible templates.
  * - `POST /api/v1/templates`: create a template (active version 1).
@@ -57,7 +57,8 @@ export type TemplateVersion = {
   activa: boolean
   instruccion: string
   esquema: Record<string, unknown>
-  creado_en: string | null
+  /** The creation timestamp, with the canonical API name. */
+  created_at: string | null
   /** Number of analyses that used this version. */
   analisis: number
 }
@@ -115,8 +116,8 @@ function isBoolean(value: unknown): value is boolean {
  * The standard envelope (`SKILL.md` 1.9): `data` contains the resource and
  * `errors` contains error details.
  */
-function getResource(resultado: { data?: unknown }): unknown {
-  const body: unknown = resultado.data
+function getResource(result: { data?: unknown }): unknown {
+  const body: unknown = result.data
   if (!isRecord(body)) {
     return null
   }
@@ -124,8 +125,8 @@ function getResource(resultado: { data?: unknown }): unknown {
 }
 
 /** Organization identifier; `null` for a system template. */
-function getOrganizationId(valor: unknown): string | null {
-  return isText(valor) ? valor : null
+function getOrganizationId(value: unknown): string | null {
+  return isText(value) ? value : null
 }
 
 /**
@@ -134,17 +135,17 @@ function getOrganizationId(valor: unknown): string | null {
  * Build an object from validated fields rather than casting the response:
  * reject the template if a required field is missing or invalid.
  */
-function parseTemplate(valor: unknown): Template | null {
-  if (!isRecord(valor)) {
+function parseTemplate(value: unknown): Template | null {
+  if (!isRecord(value)) {
     return null
   }
-  const id = valor['template_id']
-  const nombre = valor['name']
-  const version = valor['version']
-  const activa = valor['active']
-  const isSystemTemplate = valor['is_system']
-  const instruccion = valor['instruction']
-  const esquema = valor['schema']
+  const id = value['template_id']
+  const nombre = value['name']
+  const version = value['version']
+  const activa = value['active']
+  const isSystemTemplate = value['is_system']
+  const instruccion = value['instruction']
+  const esquema = value['schema']
   if (
     !isText(id) ||
     !isText(nombre) ||
@@ -161,7 +162,7 @@ function parseTemplate(valor: unknown): Template | null {
     nombre: nombre,
     version: version,
     activa: activa,
-    organizacion_id: getOrganizationId(valor['organizacion_id']),
+    organizacion_id: getOrganizationId(value['organization_id']),
     isSystemTemplate,
     instruccion,
     esquema,
@@ -169,15 +170,15 @@ function parseTemplate(valor: unknown): Template | null {
 }
 
 /** Parse a version from the history. */
-function aVersion(valor: unknown): TemplateVersion | null {
-  if (!isRecord(valor)) {
+function aVersion(value: unknown): TemplateVersion | null {
+  if (!isRecord(value)) {
     return null
   }
-  const version = valor['version']
-  const activa = valor['active']
-  const instruccion = valor['instruction']
-  const esquema = valor['schema']
-  const analisis = valor['analisis']
+  const version = value['version']
+  const activa = value['active']
+  const instruccion = value['instruction']
+  const esquema = value['schema']
+  const analisis = value['analyses']
   if (
     !isNumber(version) ||
     !isBoolean(activa) ||
@@ -187,25 +188,25 @@ function aVersion(valor: unknown): TemplateVersion | null {
   ) {
     return null
   }
-  const creadoEn = valor['created_at']
+  const createdAt = value['created_at']
   return {
     version: version,
     activa: activa,
     instruccion: instruccion,
     esquema: esquema,
-    creado_en: isText(creadoEn) ? creadoEn : null,
+    created_at: isText(createdAt) ? createdAt : null,
     analisis: analisis,
   }
 }
 
 /** Parse template details and its version history. */
-function aDetalle(valor: unknown): TemplateDetails | null {
-  if (!isRecord(valor)) {
+function aDetalle(value: unknown): TemplateDetails | null {
+  if (!isRecord(value)) {
     return null
   }
-  const id = valor['template_id']
-  const nombre = valor['name']
-  const isSystemTemplate = valor['is_system']
+  const id = value['template_id']
+  const nombre = value['name']
+  const isSystemTemplate = value['is_system']
   if (!isText(id) || !isText(nombre) || !isBoolean(isSystemTemplate)) {
     return null
   }
@@ -213,7 +214,7 @@ function aDetalle(valor: unknown): TemplateDetails | null {
   // The history must be a list; if it is not, use an empty list. A
   // An empty history is a default value, not a broken screen.
   const versiones: TemplateVersion[] = []
-  const list = valor['versiones']
+  const list = value['versions']
   if (Array.isArray(list)) {
     for (const item of list) {
       const version = aVersion(item)
@@ -224,7 +225,7 @@ function aDetalle(valor: unknown): TemplateDetails | null {
   }
 
   // The active version is identified by its `active` flag in the history.
-  const versionActivaCruda = valor['active_version']
+  const versionActivaCruda = value['active_version']
   const activa = versiones.find((version) => version.activa)
   let versionActiva: number | null
   if (versionActivaCruda === undefined) {
@@ -240,9 +241,9 @@ function aDetalle(valor: unknown): TemplateDetails | null {
   // Always show the instruction and schema, even when there is no active
   // version. The backend identifies the representative version (active
   // or, if none is active, the newest one) in `version`.
-  const instruccionCruda = valor['instruction']
-  const esquemaCrudo = valor['schema']
-  const versionRepresentativa = versiones.find((version) => version.version === valor['version'])
+  const instruccionCruda = value['instruction']
+  const esquemaCrudo = value['schema']
+  const versionRepresentativa = versiones.find((version) => version.version === value['version'])
     ?? activa
     ?? versiones[0]
   const instruccion = isText(instruccionCruda)
@@ -255,7 +256,7 @@ function aDetalle(valor: unknown): TemplateDetails | null {
   return {
     plantilla_id: id,
     nombre: nombre,
-    organizacion_id: getOrganizationId(valor['organizacion_id']),
+    organizacion_id: getOrganizationId(value['organization_id']),
     isSystemTemplate,
     version_activa: versionActiva,
     instruccion: instruccion,
@@ -276,16 +277,16 @@ function aDetalle(valor: unknown): TemplateDetails | null {
  * templates.
  */
 export async function listTemplates(): Promise<Template[]> {
-  const resultado = await apiClient.GET('/api/v1/templates')
-  if (!resultado.response.ok) {
-    throw errorFromResponse(resultado.error, resultado.response.status)
+  const result = await apiClient.GET('/api/v1/templates')
+  if (!result.response.ok) {
+    throw errorFromResponse(result.error, result.response.status)
   }
-  const recurso = getResource(resultado)
-  if (!Array.isArray(recurso)) {
+  const resource = getResource(result)
+  if (!Array.isArray(resource)) {
     return []
   }
   const templates: Template[] = []
-  for (const item of recurso) {
+  for (const item of resource) {
     const plantilla = parseTemplate(item)
     if (plantilla !== null) {
       templates.push(plantilla)
@@ -296,14 +297,14 @@ export async function listTemplates(): Promise<Template[]> {
 
 /** Visible template versions used to filter analyzed documents. */
 export async function listTemplateFilterOptions(): Promise<TemplateFilterOption[]> {
-  const resultado = await apiClient.GET('/api/v1/templates/filter-options')
-  if (!resultado.response.ok) {
-    throw errorFromResponse(resultado.error, resultado.response.status)
+  const result = await apiClient.GET('/api/v1/templates/filter-options')
+  if (!result.response.ok) {
+    throw errorFromResponse(result.error, result.response.status)
   }
-  const recurso = getResource(resultado)
-  if (!Array.isArray(recurso)) return []
+  const resource = getResource(result)
+  if (!Array.isArray(resource)) return []
 
-  return recurso.flatMap((item): TemplateFilterOption[] => {
+  return resource.flatMap((item): TemplateFilterOption[] => {
     if (!isRecord(item)) return []
     const id = item['template_id']
     const nombre = item['name']
@@ -336,30 +337,30 @@ export async function listTemplateFilterOptions(): Promise<TemplateFilterOption[
 export async function getTemplate(
   plantilla_id: string,
 ): Promise<TemplateDetails | null> {
-  const resultado = await apiClient.GET('/api/v1/templates/{template_id}', {
+  const result = await apiClient.GET('/api/v1/templates/{template_id}', {
     params: { path: { template_id: plantilla_id } },
   })
-  if (!resultado.response.ok) {
-    throw errorFromResponse(resultado.error, resultado.response.status)
+  if (!result.response.ok) {
+    throw errorFromResponse(result.error, result.response.status)
   }
-  return aDetalle(getResource(resultado))
+  return aDetalle(getResource(result))
 }
 
 /** Create a template. The server assigns its version and active status (CE-01). */
 export async function createTemplate(
   body: TemplateData,
 ): Promise<Template | null> {
-  const resultado = await apiClient.POST('/api/v1/templates', {
+  const result = await apiClient.POST('/api/v1/templates', {
     body: {
       name: body.nombre,
       instruction: body.instruccion,
       schema: body.esquema,
     },
   })
-  if (!resultado.response.ok) {
-    throw errorFromResponse(resultado.error, resultado.response.status)
+  if (!result.response.ok) {
+    throw errorFromResponse(result.error, result.response.status)
   }
-  return parseTemplate(getResource(resultado))
+  return parseTemplate(getResource(result))
 }
 
 /**
@@ -372,17 +373,17 @@ export async function updateTemplate(
   plantilla_id: string,
   body: TemplateUpdateData,
 ): Promise<Template | null> {
-  const resultado = await apiClient.PUT('/api/v1/templates/{template_id}', {
+  const result = await apiClient.PUT('/api/v1/templates/{template_id}', {
     params: { path: { template_id: plantilla_id } },
     body: {
       instruction: body.instruccion,
       schema: body.esquema,
     },
   })
-  if (!resultado.response.ok) {
-    throw errorFromResponse(resultado.error, resultado.response.status)
+  if (!result.response.ok) {
+    throw errorFromResponse(result.error, result.response.status)
   }
-  return parseTemplate(getResource(resultado))
+  return parseTemplate(getResource(result))
 }
 
 /** Activate a previous version (7.4). */
@@ -390,16 +391,16 @@ export async function activateTemplateVersion(
   plantilla_id: string,
   version: number,
 ): Promise<Template | null> {
-  const resultado = await apiClient.PUT(
+  const result = await apiClient.PUT(
     '/api/v1/templates/{template_id}/versions/{version}/activate',
     {
       params: { path: { template_id: plantilla_id, version: version } },
     },
   )
-  if (!resultado.response.ok) {
-    throw errorFromResponse(resultado.error, resultado.response.status)
+  if (!result.response.ok) {
+    throw errorFromResponse(result.error, result.response.status)
   }
-  return parseTemplate(getResource(resultado))
+  return parseTemplate(getResource(result))
 }
 
 /**
@@ -412,14 +413,14 @@ export async function deactivateTemplateVersion(
   plantilla_id: string,
   version: number,
 ): Promise<Template | null> {
-  const resultado = await apiClient.PUT(
+  const result = await apiClient.PUT(
     '/api/v1/templates/{template_id}/versions/{version}/deactivate',
     {
       params: { path: { template_id: plantilla_id, version: version } },
     },
   )
-  if (!resultado.response.ok) {
-    throw errorFromResponse(resultado.error, resultado.response.status)
+  if (!result.response.ok) {
+    throw errorFromResponse(result.error, result.response.status)
   }
-  return parseTemplate(getResource(resultado))
+  return parseTemplate(getResource(result))
 }
