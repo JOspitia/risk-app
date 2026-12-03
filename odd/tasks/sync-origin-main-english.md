@@ -66,11 +66,43 @@ Requirements:
 
 ## Tasks
 
-- T1 | S1 | inline | in progress; save the uncommitted translation in granular per-layer commits on `feat/sync-origin-main-english`.
-- T2 | S1 | inline | pending; rebase onto `origin/main` and resolve conflicts keeping the English identifiers.
-- T3 | S2 | inline | pending; port the upstream History timeline and the actor display name into the English components, DTO, schema and API types.
-- T4 | S3 | inline | pending; port migrations 039-041 to the English schema and apply them locally with `supabase db push --local`.
+- T1 | S1 | inline | done; the uncommitted translation is saved in 10 granular per-layer commits on `feat/sync-origin-main-english` (`6abb250` schema and seed, `bca0271` domain, `55e5ef7` application, `1ff2594` adapters, `775df1a` backend tests, `98e74d5` backend tooling, `f0793b7` frontend source, `716a1ff` frontend tests, `372a517` frontend tooling, `c7e65cd` documentation).
+- T2 | S1 | inline | done; rebased onto `origin/main` (`c270dcf`). Rename detection matched the Spanish-to-English renames; the modify/delete conflicts were resolved by keeping the English files, and the two `add/add` conflicts were resolved explicitly: `backend/vercel.json` takes the upstream version (commit `55b59cb`, ADR-73, which removed the build commands and routes `/api/v1/(.*)` to `/api`), and `backend/scripts/copy_frontend_dist.mjs` takes the English version with the same behavior plus a clear error when the frontend build is missing.
+- T3 | S2 | delegated | in progress; four writers port the upstream deltas into the English files over disjoint surfaces.
+- T4 | S3 | delegated | pending; port migrations 039-041 to the English schema and apply them locally with `supabase db push --local`.
 - T5 | S4 | inline | pending; backend and frontend verification, then the manual History check.
+
+### Upstream deltas that must be ported into the English files
+
+Source of truth for every item: `git show origin/main:<spanish path>`. The Spanish path is listed because upstream kept the Spanish filenames.
+
+| Upstream path | English counterpart | Upstream change |
+|---|---|---|
+| `backend/app/application/dto/riesgos.py` | `backend/app/application/dto/risks.py` | add the actor display name to the history DTO |
+| `backend/app/application/use_cases/riesgos.py` | `backend/app/application/use_cases/risks.py` | pass the actor display name when mapping a history row |
+| `backend/app/adapters/http/schemas/riesgos.py` | `backend/app/adapters/http/schemas/risks.py` | expose the actor display name in the response schema |
+| `backend/app/adapters/supabase/riesgos.py` | `backend/app/adapters/supabase/risks.py` | select the actor display name column with the history rows |
+| `backend/app/application/use_cases/documentos.py` | `backend/app/application/use_cases/documents.py` | `obtener_visible(document_id)` for the download, and the organization scope as the default filter |
+| `backend/app/adapters/http/routers/documentos.py` | `backend/app/adapters/http/routers/documents.py` | the organization scope as the default filter |
+| `frontend/src/components/RiesgoDetalleDialogo.vue` | `frontend/src/components/RiskDetailsDialog.vue` | the History timeline: grouping, filter control, dot marker, exact timestamp, actor display name |
+| `frontend/src/components/EnlaceBoton.vue` | `frontend/src/components/LinkButton.vue` | new component |
+| `frontend/src/views/ReportesView.vue` | `frontend/src/views/ReportsView.vue` | new view, merged with the English file that already exists |
+| `frontend/src/views/ResumenRiesgosPortafolioView.vue` | `frontend/src/views/RiskPortfolioSummaryView.vue` | new view |
+| `frontend/src/views/SeguimientosView.vue` | `frontend/src/views/FollowUpsView.vue` | the follow-up history as a timeline |
+| `frontend/src/views/RiesgosView.vue` | `frontend/src/views/RisksView.vue` | upstream behavior changes |
+| `frontend/src/views/DocumentosView.vue` | `frontend/src/views/DocumentsView.vue` | the organization scope as the default filter, document preview |
+| `frontend/src/views/AceptacionesView.vue` | `frontend/src/views/AcceptancesView.vue` | upstream behavior changes |
+| `frontend/src/views/DocumentoAnalisisView.vue` | `frontend/src/views/DocumentAnalysisView.vue` | upstream behavior changes |
+| `frontend/src/views/ResumenRiesgosView.vue` | `frontend/src/views/RiskSummaryView.vue` | upstream behavior changes |
+| `frontend/src/views/TrabajosView.vue` | `frontend/src/views/JobsView.vue` | upstream behavior changes |
+| `frontend/src/components/PortafolioListaRiesgos.vue` | `frontend/src/components/RiskPortfolioList.vue` | upstream behavior changes |
+| `frontend/src/components/AppShell.vue` | `frontend/src/components/AppShell.vue` | contain the scroll and the dialog in the viewport |
+| `frontend/src/components/Dialogo.vue` | `frontend/src/components/Dialog.vue` | contain the dialog in the viewport |
+| `frontend/src/router/index.ts` | `frontend/src/router/index.ts` | the new report and portfolio summary routes |
+| `frontend/src/api/types.ts` | generated | regenerate from the OpenAPI snapshot, never hand-edit |
+| `backend/tests/contract/openapi.json` | generated | regenerate from the application |
+
+The English contract for the actor display name: the history event exposes `user_name` (`string | null`) beside `user_id`, matching the English schema column `risk_history.user_name`.
 
 ## Log
 
@@ -78,4 +110,7 @@ Requirements:
 - L2 (2026-12-03) Validation result: the redesign exists in `origin/feat/historial-actor`, `origin/feat/historial-riesgo-timeline` and `origin/feat/seguimientos-timeline`; all three are ancestors of `origin/main` (`c270dcf`), and the Vercel production deployment was built from `main` on 2026-11-30 12:33:40, three seconds after `c270dcf` (12:33:37). The local environment runs a working tree based on `ea5f8c1`, which is 22 commits behind `origin/main` and predates the redesign.
 - L3 (2026-12-03) Decision recorded: the local History block is a plain list showing `event.user_id` because the English working tree was built on the older base and lost the upstream timeline, and because the actor-name column only exists in upstream migration 041, which targets the Spanish schema.
 - L4 (2026-12-03) User decision on reconciliation: "hacerlo ya que muchos de los cambios que estan es vercel no estan en dev necesito traerlos para trabajar con los cambios más actualizados, pero no quiero perder todos lo que hecho que sería traducir de epsañol a ingles por lo que diría que primero guardar todo con commits granulares actualizar con la rama de vercel resolver conflictos pero pasarlos a ingles sería lo mejor que se podría hacer".
+- L6 (2026-12-03) Commit slice boundary: the translation snapshot is 41909 authored changed lines across 10 commits, far beyond the ~400-line reviewable slice. The commits are a safety net to keep the work recoverable, not a reviewable delivery. The delivery shape is a user decision at publication time.
+- L7 (2026-12-03) Rebase completed on `feat/sync-origin-main-english`. The rebase re-applied the 10 translation commits over `origin/main`. Resolution rules applied: keep the English file and drop the Spanish one when upstream modified the Spanish path; take the English file as the base when both sides modified it, and port the upstream delta afterwards; take the upstream file for `backend/vercel.json`, because commit `55b59cb` (ADR-73) is the deployed configuration.
+- L8 (2026-12-03) Remaining upstream content that the rebase left out of the English tree is listed in the task table above. Nine Spanish-named files survive in the tree because upstream added them after the translation base: `frontend/src/components/EnlaceBoton.vue`, `frontend/src/components/RiesgoDetalleDialogo.spec.ts`, `frontend/src/views/ReportesView.vue`, `frontend/src/views/ReportesView.spec.ts`, `frontend/src/views/ResumenRiesgosPortafolioView.spec.ts`, `frontend/src/views/ResumenRiesgosView.spec.ts`, `frontend/src/views/SeguimientosView.spec.ts`, `supabase/migrations/040_texto_actividad_analisis_ingles.sql` and `supabase/migrations/041_nombre_actor_historial_riesgo.sql`. Each one is ported to its English counterpart and the Spanish file is removed.
 - L5 (2026-12-03) User decision on migrations: "apicarlas si estan en ingles si estan en español no". Evidence gathered: upstream 039 and 040 are written in Spanish and target Spanish identifiers; upstream 041 has English comments but also targets Spanish identifiers. The local schema is entirely English (`risk_history`, `job_activities`, `role_permissions`, `permissions`, `roles`). The three migrations are therefore ported to the English schema and then applied; none is applied in Spanish.
