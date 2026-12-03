@@ -16,14 +16,14 @@ from __future__ import annotations
 from typing import Protocol
 
 
-class NotificadorCorreo(Protocol):
+class EmailNotifier(Protocol):
     """Output port. Send email; do not decide what it says."""
 
     async def send_temporary_credential(
         self,
         email: str,
-        contrasena_temporal: str,
-        enlace_confirmacion: str,
+        temporary_password: str,
+        confirmation_link: str,
     ) -> None:
         """Send the one-time credential to the newly created user.
 
@@ -32,4 +32,4 @@ class NotificadorCorreo(Protocol):
         """
         ...
 
-    async def enviar_mensaje(self, destinatarios: list[str], asunto: str, body: str) -> None: ...
+    async def send_message(self, recipients: list[str], subject: str, body: str) -> None: ...

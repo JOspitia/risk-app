@@ -11,9 +11,9 @@ the team, not the client, chooses the chunk size and overlap (EC-05).
 from __future__ import annotations
 
 from app.domain.errors import (
+    DomainValidationError,
     InsufficientContextWindowError,
     InvalidOverlapError,
-    ValidationError,
 )
 
 
@@ -24,11 +24,10 @@ def page_ranges(
 ) -> list[tuple[int, int]]:
     """Return inclusive, 1-based ranges without gaps and with controlled overlap."""
     if total_pages < 1:
-        raise ValidationError("The document must have at least one page")
+        raise DomainValidationError("The document must have at least one page")
     if pages_per_chunk < 1:
         raise InsufficientContextWindowError(
-            "Chunk size must be positive: the context window cannot fit even "
-            "one page per chunk"
+            "Chunk size must be positive: the context window cannot fit even one page per chunk"
         )
     if overlap < 0 or overlap >= pages_per_chunk:
         raise InvalidOverlapError(

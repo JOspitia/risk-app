@@ -33,7 +33,7 @@ class DomainError(Exception):
         super().__init__(self.message)
 
 
-class ValidationError(DomainError):
+class DomainValidationError(DomainError):
     """The request violates a business or formatting rule."""
 
     code = "validation_error"

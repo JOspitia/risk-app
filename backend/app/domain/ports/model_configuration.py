@@ -1,6 +1,6 @@
 """Output port for AI engine configuration.
 
-Configuration is stored in `configuracion_motor`, with one row per user and
+Configuration is stored in `model_configurations`, with one row per user and
 one per organization. The port exposes **one operation per method**: the
 repository maps rows and does not decide policies.
 
@@ -14,19 +14,17 @@ from __future__ import annotations
 from typing import Protocol
 from uuid import UUID
 
-from app.domain.entities.model_configuration import ConfiguracionMotor
+from app.domain.entities.model_configuration import EngineConfiguration
 
 
-class ConfiguracionMotorRepository(Protocol):
+class EngineConfigurationRepository(Protocol):
     """Engine configuration, scoped to a user or organization."""
 
-    async def obtener_por_usuario(self, user_id: UUID) -> ConfiguracionMotor | None: ...
+    async def get_by_user(self, user_id: UUID) -> EngineConfiguration | None: ...
 
-    async def obtener_por_organizacion(
-        self, organization_id: UUID
-    ) -> ConfiguracionMotor | None: ...
+    async def get_by_organization(self, organization_id: UUID) -> EngineConfiguration | None: ...
 
-    async def save(self, configuration: ConfiguracionMotor) -> None:
+    async def save(self, configuration: EngineConfiguration) -> None:
         """Save the configuration for a scope.
 
         If a row already exists for the scope, **update** it: no one can have
@@ -34,7 +32,7 @@ class ConfiguracionMotorRepository(Protocol):
         """
         ...
 
-    async def eliminar_la_personal(self) -> None:
+    async def delete_personal(self) -> None:
         """Delete the actor's personal configuration.
 
         Deletion is explicit, not a silent fallback: after deletion, the

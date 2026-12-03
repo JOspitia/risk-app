@@ -10,7 +10,7 @@ from uuid import UUID
 from app.domain.entities.document import Document
 
 
-class DocumentoRepository(Protocol):
+class DocumentRepository(Protocol):
     """Read and write document metadata."""
 
     async def find_duplicate(self, user_id: UUID, sha256_hash: str) -> UUID | None: ...
@@ -34,7 +34,7 @@ class DocumentoRepository(Protocol):
 
     async def has_analysis(self, document_id: UUID) -> bool: ...
 
-    async def list_page(self, criteria: CriterioListado) -> PaginaDocumentos: ...
+    async def list_page(self, criteria: ListCriteria) -> DocumentPage: ...
 
     async def confirm_file(
         self,
@@ -53,51 +53,51 @@ class DocumentoRepository(Protocol):
     ) -> None: ...
 
 
-class ArchivoPrivado(Protocol):
+class PrivateFile(Protocol):
     """Storage operations performed with the user's JWT."""
 
     async def metadata(self, path: str) -> tuple[int, str]: ...
 
     async def download_url(self, path: str, expires_in: int) -> str: ...
 
-    async def delete(self, ruta: str) -> None: ...
+    async def delete(self, path: str) -> None: ...
 
 
 @dataclass(frozen=True)
-class AnalisisAPersistir:
+class AnalysisToPersist:
     """The analysis result in its persisted form.
 
-    Los tres ultimos campos son los que viajan a `bloques` y a
-    `analisis_documentos`: `bloques` es la lista de bloques con su rango y
-    sus datos estructurados, `resumenes` es un resumen por bloque y
-    `riesgos` es la lista consolidada del analisis.
+    The last three fields are the ones written to `chunks` and
+    `document_analyses`: `chunks` is the list of blocks with their range and
+    their structured data, `summaries` is one summary per block, and
+    `risks` is the consolidated analysis list.
     """
 
     document_id: UUID
-    plantilla_id: UUID
-    plantilla_version: int
-    modelo: str
-    total_bloques: int
-    resumen_ejecutivo: str
+    template_id: UUID
+    template_version: int
+    model: str
+    total_blocks: int
+    executive_summary: str
     risks: list[dict[str, Any]]
-    resumenes: list[dict[str, Any]]
+    summaries: list[dict[str, Any]]
     chunks: list[dict[str, Any]]
 
 
-class AnalisisRepository(Protocol):
+class AnalysisRepository(Protocol):
     """Persist the result in **a single transaction**.
 
-    Document, bloques, analisis e historial se escriben juntos: no puede
-    quedar un documento sin bloques ni un analisis sin documento (CA-08).
+    Document, chunks, analysis, and history are written together: there cannot
+    be a document without chunks or an analysis without a document (CA-08).
     """
 
-    async def save(self, analysis: AnalisisAPersistir) -> UUID: ...
+    async def save(self, analysis: AnalysisToPersist) -> UUID: ...
 
-    async def get(self, document_id: UUID) -> AnalisisGuardado | None: ...
+    async def get(self, document_id: UUID) -> SavedAnalysis | None: ...
 
 
 @dataclass(frozen=True)
-class CriterioListado:
+class ListCriteria:
     """Persistence filters for a page of documents."""
 
     page: int
@@ -105,79 +105,77 @@ class CriterioListado:
     status: str | None = None
     user_id: UUID | None = None
     organization_id: UUID | None = None
-    plantilla_id: UUID | None = None
+    template_id: UUID | None = None
 
 
 @dataclass(frozen=True)
-class PaginaDocumentos:
+class DocumentPage:
     """Documents on one page and the total visible to the actor."""
 
-    documentos: list[Document]
+    documents: list[Document]
     total: int
 
 
 @dataclass(frozen=True)
-class ResumenBloque:
+class BlockSummary:
     """A block summary persisted as part of the analysis."""
 
-    indice: int
+    index: int
     pages: str
     summary: str
 
 
 @dataclass(frozen=True)
-class AnalisisGuardado:
+class SavedAnalysis:
     """Persisted result before mapping it to the public DTO."""
 
     document_id: UUID
-    total_bloques: int
-    resumen_ejecutivo: str | None
+    total_blocks: int
+    executive_summary: str | None
     risks: list[dict[str, Any]]
-    resumenes: list[ResumenBloque]
-    plantilla_version: int | None
+    summaries: list[BlockSummary]
+    template_version: int | None
 
 
 @dataclass(frozen=True)
-class BloqueDocumento:
+class DocumentBlock:
     """Queryable block data, with its source pages."""
 
-    indice: int
+    index: int
     pages: str
     summary: str
     data: list[dict[str, Any]]
 
 
 @dataclass(frozen=True)
-class PaginaBloques:
+class BlockPage:
     """Blocks on one page and the document total."""
 
-    chunks: list[BloqueDocumento]
+    chunks: list[DocumentBlock]
     total: int
 
 
 @dataclass(frozen=True)
-class TrabajoDocumento:
+class DocumentJob:
     """The latest job associated with a document."""
 
     id: UUID
     status: str
-    progreso: int
-    paso_actual: str | None
-    duracion_ms: int | None
-    error_mensaje: str | None
-    iniciado_en: datetime | None
-    finalizado_en: datetime | None
+    progress: int
+    current_step: str | None
+    duration_ms: int | None
+    error_message: str | None
+    started_at: datetime | None
+    finished_at: datetime | None
 
 
-class TrabajoDocumentoRepository(Protocol):
+class DocumentJobRepository(Protocol):
     """Query the latest job for a visible document."""
 
-    async def get_latest_job(self, document_id: UUID) -> TrabajoDocumento | None: ...
+    async def get_latest_job(self, document_id: UUID) -> DocumentJob | None: ...
 
 
-class BloqueRepository(Protocol):
+class BlockRepository(Protocol):
     """Paginated query for the blocks associated with a document."""
 
-    async def list_page(
-        self, document_id: UUID, page: int, size: int
-    ) -> PaginaBloques: ...
+    async def list_page(self, document_id: UUID, page: int, size: int) -> BlockPage: ...

@@ -5,7 +5,7 @@ The domain defines this port and infrastructure implements it
 deals with permissions rather than tables or SQL functions.
 
 The user's identity is **not an argument**; it is carried by the request
-credential. Therefore, the role always comes from `organizaciones_miembros`,
+credential. Therefore, the role always comes from `organization_members`,
 never from the request body or a header (CA-06).
 """
 

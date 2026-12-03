@@ -44,9 +44,7 @@ def is_overdue(risk: dict[str, Any], today: date) -> bool:
 
 def is_acceptance_current(risk: dict[str, Any], today: date) -> bool:
     """An acceptance/exception remains current through its expiry date."""
-    expiry = date_from_value(risk.get("decision_at")) or date_from_value(
-        risk.get("target_date")
-    )
+    expiry = date_from_value(risk.get("decision_at")) or date_from_value(risk.get("target_date"))
     return (
         risk.get("status") == "accepted"
         and risk.get("decision") in RISK_DECISIONS
@@ -75,9 +73,7 @@ def has_follow_up_this_month(history: list[dict[str, Any]], today: date) -> bool
     return False
 
 
-def needs_follow_up(
-    risk: dict[str, Any], history: list[dict[str, Any]], today: date
-) -> bool:
+def needs_follow_up(risk: dict[str, Any], history: list[dict[str, Any]], today: date) -> bool:
     """Return whether a risk is open, not currently accepted, and lacks a monthly follow-up."""
     return (
         risk.get("status") != "closed"

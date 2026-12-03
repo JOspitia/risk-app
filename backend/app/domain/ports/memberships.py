@@ -2,7 +2,7 @@
 
 Defined by the domain and implemented by the infrastructure
 (`adapters/supabase`). Memberships resolve data isolation (ADR-33): a user's
-effective role comes from here, not from `perfiles`.
+effective role comes from here, not from `profiles`.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from uuid import UUID
 from app.domain.entities.profile import Membership
 
 
-class MembresiaRepository(Protocol):
+class MembershipRepository(Protocol):
     """Create and update organization memberships."""
 
     async def record(self, organization_id: UUID, user_id: UUID, role: str) -> None:
@@ -25,7 +25,7 @@ class MembresiaRepository(Protocol):
         """
         ...
 
-    async def cambiar_rol(
+    async def change_role(
         self,
         organization_id: UUID,
         user_id: UUID,

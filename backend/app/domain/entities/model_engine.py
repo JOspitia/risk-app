@@ -15,7 +15,7 @@ the same models appear in both places.
 **A model removed from the catalog can no longer be saved, but remains
 readable** (SP-08). The catalog is therefore more than an allowlist: it is the
 source of truth for each model's status. A saved configuration using a retired
-model remains readable and is marked `no_disponible`.
+model remains readable and is marked as unavailable.
 """
 
 from __future__ import annotations
@@ -30,142 +30,142 @@ class EngineModel:
 
     key: str
     name: str
-    ventana_contexto: int
-    vram_estimada_mb: int
-    requiere_shader_f16: bool
-    modo_thinking: bool
-    recomendado_extraccion: bool
-    nota: str | None = None
-    proveedor: str = "webllm"
-    status: str = "activo"
+    context_window: int
+    estimated_vram_mb: int
+    requires_shader_f16: bool
+    thinking_mode: bool
+    recommended_for_extraction: bool
+    note: str | None = None
+    provider: str = "webllm"
+    status: str = "active"
 
 
 # Context window for the precompiled WebLLM models: 4096 tokens.
-VENTANA_DE_CONTEXTO_MODELOS = 4096
+MODELS_CONTEXT_WINDOW = 4096
 
 # Catalog ordered by increasing VRAM. Source:
 # `docs/PRODUCT-CONTEXT.md`, section 5.4 (verified on 2026-11-27).
-CATALOGO_MODELOS: tuple[EngineModel, ...] = (
+MODEL_CATALOG: tuple[EngineModel, ...] = (
     EngineModel(
         key="gemma3-1b-it-q4f16_1-MLC",
         name="Gemma 3 1B",
-        ventana_contexto=VENTANA_DE_CONTEXTO_MODELOS,
-        vram_estimada_mb=711,
-        requiere_shader_f16=False,
-        modo_thinking=False,
-        recomendado_extraccion=False,
-            nota="The lightest model with useful capability",
+        context_window=MODELS_CONTEXT_WINDOW,
+        estimated_vram_mb=711,
+        requires_shader_f16=False,
+        thinking_mode=False,
+        recommended_for_extraction=False,
+        note="The lightest model with useful capability",
     ),
     EngineModel(
         key="Llama-3.2-1B-Instruct-q4f16_1-MLC",
         name="Llama 3.2 1B",
-        ventana_contexto=VENTANA_DE_CONTEXTO_MODELOS,
-        vram_estimada_mb=879,
-        requiere_shader_f16=False,
-        modo_thinking=False,
-        recomendado_extraccion=False,
-            nota="For devices with very little VRAM",
+        context_window=MODELS_CONTEXT_WINDOW,
+        estimated_vram_mb=879,
+        requires_shader_f16=False,
+        thinking_mode=False,
+        recommended_for_extraction=False,
+        note="For devices with very little VRAM",
     ),
     EngineModel(
         key="Qwen3-0.6B-q4f16_1-MLC",
         name="Qwen3 0.6B",
-        ventana_contexto=VENTANA_DE_CONTEXTO_MODELOS,
-        vram_estimada_mb=1400,
-        requiere_shader_f16=False,
-        modo_thinking=True,
-        recomendado_extraccion=False,
-        nota="Thinking mode generates extra tokens; not recommended for strict extraction",
+        context_window=MODELS_CONTEXT_WINDOW,
+        estimated_vram_mb=1400,
+        requires_shader_f16=False,
+        thinking_mode=True,
+        recommended_for_extraction=False,
+        note="Thinking mode generates extra tokens; not recommended for strict extraction",
     ),
     EngineModel(
         key="Qwen3.5-0.8B-q4f16_1-MLC",
         name="Qwen3.5 0.8B",
-        ventana_contexto=VENTANA_DE_CONTEXTO_MODELOS,
-        vram_estimada_mb=1600,
-        requiere_shader_f16=False,
-        modo_thinking=True,
-        recomendado_extraccion=False,
-        nota="Thinking mode generates extra tokens; not recommended for strict extraction",
+        context_window=MODELS_CONTEXT_WINDOW,
+        estimated_vram_mb=1600,
+        requires_shader_f16=False,
+        thinking_mode=True,
+        recommended_for_extraction=False,
+        note="Thinking mode generates extra tokens; not recommended for strict extraction",
     ),
     EngineModel(
         key="gemma-2-2b-it-q4f16_1-MLC",
         name="Gemma 2 2B",
-        ventana_contexto=VENTANA_DE_CONTEXTO_MODELOS,
-        vram_estimada_mb=1900,
-        requiere_shader_f16=False,
-        modo_thinking=False,
-        recomendado_extraccion=False,
+        context_window=MODELS_CONTEXT_WINDOW,
+        estimated_vram_mb=1900,
+        requires_shader_f16=False,
+        thinking_mode=False,
+        recommended_for_extraction=False,
     ),
     EngineModel(
         key="Qwen3-1.7B-q4f16_1-MLC",
         name="Qwen3 1.7B",
-        ventana_contexto=VENTANA_DE_CONTEXTO_MODELOS,
-        vram_estimada_mb=2000,
-        requiere_shader_f16=False,
-        modo_thinking=True,
-        recomendado_extraccion=False,
-        nota="Thinking mode; not recommended for extraction",
+        context_window=MODELS_CONTEXT_WINDOW,
+        estimated_vram_mb=2000,
+        requires_shader_f16=False,
+        thinking_mode=True,
+        recommended_for_extraction=False,
+        note="Thinking mode; not recommended for extraction",
     ),
     EngineModel(
         key="Llama-3.2-3B-Instruct-q4f16_1-MLC",
         name="Llama 3.2 3B",
-        ventana_contexto=VENTANA_DE_CONTEXTO_MODELOS,
-        vram_estimada_mb=2200,
-        requiere_shader_f16=False,
-        modo_thinking=False,
-        recomendado_extraccion=True,
-        nota="Good balance between capability and VRAM",
+        context_window=MODELS_CONTEXT_WINDOW,
+        estimated_vram_mb=2200,
+        requires_shader_f16=False,
+        thinking_mode=False,
+        recommended_for_extraction=True,
+        note="Good balance between capability and VRAM",
     ),
     EngineModel(
         key="gemma-4-E2B-it-q4f16_1-MLC",
         name="Gemma 4 E2B",
-        ventana_contexto=VENTANA_DE_CONTEXTO_MODELOS,
-        vram_estimada_mb=3300,
-        requiere_shader_f16=True,
-        modo_thinking=False,
-        recomendado_extraccion=False,
-        nota="Requiere shader-f16",
+        context_window=MODELS_CONTEXT_WINDOW,
+        estimated_vram_mb=3300,
+        requires_shader_f16=True,
+        thinking_mode=False,
+        recommended_for_extraction=False,
+        note="Requires shader-f16",
     ),
     EngineModel(
         key="Phi-4-mini-instruct-q4f16_1-MLC",
         name="Phi-4 mini",
-        ventana_contexto=VENTANA_DE_CONTEXTO_MODELOS,
-        vram_estimada_mb=3400,
-        requiere_shader_f16=False,
-        modo_thinking=False,
-        recomendado_extraccion=True,
-        nota="Strong at structured extraction",
+        context_window=MODELS_CONTEXT_WINDOW,
+        estimated_vram_mb=3400,
+        requires_shader_f16=False,
+        thinking_mode=False,
+        recommended_for_extraction=True,
+        note="Strong at structured extraction",
     ),
     EngineModel(
         key="Qwen3-4B-q4f16_1-MLC",
         name="Qwen3 4B",
-        ventana_contexto=VENTANA_DE_CONTEXTO_MODELOS,
-        vram_estimada_mb=3400,
-        requiere_shader_f16=False,
-        modo_thinking=True,
-        recomendado_extraccion=False,
-        nota="Thinking mode increases latency",
+        context_window=MODELS_CONTEXT_WINDOW,
+        estimated_vram_mb=3400,
+        requires_shader_f16=False,
+        thinking_mode=True,
+        recommended_for_extraction=False,
+        note="Thinking mode increases latency",
     ),
     EngineModel(
         key="deepseek-chat",
         name="DeepSeek Chat (cloud test)",
-        ventana_contexto=65536,
-        vram_estimada_mb=0,
-        requiere_shader_f16=False,
-        modo_thinking=False,
-        recomendado_extraccion=False,
-        nota="Cloud provider: document text is sent to DeepSeek. For local testing only.",
-        proveedor="deepseek",
+        context_window=65536,
+        estimated_vram_mb=0,
+        requires_shader_f16=False,
+        thinking_mode=False,
+        recommended_for_extraction=False,
+        note="Cloud provider: document text is sent to DeepSeek. For local testing only.",
+        provider="deepseek",
     ),
 )
 
 # System default model: the strongest option for structured extraction. It is
 # used when no configuration has been saved (SP-07).
-MODELO_POR_DEFECTO = "Phi-4-mini-instruct-q4f16_1-MLC"
+DEFAULT_MODEL = "Phi-4-mini-instruct-q4f16_1-MLC"
 
 # Model suggested by the system: the best balance between capability and VRAM.
 # It fits on more devices and is suggested by the browser after detecting
 # device capabilities (CA-06).
-MODELO_SUGERIDO = "Llama-3.2-3B-Instruct-q4f16_1-MLC"
+SUGGESTED_MODEL = "Llama-3.2-3B-Instruct-q4f16_1-MLC"
 
 
 def find_model(key: str) -> EngineModel | None:
@@ -177,28 +177,28 @@ def find_model(key: str) -> EngineModel | None:
     - **Never existed** (or the client sent an arbitrary value): saving returns
       422 (SP-02).
     - **Existed and was retired**: saving also returns 422 (SP-08), but the
-      existing configuration remains readable and is marked `no_disponible`.
+      existing configuration remains readable and is marked as unavailable.
 
     The backend cannot distinguish these cases and does not need to: neither
     model can be saved.
     """
-    for modelo in CATALOGO_MODELOS:
-        if modelo.key == key:
-            return modelo
+    for model in MODEL_CATALOG:
+        if model.key == key:
+            return model
     return None
 
 
-def modelos_del_catalogo(
-    claves_permitidas: Sequence[str] | None = None,
+def catalog_models(
+    allowed_keys: Sequence[str] | None = None,
 ) -> tuple[EngineModel, ...]:
     """Return the current catalog.
 
-    `claves_permitidas` filters the catalog using `MODELOS_DISPONIBLES`, the
+    `allowed_keys` filters the catalog using `AVAILABLE_MODELS`, the
     environment variable that restricts available models on constrained
     deployments. `None` means no filtering: return every catalog model.
     """
-    activos = tuple(modelo for modelo in CATALOGO_MODELOS if modelo.status == "activo")
-    if claves_permitidas is None:
-        return activos
-    permitidas = frozenset(claves_permitidas)
-    return tuple(modelo for modelo in activos if modelo.key in permitidas)
+    active_models = tuple(model for model in MODEL_CATALOG if model.status == "active")
+    if allowed_keys is None:
+        return active_models
+    allowed = frozenset(allowed_keys)
+    return tuple(model for model in active_models if model.key in allowed)

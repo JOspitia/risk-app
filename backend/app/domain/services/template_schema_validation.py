@@ -14,7 +14,7 @@ not after the model has already failed.
 
 | Supported | Avoid |
 |---|---|
-| `type` (texto o lista de textos) | `oneOf`, `anyOf`, `allOf`, `not` |
+| `type` (text or a list of texts) | `oneOf`, `anyOf`, `allOf`, `not` |
 | `properties`, `required` | `patternProperties`, `dependentSchemas` |
 | `items`, `enum` | `if` / `then` / `else` |
 | `additionalProperties: false` | any other key |
@@ -226,9 +226,7 @@ def _schema_types(schema: dict[str, Any]) -> list[str]:
 def _validate_properties(value: Any, path: str) -> None:
     """`properties` is a name-to-schema map; validate each schema."""
     if not isinstance(value, dict):
-        raise InvalidTemplateSchemaError(
-            f"`properties` must be a JSON object{_at_path(path)}"
-        )
+        raise InvalidTemplateSchemaError(f"`properties` must be a JSON object{_at_path(path)}")
     for name, subschema in value.items():
         _validate_node(subschema, f"{path}.properties.{name}" if path else f"properties.{name}")
 
@@ -242,9 +240,7 @@ def _validate_required_fields(value: Any, properties: Any, path: str) -> None:
     generation.
     """
     if not isinstance(value, list) or not all(isinstance(name, str) for name in value):
-        raise InvalidTemplateSchemaError(
-            f"`required` must be a list of names{_at_path(path)}"
-        )
+        raise InvalidTemplateSchemaError(f"`required` must be a list of names{_at_path(path)}")
     declared = set(properties) if isinstance(properties, dict) else set()
     for name in value:
         if name not in declared:
@@ -263,4 +259,4 @@ def _validate_enum(value: Any, path: str) -> None:
 
 def _at_path(path: str) -> str:
     """Return the part of the message that identifies **where** the problem is."""
-    return f", en `{path}`" if path else ""
+    return f", in `{path}`" if path else ""

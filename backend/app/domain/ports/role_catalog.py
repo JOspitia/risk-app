@@ -2,7 +2,7 @@
 
 The domain defines this port and the infrastructure implements it
 (`adapters/supabase`). The catalog is **reference data**: its matrix is stored
-in `rol_permisos`, and adding a permission is an `insert`, not a deployment
+in `role_permissions`, and adding a permission is an `insert`, not a deployment
 (CA-01, CA-13).
 
 Writes are **atomic operations**: the role and its matrix are written together
@@ -18,7 +18,7 @@ from typing import Protocol
 from app.domain.entities.role import Role
 
 
-class CatalogoRolesRepository(Protocol):
+class RoleCatalogRepository(Protocol):
     """Read and write the role catalog."""
 
     async def list(self) -> Sequence[Role]:
@@ -44,7 +44,7 @@ class CatalogoRolesRepository(Protocol):
     async def update(self, role: Role) -> None:
         """Replace the role and its permission matrix in one operation.
 
-        `rol.permisos` is the role's **complete** permission set: this
+        `role.permissions` is the role's **complete** permission set: this
         operation replaces the matrix rather than merging it.
         """
         ...

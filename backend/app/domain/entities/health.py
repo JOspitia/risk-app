@@ -17,9 +17,9 @@ from dataclasses import dataclass
 class HealthStatus:
     """What the schema has loaded.
 
-    A zero `roles_cargados` value means the schema **has not been applied**:
+    A zero `roles_loaded` value means the schema **has not been applied**:
     the `roles` table is empty, and there are no role permissions to resolve.
     """
 
-    roles_cargados: int
-    permisos_cargados: int
+    roles_loaded: int
+    permissions_loaded: int

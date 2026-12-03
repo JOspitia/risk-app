@@ -13,14 +13,10 @@ from app.domain.entities.audit import AuditEvent
 class AuditRepository(Protocol):
     """Writes to the audit log."""
 
-    async def record(self, evento: AuditEvent) -> None:
+    async def record(self, event: AuditEvent) -> None:
         """Persist the event in the audit log.
 
-        The event's `usuario_id` must match the actor; the database policy
+        The event's `user_id` must match the actor; the database policy
         rejects any other value.
         """
         ...
-
-
-# Compatibility alias for existing consumers.
-AuditoriaRepository = AuditRepository

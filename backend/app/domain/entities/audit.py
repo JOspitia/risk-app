@@ -22,12 +22,8 @@ class AuditEvent:
     action: str
     entity: str
     user_id: UUID | None = None
-    entidad_id: UUID | None = None
+    entity_id: UUID | None = None
     organization_id: UUID | None = None
     details: dict[str, Any] | None = None
     ip: str | None = None
     user_agent: str | None = None
-
-
-# Compatibility alias for existing consumers.
-EventoAuditoria = AuditEvent

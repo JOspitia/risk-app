@@ -1,11 +1,11 @@
 """Domain entity for a user profile.
 
-`perfiles` is the business table containing the user's name, role, and
+`profiles` is the business table containing the user's name, role, and
 organization. Supabase Auth manages `auth.users`, which the backend does not
 read.
 
 The entity **does not** include internal table columns that the client must not
-see (`.eliminado_en`, `.creado_en`): a database row and a domain concept are
+see (`.deleted_at`, `.created_at`): a database row and a domain concept are
 not the same thing.
 """
 
@@ -45,12 +45,12 @@ class Profile:
 class Membership:
     """A user's membership in an organization, with their own role.
 
-    Isolation is resolved **here**, not from `perfiles.organizacion_id`:
-    A user can belong to multiple teams, while `perfiles` stores only one
+    Isolation is resolved **here**, not from `profiles.organization_id`:
+    A user can belong to multiple teams, while `profiles` stores only one
     organization (ADR-33). See the comment in `001_initial_schema.sql`.
 
-    `usuario_id` is included because membership is what **lists** the organization's members.
-    organization: without it, a membership row does not identify its user.
+    `user_id` is included because membership is what **lists** the organization's
+    members: without it, a membership row does not identify its user.
     """
 
     organization_id: UUID
