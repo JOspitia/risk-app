@@ -58,3 +58,7 @@ docs/site/
 .atl/
 .vercel
 .env*
+
+# Scratch directory: working copies, commit drafts and local backups.
+# It can hold production data dumps, so it must never reach a commit.
+.scratch/
