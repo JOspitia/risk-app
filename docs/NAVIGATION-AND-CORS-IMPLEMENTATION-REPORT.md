@@ -38,7 +38,7 @@ Implemented `frontend/src/components/AppShell.vue` according to section 9 of `do
 1. **Top bar (48 px / `h-12`):**
    - `--color-surface-2` background with a 1 px `--color-borde` bottom border.
    - Left: "Risk-app" brand text linked to the home page and an active-organization indicator.
-   - Right: light/dark mode control (`ThemeToggle`), authenticated user's name, role in `--color-text-3`, and sign-out button (`#shell-salir`).
+   - Right: light/dark mode control (`ThemeToggle`), authenticated user's name, role in `--color-text-3`, and sign-out button (`#shell-sign-out`).
 2. **Sidebar (232 px / `w-[232px]`):**
    - `--color-surface` background with a 1 px `--color-borde` right border.
    - **Main** section: links to "Home" (`/`) and "Documents" (`/documents`).
@@ -51,7 +51,7 @@ Implemented `frontend/src/components/AppShell.vue` according to section 9 of `do
 
 ### 2.3 Frontend: Integration in `App.vue`
 - Updated `frontend/src/App.vue` to conditionally wrap `<RouterView />` with `<AppShell>` for all authenticated routes.
-- Public routes (`meta.publico === true`, such as login) and the mandatory password-change route (`/change-password`) render without the shell, as specified in `docs/FRONTEND-ARCHITECTURE.md`.
+- Public routes (`meta.public === true`, such as login) and the mandatory password-change route (`/change-password`) render without the shell, as specified in `docs/FRONTEND-ARCHITECTURE.md`.
 
 ### 2.4 Frontend: `HomeView.vue` Redesign
 - Added a card showing the active user's profile (name, role, and session status).
