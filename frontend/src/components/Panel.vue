@@ -2,33 +2,33 @@
 /**
  * Panel.
  *
- * Contenedor de contenido: borde de 1 pixel, fondo `--color-superficie` y
- * padding de 16 px. El titulo, si lo hay, va en `--text-lg` 600 con un borde
- * inferior, y las acciones a la derecha (seccion 10 de
- * `docs/ARQUITECTURA-FRONTEND.md`).
+ * Content container: 1-pixel border, `--color-surface` background, and
+ * 16-pixel padding. When present, the title uses `--text-lg` at weight 600
+ * with a bottom border; actions are aligned to the right (section 10 of
+ * `docs/FRONTEND-ARCHITECTURE.md`).
  *
- * **Esquina recta**: un panel contiene informacion, y la informacion no se
- * redondea (seccion 3.2).
+ * **Square corners**: a panel contains information, and information containers
+ * are not rounded (section 3.2).
  */
 withDefaults(
   defineProps<{
-    /** Titulo del panel. Sin titulo, el panel es solo el contenido. */
-    titulo?: string
+    /** Panel title. Without one, the panel contains only its content. */
+    title?: string
   }>(),
   {
-    titulo: '',
+    title: '',
   },
 )
 </script>
 
 <template>
-  <section class="border border-borde bg-superficie">
+  <section class="border border-border bg-surface">
     <header
-      v-if="titulo !== ''"
-      class="flex items-center justify-between gap-4 border-b border-borde px-4 py-2"
+      v-if="title !== ''"
+      class="flex items-center justify-between gap-4 border-b border-border px-4 py-2"
     >
-      <h2 class="text-lg font-semibold text-texto">
-        {{ titulo }}
+      <h2 class="text-lg font-semibold text-text">
+        {{ title }}
       </h2>
       <slot name="acciones" />
     </header>

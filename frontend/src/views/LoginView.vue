@@ -1,143 +1,140 @@
 <script setup lang="ts">
 /**
- * Pantalla de acceso.
+ * Sign-in screen.
  *
- * Es una pantalla **publica**: no vive dentro del `AppShell` (seccion 9 de
- * `docs/ARQUITECTURA-FRONTEND.md`), asi que declara su propio `<main>` y su
- * propio relleno.
+ * This is a **public** screen outside `AppShell` (section 9 of
+ * `docs/FRONTEND-ARCHITECTURE.md`), so it declares its own `<main>` and
+ * page padding.
  *
- * La pantalla esta partida en dos columnas:
+ * The screen is split into two columns:
  *
- * - **Panel informativo** a la izquierda: dice que pasa con el documento. Son
- *   hechos verificados del proyecto (`docs/CONTEXTO.md` seccion 3), no copy de
- *   marketing.
- * - **Acceso** a la derecha: la marca, el titulo y el formulario.
+ * - **Information panel** on the left: explains what happens to the document.
+ *   These are verified project facts (`docs/PRODUCT-CONTEXT.md`, section 3),
+ *   not marketing copy.
+ * - **Sign-in form** on the right: the brand, title, and form.
  *
- * En una pantalla angosta el panel informativo **desaparece**: no hay ancho
- * para las dos columnas, y un bloque que se apila sin querer empuja el
- * formulario fuera de la vista.
+ * On narrow screens the information panel **disappears**: there is not enough
+ * width for both columns, and stacking the panel would push the form out of view.
  */
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import Boton from '@/components/Boton.vue'
-import CampoTexto from '@/components/CampoTexto.vue'
-import InterruptorTema from '@/components/InterruptorTema.vue'
-import PanelAcceso from '@/components/PanelAcceso.vue'
-import { useSesionStore } from '@/stores/sesion'
+import Button from '@/components/Button.vue'
+import TextField from '@/components/TextField.vue'
+import ThemeToggle from '@/components/ThemeToggle.vue'
+import SignInPanel from '@/components/SignInPanel.vue'
+import { useSessionStore } from '@/stores/session'
 
-const sesion = useSesionStore()
+const session = useSessionStore()
 const router = useRouter()
 const route = useRoute()
 
-const correo = ref('')
-const contrasena = ref('')
-const mensaje = ref<string | null>(null)
+const email = ref('')
+const password = ref('')
+const message = ref<string | null>(null)
 
-async function enviar(): Promise<void> {
-  mensaje.value = null
-  const resultado = await sesion.iniciarSesion(correo.value, contrasena.value)
-  if (!resultado.ok) {
-    mensaje.value = resultado.mensaje
+async function submit(): Promise<void> {
+  message.value = null
+  const result = await session.signIn(email.value, password.value)
+  if (!result.ok) {
+    message.value = result.message
     return
   }
-  const destino = route.query['redireccion']
-  await router.push(typeof destino === 'string' ? destino : '/')
+  const redirectTarget = route.query['redirect']
+  await router.push(typeof redirectTarget === 'string' ? redirectTarget : '/')
 }
 </script>
 
 <template>
   <main class="flex min-h-screen flex-col lg:flex-row">
     <!--
-      El panel informativo es lo primero en el DOM, pero en una pantalla
-      angosta se oculta: el orden de lectura no lo cambia.
+      The information panel comes first in the DOM, but is hidden on narrow
+      screens; its reading order remains unchanged.
     -->
     <div class="hidden lg:flex lg:w-[46%]">
-      <PanelAcceso class="w-full" />
+      <SignInPanel class="w-full" />
     </div>
 
-    <!-- Columna de acceso -->
-    <div class="flex flex-1 flex-col bg-fondo">
-      <!-- Barra superior: marca a la izquierda, modo a la derecha -->
-      <header class="flex items-center justify-between border-b border-borde px-6 py-3">
+    <!-- Sign-in column -->
+    <div class="flex flex-1 flex-col bg-background">
+      <!-- Top bar: brand on the left, theme toggle on the right -->
+      <header class="flex items-center justify-between border-b border-border px-6 py-3">
         <div class="flex items-baseline gap-3">
-          <span class="text-base font-semibold text-texto">
+          <span class="text-base font-semibold text-text">
             Risk-app
           </span>
-          <span class="text-xs text-texto-4">
+          <span class="text-xs text-text-4">
             Private document analysis
           </span>
         </div>
 
-        <InterruptorTema />
+        <ThemeToggle />
       </header>
 
       <!--
-        El formulario se alinea con el borde izquierdo de su columna y se
-        centra en vertical. El ancho maximo es de 384 px: es la medida de la
-        version anterior y no crece, porque un formulario de acceso mas ancho
-        no aporta nada.
+        The form is left-aligned within its column and vertically centered.
+        Its maximum width is 384 px, matching the previous version; a wider
+        sign-in form would not help.
 
-        El `max-w-sm` con `mx-auto` dentro de un contenedor con `justify-start`
-        dejaria el formulario en el centro de la columna, con un hueco grande a
-        su derecha. El contenedor va alineado a la izquierda.
+        Using `mx-auto` with `max-w-sm` inside a `justify-start` container
+        would center the form in the column and leave a large gap to its right.
+        The container is left-aligned.
       -->
       <div class="flex flex-1 items-center px-6 py-10 lg:px-10">
         <div class="w-full max-w-sm">
-          <h1 class="text-xl font-semibold text-texto">
+          <h1 class="text-xl font-semibold text-text">
             Sign in
           </h1>
-          <p class="mt-1 text-sm text-texto-3">
+          <p class="mt-1 text-sm text-text-3">
             Private document analysis.
           </p>
 
           <form
             class="mt-6 flex flex-col gap-4"
-            @submit.prevent="enviar"
+            @submit.prevent="submit"
           >
-            <CampoTexto
-              id="correo"
-              v-model="correo"
-              etiqueta="Email"
-              tipo="email"
+            <TextField
+              id="email"
+              v-model="email"
+              label="Email"
+              type="email"
               autocomplete="username"
-              :requerido="true"
+              :required="true"
             />
 
-            <CampoTexto
-              id="contrasena"
-              v-model="contrasena"
-              etiqueta="Password"
-              tipo="password"
+            <TextField
+              id="password"
+              v-model="password"
+              label="Password"
+              type="password"
               autocomplete="current-password"
-              :requerido="true"
+              :required="true"
             />
 
             <p
-              v-if="mensaje"
-              class="border-l-3 border-error bg-error-tenue px-3 py-2 text-sm text-error-texto"
+              v-if="message"
+              class="border-l-3 border-error bg-error-subtle px-3 py-2 text-sm text-error-text"
               role="alert"
             >
-              {{ mensaje }}
+              {{ message }}
             </p>
 
-            <Boton
-              id="entrar"
+            <Button
+              id="sign-in"
               type="submit"
-              variante="primario"
-              :deshabilitado="sesion.cargando"
+              variante="primary"
+              :disabled="session.loading"
               class="w-full"
             >
-              {{ sesion.cargando ? 'Signing in...' : 'Sign in' }}
-            </Boton>
+              {{ session.loading ? 'Signing in...' : 'Sign in' }}
+            </Button>
           </form>
 
           <!--
-            Aviso de privacidad, al pie del formulario: es la misma
-            informacion del panel informativo, en el punto donde la persona
-            decide si entra.
+            Privacy notice at the bottom of the form: it repeats the information
+            panel where the person decides whether to sign in.
           -->
-          <p class="mt-6 border-t border-borde pt-4 text-xs text-texto-4">
+          <p class="mt-6 border-t border-border pt-4 text-xs text-text-4">
             Analysis runs on your device. Your document and its text are never sent to third-party APIs.
           </p>
         </div>

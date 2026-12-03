@@ -1,31 +1,46 @@
 <script setup lang="ts">
 /**
- * Componente raiz.
+ * Root component.
  *
- * Muestra el marco de la aplicacion (`AppShell`) para las rutas autenticadas.
- * Las rutas publicas (como login) y de cambio de credencial se muestran sin shell
- * (seccion 9 de `docs/ARQUITECTURA-FRONTEND.md`).
+ * Shows the `AppShell` frame for authenticated routes. Public routes, such as
+ * sign-in and password change, render without the shell.
  */
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import AppShell from '@/components/AppShell.vue'
-import { useCapacidadStore } from '@/stores/capacidad'
-import { useSesionStore } from '@/stores/sesion'
+import { useCapabilitiesStore } from '@/stores/capabilities'
+import { syncPendingResults } from '@/services/analysisOutbox'
+import { useSessionStore } from '@/stores/session'
 
 const route = useRoute()
-const sesion = useSesionStore()
-const capacidad = useCapacidadStore()
+const session = useSessionStore()
+const capabilities = useCapabilitiesStore()
 
 onMounted(() => {
-  void capacidad.detectar()
+  void capabilities.detect()
+  window.addEventListener('online', sincronizarResultadosPendientes)
+  if (!import.meta.env.DEV && 'serviceWorker' in navigator) {
+    void navigator.serviceWorker
+      .register(`${import.meta.env.BASE_URL}service-worker.js`)
+      .catch(() => undefined)
+  }
 })
+
+onUnmounted(() => window.removeEventListener('online', sincronizarResultadosPendientes))
+
+function sincronizarResultadosPendientes(): void {
+  const userId = session.session?.user.id
+  if (userId !== undefined) void syncPendingResults(userId)
+}
+
+watch(() => session.session?.user.id, sincronizarResultadosPendientes)
 
 const mostrarShell = computed(() => {
   return (
-    sesion.autenticado &&
-    route.meta.publico !== true &&
-    route.name !== 'cambiar-contrasena'
+    session.authenticated &&
+    route.meta.public !== true &&
+    route.name !== 'change-password'
   )
 })
 </script>
