@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 import Button from '@/components/Button.vue'
 import TextAreaField from '@/components/TextAreaField.vue'
@@ -30,6 +30,78 @@ const decisionExpiryDate = ref('')
 const managementNotes = ref('')
 const historyNote = ref('')
 const error = ref('')
+
+/**
+ * A history event.
+ *
+ * `user_name` carries the actor display name, and `previous_status` and
+ * `new_status` carry the status transition. The fields come from the
+ * generated API types: the component reads the contract as it is.
+ */
+type HistoryEvent = RiskDetails['history'][number]
+
+type HistoryFilter = 'all' | 'status' | 'followup' | 'decision' | 'assignment'
+
+type HistoryGroup = {
+  id: string
+  events: [HistoryEvent, ...HistoryEvent[]]
+}
+
+/** The event types a management action produces. */
+const MANAGEMENT_CHANGE_TYPES = ['status', 'decision', 'assignment', 'note']
+
+const historyFilter = ref<HistoryFilter>('all')
+const showFullHistory = ref(false)
+const historyFilterOptions: { value: HistoryFilter; text: string }[] = [
+  { value: 'all', text: 'All' },
+  { value: 'status', text: 'Status' },
+  { value: 'followup', text: 'Follow-ups' },
+  { value: 'decision', text: 'Decisions' },
+  { value: 'assignment', text: 'Assignments' },
+]
+
+/**
+ * Groups the events produced by a single management action.
+ *
+ * A status change, a decision change, an assignment change, and a note saved
+ * together share their timestamp, their actor, and their note: they are one
+ * action, not four.
+ */
+const groupedHistory = computed<HistoryGroup[]>(() => {
+  const groups: HistoryGroup[] = []
+  for (const event of props.detail?.history ?? []) {
+    const isManagementChange = MANAGEMENT_CHANGE_TYPES.includes(event.type)
+    const existingGroup = isManagementChange
+      ? groups.find((group) => {
+          const first = group.events[0]
+          return MANAGEMENT_CHANGE_TYPES.includes(first.type)
+            && first.created_at === event.created_at
+            && first.user_id === event.user_id
+            && first.note === event.note
+        })
+      : undefined
+
+    if (existingGroup) {
+      existingGroup.events.push(event)
+    } else {
+      groups.push({ id: event.id, events: [event] })
+    }
+  }
+  return groups
+})
+
+const filteredHistory = computed(() => groupedHistory.value.filter((group) =>
+  historyFilter.value === 'all'
+  || group.events.some((event) => event.type === historyFilter.value),
+))
+
+const visibleHistory = computed(() => showFullHistory.value
+  ? filteredHistory.value
+  : filteredHistory.value.slice(0, 5))
+
+watch(historyFilter, () => {
+  showFullHistory.value = false
+})
 
 const statusOptions = [
   { value: 'open', text: 'Open' },
@@ -102,7 +174,7 @@ function visibleCode(fields: Record<string, unknown>, stableKey: string): string
 
 function visibleEventType(value: string): string {
   const eventLabels: Record<string, string> = {
-    follow_up: 'Follow-up',
+    followup: 'Follow-up',
     status: 'Status change',
     assignment: 'Assignment',
     decision: 'Decision',
@@ -113,6 +185,36 @@ function visibleEventType(value: string): string {
 
 function visibleStatus(value: string): string {
   return statusOptions.find((option) => option.value === value)?.text ?? value
+}
+
+/**
+ * The actor of a history event.
+ *
+ * The API exposes the actor display name beside the actor id. When the name is
+ * missing, the actor is the deleted user: a raw id is never shown.
+ */
+function visibleActorName(event: HistoryEvent): string {
+  return event.user_name ? event.user_name : 'Deleted user'
+}
+
+/** The title of a group of events: what the action changed. */
+function historyGroupTitle(group: HistoryGroup): string {
+  const types = new Set(group.events.map((event) => event.type))
+  if (types.size > 1) return 'Management changes'
+  return visibleEventType(group.events[0].type)
+}
+
+/** The change that an event records. */
+function visibleHistoryChange(event: HistoryEvent): string {
+  if (event.type === 'decision') return 'Decision updated'
+  if (event.type === 'assignment') return 'Owner or target date updated'
+  if (event.type === 'note') return 'Management note added'
+  return visibleEventType(event.type)
+}
+
+/** The exact moment of an event, not only its date. */
+function exactTimestamp(value: string): string {
+  return new Date(value).toLocaleString('en-US')
 }
 
 function visibleDecision(value: string): string {
@@ -274,8 +376,8 @@ function evidenceQuote(evidence: Record<string, unknown>): string | null {
               {{ error }}
             </p>
             <Button
-              variante="primary"
-              :disabled="saving"
+              variant="primary"
+              :disabled="saving ?? false"
               @click="saveChanges"
             >
               Save management changes
@@ -319,29 +421,138 @@ function evidenceQuote(evidence: Record<string, unknown>): string | null {
             History
           </h3>
           <p
-            v-if="detail.history.length === 0"
+            v-if="groupedHistory.length === 0"
             class="text-sm text-text-3"
           >
             No activity recorded.
           </p>
-          <ol
-            v-else
-            class="space-y-2"
-          >
-            <li
-              v-for="event in detail.history"
-              :key="event.id"
-              class="border-l-2 border-border pl-3"
+          <template v-else>
+            <div
+              class="flex flex-wrap gap-2"
+              role="group"
+              aria-label="Filter history"
             >
-              <p class="text-sm text-text">
-                {{ visibleEventType(event.type) }} · {{ event.note ?? '' }}
-              </p>
-              <p class="text-xs text-text-3">
-                User: {{ event.user_id ?? 'Deleted user' }}
-              </p>
-              <time class="text-xs text-text-3">{{ new Date(event.created_at).toLocaleString('en-US') }}</time>
-            </li>
-          </ol>
+              <button
+                v-for="option in historyFilterOptions"
+                :key="option.value"
+                type="button"
+                class="h-8 border px-3 text-sm"
+                :class="historyFilter === option.value
+                  ? 'border-primary bg-primary-subtle text-text'
+                  : 'border-control-border bg-surface-2 text-text-3 hover:text-text'"
+                :aria-pressed="historyFilter === option.value"
+                @click="historyFilter = option.value"
+              >
+                {{ option.text }}
+              </button>
+            </div>
+            <p
+              v-if="filteredHistory.length === 0"
+              class="text-sm text-text-3"
+            >
+              No history entries match this filter.
+            </p>
+            <ol
+              v-if="filteredHistory.length > 0"
+              class="relative space-y-0 pl-5 before:absolute before:bottom-3 before:left-[7px] before:top-3 before:w-px before:bg-border"
+            >
+              <li
+                v-for="group in visibleHistory"
+                :key="group.id"
+                class="relative border-b border-border py-3 first:pt-1 last:border-b-0 last:pb-1"
+              >
+                <svg
+                  class="absolute -left-[19px] top-4 h-2 w-2"
+                  viewBox="0 0 8 8"
+                  aria-hidden="true"
+                >
+                  <circle
+                    class="fill-surface stroke-primary"
+                    cx="4"
+                    cy="4"
+                    r="3.5"
+                    stroke-width="1"
+                  />
+                </svg>
+                <div class="border border-border bg-surface-2 p-3">
+                  <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+                    <p class="text-sm font-semibold text-text">
+                      {{ historyGroupTitle(group) }}
+                    </p>
+                    <p class="text-xs text-text-3">
+                      {{ visibleActorName(group.events[0]) }}
+                      <span aria-hidden="true"> · </span>
+                      <time
+                        :datetime="group.events[0].created_at"
+                        :title="group.events[0].created_at"
+                      >
+                        {{ exactTimestamp(group.events[0].created_at) }}
+                      </time>
+                    </p>
+                  </div>
+                  <ul
+                    v-if="group.events.length > 1"
+                    class="mt-2 space-y-1 text-sm text-text-2"
+                  >
+                    <li
+                      v-for="event in group.events"
+                      :key="event.id"
+                      class="flex flex-wrap items-center gap-2"
+                    >
+                      <template v-if="event.type === 'status' && event.previous_status && event.new_status">
+                        <span>{{ visibleHistoryChange(event) }}:</span>
+                        <span class="border border-control-border bg-surface px-2 py-1">
+                          {{ visibleStatus(event.previous_status) }}
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          class="text-text-3"
+                        >→</span>
+                        <span class="border border-primary bg-primary-subtle px-2 py-1">
+                          {{ visibleStatus(event.new_status) }}
+                        </span>
+                      </template>
+                      <span v-else>{{ visibleHistoryChange(event) }}</span>
+                    </li>
+                  </ul>
+                  <div
+                    v-else-if="group.events[0].type === 'status' && group.events[0].previous_status && group.events[0].new_status"
+                    class="mt-2 flex flex-wrap items-center gap-2 text-sm font-semibold text-text"
+                  >
+                    <span class="border border-control-border bg-surface px-2 py-1">
+                      {{ visibleStatus(group.events[0].previous_status) }}
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      class="text-text-3"
+                    >→</span>
+                    <span class="border border-primary bg-primary-subtle px-2 py-1">
+                      {{ visibleStatus(group.events[0].new_status) }}
+                    </span>
+                  </div>
+                  <p
+                    v-else-if="group.events[0].type !== 'followup' && group.events[0].type !== 'note'"
+                    class="mt-1 text-sm text-text-2"
+                  >
+                    {{ visibleHistoryChange(group.events[0]) }}
+                  </p>
+                  <blockquote
+                    v-if="group.events[0].note"
+                    class="mt-2 border-l-2 border-border bg-background px-3 py-2 text-sm whitespace-pre-wrap text-text-2"
+                  >
+                    {{ group.events[0].note }}
+                  </blockquote>
+                </div>
+              </li>
+            </ol>
+            <Button
+              v-if="filteredHistory.length > 5"
+              variant="ghost"
+              @click="showFullHistory = !showFullHistory"
+            >
+              {{ showFullHistory ? 'Show fewer entries' : `View full history (${filteredHistory.length - 5} older)` }}
+            </Button>
+          </template>
         </section>
       </div>
     </template>

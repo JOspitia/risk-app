@@ -269,7 +269,7 @@ async function borrar(): Promise<void> {
         <Button
           v-if="status.status === 'descargado'"
           id="borrar-modelo"
-          variante="fantasma"
+          variant="ghost"
           @click="confirmandoBorrado = true"
         >
           Remove the model
@@ -278,7 +278,7 @@ async function borrar(): Promise<void> {
         <Button
           v-else-if="status.status !== 'descargando'"
           id="descargar-modelo"
-          variante="secundario"
+          variant="secondary"
           @click="status.status === 'error' ? reintentar() : pedirDescarga()"
         >
           {{ status.status === 'error' ? 'Retry' : 'Download the model' }}
@@ -319,14 +319,14 @@ async function borrar(): Promise<void> {
 
       <template #acciones>
         <Button
-          variante="secundario"
+          variant="secondary"
           @click="confirmandoBorrado = false"
         >
           Cancel
         </Button>
         <Button
           id="confirmar-borrar-modelo"
-          variante="peligro"
+          variant="danger"
           @click="borrar"
         >
           Remove the model

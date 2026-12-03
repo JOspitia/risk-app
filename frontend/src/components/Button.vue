@@ -11,33 +11,33 @@
  */
 import { computed } from 'vue'
 
-type Variante = 'primary' | 'secundario' | 'fantasma' | 'peligro'
+type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
 
 const props = withDefaults(
   defineProps<{
     /** Visual variant. */
-    variante?: Variante
+    variant?: Variant
     /** Button type when used in a form. */
     type?: 'button' | 'submit' | 'reset'
     /** Whether the button is disabled. */
     disabled?: boolean
   }>(),
   {
-    variante: 'secundario',
+    variant: 'secondary',
     type: 'button',
     disabled: false,
   },
 )
 
 const clases = computed(() => {
-  switch (props.variante) {
+  switch (props.variant) {
     case 'primary':
       return 'bg-primary text-white hover:bg-primary-hover active:bg-primary-active'
-    case 'fantasma':
+    case 'ghost':
       return 'bg-transparent text-enlace hover:bg-surface-2'
-    case 'peligro':
+    case 'danger':
       return 'bg-error text-white hover:opacity-90'
-    case 'secundario':
+    case 'secondary':
     default:
       return 'border border-control-border bg-surface-2 text-text hover:bg-surface-3'
   }

@@ -125,7 +125,7 @@ const restante = computed(() => formatoTiempoRestante(props.progreso?.segundosRe
 
     <template #acciones>
       <Button
-        variante="secundario"
+        variant="secondary"
         @click="emit('close')"
       >
         {{ descargando ? 'Close' : 'Cancel' }}
@@ -134,7 +134,7 @@ const restante = computed(() => formatoTiempoRestante(props.progreso?.segundosRe
       <Button
         v-if="error !== null"
         id="reintentar-descarga"
-        variante="primary"
+        variant="primary"
         @click="emit('reintentar')"
       >
         Retry
@@ -143,7 +143,7 @@ const restante = computed(() => formatoTiempoRestante(props.progreso?.segundosRe
       <Button
         v-else-if="!descargando"
         id="confirmar-descarga"
-        variante="primary"
+        variant="primary"
         @click="emit('descargar')"
       >
         Download the model

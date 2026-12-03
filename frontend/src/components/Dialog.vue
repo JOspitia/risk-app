@@ -65,12 +65,12 @@ onBeforeUnmount(() => {
 <template>
   <div
     v-if="open"
-    class="fixed inset-0 flex items-start justify-center overflow-y-auto bg-overlay/70 p-6"
+    class="fixed inset-0 flex items-center justify-center overflow-hidden bg-overlay/70 p-4"
     @click.self="emit('close')"
   >
     <div
       ref="panel"
-      class="mt-12 w-full border border-control-border bg-surface"
+      class="flex max-h-[calc(100dvh-2rem)] w-full flex-col border border-control-border bg-surface"
       :class="width === 'amplio' ? 'max-w-[min(90vw,80rem)] max-md:max-w-full' : 'max-w-lg'"
       role="dialog"
       aria-modal="true"
@@ -106,7 +106,7 @@ onBeforeUnmount(() => {
         </button>
       </header>
 
-      <div class="p-4">
+      <div class="min-h-0 overflow-y-auto p-4">
         <slot />
       </div>
 

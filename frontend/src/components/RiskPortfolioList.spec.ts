@@ -8,6 +8,9 @@ const api = vi.hoisted(() => ({
   getRisk: vi.fn(),
   updateRisk: vi.fn(),
   addRiskFollowUp: vi.fn(),
+  listRiskResponses: vi.fn(),
+  uploadRiskResponse: vi.fn(),
+  openRiskResponse: vi.fn(),
   replace: vi.fn(),
   routeQuery: {} as Record<string, string>,
 }))
@@ -27,6 +30,11 @@ vi.mock('vue-router', () => ({
 vi.mock('@/stores/permissions', () => ({
   usePermissionsStore: () => ({ has: (permission: string) => permission === 'risks.manage' }),
 }))
+vi.mock('@/services/riskResponses', () => ({
+  listRiskResponses: api.listRiskResponses,
+  uploadRiskResponse: api.uploadRiskResponse,
+  openRiskResponse: api.openRiskResponse,
+}))
 
 import RiskPortfolioList from '@/components/RiskPortfolioList.vue'
 import type { Risk } from '@/services/risks'
@@ -34,19 +42,19 @@ import type { Risk } from '@/services/risks'
 const risk = {
   id: '00000000-0000-0000-0000-000000000001',
   document_id: '00000000-0000-0000-0000-000000000002',
-  document_name: 'informe.pdf',
+  document_name: 'report.pdf',
   service: 'API',
   service_version: '2',
-  evaluation_name: 'Pentest de prueba',
-  default_owner_name: 'Owner de prueba',
+  evaluation_name: 'Test pentest',
+  default_owner_name: 'Test owner',
   default_owner_email: null,
   analysis_id: null,
-  key: 'key-opaca-estable',
-  title: 'Hallazgo de prueba',
-  description: 'Descripcion',
-  confidence: 'alta',
+  key: 'opaque-stable-key',
+  title: 'Test finding',
+  description: 'Description',
+  confidence: 'high',
   evidence: null,
-  data: { code: 'C.1', puntaje: 9.1, severidad: 'Critical' },
+  data: { code: 'C.1', score: 9.1, severity: 'Critical' },
   detected_in_analysis: true,
   status: 'open',
   assignee: null,
@@ -66,19 +74,21 @@ describe('RiskPortfolioList', () => {
     api.listRisks.mockResolvedValue({ items: [risk], page: 1, size: 20, total: 1 })
     api.listFollowUpRisks.mockResolvedValue([])
     api.listAcceptedRisks.mockResolvedValue([])
+    api.listRiskResponses.mockResolvedValue([])
   })
 
-  it('shows the business code without replacing the stable key, document, or management data', async () => {
+  it('shows only the key data in the table and leaves the detail to the vulnerability', async () => {
     const wrapper = mount(RiskPortfolioList, { props: { mode: 'all' } })
     await flushPromises()
 
     expect(wrapper.text()).toContain('C.1')
-    expect(wrapper.text()).toContain('Hallazgo de prueba')
+    expect(wrapper.text()).toContain('Test finding')
     expect(wrapper.text()).toContain('API · v2')
-    expect(wrapper.text()).toContain('Score · severity')
-    expect(wrapper.text()).toContain('9.1 · Critical')
-    expect(wrapper.text()).toContain('informe.pdf')
-    expect(wrapper.text()).toContain('API · 2 — Pentest de prueba')
+    expect(wrapper.text()).not.toContain('Score · severity')
+    expect(wrapper.text()).not.toContain('9.1 · Critical')
+    expect(wrapper.text()).not.toContain('report.pdf')
+    expect(wrapper.find('details').attributes('open')).toBeUndefined()
+    expect(wrapper.text()).toContain('API · 2 — Test pentest')
     expect(wrapper.text()).toContain('Open')
     expect(wrapper.text()).toContain('Unassigned')
     expect(api.listRisks).toHaveBeenCalledWith({ page: 1, size: 20 })
@@ -114,10 +124,50 @@ describe('RiskPortfolioList', () => {
     const wrapper = mount(RiskPortfolioList, { props: { mode: 'acceptances' } })
     await flushPromises()
 
-    expect(wrapper.text()).toContain('API · 2 — Pentest de prueba')
+    expect(wrapper.text()).toContain('API · 2 — Test pentest')
     expect(wrapper.text()).toContain('Finding')
-    expect(wrapper.text()).toContain('Hallazgo de prueba')
+    expect(wrapper.text()).toContain('Test finding')
     expect(wrapper.text()).not.toContain('12345678-1234-1234-1234-123456789012')
+  })
+
+  it('shows the acceptance PDF and offers uploading evidence without opening the detail', async () => {
+    api.listAcceptedRisks.mockResolvedValue([
+      {
+        ...risk,
+        status: 'accepted',
+        decision: 'acceptance',
+        decision_at: '2027-06-30',
+      },
+    ])
+    api.listRiskResponses.mockResolvedValue([
+      {
+        id: 'file-1',
+        file_name: 'risk-acceptance.pdf',
+        file_path: 'user/risk/file.pdf',
+        size_bytes: 1024,
+        created_at: '2026-11-29T10:00:00Z',
+      },
+    ])
+    const wrapper = mount(RiskPortfolioList, { props: { mode: 'acceptances' } })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Acceptance · 2027-06-30')
+    expect(wrapper.text()).toContain('risk-acceptance.pdf')
+    expect(wrapper.text()).toContain('Add acceptance PDF')
+    expect(wrapper.findAll('button').some((button) => button.text().includes('Add acceptance PDF'))).toBe(true)
+    expect(wrapper.find('details').exists()).toBe(false)
+
+    const input = wrapper.get('input[type="file"]')
+    Object.defineProperty(input.element, 'files', {
+      value: [new File(['%PDF-1.4'], 'new-acceptance.pdf', { type: 'application/pdf' })],
+    })
+    await input.trigger('change')
+    await flushPromises()
+
+    expect(api.uploadRiskResponse).toHaveBeenCalledWith(
+      risk.id,
+      expect.objectContaining({ name: 'new-acceptance.pdf' }),
+    )
   })
 
   it('loads the follow-up queue without rendering the general filters', async () => {

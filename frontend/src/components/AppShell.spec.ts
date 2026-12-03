@@ -83,6 +83,14 @@ describe('AppShell', () => {
     expect(wrapper.text()).toContain('Carlos Gomez')
     expect(wrapper.text()).toContain('(admin)')
     expect(wrapper.find('#test-content').exists()).toBe(true)
+    const shell = wrapper.find('div.h-dvh')
+    expect(shell.classes()).toContain('fixed')
+    expect(shell.classes()).toContain('inset-x-0')
+    expect(shell.classes()).toContain('top-0')
+    expect(shell.classes()).toContain('w-full')
+    expect(wrapper.find('main').classes()).toContain('min-h-0')
+    expect(wrapper.find('main').classes()).toContain('min-w-0')
+    expect(wrapper.find('main').classes()).toContain('overscroll-contain')
   })
 
   it('shows the main links in the sidebar', async () => {

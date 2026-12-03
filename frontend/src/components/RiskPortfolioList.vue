@@ -13,6 +13,8 @@ import RiskDetailsDialog from '@/components/RiskDetailsDialog.vue'
 import TableColumn from '@/components/TableColumn.vue'
 import DataTable from '@/components/DataTable.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
+import { openRiskResponse, listRiskResponses, uploadRiskResponse } from '@/services/riskResponses'
+import type { RiskResponse } from '@/services/riskResponses'
 import { usePermissionsStore } from '@/stores/permissions'
 import {
   updateRisk,
@@ -38,17 +40,12 @@ const message = ref('')
 const dialogConfirmation = ref('')
 const selectedRisk = ref<RiskDetails | null>(null)
 const detailsOpen = ref(false)
+const acceptanceResponses = ref<Record<string, RiskResponse[]>>({})
+const uploadingResponseId = ref<string | null>(null)
 const search = ref(typeof route.query.search === 'string' ? route.query.search : '')
 const status = ref(typeof route.query.status === 'string' ? route.query.status : '')
 const service = ref(typeof route.query.service === 'string' ? route.query.service : '')
 const serviceVersion = ref(typeof route.query.version === 'string' ? route.query.version : '')
-const showScore = computed(() =>
-  risks.value.some((risk) => {
-    const score = risk.data['puntaje'] ?? risk.data['score']
-    const severity = risk.data['severidad'] ?? risk.data['severity']
-    return score !== undefined || severity !== undefined
-  }),
-)
 const risksByPentest = computed(() => {
   const groups = new Map<string, { service: string; version: string; report: string; risks: Risk[] }>()
   for (const risk of risks.value) {
@@ -84,6 +81,12 @@ async function loadRisks(): Promise<void> {
     } else if (props.mode === 'acceptances') {
       risks.value = await listAcceptedRisks()
       total.value = risks.value.length
+      acceptanceResponses.value = Object.fromEntries(
+        await Promise.all(risks.value.map(async (risk) => [
+          risk.id,
+          await listRiskResponses(risk.id),
+        ] as const)),
+      )
     } else {
       const result = await listRisks({
         page: page.value,
@@ -223,21 +226,43 @@ function visibleStatus(value: string): string {
   return statusOptions.find((option) => option.value === value)?.text ?? value
 }
 
-function visibleScore(risk: Risk): string {
-  const score = risk.data['puntaje'] ?? risk.data['score']
-  const severity = risk.data['severidad'] ?? risk.data['severity']
-  const parts: string[] = []
-  if (typeof score === 'number' || typeof score === 'string') parts.push(String(score))
-  if (typeof severity === 'string') parts.push(severity)
-  return parts.join(' · ') || '—'
-}
-
 function statusTone(value: string): 'success' | 'warning' | 'error' | 'info' | 'neutro' {
   if (value === 'closed') return 'success'
   if (value === 'accepted') return 'info'
   if (value === 'open') return 'warning'
   if (value === 'in_remediation') return 'info'
   return 'neutro'
+}
+
+async function loadAcceptanceResponse(riskId: string, event: Event): Promise<void> {
+  const input = event.target
+  if (!(input instanceof HTMLInputElement)) return
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  uploadingResponseId.value = riskId
+  error.value = ''
+  try {
+    await uploadRiskResponse(riskId, file)
+    acceptanceResponses.value[riskId] = await listRiskResponses(riskId)
+  } catch (failure) {
+    error.value = failure instanceof Error ? failure.message : 'Could not upload the acceptance PDF.'
+  } finally {
+    uploadingResponseId.value = null
+  }
+}
+
+async function viewAcceptanceResponse(path: string): Promise<void> {
+  try {
+    const url = await openRiskResponse(path)
+    window.open(url, '_blank', 'noopener,noreferrer')
+  } catch (failure) {
+    error.value = failure instanceof Error ? failure.message : 'Could not open the acceptance PDF.'
+  }
+}
+
+function chooseAcceptancePdf(riskId: string): void {
+  document.getElementById(`acceptance-pdf-${riskId}`)?.click()
 }
 </script>
 
@@ -251,30 +276,37 @@ function statusTone(value: string): 'success' | 'warning' | 'error' | 'info' | '
         placeholder="Code, title, or owner"
         @update:model-value="searchAsYouType"
       />
-      <SelectField
-        v-model="status"
-        label="Status"
-        :options="statusOptions"
-        placeholder="All statuses"
-      />
-      <TextField
-        v-model="service"
-        label="Service"
-        placeholder="All"
-        @keyup.enter="applyFilters"
-      />
-      <TextField
-        v-model="serviceVersion"
-        label="Version"
-        placeholder="All"
-        @keyup.enter="applyFilters"
-      />
-      <Button
-        variante="secundario"
-        @click="applyFilters"
-      >
-        Apply filters
-      </Button>
+      <details class="min-w-40">
+        <summary class="cursor-pointer pb-1 text-sm font-medium text-enlace">
+          More filters
+        </summary>
+        <div class="grid gap-3 border border-border bg-surface p-3 sm:grid-cols-3">
+          <SelectField
+            v-model="status"
+            label="Status"
+            :options="statusOptions"
+            placeholder="All statuses"
+          />
+          <TextField
+            v-model="service"
+            label="Service"
+            placeholder="All"
+            @keyup.enter="applyFilters"
+          />
+          <TextField
+            v-model="serviceVersion"
+            label="Version"
+            placeholder="All"
+            @keyup.enter="applyFilters"
+          />
+          <Button
+            variant="secondary"
+            @click="applyFilters"
+          >
+            Apply filters
+          </Button>
+        </div>
+      </details>
     </Toolbar>
 
     <p
@@ -307,17 +339,8 @@ function statusTone(value: string): 'success' | 'warning' | 'error' | 'info' | '
           <TableColumn header>
             Vulnerability
           </TableColumn>
-          <TableColumn
-            v-if="showScore"
-            header
-          >
-            Score · severity
-          </TableColumn>
           <TableColumn header>
             Service · version
-          </TableColumn>
-          <TableColumn header>
-            Document
           </TableColumn>
           <TableColumn header>
             Status
@@ -337,7 +360,7 @@ function statusTone(value: string): 'success' | 'warning' | 'error' | 'info' | '
         >
           <tr class="bg-surface-2">
             <td
-              :colspan="showScore ? 7 : 6"
+              colspan="5"
               class="px-3 py-2 text-left text-xs font-semibold text-text-2"
             >
               {{ group.service }} · {{ group.version }} — {{ group.report }}
@@ -349,24 +372,57 @@ function statusTone(value: string): 'success' | 'warning' | 'error' | 'info' | '
             class="border-b border-border hover:bg-surface-2"
           >
             <TableColumn>
-              <button
-                type="button"
-                class="text-left text-enlace underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
-                @click="openRisk(risk)"
-              >
-                <span class="font-mono text-xs">{{ visibleCode(risk) }}</span>
-                <span class="block text-sm text-text">{{ risk.title }}</span>
+              <div class="space-y-1">
+                <button
+                  type="button"
+                  class="text-left text-enlace underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+                  @click="openRisk(risk)"
+                >
+                  <span class="font-mono text-xs">{{ visibleCode(risk) }}</span>
+                  <span class="block text-sm text-text">{{ risk.title }}</span>
+                </button>
                 <span
                   v-if="!risk.detected_in_analysis"
-                  class="text-xs text-warning-text"
+                  class="block text-xs text-warning-text"
                 >Not found in the latest analysis</span>
-              </button>
-            </TableColumn>
-            <TableColumn v-if="showScore">
-              {{ visibleScore(risk) }}
+                <span
+                  v-if="mode === 'acceptances'"
+                  class="mt-1 block space-y-1"
+                >
+                  <span
+                    v-for="file in acceptanceResponses[risk.id] ?? []"
+                    :key="file.id"
+                    class="block"
+                  >
+                    <Button
+                      variant="ghost"
+                      @click.stop="viewAcceptanceResponse(file.file_path)"
+                    >
+                      {{ file.file_name }} · {{ new Date(file.created_at).toLocaleDateString() }}
+                    </Button>
+                  </span>
+                  <Button
+                    v-if="permissions.has('risks.manage')"
+                    variant="ghost"
+                    :disabled="uploadingResponseId === risk.id"
+                    :aria-controls="`acceptance-pdf-${risk.id}`"
+                    @click="chooseAcceptancePdf(risk.id)"
+                  >
+                    {{ uploadingResponseId === risk.id ? 'Uploading…' : 'Add acceptance PDF' }}
+                  </Button>
+                  <input
+                    v-if="permissions.has('risks.manage')"
+                    :id="`acceptance-pdf-${risk.id}`"
+                    class="sr-only"
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    :disabled="uploadingResponseId === risk.id"
+                    @change="loadAcceptanceResponse(risk.id, $event)"
+                  >
+                </span>
+              </div>
             </TableColumn>
             <TableColumn>{{ visibleService(risk) }}</TableColumn>
-            <TableColumn>{{ risk.document_name }}</TableColumn>
             <TableColumn>
               <StatusBadge
                 :text="visibleStatus(risk.status)"
@@ -376,7 +432,10 @@ function statusTone(value: string): 'success' | 'warning' | 'error' | 'info' | '
             <TableColumn>{{ risk.assignee ?? 'Unassigned' }}</TableColumn>
             <TableColumn>
               <span :class="risk.overdue ? 'font-semibold text-error-text' : ''">
-                {{ mode === 'acceptances' ? risk.decision_at ?? '—' : risk.target_date ?? '—' }}
+                <template v-if="mode === 'acceptances'">
+                  {{ risk.decision === 'exception' ? 'Exception' : 'Acceptance' }} · {{ risk.decision_at ?? '—' }}
+                </template>
+                <template v-else>{{ risk.target_date ?? '—' }}</template>
               </span>
             </TableColumn>
           </tr>

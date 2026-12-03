@@ -175,7 +175,7 @@ function submit(): void {
     <div class="flex items-center justify-end gap-2">
       <Button
         type="button"
-        variante="secundario"
+        variant="secondary"
         @click="emit('cancel')"
       >
         Cancel
@@ -184,7 +184,7 @@ function submit(): void {
       <Button
         id="create-user"
         type="submit"
-        variante="primary"
+        variant="primary"
         :disabled="submitting"
       >
         {{ submitting ? 'Creating…' : 'Create user' }}

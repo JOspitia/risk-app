@@ -88,7 +88,7 @@ function isActiveRoute(path: string): boolean {
     return route.path === '/'
   }
   if (path === '/reports') {
-    return ['/reports', '/risks', '/follow-ups', '/acceptances', '/vulnerability/reports']
+    return ['/reports', '/portfolio-summary', '/risks', '/follow-ups', '/acceptances', '/vulnerability/reports']
       .includes(route.path)
   }
   return route.path.startsWith(path)
@@ -116,7 +116,7 @@ const userRole = computed(() => {
 </script>
 
 <template>
-  <div class="flex h-screen w-screen flex-col overflow-hidden bg-background text-text-2">
+  <div class="fixed inset-x-0 top-0 flex h-dvh w-full min-w-0 flex-col overflow-hidden bg-background text-text-2">
     <!-- 48 px top bar -->
     <header class="flex h-12 shrink-0 items-center justify-between border-b border-border bg-surface-2 px-4">
       <div class="flex items-center gap-3">
@@ -146,7 +146,7 @@ const userRole = computed(() => {
 
         <Button
           id="shell-sign-out"
-          variante="secundario"
+          variant="secondary"
           :disabled="session.loading"
           @click="handleSignOut"
         >
@@ -156,7 +156,7 @@ const userRole = computed(() => {
     </header>
 
     <!-- Main body with the sidebar and content -->
-    <div class="flex flex-1 overflow-hidden">
+    <div class="flex min-h-0 min-w-0 flex-1 overflow-hidden">
       <!-- 232 px sidebar -->
       <aside
         class="flex w-[232px] shrink-0 flex-col justify-between border-r border-border bg-surface py-3"
@@ -358,7 +358,7 @@ const userRole = computed(() => {
       </aside>
 
       <!-- Flexible content area (20 px padding) -->
-      <main class="flex-1 overflow-auto bg-background p-5">
+      <main class="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain bg-background p-5">
         <slot />
       </main>
     </div>
