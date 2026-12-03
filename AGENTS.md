@@ -107,7 +107,7 @@ Backend and frontend work for one story belong on the **same branch**. Close the
 - English is the only permitted language for newly written or modified content. Do not add Spanish prose, UI text, comments, examples, filenames, identifiers, or compatibility aliases. When Spanish legacy content is found, translate or migrate it to English instead of adding a second Spanish/English representation.
 - Treat this as a non-negotiable invariant: if a change introduces Spanish content or fails an English-language check, fix it before considering the work complete.
 - This applies to all project documentation, including product specifications, user stories, architecture records, guides, checklists, historical documents, and task notes. Translate existing Spanish content; do not maintain language-based exceptions.
-- The only excluded path is `referencias/`, which contains temporary third-party material scheduled for deletion. Do not translate or otherwise modify that directory.
+- No path is excluded from this rule.
 - When changing technical names or contracts, update the corresponding documentation in English in the same work unit. Do not leave mixed-language adapters, view models, or documentation.
 - Database table and column names use `snake_case`; endpoint names follow the conventions of their layer. Translate machine-readable error codes as part of the English contract migration, and update all consumers and tests together.
 
@@ -175,7 +175,7 @@ npm run typecheck      # vue-tsc for .vue files
 npm run build          # typecheck + design verification + production build
 npm run test           # frontend tests
 npm run lint           # eslint
-npm run verificar:diseno  # rules from docs/FRONTEND-ARCHITECTURE.md (runs in build)
+npm run verify:design  # rules from docs/FRONTEND-ARCHITECTURE.md (runs in build)
 npm run api:types      # regenerate types from backend OpenAPI
 ```
 
@@ -247,5 +247,4 @@ When resuming work, verify whether any pinned version has changed against offici
 | `frontend/` | Vue 3.5 SPA: `src/`, `workers/`. |
 | `supabase/` | `config.toml` and `migrations/*.sql`: project schema. |
 | `shared/` | Shared Python/TypeScript fixtures (chunking golden cases). |
-| `referencias/` | Temporary third-party clone; read-only and scheduled for deletion. |
-| `docs/legacy/` | Historical source documents included in the English documentation migration. |
+| `docs/synthetic/` | The approved synthetic PDF used by the demo seeder (ADR-66). |

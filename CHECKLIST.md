@@ -363,7 +363,7 @@ gate closes when **no items remain unchecked**.
 ## Gate 4 — Use cases
 
 -- [ ] Each use case returns a DTO, not a raw domain entity — the new HU-10 use cases
-      (`OpenReanalysis`, `GetReanalysisStatus`, `CompareDocumentAnalyses`) return DTOs; this
+      (`OpenReanalysis`, `QueryReanalysisStatus`, `CompareDocumentAnalyses`) return DTOs; this
       remains open because `application/use_cases/jobs.py` returns the raw job row
 - [x] SQL column lists are shared constants, not duplicated per query —
       `adapters/supabase/columns.py` defines columns for documents, document analyses,
@@ -433,7 +433,7 @@ gate closes when **no items remain unchecked**.
 > **The design system is in [`docs/FRONTEND-ARCHITECTURE.md`](docs/FRONTEND-ARCHITECTURE.md).**
 > It is the source of truth for the frontend: palette, typography, components, screen map,
 > and the restrictions in section 3. Design-related items below are checked with
-> `npm run verificar:diseno` (from `frontend/`), which also runs as part of `npm run build`.
+> `npm run verify:design` (from `frontend/`), which also runs as part of `npm run build`.
 
 - [x] The palette matches section 4 of `docs/FRONTEND-ARCHITECTURE.md`: blue and white in
       two modes — verified 2026-11-28: `styles.css` declares each token **once** in `@theme`
@@ -446,7 +446,7 @@ gate closes when **no items remain unchecked**.
       Therefore, the brand blue has two tokens: `--color-primary` (button background) and
       `--color-primary-text` (blue text). With one token, a link on a light screen over a
       dark background would have a 2.97:1 ratio
-- [x] **Both modes meet minimum contrast** — verified 2026-11-28: `npm run verificar:diseno`
+- [x] **Both modes meet minimum contrast** — verified 2026-11-28: `npm run verify:design`
       checks **20 token pairs** in both modes (4.5:1 for normal and blue text, 3:1 for
       control borders, and 4.5:1 for semantic text over its subtle background). It checks
       **all four surfaces** in each mode, not just the background; `--color-surface-3` is
@@ -456,7 +456,7 @@ gate closes when **no items remain unchecked**.
       `#4D4D4D` in light mode), not a more muted blue. A blue that meets 4.5:1 on
       `--color-surface-3` falls within the perceptual range of `--color-text-3`, making the
       two levels look alike. Before the change, contrast ranged from 3.03:1 to 4.43:1.
-      `npm run verificar:diseno` checks progression by **hue** (blue channel minus red channel),
+      `npm run verify:design` checks progression by **hue** (blue channel minus red channel),
       because gray and blue have nearly equal luminance and their contrast ratio is always
       about 1.00:1
 - [x] **Only the shell declares `main` and its padding** — verified 2026-11-28: the user,
@@ -479,20 +479,20 @@ gate closes when **no items remain unchecked**.
 - [x] **The theme does not follow the operating system** — this is a project decision, not a
       user preference. The default is **dark**
 - [x] **No glassmorphism**: no `backdrop-blur`, `backdrop-filter`, or translucent background
-      in `frontend/src` — `npm run verificar:diseno` checks this
+      in `frontend/src` — `npm run verify:design` checks this
 - [x] **No shadows**: no `shadow-*` or `drop-shadow*` classes in `frontend/src` — checked by
-      `npm run verificar:diseno`
+      `npm run verify:design`
 - [x] **No gradients**: no `bg-gradient-*` or `linear-gradient` in `frontend/src` — checked
-      by `npm run verificar:diseno`
+      by `npm run verify:design`
 - [x] **No emoji** in source code or visible interface text — checked by
-      `npm run verificar:diseno`
+      `npm run verify:design`
 - [x] **Tailwind's radius scale is zeroed** (`--radius*` set to `0px` in the `@theme` block
       of `styles.css`), so default radius utilities do not create rounded corners — verified
       2026-11-28 by compiling Tailwind 4.3.5 with the actual `@theme`; all 12 checked
       utilities behave as described in section 15.1 of `docs/FRONTEND-ARCHITECTURE.md`
 - [x] **Rounded corners are used only where they add value**: `rounded-full` only on the
       avatar and toggle knob; `rounded-badge` and `rounded-bar` only in their components —
-      checked by `npm run verificar:diseno`. Currently the theme toggle knob is the only
+      checked by `npm run verify:design`. Currently the theme toggle knob is the only
       `rounded-full` use and is one of the two permitted cases
 - [x] The theme is **custom**: CSS sets `color-scheme` by mode (`dark` or `light`), not
       `light dark` — verified 2026-11-28
@@ -810,11 +810,11 @@ change does not change use-case code.**
 - [x] Section references (`section N.M`) resolve to actual headings
 - [x] Links and internal anchors resolve
 - [x] The documentation checker reports no new findings
-- [x] Originals are preserved in `docs/legacy/` and **are not edited**
 - [x] `docs/ANALYSIS-RESULT-CONTRACT.md` exists and is referenced by `ARCHITECTURE.md`,
       `SKILL.md`, HU-07, and HU-10
-- [x] Every cloned-repository reference has an analysis in `docs/`, and `referencias/` has
-      its own rules — completed for `vulnerability-tracker`
+- [x] Every cloned-repository reference has an analysis in `docs/` — completed for
+      `vulnerability-tracker`; the clone itself was removed on 2026-12-03 and
+      `docs/VULNERABILITY-TRACKER-REFERENCE-ANALYSIS.md` is the record
 
 ---
 
