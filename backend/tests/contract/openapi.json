@@ -158,74 +158,6 @@
         "title": "ActividadResource",
         "type": "object"
       },
-      "ActualizarPentestRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "default_owner_email": {
-            "maxLength": 320,
-            "minLength": 3,
-            "title": "Default Owner Email",
-            "type": "string"
-          },
-          "default_owner_name": {
-            "maxLength": 200,
-            "minLength": 1,
-            "title": "Default Owner Name",
-            "type": "string"
-          },
-          "due_date": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Due Date"
-          },
-          "evaluation_name": {
-            "maxLength": 255,
-            "minLength": 1,
-            "title": "Evaluation Name",
-            "type": "string"
-          },
-          "report_date": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Report Date"
-          },
-          "service": {
-            "maxLength": 200,
-            "minLength": 1,
-            "title": "Service",
-            "type": "string"
-          },
-          "service_version": {
-            "maxLength": 100,
-            "minLength": 1,
-            "title": "Service Version",
-            "type": "string"
-          }
-        },
-        "required": [
-          "service",
-          "service_version",
-          "evaluation_name",
-          "default_owner_name",
-          "default_owner_email"
-        ],
-        "title": "ActualizarPentestRequest",
-        "type": "object"
-      },
       "AnalisisRegistradoResource": {
         "description": "Response returned after persisting the analysis.\n\n`comparacion` es la comparacion con el analisis anterior (CA-07): es\n`null` cuando el documento no tenia analisis previo.",
         "properties": {
@@ -282,7 +214,7 @@
           },
           "risks": {
             "items": {
-              "$ref": "#/components/schemas/app__adapters__http__schemas__documents__RiesgoResource"
+              "$ref": "#/components/schemas/RiesgoResource"
             },
             "title": "Risks",
             "type": "array"
@@ -412,7 +344,7 @@
         "properties": {
           "data": {
             "items": {
-              "$ref": "#/components/schemas/app__adapters__http__schemas__documents__RiesgoResource"
+              "$ref": "#/components/schemas/RiesgoResource"
             },
             "title": "Data",
             "type": "array"
@@ -611,7 +543,7 @@
       },
       "CrearPlantillaRequest": {
         "additionalProperties": false,
-        "description": "Request body for creating a template.\n\nIgnore client-supplied `version`, `activa`, and `organizacion_id`: the\nserver assigns them or derives them from the actor's context (CE-01, CE-04).\n\n`instruccion` has a coarse limit here and a precise limit in the domain:\n`MAX_LONGITUD_INSTRUCCION` (4000) is enforced, and the backend returns 422\nwith code `instruccion_plantilla_invalida` (SP-05).",
+        "description": "Request body for creating a template.\n\nIgnore client-supplied `version`, `activa`, and `organizacion_id`: the\nserver assigns them or derives them from the actor's context (CE-01, CE-04).\n\n`instruccion` has a coarse limit here and a precise limit in the domain:\n`MAX_TEMPLATE_INSTRUCTION_LENGTH` (4000) is enforced, and the backend returns 422\nwith code `instruccion_plantilla_invalida` (SP-05).",
         "properties": {
           "instruction": {
             "description": "Extraction instruction. The backend enforces a maximum of 4000 caracteres",
@@ -768,14 +700,14 @@
             "title": "Codigo",
             "type": "string"
           },
-          "detalle": {
-            "title": "Detalle",
+          "detail": {
+            "title": "Detail",
             "type": "string"
           }
         },
         "required": [
           "codigo",
-          "detalle"
+          "detail"
         ],
         "title": "DetalleError",
         "type": "object"
@@ -793,14 +725,14 @@
             "title": "Roles Loaded",
             "type": "integer"
           },
-          "state": {
+          "status": {
             "description": "`ok` when the service can receive traffic",
-            "title": "State",
+            "title": "Status",
             "type": "string"
           }
         },
         "required": [
-          "state",
+          "status",
           "roles_loaded",
           "permissions_loaded"
         ],
@@ -891,6 +823,16 @@
             "title": "Has File",
             "type": "boolean"
           },
+          "job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/app__adapters__http__schemas__documents__TrabajoResource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "report_date": {
             "anyOf": [
               {
@@ -937,30 +879,20 @@
             ],
             "title": "Source Pentest Id"
           },
-          "state": {
-            "title": "State",
+          "status": {
+            "title": "Status",
             "type": "string"
           },
           "total_pages": {
             "title": "Total Pages",
             "type": "integer"
-          },
-          "trabajo": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/app__adapters__http__schemas__documents__TrabajoResource"
-              },
-              {
-                "type": "null"
-              }
-            ]
           }
         },
         "required": [
           "document_id",
           "file_name",
           "total_pages",
-          "state",
+          "status",
           "has_file"
         ],
         "title": "DocumentoDetalleResource",
@@ -1050,6 +982,16 @@
             "title": "Has File",
             "type": "boolean"
           },
+          "job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/app__adapters__http__schemas__documents__TrabajoResource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "report_date": {
             "anyOf": [
               {
@@ -1096,30 +1038,20 @@
             ],
             "title": "Source Pentest Id"
           },
-          "state": {
-            "title": "State",
+          "status": {
+            "title": "Status",
             "type": "string"
           },
           "total_pages": {
             "title": "Total Pages",
             "type": "integer"
-          },
-          "trabajo": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/app__adapters__http__schemas__documents__TrabajoResource"
-              },
-              {
-                "type": "null"
-              }
-            ]
           }
         },
         "required": [
           "document_id",
           "file_name",
           "total_pages",
-          "state",
+          "status",
           "has_file"
         ],
         "title": "DocumentoListadoResource",
@@ -1180,6 +1112,75 @@
           "schema"
         ],
         "title": "EditarPlantillaRequest",
+        "type": "object"
+      },
+      "EngineModelResource": {
+        "description": "A catalog model with information the browser needs to make a decision.",
+        "properties": {
+          "context_window": {
+            "description": "Model context tokens",
+            "title": "Context Window",
+            "type": "integer"
+          },
+          "estimated_vram_mb": {
+            "description": "Estimated video memory, in megabytes",
+            "title": "Estimated Vram Mb",
+            "type": "integer"
+          },
+          "key": {
+            "description": "Model identifier in WebLLM",
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "provider": {
+            "default": "webllm",
+            "title": "Provider",
+            "type": "string"
+          },
+          "recommended_for_extraction": {
+            "title": "Recommended For Extraction",
+            "type": "boolean"
+          },
+          "requires_shader_f16": {
+            "title": "Requires Shader F16",
+            "type": "boolean"
+          },
+          "status": {
+            "default": "active",
+            "title": "Status",
+            "type": "string"
+          },
+          "thinking_mode": {
+            "description": "True if the model generates reasoning tokens (Qwen3 family)",
+            "title": "Thinking Mode",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "context_window",
+          "estimated_vram_mb",
+          "requires_shader_f16",
+          "thinking_mode",
+          "recommended_for_extraction"
+        ],
+        "title": "EngineModelResource",
         "type": "object"
       },
       "EstadoReanalisisResource": {
@@ -1303,85 +1304,43 @@
         "title": "EvidenciaResource",
         "type": "object"
       },
-      "GestionRiesgoRequest": {
+      "FollowUpRequest": {
         "properties": {
-          "assignee": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Assignee"
-          },
-          "decision": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Decision"
-          },
-          "decision_at": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Decision At"
-          },
-          "history_note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "History Note"
-          },
-          "notes": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Notes"
-          },
-          "status": {
-            "title": "Status",
+          "note": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Note",
             "type": "string"
-          },
-          "target_date": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Target Date"
           }
         },
         "required": [
-          "status"
+          "note"
         ],
-        "title": "GestionRiesgoRequest",
+        "title": "FollowUpRequest",
+        "type": "object"
+      },
+      "FollowUpVulnerabilityResource": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "risk_id": {
+            "format": "uuid",
+            "title": "Risk Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "risk_id",
+          "key",
+          "title"
+        ],
+        "title": "FollowUpVulnerabilityResource",
         "type": "object"
       },
       "GuardarConfiguracionMotorRequest": {
@@ -1469,79 +1428,85 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
-      "HistorialRiesgoResource": {
-        "additionalProperties": false,
+      "ManageRiskRequest": {
         "properties": {
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
+          "assignee": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          },
+          "decision_at": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision At"
+          },
+          "history_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "History Note"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "status": {
+            "title": "Status",
             "type": "string"
           },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "new_state": {
+          "target_date": {
             "anyOf": [
               {
+                "format": "date",
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "New State"
-          },
-          "note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note"
-          },
-          "previous_state": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Previous State"
-          },
-          "type": {
-            "title": "Type",
-            "type": "string"
-          },
-          "user_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "User Id"
+            "title": "Target Date"
           }
         },
         "required": [
-          "id",
-          "user_id",
-          "type",
-          "note",
-          "previous_state",
-          "new_state",
-          "created_at"
+          "status"
         ],
-        "title": "HistorialRiesgoResource",
+        "title": "ManageRiskRequest",
         "type": "object"
       },
       "MensajeInferencia": {
@@ -1563,75 +1528,6 @@
           "content"
         ],
         "title": "MensajeInferencia",
-        "type": "object"
-      },
-      "ModeloMotorResource": {
-        "description": "A catalog model with information the browser needs to make a decision.",
-        "properties": {
-          "context_window": {
-            "description": "Model context tokens",
-            "title": "Context Window",
-            "type": "integer"
-          },
-          "estimated_vram_mb": {
-            "description": "Estimated video memory, in megabytes",
-            "title": "Estimated Vram Mb",
-            "type": "integer"
-          },
-          "key": {
-            "description": "Model identifier in WebLLM",
-            "title": "Key",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note"
-          },
-          "provider": {
-            "default": "webllm",
-            "title": "Provider",
-            "type": "string"
-          },
-          "recommended_for_extraction": {
-            "title": "Recommended For Extraction",
-            "type": "boolean"
-          },
-          "requires_shader_f16": {
-            "title": "Requires Shader F16",
-            "type": "boolean"
-          },
-          "status": {
-            "default": "active",
-            "title": "Status",
-            "type": "string"
-          },
-          "thinking_mode": {
-            "description": "True if the model generates reasoning tokens (Qwen3 family)",
-            "title": "Thinking Mode",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "key",
-          "name",
-          "context_window",
-          "estimated_vram_mb",
-          "requires_shader_f16",
-          "thinking_mode",
-          "recommended_for_extraction"
-        ],
-        "title": "ModeloMotorResource",
         "type": "object"
       },
       "OpcionFiltroPlantillaResource": {
@@ -1714,6 +1610,172 @@
         "title": "PasswordChangeConfirmationResource",
         "type": "object"
       },
+      "PentestFollowUpListResource": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "document_id": {
+            "format": "uuid",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "document_name": {
+            "title": "Document Name",
+            "type": "string"
+          },
+          "email_status": {
+            "title": "Email Status",
+            "type": "string"
+          },
+          "evaluation_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evaluation Name"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "recipients": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Recipients",
+            "type": "array"
+          },
+          "service": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service"
+          },
+          "service_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Version"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          },
+          "vulnerabilities": {
+            "items": {
+              "$ref": "#/components/schemas/FollowUpVulnerabilityResource"
+            },
+            "title": "Vulnerabilities",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "document_id",
+          "user_id",
+          "service",
+          "service_version",
+          "evaluation_name",
+          "document_name",
+          "note",
+          "recipients",
+          "email_status",
+          "created_at",
+          "vulnerabilities"
+        ],
+        "title": "PentestFollowUpListResource",
+        "type": "object"
+      },
+      "PentestFollowUpRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "document_id": {
+            "format": "uuid",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "note": {
+            "maxLength": 10000,
+            "minLength": 1,
+            "title": "Note",
+            "type": "string"
+          },
+          "recipients": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Recipients",
+            "type": "array"
+          },
+          "risk_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Risk Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "document_id",
+          "risk_ids",
+          "note"
+        ],
+        "title": "PentestFollowUpRequest",
+        "type": "object"
+      },
+      "PentestFollowUpResource": {
+        "properties": {
+          "email_status": {
+            "title": "Email Status",
+            "type": "string"
+          },
+          "follow_up_id": {
+            "format": "uuid",
+            "title": "Follow Up Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "follow_up_id",
+          "email_status"
+        ],
+        "title": "PentestFollowUpResource",
+        "type": "object"
+      },
       "PentestResource": {
         "properties": {
           "default_owner_email": {
@@ -1777,6 +1839,143 @@
           "due_date"
         ],
         "title": "PentestResource",
+        "type": "object"
+      },
+      "PentestResponseResource": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "file_name": {
+            "title": "File Name",
+            "type": "string"
+          },
+          "file_path": {
+            "title": "File Path",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "risk_id": {
+            "format": "uuid",
+            "title": "Risk Id",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "file_name",
+          "file_path",
+          "size_bytes",
+          "created_at",
+          "risk_id",
+          "key",
+          "title"
+        ],
+        "title": "PentestResponseResource",
+        "type": "object"
+      },
+      "PentestSummaryResource": {
+        "properties": {
+          "by_status": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By Status",
+            "type": "object"
+          },
+          "document_id": {
+            "format": "uuid",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "document_name": {
+            "title": "Document Name",
+            "type": "string"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "evaluation_name": {
+            "title": "Evaluation Name",
+            "type": "string"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner"
+          },
+          "service": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service"
+          },
+          "service_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Version"
+          },
+          "total_vulnerabilities": {
+            "title": "Total Vulnerabilities",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "document_id",
+          "service",
+          "service_version",
+          "evaluation_name",
+          "document_name",
+          "owner",
+          "due_date",
+          "total_vulnerabilities",
+          "by_status"
+        ],
+        "title": "PentestSummaryResource",
         "type": "object"
       },
       "PermissionsResource": {
@@ -2104,6 +2303,36 @@
         "title": "ReanalisisResource",
         "type": "object"
       },
+      "RegisterRiskResponseRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "file_name": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "File Name",
+            "type": "string"
+          },
+          "file_path": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "File Path",
+            "type": "string"
+          },
+          "size_bytes": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 52428800.0,
+            "title": "Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "file_path",
+          "file_name",
+          "size_bytes"
+        ],
+        "title": "RegisterRiskResponseRequest",
+        "type": "object"
+      },
       "RegistrarAnalisisRequest": {
         "description": "The result of the browser pipeline.\n\nThe browser produces `resumen` and `riesgos` per block; the column has a\ndifferent name (`datos_estructurados`), which `a_bloque` maps.\n\nThe block list accepts both names used by the two clients: `bloques` (the\n`ResultadoAnalisis` form) and `resumenes` (the HTTP request form). Both\ncontain the same data: index, page range, summary, and risks.\n\nKeys are accepted in camelCase (as produced by the browser) and snake_case\n(as used by the rest of the API).",
         "properties": {
@@ -2269,36 +2498,6 @@
           "default_owner_email"
         ],
         "title": "RegistrarDocumentoRequest",
-        "type": "object"
-      },
-      "RegistrarRespuestaRiesgoRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "file_name": {
-            "maxLength": 255,
-            "minLength": 1,
-            "title": "File Name",
-            "type": "string"
-          },
-          "file_path": {
-            "maxLength": 512,
-            "minLength": 1,
-            "title": "File Path",
-            "type": "string"
-          },
-          "size_bytes": {
-            "exclusiveMinimum": 0.0,
-            "maximum": 52428800.0,
-            "title": "Size Bytes",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "file_path",
-          "file_name",
-          "size_bytes"
-        ],
-        "title": "RegistrarRespuestaRiesgoRequest",
         "type": "object"
       },
       "ReportarTrabajoRequest": {
@@ -2513,13 +2712,13 @@
         "title": "RespuestaPaginada[PaginaDocumentosResource]",
         "type": "object"
       },
-      "RespuestaPaginada_list_RiesgoResource__": {
+      "RespuestaPaginada_list_RiskResource__": {
         "properties": {
           "data": {
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/app__adapters__http__schemas__risks__RiesgoResource"
+                  "$ref": "#/components/schemas/RiskResource"
                 },
                 "type": "array"
               },
@@ -2591,93 +2790,7 @@
           "hasNext",
           "hasPrevious"
         ],
-        "title": "RespuestaPaginada[list[RiesgoResource]]",
-        "type": "object"
-      },
-      "RespuestaPentestResource": {
-        "properties": {
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "file_name": {
-            "title": "File Name",
-            "type": "string"
-          },
-          "file_path": {
-            "title": "File Path",
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "key": {
-            "title": "Key",
-            "type": "string"
-          },
-          "riesgo_id": {
-            "format": "uuid",
-            "title": "Riesgo Id",
-            "type": "string"
-          },
-          "size_bytes": {
-            "title": "Size Bytes",
-            "type": "integer"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "file_name",
-          "file_path",
-          "size_bytes",
-          "created_at",
-          "riesgo_id",
-          "key",
-          "title"
-        ],
-        "title": "RespuestaPentestResource",
-        "type": "object"
-      },
-      "RespuestaRiesgoResource": {
-        "properties": {
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "file_name": {
-            "title": "File Name",
-            "type": "string"
-          },
-          "file_path": {
-            "title": "File Path",
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "size_bytes": {
-            "title": "Size Bytes",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "file_name",
-          "file_path",
-          "size_bytes",
-          "created_at"
-        ],
-        "title": "RespuestaRiesgoResource",
+        "title": "RespuestaPaginada[list[RiskResource]]",
         "type": "object"
       },
       "Respuesta_AnalisisRegistradoResource_": {
@@ -3150,53 +3263,6 @@
         "title": "Respuesta[EstadoReanalisisResource]",
         "type": "object"
       },
-      "Respuesta_HistorialRiesgoResource_": {
-        "properties": {
-          "data": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/HistorialRiesgoResource"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "errors": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/DetalleError"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Errors"
-          },
-          "message": {
-            "title": "Message",
-            "type": "string"
-          },
-          "success": {
-            "title": "Success",
-            "type": "boolean"
-          },
-          "timestamp": {
-            "title": "Timestamp",
-            "type": "string"
-          }
-        },
-        "required": [
-          "success",
-          "message",
-          "timestamp"
-        ],
-        "title": "Respuesta[HistorialRiesgoResource]",
-        "type": "object"
-      },
       "Respuesta_NoneType_": {
         "properties": {
           "data": {
@@ -3283,6 +3349,53 @@
           "timestamp"
         ],
         "title": "Respuesta[PasswordChangeConfirmationResource]",
+        "type": "object"
+      },
+      "Respuesta_PentestFollowUpResource_": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PentestFollowUpResource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DetalleError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "timestamp"
+        ],
+        "title": "Respuesta[PentestFollowUpResource]",
         "type": "object"
       },
       "Respuesta_PentestResource_": {
@@ -3614,12 +3727,12 @@
         "title": "Respuesta[ReanalisisResource]",
         "type": "object"
       },
-      "Respuesta_ResumenRiesgosResource_": {
+      "Respuesta_RiskDetailResource_": {
         "properties": {
           "data": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/ResumenRiesgosResource"
+                "$ref": "#/components/schemas/RiskDetailResource"
               },
               {
                 "type": "null"
@@ -3658,15 +3771,15 @@
           "message",
           "timestamp"
         ],
-        "title": "Respuesta[ResumenRiesgosResource]",
+        "title": "Respuesta[RiskDetailResource]",
         "type": "object"
       },
-      "Respuesta_RiesgoDetalleResource_": {
+      "Respuesta_RiskHistoryResource_": {
         "properties": {
           "data": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/RiesgoDetalleResource"
+                "$ref": "#/components/schemas/RiskHistoryResource"
               },
               {
                 "type": "null"
@@ -3705,15 +3818,15 @@
           "message",
           "timestamp"
         ],
-        "title": "Respuesta[RiesgoDetalleResource]",
+        "title": "Respuesta[RiskHistoryResource]",
         "type": "object"
       },
-      "Respuesta_RiesgoResource_": {
+      "Respuesta_RiskResource_": {
         "properties": {
           "data": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/app__adapters__http__schemas__risks__RiesgoResource"
+                "$ref": "#/components/schemas/RiskResource"
               },
               {
                 "type": "null"
@@ -3752,7 +3865,54 @@
           "message",
           "timestamp"
         ],
-        "title": "Respuesta[RiesgoResource]",
+        "title": "Respuesta[RiskResource]",
+        "type": "object"
+      },
+      "Respuesta_RiskSummaryResource_": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RiskSummaryResource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DetalleError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "timestamp"
+        ],
+        "title": "Respuesta[RiskSummaryResource]",
         "type": "object"
       },
       "Respuesta_RoleCatalogResource_": {
@@ -3847,53 +4007,6 @@
           "timestamp"
         ],
         "title": "Respuesta[RoleResource]",
-        "type": "object"
-      },
-      "Respuesta_SeguimientoPentestResource_": {
-        "properties": {
-          "data": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SeguimientoPentestResource"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "errors": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/DetalleError"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Errors"
-          },
-          "message": {
-            "title": "Message",
-            "type": "string"
-          },
-          "success": {
-            "title": "Success",
-            "type": "boolean"
-          },
-          "timestamp": {
-            "title": "Timestamp",
-            "type": "string"
-          }
-        },
-        "required": [
-          "success",
-          "message",
-          "timestamp"
-        ],
-        "title": "Respuesta[SeguimientoPentestResource]",
         "type": "object"
       },
       "Respuesta_SessionSignOutResource_": {
@@ -4245,13 +4358,13 @@
         "title": "Respuesta[dict[str, str]]",
         "type": "object"
       },
-      "Respuesta_list_ModeloMotorResource__": {
+      "Respuesta_list_EngineModelResource__": {
         "properties": {
           "data": {
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/ModeloMotorResource"
+                  "$ref": "#/components/schemas/EngineModelResource"
                 },
                 "type": "array"
               },
@@ -4293,7 +4406,7 @@
           "message",
           "timestamp"
         ],
-        "title": "Respuesta[list[ModeloMotorResource]]",
+        "title": "Respuesta[list[EngineModelResource]]",
         "type": "object"
       },
       "Respuesta_list_OpcionFiltroPlantillaResource__": {
@@ -4347,6 +4460,108 @@
         "title": "Respuesta[list[OpcionFiltroPlantillaResource]]",
         "type": "object"
       },
+      "Respuesta_list_PentestFollowUpListResource__": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PentestFollowUpListResource"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DetalleError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "timestamp"
+        ],
+        "title": "Respuesta[list[PentestFollowUpListResource]]",
+        "type": "object"
+      },
+      "Respuesta_list_PentestResponseResource__": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PentestResponseResource"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DetalleError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "timestamp"
+        ],
+        "title": "Respuesta[list[PentestResponseResource]]",
+        "type": "object"
+      },
       "Respuesta_list_PlantillaResource__": {
         "properties": {
           "data": {
@@ -4398,13 +4613,13 @@
         "title": "Respuesta[list[PlantillaResource]]",
         "type": "object"
       },
-      "Respuesta_list_RespuestaPentestResource__": {
+      "Respuesta_list_RiskResource__": {
         "properties": {
           "data": {
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/RespuestaPentestResource"
+                  "$ref": "#/components/schemas/RiskResource"
                 },
                 "type": "array"
               },
@@ -4446,16 +4661,16 @@
           "message",
           "timestamp"
         ],
-        "title": "Respuesta[list[RespuestaPentestResource]]",
+        "title": "Respuesta[list[RiskResource]]",
         "type": "object"
       },
-      "Respuesta_list_RespuestaRiesgoResource__": {
+      "Respuesta_list_RiskResponseResource__": {
         "properties": {
           "data": {
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/RespuestaRiesgoResource"
+                  "$ref": "#/components/schemas/RiskResponseResource"
                 },
                 "type": "array"
               },
@@ -4497,109 +4712,7 @@
           "message",
           "timestamp"
         ],
-        "title": "Respuesta[list[RespuestaRiesgoResource]]",
-        "type": "object"
-      },
-      "Respuesta_list_RiesgoResource__": {
-        "properties": {
-          "data": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/app__adapters__http__schemas__risks__RiesgoResource"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Data"
-          },
-          "errors": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/DetalleError"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Errors"
-          },
-          "message": {
-            "title": "Message",
-            "type": "string"
-          },
-          "success": {
-            "title": "Success",
-            "type": "boolean"
-          },
-          "timestamp": {
-            "title": "Timestamp",
-            "type": "string"
-          }
-        },
-        "required": [
-          "success",
-          "message",
-          "timestamp"
-        ],
-        "title": "Respuesta[list[RiesgoResource]]",
-        "type": "object"
-      },
-      "Respuesta_list_SeguimientoPentestListadoResource__": {
-        "properties": {
-          "data": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/SeguimientoPentestListadoResource"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Data"
-          },
-          "errors": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/DetalleError"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Errors"
-          },
-          "message": {
-            "title": "Message",
-            "type": "string"
-          },
-          "success": {
-            "title": "Success",
-            "type": "boolean"
-          },
-          "timestamp": {
-            "title": "Timestamp",
-            "type": "string"
-          }
-        },
-        "required": [
-          "success",
-          "message",
-          "timestamp"
-        ],
-        "title": "Respuesta[list[SeguimientoPentestListadoResource]]",
+        "title": "Respuesta[list[RiskResponseResource]]",
         "type": "object"
       },
       "Respuesta_list_TrabajoResource__": {
@@ -4728,145 +4841,6 @@
         "title": "ResumenBloqueResource",
         "type": "object"
       },
-      "ResumenPentestResource": {
-        "properties": {
-          "by_status": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "title": "By Status",
-            "type": "object"
-          },
-          "document_id": {
-            "format": "uuid",
-            "title": "Document Id",
-            "type": "string"
-          },
-          "document_name": {
-            "title": "Document Name",
-            "type": "string"
-          },
-          "due_date": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Due Date"
-          },
-          "evaluation_name": {
-            "title": "Evaluation Name",
-            "type": "string"
-          },
-          "owner": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Owner"
-          },
-          "service": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Service"
-          },
-          "service_version": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Service Version"
-          },
-          "total_vulnerabilities": {
-            "title": "Total Vulnerabilities",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "document_id",
-          "service",
-          "service_version",
-          "evaluation_name",
-          "document_name",
-          "owner",
-          "due_date",
-          "total_vulnerabilities",
-          "by_status"
-        ],
-        "title": "ResumenPentestResource",
-        "type": "object"
-      },
-      "ResumenRiesgosResource": {
-        "additionalProperties": false,
-        "properties": {
-          "by_pentest": {
-            "items": {
-              "$ref": "#/components/schemas/ResumenPentestResource"
-            },
-            "title": "By Pentest",
-            "type": "array"
-          },
-          "by_status": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "title": "By Status",
-            "type": "object"
-          },
-          "current_acceptances": {
-            "title": "Current Acceptances",
-            "type": "integer"
-          },
-          "open": {
-            "title": "Open",
-            "type": "integer"
-          },
-          "overdue": {
-            "title": "Overdue",
-            "type": "integer"
-          },
-          "pending_follow_ups": {
-            "title": "Pending Follow Ups",
-            "type": "integer"
-          },
-          "requiring_attention": {
-            "items": {
-              "$ref": "#/components/schemas/app__adapters__http__schemas__risks__RiesgoResource"
-            },
-            "title": "Requiring Attention",
-            "type": "array"
-          }
-        },
-        "required": [
-          "open",
-          "overdue",
-          "pending_follow_ups",
-          "current_acceptances",
-          "requiring_attention",
-          "by_status",
-          "by_pentest"
-        ],
-        "title": "ResumenRiesgosResource",
-        "type": "object"
-      },
       "RiesgoComparadoResource": {
         "additionalProperties": false,
         "description": "A risk in the comparison.",
@@ -4890,27 +4864,6 @@
           "datos_cambiaron"
         ],
         "title": "RiesgoComparadoResource",
-        "type": "object"
-      },
-      "RiesgoDetalleResource": {
-        "additionalProperties": false,
-        "properties": {
-          "history": {
-            "items": {
-              "$ref": "#/components/schemas/HistorialRiesgoResource"
-            },
-            "title": "History",
-            "type": "array"
-          },
-          "risk": {
-            "$ref": "#/components/schemas/app__adapters__http__schemas__risks__RiesgoResource"
-          }
-        },
-        "required": [
-          "risk",
-          "history"
-        ],
-        "title": "RiesgoDetalleResource",
         "type": "object"
       },
       "RiesgoRequest": {
@@ -4946,6 +4899,493 @@
           }
         },
         "title": "RiesgoRequest",
+        "type": "object"
+      },
+      "RiesgoResource": {
+        "description": "Public risk representation; excludes all internal columns.",
+        "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "evidence": {
+            "$ref": "#/components/schemas/EvidenciaResource"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "description"
+        ],
+        "title": "RiesgoResource",
+        "type": "object"
+      },
+      "RiskDetailResource": {
+        "additionalProperties": false,
+        "properties": {
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/RiskHistoryResource"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "risk": {
+            "$ref": "#/components/schemas/RiskResource"
+          }
+        },
+        "required": [
+          "risk",
+          "history"
+        ],
+        "title": "RiskDetailResource",
+        "type": "object"
+      },
+      "RiskHistoryResource": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "new_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Status"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "previous_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Status"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          },
+          "user_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Name"
+          }
+        },
+        "required": [
+          "id",
+          "user_id",
+          "user_name",
+          "type",
+          "note",
+          "previous_status",
+          "new_status",
+          "created_at"
+        ],
+        "title": "RiskHistoryResource",
+        "type": "object"
+      },
+      "RiskResource": {
+        "additionalProperties": false,
+        "properties": {
+          "analysis_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analysis Id"
+          },
+          "assignee": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          },
+          "decision_at": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision At"
+          },
+          "default_owner_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Owner Email"
+          },
+          "default_owner_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Owner Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "detected_in_analysis": {
+            "title": "Detected In Analysis",
+            "type": "boolean"
+          },
+          "document_id": {
+            "format": "uuid",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "document_name": {
+            "title": "Document Name",
+            "type": "string"
+          },
+          "evaluation_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evaluation Name"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "boolean"
+          },
+          "pentest_due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pentest Due Date"
+          },
+          "service": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service"
+          },
+          "service_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Version"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "target_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Date"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "document_id",
+          "document_name",
+          "analysis_id",
+          "key",
+          "title",
+          "description",
+          "confidence",
+          "evidence",
+          "data",
+          "detected_in_analysis",
+          "status",
+          "assignee",
+          "target_date",
+          "decision",
+          "decision_at",
+          "notes",
+          "overdue",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "RiskResource",
+        "type": "object"
+      },
+      "RiskResponseResource": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "file_name": {
+            "title": "File Name",
+            "type": "string"
+          },
+          "file_path": {
+            "title": "File Path",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "file_name",
+          "file_path",
+          "size_bytes",
+          "created_at"
+        ],
+        "title": "RiskResponseResource",
+        "type": "object"
+      },
+      "RiskSummaryResource": {
+        "additionalProperties": false,
+        "properties": {
+          "by_pentest": {
+            "items": {
+              "$ref": "#/components/schemas/PentestSummaryResource"
+            },
+            "title": "By Pentest",
+            "type": "array"
+          },
+          "by_status": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By Status",
+            "type": "object"
+          },
+          "current_acceptances": {
+            "title": "Current Acceptances",
+            "type": "integer"
+          },
+          "open": {
+            "title": "Open",
+            "type": "integer"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "integer"
+          },
+          "pending_follow_ups": {
+            "title": "Pending Follow Ups",
+            "type": "integer"
+          },
+          "requiring_attention": {
+            "items": {
+              "$ref": "#/components/schemas/RiskResource"
+            },
+            "title": "Requiring Attention",
+            "type": "array"
+          }
+        },
+        "required": [
+          "open",
+          "overdue",
+          "pending_follow_ups",
+          "current_acceptances",
+          "requiring_attention",
+          "by_status",
+          "by_pentest"
+        ],
+        "title": "RiskSummaryResource",
         "type": "object"
       },
       "RoleCatalogResource": {
@@ -5017,187 +5457,6 @@
         "title": "RoleResource",
         "type": "object"
       },
-      "SeguimientoPentestListadoResource": {
-        "properties": {
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "document_id": {
-            "format": "uuid",
-            "title": "Document Id",
-            "type": "string"
-          },
-          "document_name": {
-            "title": "Document Name",
-            "type": "string"
-          },
-          "email_status": {
-            "title": "Email Status",
-            "type": "string"
-          },
-          "evaluation_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Evaluation Name"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "note": {
-            "title": "Note",
-            "type": "string"
-          },
-          "recipients": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Recipients",
-            "type": "array"
-          },
-          "service": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Service"
-          },
-          "service_version": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Service Version"
-          },
-          "user_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "User Id"
-          },
-          "vulnerabilities": {
-            "items": {
-              "$ref": "#/components/schemas/VulnerabilidadSeguimientoResource"
-            },
-            "title": "Vulnerabilities",
-            "type": "array"
-          }
-        },
-        "required": [
-          "id",
-          "document_id",
-          "user_id",
-          "service",
-          "service_version",
-          "evaluation_name",
-          "document_name",
-          "note",
-          "recipients",
-          "email_status",
-          "created_at",
-          "vulnerabilities"
-        ],
-        "title": "SeguimientoPentestListadoResource",
-        "type": "object"
-      },
-      "SeguimientoPentestRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "document_id": {
-            "format": "uuid",
-            "title": "Document Id",
-            "type": "string"
-          },
-          "note": {
-            "maxLength": 10000,
-            "minLength": 1,
-            "title": "Note",
-            "type": "string"
-          },
-          "recipients": {
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 50,
-            "title": "Recipients",
-            "type": "array"
-          },
-          "risk_ids": {
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "maxItems": 200,
-            "minItems": 1,
-            "title": "Risk Ids",
-            "type": "array"
-          }
-        },
-        "required": [
-          "document_id",
-          "risk_ids",
-          "note"
-        ],
-        "title": "SeguimientoPentestRequest",
-        "type": "object"
-      },
-      "SeguimientoPentestResource": {
-        "properties": {
-          "email_status": {
-            "title": "Email Status",
-            "type": "string"
-          },
-          "follow_up_id": {
-            "format": "uuid",
-            "title": "Follow Up Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "follow_up_id",
-          "email_status"
-        ],
-        "title": "SeguimientoPentestResource",
-        "type": "object"
-      },
-      "SeguimientoRequest": {
-        "properties": {
-          "note": {
-            "maxLength": 4000,
-            "minLength": 1,
-            "title": "Note",
-            "type": "string"
-          }
-        },
-        "required": [
-          "note"
-        ],
-        "title": "SeguimientoRequest",
-        "type": "object"
-      },
       "SessionSignOutResource": {
         "description": "Sign-out confirmation.",
         "properties": {
@@ -5254,6 +5513,74 @@
           "max_tokens"
         ],
         "title": "SolicitudInferencia",
+        "type": "object"
+      },
+      "UpdatePentestRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "default_owner_email": {
+            "maxLength": 320,
+            "minLength": 3,
+            "title": "Default Owner Email",
+            "type": "string"
+          },
+          "default_owner_name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Default Owner Name",
+            "type": "string"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "evaluation_name": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Evaluation Name",
+            "type": "string"
+          },
+          "report_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Date"
+          },
+          "service": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Service",
+            "type": "string"
+          },
+          "service_version": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Service Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "service_version",
+          "evaluation_name",
+          "default_owner_name",
+          "default_owner_email"
+        ],
+        "title": "UpdatePentestRequest",
         "type": "object"
       },
       "UpdateRoleRequest": {
@@ -5523,73 +5850,6 @@
         "title": "VerificarReintentoResource",
         "type": "object"
       },
-      "VulnerabilidadSeguimientoResource": {
-        "properties": {
-          "key": {
-            "title": "Key",
-            "type": "string"
-          },
-          "risk_id": {
-            "format": "uuid",
-            "title": "Risk Id",
-            "type": "string"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          }
-        },
-        "required": [
-          "risk_id",
-          "key",
-          "title"
-        ],
-        "title": "VulnerabilidadSeguimientoResource",
-        "type": "object"
-      },
-      "app__adapters__http__schemas__documents__RiesgoResource": {
-        "description": "Public risk representation; excludes all internal columns.",
-        "properties": {
-          "confidence": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Confidence"
-          },
-          "data": {
-            "additionalProperties": true,
-            "title": "Data",
-            "type": "object"
-          },
-          "description": {
-            "title": "Description",
-            "type": "string"
-          },
-          "evidence": {
-            "$ref": "#/components/schemas/EvidenciaResource"
-          },
-          "key": {
-            "title": "Key",
-            "type": "string"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          }
-        },
-        "required": [
-          "key",
-          "title",
-          "description"
-        ],
-        "title": "RiesgoResource",
-        "type": "object"
-      },
       "app__adapters__http__schemas__documents__TrabajoResource": {
         "description": "The document's latest job and its progress.",
         "properties": {
@@ -5630,13 +5890,13 @@
             "title": "Progress",
             "type": "integer"
           },
-          "state": {
-            "title": "State",
+          "status": {
+            "title": "Status",
             "type": "string"
           }
         },
         "required": [
-          "state",
+          "status",
           "progress"
         ],
         "title": "TrabajoResource",
@@ -5835,254 +6095,6 @@
         ],
         "title": "TrabajoResource",
         "type": "object"
-      },
-      "app__adapters__http__schemas__risks__RiesgoResource": {
-        "additionalProperties": false,
-        "properties": {
-          "analysis_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Analysis Id"
-          },
-          "assignee": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Assignee"
-          },
-          "confidence": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Confidence"
-          },
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "data": {
-            "additionalProperties": true,
-            "title": "Data",
-            "type": "object"
-          },
-          "decision": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Decision"
-          },
-          "decision_at": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Decision At"
-          },
-          "default_owner_email": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Default Owner Email"
-          },
-          "default_owner_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Default Owner Name"
-          },
-          "description": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Description"
-          },
-          "detected_in_analysis": {
-            "title": "Detected In Analysis",
-            "type": "boolean"
-          },
-          "document_id": {
-            "format": "uuid",
-            "title": "Document Id",
-            "type": "string"
-          },
-          "document_name": {
-            "title": "Document Name",
-            "type": "string"
-          },
-          "evaluation_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Evaluation Name"
-          },
-          "evidence": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Evidence"
-          },
-          "fecha_vencimiento_pentest": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Fecha Vencimiento Pentest"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "key": {
-            "title": "Key",
-            "type": "string"
-          },
-          "notes": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Notes"
-          },
-          "overdue": {
-            "title": "Overdue",
-            "type": "boolean"
-          },
-          "service": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Service"
-          },
-          "service_version": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Service Version"
-          },
-          "status": {
-            "title": "Status",
-            "type": "string"
-          },
-          "target_date": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Target Date"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          },
-          "updated_at": {
-            "format": "date-time",
-            "title": "Updated At",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "document_id",
-          "document_name",
-          "analysis_id",
-          "key",
-          "title",
-          "description",
-          "confidence",
-          "evidence",
-          "data",
-          "detected_in_analysis",
-          "status",
-          "assignee",
-          "target_date",
-          "decision",
-          "decision_at",
-          "notes",
-          "overdue",
-          "created_at",
-          "updated_at"
-        ],
-        "title": "RiesgoResource",
-        "type": "object"
       }
     }
   },
@@ -6277,7 +6289,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Respuesta_list_ModeloMotorResource__"
+                  "$ref": "#/components/schemas/Respuesta_list_EngineModelResource__"
                 }
               }
             },
@@ -6292,7 +6304,7 @@
     },
     "/api/v1/documents": {
       "get": {
-        "description": "List documents visible to the requester.\n\nScope is permission-controlled: requesting `organizacion` without\n`analyses.view_all` returns the requester's own list, not an error (SP-04).",
+        "description": "List documents visible to the requester.\n\nScope is permission-controlled: requesting `organization` without\n`analyses.view_all` returns the requester's own list, not an error (SP-04).",
         "operationId": "get_api_v1_documents",
         "parameters": [
           {
@@ -6332,13 +6344,13 @@
             }
           },
           {
-            "description": "mis_documentos | organizacion",
+            "description": "my_documents | organization",
             "in": "query",
             "name": "scope",
             "required": false,
             "schema": {
-              "default": "mis_documentos",
-              "description": "mis_documentos | organizacion",
+              "default": "organization",
+              "description": "my_documents | organization",
               "title": "Scope",
               "type": "string"
             }
@@ -7270,7 +7282,7 @@
           },
           {
             "in": "query",
-            "name": "version_servicio",
+            "name": "service_version",
             "required": false,
             "schema": {
               "anyOf": [
@@ -7282,7 +7294,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Version Servicio"
+              "title": "Service Version"
             }
           },
           {
@@ -7308,7 +7320,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RespuestaPaginada_list_RiesgoResource__"
+                  "$ref": "#/components/schemas/RespuestaPaginada_list_RiskResource__"
                 }
               }
             },
@@ -7325,7 +7337,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Listar Riesgos",
+        "summary": "List Risks",
         "tags": [
           "risks"
         ]
@@ -7339,14 +7351,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Respuesta_list_RiesgoResource__"
+                  "$ref": "#/components/schemas/Respuesta_list_RiskResource__"
                 }
               }
             },
             "description": "Successful Response"
           }
         },
-        "summary": "Aceptaciones",
+        "summary": "Acceptances",
         "tags": [
           "risks"
         ]
@@ -7360,14 +7372,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Respuesta_list_RiesgoResource__"
+                  "$ref": "#/components/schemas/Respuesta_list_RiskResource__"
                 }
               }
             },
             "description": "Successful Response"
           }
         },
-        "summary": "Seguimientos Pendientes",
+        "summary": "Pending Follow Ups",
         "tags": [
           "risks"
         ]
@@ -7400,7 +7412,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Respuesta_list_SeguimientoPentestListadoResource__"
+                  "$ref": "#/components/schemas/Respuesta_list_PentestFollowUpListResource__"
                 }
               }
             },
@@ -7417,7 +7429,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Listar Seguimientos Pentest",
+        "summary": "List Pentest Follow Ups",
         "tags": [
           "risks"
         ]
@@ -7428,7 +7440,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SeguimientoPentestRequest"
+                "$ref": "#/components/schemas/PentestFollowUpRequest"
               }
             }
           },
@@ -7439,7 +7451,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Respuesta_SeguimientoPentestResource_"
+                  "$ref": "#/components/schemas/Respuesta_PentestFollowUpResource_"
                 }
               }
             },
@@ -7456,7 +7468,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Registrar Seguimiento Pentest",
+        "summary": "Record Pentest Follow Up",
         "tags": [
           "risks"
         ]
@@ -7481,7 +7493,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ActualizarPentestRequest"
+                "$ref": "#/components/schemas/UpdatePentestRequest"
               }
             }
           },
@@ -7509,7 +7521,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Actualizar Pentest",
+        "summary": "Update Pentest",
         "tags": [
           "risks"
         ]
@@ -7535,7 +7547,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Respuesta_list_RespuestaRiesgoResource__"
+                  "$ref": "#/components/schemas/Respuesta_list_RiskResponseResource__"
                 }
               }
             },
@@ -7552,7 +7564,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Listar Archivos Respuesta Pentest",
+        "summary": "List Pentest Response Files",
         "tags": [
           "risks"
         ]
@@ -7575,7 +7587,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RegistrarRespuestaRiesgoRequest"
+                "$ref": "#/components/schemas/RegisterRiskResponseRequest"
               }
             }
           },
@@ -7603,7 +7615,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Registrar Archivo Respuesta Pentest",
+        "summary": "Register Pentest Response File",
         "tags": [
           "risks"
         ]
@@ -7629,7 +7641,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Respuesta_list_RespuestaPentestResource__"
+                  "$ref": "#/components/schemas/Respuesta_list_PentestResponseResource__"
                 }
               }
             },
@@ -7646,7 +7658,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Listar Respuestas Pentest",
+        "summary": "List Pentest Responses",
         "tags": [
           "risks"
         ]
@@ -7694,7 +7706,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Generar Informe Riesgos",
+        "summary": "Generate Risk Report",
         "tags": [
           "risks"
         ]
@@ -7708,14 +7720,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Respuesta_ResumenRiesgosResource_"
+                  "$ref": "#/components/schemas/Respuesta_RiskSummaryResource_"
                 }
               }
             },
             "description": "Successful Response"
           }
         },
-        "summary": "Resumen Riesgos",
+        "summary": "Risk Summary",
         "tags": [
           "risks"
         ]
@@ -7741,7 +7753,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Respuesta_RiesgoDetalleResource_"
+                  "$ref": "#/components/schemas/Respuesta_RiskDetailResource_"
                 }
               }
             },
@@ -7758,7 +7770,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Obtener Riesgo",
+        "summary": "Get Risk",
         "tags": [
           "risks"
         ]
@@ -7781,7 +7793,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/GestionRiesgoRequest"
+                "$ref": "#/components/schemas/ManageRiskRequest"
               }
             }
           },
@@ -7792,7 +7804,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Respuesta_RiesgoResource_"
+                  "$ref": "#/components/schemas/Respuesta_RiskResource_"
                 }
               }
             },
@@ -7809,7 +7821,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Actualizar Riesgo",
+        "summary": "Update Risk",
         "tags": [
           "risks"
         ]
@@ -7834,7 +7846,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SeguimientoRequest"
+                "$ref": "#/components/schemas/FollowUpRequest"
               }
             }
           },
@@ -7845,7 +7857,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Respuesta_HistorialRiesgoResource_"
+                  "$ref": "#/components/schemas/Respuesta_RiskHistoryResource_"
                 }
               }
             },
@@ -7862,7 +7874,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Registrar Seguimiento",
+        "summary": "Record Follow Up",
         "tags": [
           "risks"
         ]
@@ -7888,7 +7900,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Respuesta_list_RespuestaRiesgoResource__"
+                  "$ref": "#/components/schemas/Respuesta_list_RiskResponseResource__"
                 }
               }
             },
@@ -7905,7 +7917,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Listar Respuestas Riesgo",
+        "summary": "List Risk Responses",
         "tags": [
           "risks"
         ]
@@ -7928,7 +7940,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RegistrarRespuestaRiesgoRequest"
+                "$ref": "#/components/schemas/RegisterRiskResponseRequest"
               }
             }
           },
@@ -7956,7 +7968,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Registrar Respuesta Riesgo",
+        "summary": "Register Risk Response",
         "tags": [
           "risks"
         ]
