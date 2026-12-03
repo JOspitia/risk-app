@@ -1,11 +1,11 @@
-"""Configuracion de la aplicacion.
+"""Application configuration.
 
-Las variables de entorno son el unico contrato entre la maquina y el proyecto.
-El arranque **falla** si falta una obligatoria: una configuracion incompleta que
-arranca es peor que una que se niega a arrancar, porque el fallo aparece en
-produccion y no en el desarrollo.
+Environment variables are the only contract between the machine and the project.
+Startup **fails** if a required value is missing: incomplete configuration that
+starts is worse than configuration that refuses to start, because the failure
+would appear in production instead of development.
 
-Ver seccion 8 de docs/ARQUITECTURA.md.
+See section 8 of docs/ARCHITECTURE.md.
 """
 
 from __future__ import annotations
@@ -17,11 +17,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Config(BaseSettings):
-    """Variables de entorno del backend.
+    """Backend environment variables.
 
-    Ningun valor por defecto es utilizable: lo que se puede adivinar, se adivina
-    mal. Las unicas excepciones son las que no son secretas y no importan para la
-    seguridad.
+    No default value is usable: anything guessed is likely to be guessed wrong.
+    The only exceptions are values that are not secret and do not affect security.
     """
 
     model_config = SettingsConfigDict(
@@ -29,115 +28,114 @@ class Config(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
         case_sensitive=False,
-        # `list[str` no tiene representacion JSON: sin esto, pydantic-settings
-        # rechaza el valor del entorno antes de que llegue al validador.
+        # `list[str]` has no JSON representation: without this, pydantic-settings
+        # rejects the environment value before it reaches the validator.
         enable_decoding=False,
     )
 
     # --- Supabase -------------------------------------------------------
 
     supabase_url: str = Field(
-        description="URL del proyecto de Supabase. Define tambien el emisor del JWT.",
+        description="Supabase project URL. It also defines the JWT issuer.",
     )
     supabase_anon_key: str = Field(
-        description="Llave publica. La usa el frontend; nunca la llave de servicio.",
+        description="Public key. Used by the frontend; never use the service key.",
     )
     supabase_s3_endpoint: str | None = Field(
         default=None,
-        description="Endpoint opcional para activar el adaptador S3 alternativo futuro.",
+        description="Optional endpoint for enabling the future alternative S3 adapter.",
     )
     supabase_s3_region: str | None = Field(
         default=None,
-        description="Region opcional para activar el adaptador S3 alternativo futuro.",
+        description="Optional region for enabling the future alternative S3 adapter.",
     )
     supabase_s3_access_key_id: str | None = Field(
         default=None,
-        description="Identificador opcional para el adaptador S3 alternativo futuro.",
+        description="Optional identifier for the future alternative S3 adapter.",
     )
     supabase_service_role_key: str = Field(
-        description="Llave de servicio. Solo backend. Confinada al adaptador de administracion.",
+        description="Service key. Backend only. Restricted to the administration adapter.",
     )
     supabase_jwt_secret: str | None = Field(
         default=None,
-        description="Solo para proyectos con claves simetricas (HS256). Los nuevos usan JWKS.",
+        description="Only for projects with symmetric keys (HS256). New projects use JWKS.",
     )
     supabase_jwks_url: str | None = Field(
         default=None,
-        description="Claves publicas para validar tokens asimetricos (RS256/ES256).",
+        description="Public keys for validating asymmetric tokens (RS256/ES256).",
     )
     supabase_jwt_issuer: str | None = Field(
         default=None,
         description=(
-            "Emisor que se espera en el token. Si no se define, se deriva de "
-            "`SUPABASE_URL`. Solo hace falta separarlo cuando la URL de conexion "
-            "y la URL publica del proyecto son distintas: es lo que pasa en local "
-            "con el backend en Docker, donde se conecta por `host.docker.internal` "
-            "pero el navegador emite los tokens con `127.0.0.1`."
+            "Expected token issuer. If unset, it is derived from "
+            "`SUPABASE_URL`. Set it separately only when the connection URL and "
+            "public project URL differ, as they do locally with the backend in "
+            "Docker: it connects through `host.docker.internal`, while the browser "
+            "issues tokens through `127.0.0.1`."
         ),
     )
 
     supabase_url_public: str | None = Field(
         default=None,
         description=(
-            "URL **publica** del proyecto de Supabase: la que usa el "
-            "navegador. Hace falta separarla de `SUPABASE_URL` cuando el "
-            "backend corre en un contenedor: dentro se conecta por "
-            "`host.docker.internal`, pero las URL que se le devuelven al "
-            "navegador tienen que ser las publicas."
+            "The **public** Supabase project URL used by the browser. Set it "
+            "separately from `SUPABASE_URL` when the backend runs in a container: "
+            "it connects through `host.docker.internal`, but URLs returned to the "
+            "browser must be public."
         ),
     )
 
-    # --- Otros ----------------------------------------------------------
+    # --- Other ----------------------------------------------------------
 
     database_url: str | None = Field(
         default=None,
-        description="Solo para el script de validacion de migraciones en desarrollo.",
+        description="Only for the development migration validation script.",
     )
     max_upload_mb: int = Field(default=50, ge=1, le=200)
     cors_origins: list[str] = Field(
         default_factory=list,
-        description="Origenes permitidos. Se leen separados por comas.",
+        description="Allowed origins, separated by commas.",
     )
     log_level: str = Field(default="INFO")
 
-    # --- Correo ---------------------------------------------------------
+    # --- Email ----------------------------------------------------------
     #
-    # El proveedor de correo se elige por entorno (HU-03, seccion 4). En local
-    # el servidor es Mailpit, que `supabase start` levanta en `localhost:1025`
-    # y sin autenticacion; en produccion es un SMTP con usuario y contrasena.
+    # The email provider is selected per environment (HU-03, section 4). Locally,
+    # Mailpit runs at `localhost:1025` when started by `supabase start`, without
+    # authentication; production uses an SMTP server with a username and password.
 
     email_from: str = Field(
         default="risk-app@localhost",
-        description="Remitente del correo de credenciales.",
+        description="Sender address for credential emails.",
     )
-    email_smtp_host: str = Field(default="localhost", description="Servidor SMTP.")
+    email_smtp_host: str = Field(default="localhost", description="SMTP server.")
     email_smtp_port: int = Field(default=1025, ge=1, le=65535)
-    email_smtp_usuario: str | None = Field(
+    email_smtp_username: str | None = Field(
         default=None,
-        description="Usuario del SMTP. Vacio = sin autenticacion (Mailpit en local).",
+        description="SMTP username. Empty means no authentication (local Mailpit).",
     )
-    email_smtp_contrasena: str | None = Field(
+    email_smtp_password: str | None = Field(
         default=None,
-        description="Contrasena del SMTP. Nunca tiene un valor por defecto.",
+        description="SMTP password. It never has a default value.",
     )
     email_smtp_tls: bool = Field(
         default=False,
-        description="Negociar TLS con el servidor SMTP antes de enviar.",
+        description="Negotiate TLS with the SMTP server before sending.",
     )
 
-    # --- Motor IA -------------------------------------------------------
+    # --- AI engine ------------------------------------------------------
 
     maximo_temperatura: float = Field(
         default=1.0,
         ge=0.0,
         le=1.0,
-        description="Tope del parametro de temperatura del motor (HU-04, seccion 4).",
+        description="Maximum engine temperature parameter (HU-04, section 4).",
     )
     modelos_disponibles: list[str] = Field(
         default_factory=list,
         description=(
-            "Recorte del catalogo de modelos del navegador. Vacio significa "
-            "todos los del catalogo (HU-04, seccion 4)."
+            "Subset of the browser model catalog. Empty means all catalog models "
+            "(HU-04, section 4)."
         ),
     )
     deepseek_api_key: str | None = Field(
@@ -147,52 +145,52 @@ class Config(BaseSettings):
 
     @field_validator("modelos_disponibles", mode="before")
     @classmethod
-    def _separar_modelos(cls, valor: object) -> object:
-        """Acepta la lista separada por comas que llega del `.env`.
+    def _split_models(cls, value: object) -> object:
+        """Accept the comma-separated list provided by `.env`.
 
-        Sin este validador, pydantic-settings intenta parsear el texto como
-        JSON y falla antes de que el validador vea el valor.
+        Without this validator, pydantic-settings tries to parse the text as JSON
+        and fails before the validator can see the value.
         """
-        if isinstance(valor, str):
-            return [modelo.strip() for modelo in valor.split(",") if modelo.strip()]
-        return valor
+        if isinstance(value, str):
+            return [model_name.strip() for model_name in value.split(",") if model_name.strip()]
+        return value
 
     @field_validator("cors_origins", mode="before")
     @classmethod
-    def _partir_origenes(cls, valor: object) -> object:
-        """Acepta la lista separada por comas que llega del `.env`.
+    def _split_origins(cls, value: object) -> object:
+        """Accept the comma-separated list provided by `.env`.
 
-        Sin este validador, pydantic-settings intenta parsear el texto como JSON
-        y falla antes de que el validador vea el valor.
+        Without this validator, pydantic-settings tries to parse the text as JSON
+        and fails before the validator can see the value.
         """
-        if isinstance(valor, str):
-            return [origen.strip() for origen in valor.split(",") if origen.strip()]
-        return valor
+        if isinstance(value, str):
+            return [origin.strip() for origin in value.split(",") if origin.strip()]
+        return value
 
     @field_validator("cors_origins")
     @classmethod
-    def _sin_comodines(cls, valor: list[str]) -> list[str]:
-        """`*` con credenciales es una combinacion que el navegador rechaza.
+    def _reject_wildcards(cls, value: list[str]) -> list[str]:
+        """Browsers reject `*` when credentials are enabled.
 
-        Y aunque la aceptara, abriria la API a cualquier pagina. Se falla al arrancar
-        en lugar de aceptarlo en silencio.
+        Even if accepted, it would expose the API to every website. Fail at startup
+        rather than accepting it silently.
         """
-        if "*" in valor:
+        if "*" in value:
             raise ValueError(
-                "CORS_ORIGINS no puede contener '*' con credenciales: lista los origenes.",
+                "CORS_ORIGINS cannot contain '*' with credentials; list the allowed origins.",
             )
-        return valor
+        return value
 
     @property
     def jwt_issuer(self) -> str:
-        """Emisor del JWT.
+        """JWT issuer.
 
-        Supabase emite los tokens en `{URL_PUBLICA}/auth/v1`. La URL **publica**
-        del proyecto no siempre es la misma que la de **conexion**: dentro de un
-        contenedor, el backend se conecta por `host.docker.internal`, pero el
-        token lo emite el navegador contra la URL publica. Por eso el emisor se
-        puede fijar aparte, y si no se fija se deriva de `SUPABASE_URL`, que es
-        lo correcto cuando ambas coinciden (la nube).
+        Supabase issues tokens at `{PUBLIC_URL}/auth/v1`. The project's **public**
+        URL is not always the same as its **connection** URL: inside a container,
+        the backend connects through `host.docker.internal`, while the browser
+        obtains tokens from the public URL. The issuer can therefore be set
+        separately; if unset, it is derived from `SUPABASE_URL`, which is correct
+        when both URLs match (the cloud deployment).
         """
         if self.supabase_jwt_issuer:
             return self.supabase_jwt_issuer.rstrip("/")
@@ -200,14 +198,13 @@ class Config(BaseSettings):
 
     @property
     def url_public(self) -> str:
-        """URL **publica** del proyecto de Supabase.
+        """The **public** URL of the Supabase project.
 
-        Es la que el navegador puede pedir. Dentro de un contenedor, el
-        backend se conecta por `host.docker.internal`, pero cualquier URL que
-        se le devuelva al navegador tiene que ser la publica: `host.docker`
-        no resuelve fuera de Docker y la peticion falla con "Failed to
-        fetch". Si no se fija, se usa la de conexion, que es lo correcto
-        cuando ambas coinciden (la nube).
+        This is the URL the browser can request. Inside a container, the backend
+        connects through `host.docker.internal`, but any URL returned to the
+        browser must be public: `host.docker` does not resolve outside Docker and
+        the request fails with "Failed to fetch". If unset, the connection URL is
+        used, which is correct when both URLs match (the cloud deployment).
         """
         if self.supabase_url_public:
             return self.supabase_url_public.rstrip("/")
@@ -215,16 +212,17 @@ class Config(BaseSettings):
 
     @property
     def jwks_url(self) -> str:
-        """URL del conjunto de claves publicas del proyecto."""
+        """URL of the project's public key set."""
         if self.supabase_jwks_url:
             return self.supabase_jwks_url
         return f"{self.supabase_url.rstrip('/')}/auth/v1/.well-known/jwks.json"
 
 
 @lru_cache(maxsize=1)
-def obtener_config() -> Config:
-    """Configuracion del proceso. Se cachea: leer el entorno cuesta y no cambia.
+def get_config() -> Config:
+    """Process configuration. It is cached because reading the environment is costly
+    and its values do not change.
 
-    El cache hace que un fallo de arranque se reporte una vez, no en cada peticion.
+    Caching ensures a startup failure is reported once, not on every request.
     """
     return Config()  # type: ignore[call-arg]

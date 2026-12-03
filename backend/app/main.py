@@ -1,49 +1,58 @@
-"""Composicion de la aplicacion: aqui se conectan las piezas.
+"""Application composition root: connect the components here.
 
-Este es el **unico** lugar donde se sabe que existe FastAPI, que existen los
-adaptadores y que existen los casos de uso. Todo lo demas trabaja con puertos.
+This is the **only** place that knows FastAPI, adapters, and use cases exist.
+Everything else works through ports.
 
-El arranque **falla** si falta una variable de entorno obligatoria: una
-configuracion incompleta que arranca es peor que una que se niega a arrancar,
-porque el fallo aparece en produccion y no en el desarrollo.
+Startup **fails** when a required environment variable is missing. An
+incomplete configuration that starts is worse than one that fails immediately,
+because the failure would otherwise appear in production instead of development.
 """
 
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.routing import APIRoute
 
 from app.adapters.http.error_handlers import registrar_manejadores
-from app.adapters.http.middleware import ContextoAuditoriaMiddleware
+from app.adapters.http.health import router as health_router
+from app.adapters.http.middleware import AuditContextMiddleware
 from app.adapters.http.routers.auth import router as router_auth
-from app.adapters.http.routers.configuracion import router as router_configuracion
-from app.adapters.http.routers.documentos import router as router_documentos
-from app.adapters.http.routers.inferencia import router as router_inferencia
-from app.adapters.http.routers.permisos import router as router_permisos
-from app.adapters.http.routers.plantillas import router as router_plantillas
-from app.adapters.http.routers.reanalisis import router as router_reanalisis
-from app.adapters.http.routers.riesgos import router as router_riesgos
+from app.adapters.http.routers.configuration import router as router_configuracion
+from app.adapters.http.routers.documents import router as router_documentos
+from app.adapters.http.routers.inference import router as router_inferencia
+from app.adapters.http.routers.jobs import router as router_trabajos
+from app.adapters.http.routers.permissions import router as permissions_router
+from app.adapters.http.routers.reanalysis import router as router_reanalisis
+from app.adapters.http.routers.risks import router as router_riesgos
 from app.adapters.http.routers.roles import router as router_roles
-from app.adapters.http.routers.trabajos import router as router_trabajos
-from app.adapters.http.routers.usuarios import router as router_usuarios
-from app.adapters.http.salud import router as router_salud
-from app.adapters.supabase.cliente import crear_cliente_http
-from app.config import Config, obtener_config
+from app.adapters.http.routers.templates import router as router_plantillas
+from app.adapters.http.routers.users import router as router_users
+from app.adapters.supabase.client import create_http_client
+from app.config import Config, get_config
 
 logger = logging.getLogger(__name__)
 
 
+def _operation_id(route: APIRoute) -> str:
+    """Build stable, English OpenAPI operation IDs from the public route."""
+    method = min(route.methods or {"GET"}).lower()
+    path = re.sub(r"\{[^}]+\}", "by_id", route.path).strip("/").replace("/", "_")
+    return f"{method}_{path}"
+
+
 @asynccontextmanager
 async def ciclo_de_vida(app: FastAPI) -> AsyncIterator[None]:
-    """Arranque y apagado.
+    """Startup and shutdown.
 
-    El apagado cierra el cliente HTTP de Supabase. Sin eso, el proceso avisa del
-    cierre con una conexion abierta y el `docker compose down` tarda.
+    Shutdown closes the Supabase HTTP client. Otherwise, the process exits with
+    an open connection and `docker compose down` takes longer.
     """
     config: Config = app.state.config
     logging.basicConfig(
@@ -60,30 +69,31 @@ async def ciclo_de_vida(app: FastAPI) -> AsyncIterator[None]:
     logger.info("Apagando Risk-app")
 
 
-def crear_app(
+def create_app(
     config: Config | None = None,
     cliente_http: httpx.AsyncClient | None = None,
 ) -> FastAPI:
-    """Construye la aplicacion FastAPI.
+    """Build the FastAPI application.
 
-    Los routers se montan aqui. Cada endpoint nace en su router y el router se
-    registra en un solo lugar: el registro disperso hace imposible responder
-    "que endpoints existen".
+    Routers are mounted here. Each endpoint is defined in its router, and all
+    routers are registered in one place: scattered registration makes it
+    impossible to answer "which endpoints exist?".
 
-    `config` y `cliente_http` se pueden inyectar: es lo que permite probar la
-    aplicacion sin red y sin base de datos. Por defecto salen del entorno.
+    `config` and `cliente_http` can be injected to test the application without
+    a network or database. By default, they are loaded from the environment.
     """
-    config = config or obtener_config()
-    cliente_http = cliente_http or crear_cliente_http(
+    config = config or get_config()
+    cliente_http = cliente_http or create_http_client(
         config.supabase_url,
         config.supabase_anon_key,
     )
 
     app = FastAPI(
         title="Risk-app",
-        description="Analisis privado de documentos.",
+        description="Private document analysis API.",
         version="0.1.0",
         lifespan=ciclo_de_vida,
+        generate_unique_id_function=_operation_id,
     )
 
     app.state.config = config
@@ -97,25 +107,25 @@ def crear_app(
         allow_headers=["*"],
     )
 
-    # El filtro de autenticacion se registra **exactamente una vez**:
-    # registrarlo dos veces produce el doble de trabajo por peticion y dos
-    # contextos de auditoria (`SKILL.md` 7).
+    # Register the authentication filter **exactly once**:
+    # registering it twice doubles the work per request and creates two
+    # audit contexts (`SKILL.md` 7).
     app.add_middleware(
-        ContextoAuditoriaMiddleware,
+        AuditContextMiddleware,
         config=config,
     )
 
-    # Un unico manejador de errores: el envelope es el mismo en exito y en
-    # error (Gate 5).
+    # Use a single error handler: the envelope is the same for success and
+    # error responses (Gate 5).
     registrar_manejadores(app)
 
-    # Los routers se montan aqui. El registro esta disperso: cada router se anade
-    # en un solo lugar, y por eso se puede responder "que endpoints existen".
-    app.include_router(router_salud)
+    # Mount the routers here. Registration is centralized: each router is added
+    # in one place, making it easy to answer "which endpoints exist?".
+    app.include_router(health_router)
     app.include_router(router_auth)
     app.include_router(router_roles)
-    app.include_router(router_permisos)
-    app.include_router(router_usuarios)
+    app.include_router(permissions_router)
+    app.include_router(router_users)
     app.include_router(router_configuracion)
     app.include_router(router_documentos)
     app.include_router(router_inferencia)
@@ -127,4 +137,4 @@ def crear_app(
     return app
 
 
-app = crear_app()
+app = create_app()

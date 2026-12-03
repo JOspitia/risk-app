@@ -1,1 +1,1 @@
-"""Adaptador de entrada: routers, esquemas, envelope y manejadores de error."""
+"""HTTP input adapter: routers, schemas, response envelope, and error handlers."""

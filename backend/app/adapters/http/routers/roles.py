@@ -1,18 +1,17 @@
-"""Router del catalogo de roles.
+"""Router for the role catalog.
 
 Lo que hay:
 
-- `GET /api/v1/roles`: el catalogo de roles y permisos, con los permisos
-  efectivos del usuario autenticado.
-- `POST /api/v1/roles`: un rol nuevo en el catalogo.
-- `PATCH /api/v1/roles/{clave}`: el nombre o la matriz de permisos de un rol.
-- `DELETE /api/v1/roles/{clave}`: un rol del catalogo.
+- `GET /api/v1/roles`: the role catalog and the authenticated user's effective permissions.
+- `POST /api/v1/roles`: create a catalog role.
+- `PATCH /api/v1/roles/{role_key}`: update a role's name or permission matrix.
+- `DELETE /api/v1/roles/{role_key}`: delete a catalog role.
 
-Los permisos efectivos del usuario van en `/api/v1/permisos`, que es otro
-router.
+The authenticated user's effective permissions are also available at
+`/api/v1/permissions`.
 
-**El router no decide permisos.** Cada caso de uso comprueba el suyo, en el
-caso de uso (CA-03): el router solo orquesta y elige el status.
+**The router does not authorize requests.** Each use case checks its own
+permission (CA-03); the router only orchestrates and selects the status code.
 """
 
 from __future__ import annotations
@@ -31,93 +30,93 @@ from app.adapters.http.deps import (
 )
 from app.adapters.http.responses import Respuesta
 from app.adapters.http.schemas.roles import (
-    ActualizarRolRequest,
-    CatalogoResource,
-    CrearRolRequest,
-    RolResource,
+    CreateRoleRequest,
+    RoleCatalogResource,
+    RoleResource,
+    UpdateRoleRequest,
 )
-from app.application.audit.contexto import AuditContext
-from app.application.dto.catalogo import ActualizarRolCommand, CrearRolCommand
-from app.application.use_cases.consultar_catalogo import ConsultarCatalogo
-from app.application.use_cases.gestionar_roles import ActualizarRol, CrearRol, EliminarRol
+from app.application.audit.context import AuditContext
+from app.application.dto.catalog import ActualizarRolCommand, CrearRolCommand
+from app.application.use_cases.manage_roles import ActualizarRol, CrearRol, EliminarRol
+from app.application.use_cases.query_catalog import ConsultarCatalogo
 
 router = APIRouter(prefix="/api/v1/roles", tags=["roles"])
 
 
-@router.get("", response_model=Respuesta[CatalogoResource])
-async def consultar_catalogo(
+@router.get("", response_model=Respuesta[RoleCatalogResource])
+async def get_role_catalog(
     ctx: AuditContext = Depends(contexto_auditoria),
     caso: ConsultarCatalogo = Depends(caso_consultar_catalogo),
-) -> Respuesta[CatalogoResource]:
-    """El catalogo de roles, con los permisos efectivos del usuario.
+) -> Respuesta[RoleCatalogResource]:
+    """Return the role catalog with the authenticated user's effective permissions.
 
-    Exige `organizacion.gestionar` o `usuarios.gestionar`: sin ninguno de los
-    dos, la respuesta es 403.
+    Requires `organizacion.gestionar` or `usuarios.gestionar`; without either,
+    the response is 403.
     """
-    catalogo = await caso.ejecutar(ctx)
+    catalogo = await caso.execute(ctx)
     return Respuesta.ok(
-        data=CatalogoResource.from_model(catalogo),
-        mensaje="Catalog retrieved",
+        data=RoleCatalogResource.from_model(catalogo),
+        message="Catalog retrieved",
     )
 
 
-@router.post("", response_model=Respuesta[RolResource], status_code=status.HTTP_201_CREATED)
-async def crear_rol(
-    cmd: CrearRolRequest,
+@router.post("", response_model=Respuesta[RoleResource], status_code=status.HTTP_201_CREATED)
+async def create_role(
+    cmd: CreateRoleRequest,
     ctx: AuditContext = Depends(contexto_de_creacion_rol),
     caso: CrearRol = Depends(caso_crear_rol),
-) -> Respuesta[RolResource]:
-    """Crea un rol del catalogo.
+) -> Respuesta[RoleResource]:
+    """Create a role in the catalog.
 
-    Exige `usuarios.gestionar`. Si la clave ya existe, la respuesta es 409
-    (SP-07). Los roles del sistema no se crean aqui: vienen con el sistema.
+    Requires `usuarios.gestionar`. If the key already exists, the response is
+    409 (SP-07). Built-in roles are not created here.
     """
-    rol = await caso.ejecutar(
+    role = await caso.execute(
         CrearRolCommand(
-            clave=cmd.clave,
-            nombre=cmd.nombre,
-            descripcion=cmd.descripcion,
-            permisos=tuple(cmd.permisos),
+            key=cmd.key,
+            name=cmd.name,
+            description=cmd.description,
+            permissions=tuple(cmd.permissions),
         ),
         ctx,
     )
-    return Respuesta.ok(data=RolResource.from_model(rol), mensaje="Role created")
+    return Respuesta.ok(data=RoleResource.from_model(role), message="Role created")
 
 
-@router.patch("/{clave}", response_model=Respuesta[RolResource])
-async def actualizar_rol(
-    clave: str,
-    cmd: ActualizarRolRequest,
+@router.patch("/{role_key}", response_model=Respuesta[RoleResource])
+async def update_role(
+    role_key: str,
+    cmd: UpdateRoleRequest,
     ctx: AuditContext = Depends(contexto_de_modificacion_rol),
     caso: ActualizarRol = Depends(caso_actualizar_rol),
-) -> Respuesta[RolResource]:
-    """Modifica un rol del catalogo: su nombre o su matriz de permisos.
+) -> Respuesta[RoleResource]:
+    """Update a role's name, description, or permission matrix.
 
-    Exige `usuarios.gestionar`. Un rol del sistema es 422 (SP-05) y un rol
-    que no existe es 404.
+    Requires `usuarios.gestionar`. A built-in role returns 422 (SP-05); a
+    missing role returns 404.
     """
-    rol = await caso.ejecutar(
+    role = await caso.execute(
         ActualizarRolCommand(
-            clave=clave,
-            nombre=cmd.nombre,
-            descripcion=cmd.descripcion,
-            permisos=tuple(cmd.permisos) if cmd.permisos is not None else None,
+            key=role_key,
+            name=cmd.name,
+            description=cmd.description,
+            permissions=tuple(cmd.permissions) if cmd.permissions is not None else None,
         ),
         ctx,
     )
-    return Respuesta.ok(data=RolResource.from_model(rol), mensaje="Role updated")
+    return Respuesta.ok(data=RoleResource.from_model(role), message="Role updated")
 
 
-@router.delete("/{clave}", response_model=Respuesta[RolResource])
-async def eliminar_rol(
-    clave: str,
+@router.delete("/{role_key}", response_model=Respuesta[RoleResource])
+async def delete_role(
+    role_key: str,
     ctx: AuditContext = Depends(contexto_de_eliminacion_rol),
     caso: EliminarRol = Depends(caso_eliminar_rol),
-) -> Respuesta[RolResource]:
-    """Elimina un rol del catalogo y su matriz de permisos.
+) -> Respuesta[RoleResource]:
+    """Delete a role and its permission matrix.
 
-    Exige `usuarios.gestionar`. Un rol del sistema es 422 (SP-06) y un rol
-    que no existe es 404.
+    Requires `usuarios.gestionar`. A built-in role returns 422 (SP-06); a
+    missing role returns 404.
     """
-    rol = await caso.ejecutar(clave, ctx)
-    return Respuesta.ok(data=RolResource.from_model(rol), mensaje="Role deleted")
+    role = await caso.execute(role_key, ctx)
+    return Respuesta.ok(data=RoleResource.from_model(role), message="Role deleted")

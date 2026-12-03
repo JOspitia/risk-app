@@ -1,14 +1,13 @@
-"""Router de autenticacion.
+"""Authentication router.
 
-**No hay endpoint de login.** El backend no emite tokens: el login lo hace el
-SDK de Supabase en el navegador, con `signInWithPassword`. `POST
-/api/v1/auth/login` no existe, y si aparece en un router es un error
-(`SKILL.md` 5.2).
+**There is no login endpoint.** The backend does not issue tokens; the browser
+uses Supabase SDK's `signInWithPassword`. `POST /api/v1/auth/login` does not
+exist, and adding it to a router would be an error (`SKILL.md` 5.2).
 
-Lo que hay:
+Available endpoints:
 
-- `GET /api/v1/auth/me`: el perfil del usuario autenticado.
-- `POST /api/v1/auth/logout`: revoca la sesion del usuario autenticado.
+- `GET /api/v1/auth/me`: the authenticated user's profile.
+- `POST /api/v1/auth/logout`: revoke the authenticated user's session.
 """
 
 from __future__ import annotations
@@ -16,86 +15,85 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends
 
 from app.adapters.http.deps import (
-    caso_cambiar_contrasena,
-    caso_cerrar_sesion,
-    contexto_de_cambio,
-    contexto_de_cierre,
+    confirm_password_change_use_case,
+    password_change_context,
     requiere_autenticado,
     requiere_perfil,
+    sign_out_context,
+    sign_out_use_case,
 )
 from app.adapters.http.responses import Respuesta
 from app.adapters.http.schemas.auth import (
-    CambioContrasenaResource,
-    CierreSesionResource,
-    PerfilResource,
+    PasswordChangeConfirmationResource,
+    ProfileResource,
+    SessionSignOutResource,
 )
-from app.application.audit.contexto import AuditContext
-from app.application.dto.perfil import PerfilDTO
-from app.application.use_cases.cambiar_contrasena import CambiarContrasena
-from app.application.use_cases.cerrar_sesion import CerrarSesion
-from app.domain.entities.credencial import CredencialSesion
+from app.application.audit.context import AuditContext
+from app.application.dto.profile import ProfileDTO
+from app.application.use_cases.change_password import ConfirmPasswordChange
+from app.application.use_cases.sign_out import SignOut
+from app.domain.entities.credential import SessionCredential
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
 
-@router.get("/me", response_model=Respuesta[PerfilResource])
-async def mi_perfil(
-    perfil: PerfilDTO = Depends(requiere_perfil),
-) -> Respuesta[PerfilResource]:
-    """El perfil del usuario autenticado.
+@router.get("/me", response_model=Respuesta[ProfileResource])
+async def get_current_profile(
+    profile: ProfileDTO = Depends(requiere_perfil),
+) -> Respuesta[ProfileResource]:
+    """Return the authenticated user's profile.
 
-    Responde 200 con el perfil dentro del envelope. Responde 401 si no hay
-    credencial valida y 403 con el codigo `perfil_inexistente` si el usuario
-    esta autenticado pero no tiene perfil.
+    Return 200 with the profile in the response envelope. Return 401 when no
+    valid credential is present and 403 with code `perfil_inexistente` when the
+    user is authenticated but has no profile.
     """
     return Respuesta.ok(
-        data=PerfilResource.from_model(perfil),
-        mensaje="Profile retrieved",
+        data=ProfileResource.from_model(profile),
+        message="Profile retrieved",
     )
 
 
-@router.post("/logout", response_model=Respuesta[CierreSesionResource])
-async def cerrar_sesion(
-    credencial: CredencialSesion = Depends(requiere_autenticado),
-    ctx: AuditContext = Depends(contexto_de_cierre),
-    caso: CerrarSesion = Depends(caso_cerrar_sesion),
-) -> Respuesta[CierreSesionResource]:
-    """Cierra la sesion del usuario autenticado.
+@router.post("/logout", response_model=Respuesta[SessionSignOutResource])
+async def sign_out(
+    credential: SessionCredential = Depends(requiere_autenticado),
+    ctx: AuditContext = Depends(sign_out_context),
+    use_case: SignOut = Depends(sign_out_use_case),
+) -> Respuesta[SessionSignOutResource]:
+    """Sign out the authenticated user.
 
-    Revoca el `session_id` del token, de modo que el token deja de servir de
-    inmediato, sin esperar su expiracion natural (ADR-31). No necesita cuerpo:
-    la sesion que se revoca es la del token.
+    Revoke the token's `session_id` so the token stops working immediately,
+    without waiting for its natural expiration (ADR-31). No request body is
+    needed; the revoked session is the one identified by the token.
     """
-    resultado = await caso.ejecutar(credencial, ctx)
+    result = await use_case.execute(credential, ctx)
     return Respuesta.ok(
-        data=CierreSesionResource.from_model(resultado),
-        mensaje="Session closed",
+        data=SessionSignOutResource.from_model(result),
+        message="Session closed",
     )
 
 
-@router.post("/cambiar-contrasena", response_model=Respuesta[CambioContrasenaResource])
-async def cambiar_contrasena(
-    perfil: PerfilDTO = Depends(requiere_perfil),
-    credencial: CredencialSesion = Depends(requiere_autenticado),
-    ctx: AuditContext = Depends(contexto_de_cambio),
-    caso: CambiarContrasena = Depends(caso_cambiar_contrasena),
-) -> Respuesta[CambioContrasenaResource]:
-    """Confirma el cambio de credencial del usuario autenticado.
+@router.post("/change-password", response_model=Respuesta[PasswordChangeConfirmationResource])
+async def confirm_password_change(
+    profile: ProfileDTO = Depends(requiere_perfil),
+    credential: SessionCredential = Depends(requiere_autenticado),
+    ctx: AuditContext = Depends(password_change_context),
+    use_case: ConfirmPasswordChange = Depends(confirm_password_change_use_case),
+) -> Respuesta[PasswordChangeConfirmationResource]:
+    """Confirm the authenticated user's password change.
 
-    **No cambia la contrasena.** La credencial vive en Supabase Auth (ADR-05):
-    el frontend la cambia con `supabase.auth.updateUser` y despues llama a esta
-    ruta para confirmar. El backend no ve la contrasena, no la verifica y no la
-    almacena.
+    **This does not change the password.** Supabase Auth owns the credential
+    (ADR-05): the frontend changes it with `supabase.auth.updateUser` and then
+    calls this route to confirm. The backend never sees, verifies, or stores the
+    password.
 
-    Lo que hace es limpiar `perfiles.debe_cambiar_contrasena` de la fila del
-    usuario y dejar el hecho en la bitacora. Sin esa limpieza, la bandera
-    seguiria mandando al usuario a cambiar la credencial en cada inicio de
-    sesion, aunque ya la haya cambiado.
+    This clears `perfiles.debe_cambiar_contrasena` for the user and records the
+    event in the audit log. Without clearing the flag, the user would be asked
+    to change the credential at every sign-in, even after changing it.
 
-    No necesita cuerpo: la fila que se modifica es la del token.
+    No request body is needed; the updated row is identified by the token.
     """
-    resultado = await caso.ejecutar(credencial, ctx)
+    result = await use_case.execute(credential, ctx)
     return Respuesta.ok(
-        data=CambioContrasenaResource.from_model(resultado),
-        mensaje="Credentials confirmed",
+        data=PasswordChangeConfirmationResource.from_model(result),
+        message="Credentials confirmed",
     )

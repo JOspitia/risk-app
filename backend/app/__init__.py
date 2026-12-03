@@ -1,11 +1,11 @@
-"""Risk-app: API de analisis privado de documentos.
+"""Risk-app: private document analysis API.
 
-Estructura hexagonal (ADR-04):
+Hexagonal architecture (ADR-04):
 
-- `domain/`: entidades, value objects, puertos y reglas puras. Sin frameworks.
-- `application/`: casos de uso, DTO y auditoria. No conoce HTTP.
-- `adapters/`: entrada (HTTP) y salida (Supabase, almacenamiento, LLM, ETL).
-- `worker/`: consumidor de la cola. Llega en la v2.
+- `domain/`: entities, value objects, ports, and pure rules. No frameworks.
+- `application/`: use cases, DTOs, and audit. No HTTP knowledge.
+- `adapters/`: input (HTTP) and output (Supabase, storage, LLM, ETL).
+- `worker/`: queue consumer. Planned for version 2.
 
-La frontera se verifica sola con `import-linter`.
+The dependency boundary is verified automatically with `import-linter`.
 """

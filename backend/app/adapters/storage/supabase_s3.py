@@ -1,7 +1,7 @@
-"""Presigna cargas directas a Supabase Storage mediante su protocolo S3.
+"""Presign direct uploads to Supabase Storage using its S3 protocol.
 
-El JWT del usuario es el token de sesion S3, de modo que Storage aplica RLS.
-No se usan las credenciales S3 de servicio, que tienen acceso global y evaden RLS.
+The user's JWT is the S3 session token, so Storage applies RLS.
+Service S3 credentials are not used because they have global access and bypass RLS.
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from botocore.session import get_session  # type: ignore[import-untyped]
 
 
 class StorageS3Presigner:
-    """Genera URLs PUT temporales limitadas por sesion JWT y RLS."""
+    """Generate temporary PUT URLs constrained by the JWT session and RLS."""
 
     def __init__(
         self,
@@ -33,7 +33,7 @@ class StorageS3Presigner:
         ruta: str,
         expira_en: int,
     ) -> str:
-        """Presigna un PUT PDF; Storage valida el JWT/RLS al usar la URL."""
+        """Presign a PDF PUT; Storage validates the JWT and RLS when the URL is used."""
         if not 1 <= expira_en <= 900:
             raise ValueError("The upload URL cannot exceed 900 seconds")
         if not self._token_sesion:

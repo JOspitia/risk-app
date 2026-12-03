@@ -1,28 +1,28 @@
-"""Middleware de contexto de auditoria.
+"""Audit-context middleware.
 
-Es el "filtro de autenticacion" de `SKILL.md` 1.11. Hace exactamente siete
-pasos, en este orden (`SKILL.md` 5.2):
+This is the "authentication filter" from `SKILL.md` 1.11. It performs exactly
+seven steps in this order (`SKILL.md` 5.2):
 
-1. Extraer el bearer token del header `Authorization`.
-2. Verificar la firma. La clave publica sale del **JWKS del proyecto**; el
-   secreto simetrico (`SUPABASE_JWT_SECRET`) solo se usa cuando el proyecto
-   tiene claves simetricas (ADR-31, Gate 2 del checklist).
-3. Verificar `exp`, `aud` e `iss`. El emisor esperado es
-   `{SUPABASE_URL}/auth/v1`, no una cadena inventada por la aplicacion.
-4. Verificar que el `session_id` no este revocado.
-5. Resolver el perfil (rol, organizacion) desde `perfiles`.
-6. Construir el `AuditContext` y resolver los **permisos efectivos** del
-   actor, una vez por peticion.
-7. Si algo falla -> **contexto anonimo**. Los endpoints protegidos llaman a un
-   guard, y el guard levanta el 401.
+1. Extract the bearer token from the `Authorization` header.
+2. Verify the signature. The public key comes from the project's **JWKS**;
+   the symmetric secret (`SUPABASE_JWT_SECRET`) is used only when the project
+   has symmetric keys (ADR-31, checklist Gate 2).
+3. Verify `exp`, `aud`, and `iss`. The expected issuer is
+   `{SUPABASE_URL}/auth/v1`, not an application-invented string.
+4. Verify that `session_id` has not been revoked.
+5. Resolve the profile (role and organization) from `perfiles`.
+6. Build `AuditContext` and resolve the actor's **effective permissions** once
+   per request.
+7. On failure, use an **anonymous context**. Protected endpoints call a guard,
+   and the guard raises 401.
 
-Dos reglas que no se negocian:
+Two non-negotiable rules:
 
-- El token se lee **solo** del header `Authorization`. Nunca del cuerpo ni de
-  la query (CE-05).
-- Una credencial invalida **no** es un 401 inmediato: es un contexto anonimo.
-  El 401 lo levanta el guard de la ruta protegida, y asi una ruta publica
-  (como `/health`) sigue respondiendo sin token.
+- Read the token **only** from the `Authorization` header, never from the body
+  or query string (CE-05).
+- An invalid credential does **not** immediately return 401; it creates an
+  anonymous context. The protected-route guard raises 401, so public routes
+  (such as `/health`) still respond without a token.
 """
 
 from __future__ import annotations
@@ -43,38 +43,38 @@ from starlette.datastructures import Headers
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.responses import Response
 
-from app.adapters.supabase.auditoria import AuditoriaRepositorySupabase
-from app.adapters.supabase.cliente import ClienteDatos
-from app.adapters.supabase.perfiles import PerfilRepositorySupabase
-from app.adapters.supabase.permisos import PermisosRepositorySupabase
-from app.adapters.supabase.sesiones import SesionRevocadaRepositorySupabase
-from app.application.audit.contexto import AuditContext
-from app.application.dto.perfil import PerfilDTO
-from app.application.use_cases.obtener_perfil import ObtenerPerfil
-from app.application.use_cases.obtener_permisos import ObtenerPermisos
+from app.adapters.supabase.audit import SupabaseAuditRepository
+from app.adapters.supabase.client import DataClient
+from app.adapters.supabase.permissions import PermissionsRepositorySupabase
+from app.adapters.supabase.profiles import PerfilRepositorySupabase
+from app.adapters.supabase.sessions import RevokedSessionRepositorySupabase
+from app.application.audit.context import AuditContext
+from app.application.dto.profile import ProfileDTO
+from app.application.use_cases.get_profile import GetProfile
+from app.application.use_cases.permissions import ResolvePermissions
 from app.config import Config
-from app.domain.entities.auditoria import EventoAuditoria
-from app.domain.entities.credencial import CredencialSesion
-from app.domain.errors import ErrorInesperado, PerfilInexistenteError
+from app.domain.entities.audit import AuditEvent
+from app.domain.entities.credential import SessionCredential
+from app.domain.errors import ProfileNotFoundError, UnexpectedError
 
 logger = logging.getLogger(__name__)
 
-# La audiencia que emite Supabase Auth para un usuario con sesion.
-# `Config` todavia no la expone como variable de entorno; mientras tanto, la
-# convencion de Supabase Auth es la que manda (HU-01, seccion 4).
-AUDIENCIA_AUTENTICADO = "authenticated"
+# The audience Supabase Auth issues for a user with an active session.
+# `Config` does not expose it as an environment variable yet; use the Supabase
+# Auth convention in the meantime (HU-01, section 4).
+AUTHENTICATED_AUDIENCE = "authenticated"
 
-# Los claims que un token de sesion tiene que traer. Faltar cualquiera de
-# ellos invalida el token: un token sin `session_id` no se puede revocar.
-CLAIMS_REQUERIDOS = ("exp", "aud", "iss", "sub", "session_id")
+# Required claims for a session token. The token is invalid if any are missing:
+# a token without `session_id` cannot be revoked.
+REQUIRED_CLAIMS = ("exp", "aud", "iss", "sub", "session_id")
 
-PREFIJO_BEARER = "bearer"
+BEARER_PREFIX = "bearer"
 
-# El algoritmo simetrico: solo aplica a los proyectos con claves simetricas.
-ALGORITMO_SIMETRICO = "HS256"
+# Symmetric algorithm; only applies to projects with symmetric keys.
+SYMMETRIC_ALGORITHM = "HS256"
 
-# Los algoritmos asimetricos: se verifican con el JWKS del proyecto.
-ALGORITMOS_ASIMETRICOS = (
+# Asymmetric algorithms; verified with the project's JWKS.
+ASYMMETRIC_ALGORITHMS = (
     "RS256",
     "RS384",
     "RS512",
@@ -87,342 +87,342 @@ ALGORITMOS_ASIMETRICOS = (
     "EdDSA",
 )
 
-# Accion con la que se registra la anomalia del header repetido (CE-07).
-ACCION_ANOMALIA_AUTORIZACION = "sesion.anomalia_autorizacion"
+# Audit action for a repeated Authorization header (CE-07).
+AUTHORIZATION_HEADER_ANOMALY_ACTION = "session.authorization_header_anomaly"
 
 
-class TokenInvalidoError(Exception):
-    """El token no pasa la validacion.
+class InvalidTokenError(Exception):
+    """The token failed validation.
 
-    El motivo se registra en el log y **no** viaja al cliente: distinguir
-    "firma invalida" de "vencido" en la respuesta es informacion para quien
-    intenta adivinar un token.
+    The reason is logged and **not** returned to the client: distinguishing an
+    invalid signature from an expired token would help someone guess tokens.
     """
 
-    def __init__(self, motivo: str) -> None:
-        super().__init__(motivo)
-        self.motivo = motivo
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
 
 
 @dataclass(frozen=True)
-class TokenExtraido:
-    """El token del header `Authorization` y si el header venia repetido."""
+class ExtractedToken:
+    """Token from the `Authorization` header and whether the header was repeated."""
 
     token: str | None
-    header_repetido: bool
+    repeated_header: bool
 
 
-def extraer_token(headers: Headers) -> TokenExtraido:
-    """Lee el token **solo** del header `Authorization`.
+def extract_token(headers: Headers) -> ExtractedToken:
+    """Read the token **only** from the `Authorization` header.
 
-    - `Authorization: Bearer <token>` -> el token.
-    - `Authorization: Bearer` (sin token) -> nada (CE-01).
-    - `Authorization: <token>` (sin `Bearer`) -> nada (CE-02): el backend no
-      adivina el formato.
-    - Espacios al principio o al final -> se recortan (CE-03).
-    - Header repetido -> se toma el primero y se marca la anomalia (CE-07).
+    - `Authorization: Bearer <token>` -> return the token.
+    - `Authorization: Bearer` (no token) -> return nothing (CE-01).
+    - `Authorization: <token>` (no `Bearer`) -> return nothing (CE-02); the
+      backend does not guess the format.
+    - Leading or trailing whitespace -> trim it (CE-03).
+    - Repeated header -> use the first value and mark the anomaly (CE-07).
 
-    Un header repetido puede llegar como dos cabeceras o como una sola con
-    comas. Las dos formas se tratan igual.
+    A repeated header may arrive as two header fields or as one comma-separated
+    value. Both forms are handled the same way.
     """
-    valores = headers.getlist("authorization")
-    if not valores:
-        return TokenExtraido(token=None, header_repetido=False)
+    values = headers.getlist("authorization")
+    if not values:
+        return ExtractedToken(token=None, repeated_header=False)
 
-    repetido = len(valores) > 1
-    valor = valores[0].strip()
+    repeated = len(values) > 1
+    value = values[0].strip()
 
-    if "," in valor:
-        # Varias credenciales en una sola cabecera: se toma la primera.
-        repetido = True
-        valor = valor.split(",", 1)[0].strip()
+    if "," in value:
+        # Multiple credentials in one header: use the first one.
+        repeated = True
+        value = value.split(",", 1)[0].strip()
 
-    if not valor:
-        return TokenExtraido(token=None, header_repetido=repetido)
+    if not value:
+        return ExtractedToken(token=None, repeated_header=repeated)
 
-    partes = valor.split(None, 1)
-    if len(partes) != 2 or partes[0].lower() != PREFIJO_BEARER:
-        return TokenExtraido(token=None, header_repetido=repetido)
+    parts = value.split(None, 1)
+    if len(parts) != 2 or parts[0].lower() != BEARER_PREFIX:
+        return ExtractedToken(token=None, repeated_header=repeated)
 
-    token = partes[1].strip()
+    token = parts[1].strip()
     if not token:
-        return TokenExtraido(token=None, header_repetido=repetido)
-    return TokenExtraido(token=token, header_repetido=repetido)
+        return ExtractedToken(token=None, repeated_header=repeated)
+    return ExtractedToken(token=token, repeated_header=repeated)
 
 
-class ValidadorToken:
-    """Verifica el token que emite Supabase Auth.
+class TokenValidator:
+    """Verify tokens issued by Supabase Auth.
 
-    La via por defecto son las **claves publicas del proyecto** (JWKS): es lo
-    que usan los proyectos con claves asimetricas, y el JWKS dice en su
-    cabecera que algoritmo se uso.
+    The default path uses the project's **public keys** (JWKS), as used by
+    projects with asymmetric keys. The JWKS header identifies the algorithm.
 
-    `SUPABASE_JWT_SECRET` es el camino alternativo, y solo aplica a los
-    tokens `HS256`: es el de los proyectos con claves simetricas. Que la
-    variable este en el entorno **no** decide el algoritmo: lo decide el
-    token. Un proyecto con claves asimetricas que todavia tenga el secreto
-    viejo en el entorno sigue validando por JWKS, que es lo que pide Gate 2.
+    `SUPABASE_JWT_SECRET` is the alternative path and applies only to `HS256`
+    tokens from projects with symmetric keys. The variable's presence in the
+    environment does **not** choose the algorithm; the token does. A project
+    with asymmetric keys continues to validate through JWKS even if the old
+    secret remains in the environment, as required by Gate 2.
 
-    Verificado el 2026-11-28 contra el stack local: el token de acceso viene
-    firmado con `ES256` y el JWKS del proyecto publica la clave `ES256`
-    correspondiente, aunque el secreto simetrico siga presente en el entorno.
+    Verified against the local stack on 2026-11-28: the access token is signed
+    with `ES256`, and the project's JWKS publishes the corresponding `ES256`
+    key even when the symmetric secret remains in the environment.
     """
 
     def __init__(self, config: Config, cliente_jwks: PyJWKClient | None = None) -> None:
         self._config = config
-        self._secreto = config.supabase_jwt_secret
-        self._cliente_jwks = cliente_jwks or PyJWKClient(config.jwks_url)
+        self._secret = config.supabase_jwt_secret
+        self._jwks_client = cliente_jwks or PyJWKClient(config.jwks_url)
 
-    async def validar(self, token: str) -> CredencialSesion:
-        """Devuelve la credencial que el token acredita, o falla.
+    async def validate(self, token: str) -> SessionCredential:
+        """Return the credential established by the token or raise an error.
 
-        Falla con `TokenInvalidoError` para **cualquier** token que no pase la
-        validacion: malformado, con firma adulterada, vencido, con `aud` o
-        `iss` que no son los del proyecto, o al que le falta un claim.
+        Raise `InvalidTokenError` for **any** token that fails validation:
+        malformed, tampered signature, expired, wrong project `aud` or `iss`,
+        or a missing claim.
         """
-        claims = await self._decodificar(token)
-        return _credencial_desde_claims(claims)
+        claims = await self._decode(token)
+        return _credential_from_claims(claims)
 
-    async def _decodificar(self, token: str) -> dict[str, Any]:
-        opciones = {
-            "require": list(CLAIMS_REQUERIDOS),
+    async def _decode(self, token: str) -> dict[str, Any]:
+        options = {
+            "require": list(REQUIRED_CLAIMS),
             "verify_aud": True,
             "verify_iss": True,
             "verify_exp": True,
         }
-        algoritmo = _algoritmo_del_token(token)
+        algorithm = _token_algorithm(token)
 
         try:
-            if algoritmo == ALGORITMO_SIMETRICO:
-                if self._secreto is None:
-                    raise TokenInvalidoError("sin_secreto_para_hs256")
+            if algorithm == SYMMETRIC_ALGORITHM:
+                if self._secret is None:
+                    raise InvalidTokenError("sin_secreto_para_hs256")
                 return jwt.decode(
                     token,
-                    self._secreto,
-                    algorithms=[ALGORITMO_SIMETRICO],
-                    audience=AUDIENCIA_AUTENTICADO,
+                    self._secret,
+                    algorithms=[SYMMETRIC_ALGORITHM],
+                    audience=AUTHENTICATED_AUDIENCE,
                     issuer=self._config.jwt_issuer,
-                    options=opciones,
+                    options=options,
                 )
-            if algoritmo not in ALGORITMOS_ASIMETRICOS:
-                raise TokenInvalidoError("algoritmo_no_permitido")
-            clave = await asyncio.to_thread(
-                self._cliente_jwks.get_signing_key_from_jwt,
+            if algorithm not in ASYMMETRIC_ALGORITHMS:
+                raise InvalidTokenError("algoritmo_no_permitido")
+            key = await asyncio.to_thread(
+                self._jwks_client.get_signing_key_from_jwt,
                 token,
             )
             return jwt.decode(
                 token,
-                clave.key,
-                algorithms=[clave.algorithm_name],
-                audience=AUDIENCIA_AUTENTICADO,
+                key.key,
+                algorithms=[key.algorithm_name],
+                audience=AUTHENTICATED_AUDIENCE,
                 issuer=self._config.jwt_issuer,
-                options=opciones,
+                options=options,
             )
-        except TokenInvalidoError:
+        except InvalidTokenError:
             raise
         except jwt.PyJWTError as exc:
-            raise TokenInvalidoError(type(exc).__name__) from exc
-        except Exception as exc:  # pragma: no cover - red caida, no el token
-            raise TokenInvalidoError(type(exc).__name__) from exc
+            raise InvalidTokenError(type(exc).__name__) from exc
+        except Exception as exc:  # pragma: no cover - network failure, not a token error
+            raise InvalidTokenError(type(exc).__name__) from exc
 
 
-def _algoritmo_del_token(token: str) -> str:
-    """El algoritmo con el que el token dice estar firmado.
+def _token_algorithm(token: str) -> str:
+    """Return the algorithm the token claims was used to sign it.
 
-    Se lee **sin verificar**: todavia no se sabe si la firma es buena. Solo
-    decide de donde sale la clave con la que se verifica.
+    Read it **without verification** because the signature has not been
+    validated yet. It only determines where to obtain the verification key.
     """
     try:
-        segmento = token.split(".")[0]
-        relleno = "=" * ((4 - len(segmento) % 4) % 4)
-        cabecera = json.loads(
-            base64.urlsafe_b64decode(segmento + relleno).decode("utf-8"),
+        segment = token.split(".")[0]
+        padding = "=" * ((4 - len(segment) % 4) % 4)
+        header = json.loads(
+            base64.urlsafe_b64decode(segment + padding).decode("utf-8"),
         )
     except (ValueError, IndexError, UnicodeDecodeError) as exc:
-        raise TokenInvalidoError("token_malformado") from exc
-    if not isinstance(cabecera, dict):
-        raise TokenInvalidoError("token_malformado")
-    return str(cabecera.get("alg", ""))
+        raise InvalidTokenError("token_malformado") from exc
+    if not isinstance(header, dict):
+        raise InvalidTokenError("token_malformado")
+    return str(header.get("alg", ""))
 
 
-def _credencial_desde_claims(claims: dict[str, Any]) -> CredencialSesion:
-    """Los claims verificados a la credencial de dominio."""
+def _credential_from_claims(claims: dict[str, Any]) -> SessionCredential:
+    """Map verified claims to a domain credential."""
     try:
-        usuario_id = UUID(str(claims["sub"]))
+        user_id = UUID(str(claims["sub"]))
         session_id = str(claims["session_id"])
-        expira_en = datetime.fromtimestamp(int(claims["exp"]), tz=UTC)
+        expires_at = datetime.fromtimestamp(int(claims["exp"]), tz=UTC)
     except (KeyError, TypeError, ValueError) as exc:
-        raise TokenInvalidoError("claims_invalidos") from exc
+        raise InvalidTokenError("claims_invalidos") from exc
 
-    correo = claims.get("email")
-    return CredencialSesion(
-        usuario_id=usuario_id,
+    email = claims.get("email")
+    return SessionCredential(
+        user_id=user_id,
         session_id=session_id,
-        expira_en=expira_en,
-        correo=str(correo) if correo else None,
+        expires_at=expires_at,
+        email=str(email) if email else None,
     )
 
 
-class ContextoAuditoriaMiddleware(BaseHTTPMiddleware):
-    """Construye el contexto antes del handler.
+class AuditContextMiddleware(BaseHTTPMiddleware):
+    """Build the context before the request handler.
 
-    Credenciales invalidas -> contexto **anonimo**, no 401 inmediato. Los
-    endpoints protegidos llaman a un guard.
+    Invalid credentials create an **anonymous** context, not an immediate 401.
+    Protected endpoints call a guard.
     """
 
     def __init__(self, app: Any, config: Config) -> None:
         super().__init__(app)
         self._config = config
-        self._validador = ValidadorToken(config)
+        self._validator = TokenValidator(config)
 
     async def dispatch(
         self,
         request: Request,
         call_next: RequestResponseEndpoint,
     ) -> Response:
-        cliente_http = getattr(request.app.state, "cliente_http", None)
-        extraido = extraer_token(request.headers)
+        http_client = getattr(request.app.state, "cliente_http", None)
+        extracted = extract_token(request.headers)
 
-        credencial: CredencialSesion | None = None
-        perfil: PerfilDTO | None = None
-        cliente: ClienteDatos | None = None
+        credential: SessionCredential | None = None
+        profile: ProfileDTO | None = None
+        data_client: DataClient | None = None
 
-        if extraido.token is not None:
-            if cliente_http is None:
-                raise ErrorInesperado("El cliente de datos no esta inicializado")
-            cliente = ClienteDatos(http=cliente_http, token=extraido.token)
-            credencial = await self._resolver_credencial(extraido.token, cliente)
-            perfil = await self._resolver_perfil(credencial, cliente)
+        if extracted.token is not None:
+            if http_client is None:
+                raise UnexpectedError("The data client has not been initialized")
+            data_client = DataClient(http=http_client, token=extracted.token)
+            credential = await self._resolve_credential(extracted.token, data_client)
+            profile = await self._resolve_profile(credential, data_client)
 
-        request.state.cliente_datos = cliente
-        request.state.credencial = credencial
-        request.state.perfil = perfil
-        request.state.auditoria = await self._construir_contexto(
+        request.state.cliente_datos = data_client
+        request.state.credencial = credential
+        request.state.profile = profile
+        request.state.audit = await self._build_context(
             request,
-            credencial,
-            perfil,
-            cliente,
+            credential,
+            profile,
+            data_client,
         )
 
-        if extraido.header_repetido:
-            await self._registrar_anomalia(request, credencial, cliente)
+        if extracted.repeated_header:
+            await self._log_anomaly(request, credential, data_client)
 
         return await call_next(request)
 
-    async def _resolver_credencial(
+    async def _resolve_credential(
         self,
         token: str | None,
-        cliente: ClienteDatos,
-    ) -> CredencialSesion | None:
-        """Pasos 2 a 4: firma, `exp`/`aud`/`iss` y revocacion."""
+        data_client: DataClient,
+    ) -> SessionCredential | None:
+        """Steps 2-4: signature, `exp`/`aud`/`iss`, and revocation."""
         if token is None:
             return None
 
         try:
-            credencial = await self._validador.validar(token)
-        except TokenInvalidoError as exc:
-            logger.warning("Token rechazado: %s", exc.motivo)
+            credential = await self._validator.validate(token)
+        except InvalidTokenError as exc:
+            logger.warning("Token rejected: %s", exc.reason)
             return None
 
-        revocada = await SesionRevocadaRepositorySupabase(cliente).esta_revocada(
-            credencial.session_id,
+        revoked = await RevokedSessionRepositorySupabase(data_client).is_revoked(
+            credential.session_id,
         )
-        if revocada:
-            logger.info("Session revoked: %s", credencial.session_id)
+        if revoked:
+            logger.info("Session revoked: %s", credential.session_id)
             return None
 
-        return credencial
+        return credential
 
-    async def _resolver_perfil(
+    async def _resolve_profile(
         self,
-        credencial: CredencialSesion | None,
-        cliente: ClienteDatos,
-    ) -> PerfilDTO | None:
-        """Paso 5: resolver el perfil (rol y organizacion) del usuario.
+        credential: SessionCredential | None,
+        data_client: DataClient,
+    ) -> ProfileDTO | None:
+        """Step 5: resolve the user's profile (role and organization).
 
-        Un usuario sin perfil deja el contexto sin rol ni organizacion, pero
-        **sigue autenticado**: la respuesta es `403 perfil_inexistente`
-        (SP-07), no 401.
+        A user without a profile has no role or organization in the context but
+        **remains authenticated**: return `403 perfil_inexistente` (SP-07), not
+        401.
         """
-        if credencial is None:
+        if credential is None:
             return None
         try:
-            return await ObtenerPerfil(PerfilRepositorySupabase(cliente)).ejecutar(
-                credencial.usuario_id,
+            return await GetProfile(PerfilRepositorySupabase(data_client)).execute(
+                credential.user_id,
             )
-        except PerfilInexistenteError:
+        except ProfileNotFoundError:
             return None
 
-    async def _registrar_anomalia(
+    async def _log_anomaly(
         self,
         request: Request,
-        credencial: CredencialSesion | None,
-        cliente: ClienteDatos | None,
+        credential: SessionCredential | None,
+        data_client: DataClient | None,
     ) -> None:
-        """El header `Authorization` venia repetido (CE-07).
+        """Record a repeated `Authorization` header (CE-07).
 
-        Se toma el primero y se deja la anomalia en la bitacora. Solo se puede
-        escribir en la bitacora si el actor esta identificado: la politica de
-        `auditoria` no acepta filas sin `usuario_id` del propio actor.
+        Use the first value and record the anomaly in the audit log. The event
+        can only be written when the actor is identified: the `auditoria`
+        policy rejects rows without the actor's `usuario_id`.
         """
-        logger.warning("Header Authorization repetido en %s", request.url.path)
-        if credencial is None or cliente is None:
+        logger.warning("Repeated Authorization header on %s", request.url.path)
+        if credential is None or data_client is None:
             return
         try:
-            await AuditoriaRepositorySupabase(cliente).registrar(
-                EventoAuditoria(
-                    actor=credencial.correo or str(credencial.usuario_id),
-                    accion=ACCION_ANOMALIA_AUTORIZACION,
-                    entidad="sesion",
-                    usuario_id=credencial.usuario_id,
-                    detalles={"anomalia": "authorization_repetido"},
+            await SupabaseAuditRepository(data_client).record(
+                AuditEvent(
+                    actor=credential.email or str(credential.user_id),
+                    action=AUTHORIZATION_HEADER_ANOMALY_ACTION,
+                    entity="session",
+                    user_id=credential.user_id,
+                    details={"anomaly": "repeated_authorization_header"},
                     ip=request.client.host if request.client else None,
                     user_agent=request.headers.get("user-agent"),
                 ),
             )
         except Exception:
-            logger.exception("No se pudo registrar la anomalia de autorizacion")
+            logger.exception("Failed to record the authorization-header anomaly")
 
-    async def _construir_contexto(
+    async def _build_context(
         self,
         request: Request,
-        credencial: CredencialSesion | None,
-        perfil: PerfilDTO | None,
-        cliente: ClienteDatos | None,
+        credential: SessionCredential | None,
+        profile: ProfileDTO | None,
+        data_client: DataClient | None,
     ) -> AuditContext:
-        """Paso 6: el `AuditContext` que reciben los casos de uso.
+        """Step 6: build the `AuditContext` received by use cases.
 
-        Los **permisos efectivos** se resuelven aqui, una vez por peticion:
-        el caso de uso comprueba el permiso, no lo resuelve. Sin perfil no hay
-        permisos: un usuario desactivado no tiene ninguno (SP-03).
+        Resolve **effective permissions** here, once per request. Use cases
+        check permissions but do not resolve them. Without a profile, there are
+        no permissions; a deactivated user has none (SP-03).
         """
-        contexto = AuditContext(
-            usuario_id=credencial.usuario_id if credencial else None,
-            nombre=_nombre_del_actor(credencial, perfil),
-            session_id=credencial.session_id if credencial else None,
-            rol=perfil.rol if perfil else None,
-            organizacion_id=perfil.organizacion_id if perfil else None,
-            accion=None,
+        context = AuditContext(
+            user_id=credential.user_id if credential else None,
+            name=_actor_name(credential, profile),
+            session_id=credential.session_id if credential else None,
+            role=profile.role if profile else None,
+            organization_id=profile.organization_id if profile else None,
+            action=None,
             ip=request.client.host if request.client else None,
             user_agent=request.headers.get("user-agent"),
         )
 
-        if credencial is None or perfil is None or cliente is None:
-            return contexto
+        if credential is None or profile is None or data_client is None:
+            return context
 
-        permisos = await ObtenerPermisos(PermisosRepositorySupabase(cliente)).ejecutar(contexto)
-        return replace(contexto, permisos=permisos)
+        permissions = await ResolvePermissions(PermissionsRepositorySupabase(data_client)).execute(
+            context
+        )
+        return replace(context, permissions=permissions)
 
 
-def _nombre_del_actor(credencial: CredencialSesion | None, perfil: PerfilDTO | None) -> str | None:
-    """El nombre del actor para la bitacora."""
-    if perfil is not None:
-        if perfil.display_name:
-            return perfil.display_name
-        partes = [perfil.nombres, perfil.apellido_1]
-        if perfil.apellido_2:
-            partes.append(perfil.apellido_2)
-        return " ".join(partes)
-    if credencial is not None:
-        return credencial.correo
+def _actor_name(credential: SessionCredential | None, profile: ProfileDTO | None) -> str | None:
+    """Return the actor's name for the audit log."""
+    if profile is not None:
+        if profile.display_name:
+            return profile.display_name
+        parts = [profile.first_names, profile.last_name]
+        if profile.second_last_name:
+            parts.append(profile.second_last_name)
+        return " ".join(parts)
+    if credential is not None:
+        return credential.email
     return None
