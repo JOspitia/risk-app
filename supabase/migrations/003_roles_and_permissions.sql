@@ -52,9 +52,11 @@ on conflict (key) do update
 -- Role -> permissions matrix
 --
 -- The general rule is "users see what the permission authorizes" (ARCHITECTURE.md 5.5).
--- The `analyst` does NOT receive `analyses.view_all` by default: they see their own and
--- explicitly shared documents. An organization can grant team-wide visibility in the matrix
--- without changing code.
+-- The `analyst` DOES receive `analyses.view_all` and `files.download`: migration
+-- `039_analyst_organization_read_permission.sql` grants them, so an analyst can view and
+-- download the whole portfolio of its organization. RLS still limits the rows to that
+-- organization. The grants below keep this file the base matrix; the analyst's
+-- organization-wide read access comes from migration 039.
 -- -----------------------------------------------------------------------------
 
 insert into role_permissions (role, permission)
