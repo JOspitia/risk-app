@@ -17,14 +17,14 @@ from app.adapters.supabase.client import DataClient
 from app.adapters.supabase.columns import REVOKED_SESSION_COLUMNS
 
 # Postgres function that records revocation and checks session ownership.
-FUNCION_REVOCAR_SESION = "revoke_session"
+REVOKE_SESSION_FUNCTION = "revoke_session"
 
 
 class RevokedSessionRepositorySupabase:
     """Implement session revocation over PostgREST."""
 
-    def __init__(self, cliente: DataClient) -> None:
-        self._cliente = cliente
+    def __init__(self, client: DataClient) -> None:
+        self._client = client
 
     async def is_revoked(self, session_id: str) -> bool:
         """Return whether the revocation is still active.
@@ -33,12 +33,12 @@ class RevokedSessionRepositorySupabase:
         and comparing dates in Python would make the backend clock part of the
         decision.
         """
-        ahora = datetime.now(UTC).isoformat()
-        rows = await self._cliente.seleccionar(
+        now = datetime.now(UTC).isoformat()
+        rows = await self._client.select(
             "revoked_sessions",
             REVOKED_SESSION_COLUMNS,
-            {"session_id": f"eq.{session_id}", "expires_at": f"gt.{ahora}"},
-            limite=1,
+            {"session_id": f"eq.{session_id}", "expires_at": f"gt.{now}"},
+            limit=1,
         )
         return bool(rows)
 
@@ -54,8 +54,8 @@ class RevokedSessionRepositorySupabase:
         user for the request. Passing it as a parameter could allow revoking
         another user's session.
         """
-        await self._cliente.llamar_rpc(
-            FUNCION_REVOCAR_SESION,
+        await self._client.call_rpc(
+            REVOKE_SESSION_FUNCTION,
             {
                 "p_session_id": session_id,
                 "p_expires_at": expires_at.astimezone(UTC).isoformat(),

@@ -26,51 +26,51 @@ from app.adapters.supabase.columns import (
 from app.domain.entities.profile import Membership, Profile
 
 # The user's profile table.
-TABLA_PERFILES = "profiles"
+PROFILES_TABLE = "profiles"
 
 
-class PerfilRepositorySupabase:
+class ProfileRepositorySupabase:
     """Implement the profile port through PostgREST."""
 
-    def __init__(self, cliente: DataClient) -> None:
-        self._cliente = cliente
+    def __init__(self, client: DataClient) -> None:
+        self._client = client
 
     async def get(self, user_id: UUID) -> Profile | None:
-        rows = await self._cliente.seleccionar(
-            TABLA_PERFILES,
+        rows = await self._client.select(
+            PROFILES_TABLE,
             PROFILE_COLUMNS,
             {"id": f"eq.{user_id}"},
-            limite=1,
+            limit=1,
         )
         if not rows:
             return None
-        return _mapear_perfil(rows[0])
+        return _map_profile(rows[0])
 
-    async def confirmar_cambio_de_contrasena(self, user_id: UUID) -> None:
+    async def confirm_password_change(self, user_id: UUID) -> None:
         """Clear the `must_change_password` flag on the user's row.
 
         The filter uses `id` and the request carries the user's JWT: the
         `profiles` update policy allows writes **only** to the user's own row,
         and migration 014's trigger prevents changes to privilege-bearing data.
         """
-        await self._cliente.update(
-            TABLA_PERFILES,
+        await self._client.update(
+            PROFILES_TABLE,
             {"id": f"eq.{user_id}"},
             {PASSWORD_CHANGE_CONFIRMATION_COLUMN: False},
         )
 
-    async def membresia_actual(self, user_id: UUID) -> Membership | None:
+    async def current_membership(self, user_id: UUID) -> Membership | None:
         """Return the current membership: the first by creation order.
 
         Ordering is explicit because `limit 1` without `order by` is not
         deterministic, and the audit-log context cannot depend on that.
         """
-        rows = await self._cliente.seleccionar(
+        rows = await self._client.select(
             "organization_members",
             MEMBERSHIP_COLUMNS,
             {"user_id": f"eq.{user_id}"},
-            orden="created_at.asc",
-            limite=1,
+            order="created_at.asc",
+            limit=1,
         )
         if not rows:
             return None
@@ -80,31 +80,31 @@ class PerfilRepositorySupabase:
             role=str(rows[0]["role"]),
         )
 
-    async def list(self, usuario_ids: Sequence[UUID]) -> Sequence[Profile]:
+    async def list(self, user_ids: Sequence[UUID]) -> Sequence[Profile]:
         """Return profiles for the specified users.
 
         IDs are sent as request parameters, and the request carries the
         actor's JWT: RLS determines which profiles are visible.
         """
-        if not usuario_ids:
+        if not user_ids:
             return []
-        ids = ",".join(str(user_id) for user_id in usuario_ids)
-        rows = await self._cliente.seleccionar(
-            TABLA_PERFILES,
+        ids = ",".join(str(user_id) for user_id in user_ids)
+        rows = await self._client.select(
+            PROFILES_TABLE,
             PROFILE_COLUMNS,
             {"id": f"in.({ids})"},
-            orden="first_name.asc",
+            order="first_name.asc",
         )
-        return [_mapear_perfil(row) for row in rows]
+        return [_map_profile(row) for row in rows]
 
     async def record(self, profile: Profile) -> None:
         """Create the profile for a newly created user.
 
-        The write carries the actor's JWT: the `perfiles_alta` policy requires
-        `usuarios.gestionar`, and the use case has already checked that permission.
+        The write carries the actor's JWT: the `profiles_insert` policy requires
+        `users.manage`, and the use case has already checked that permission.
         """
-        await self._cliente.insertar(
-            TABLA_PERFILES,
+        await self._client.insert(
+            PROFILES_TABLE,
             {
                 "id": str(profile.id),
                 "first_name": profile.first_names,
@@ -121,47 +121,47 @@ class PerfilRepositorySupabase:
             },
         )
 
-    async def cambiar_rol(self, user_id: UUID, role: str) -> None:
+    async def change_role(self, user_id: UUID, role: str) -> None:
         """Change the role recorded in the profile.
 
         The **effective** role is stored in membership (ADR-33); this is the
         copy maintained in the profile.
         """
-        await self._cliente.update(
-            TABLA_PERFILES,
+        await self._client.update(
+            PROFILES_TABLE,
             {"id": f"eq.{user_id}"},
             {PROFILE_ROLE_COLUMN: role},
         )
 
-    async def cambiar_estado(self, user_id: UUID, active: bool) -> None:
+    async def change_status(self, user_id: UUID, active: bool) -> None:
         """Activate or deactivate the user's account.
 
         `active = false` makes the permission resolver return an empty set:
         the account immediately loses access without depending on `auth.users`.
         """
-        await self._cliente.update(
-            TABLA_PERFILES,
+        await self._client.update(
+            PROFILES_TABLE,
             {"id": f"eq.{user_id}"},
             {PROFILE_ACTIVE_COLUMN: active},
         )
 
-    async def marcar_debe_cambiar_contrasena(self, user_id: UUID) -> None:
+    async def mark_must_change_password(self, user_id: UUID) -> None:
         """Set the credential-change flag again (EC-06)."""
-        await self._cliente.update(
-            TABLA_PERFILES,
+        await self._client.update(
+            PROFILES_TABLE,
             {"id": f"eq.{user_id}"},
             {PASSWORD_CHANGE_CONFIRMATION_COLUMN: True},
         )
 
 
-def _mapear_perfil(row: dict[str, Any]) -> Profile:
+def _map_profile(row: dict[str, Any]) -> Profile:
     """Map a `profiles` row to a domain entity, column by column."""
     return Profile(
         id=UUID(str(row["id"])),
         first_names=str(row["first_name"]),
         last_name=str(row["last_name"]),
-        second_last_name=_texto_opcional(row.get("second_last_name")),
-        display_name=_texto_opcional(row.get("display_name")),
+        second_last_name=_optional_text(row.get("second_last_name")),
+        display_name=_optional_text(row.get("display_name")),
         email=str(row["email"]),
         role=str(row["role"]),
         organization_id=UUID(str(row["organization_id"])) if row.get("organization_id") else None,
@@ -170,14 +170,14 @@ def _mapear_perfil(row: dict[str, Any]) -> Profile:
     )
 
 
-def _texto_opcional(value: Any) -> str | None:
+def _optional_text(value: Any) -> str | None:
     if value is None:
         return None
-    texto = str(value)
-    return texto or None
+    text = str(value)
+    return text or None
 
 
-def _uuid_opcional(value: Any) -> UUID | None:
+def _optional_uuid(value: Any) -> UUID | None:
     if value is None:
         return None
     return UUID(str(value))

@@ -13,10 +13,10 @@ from app.domain.errors import (
     ServiceUnavailableError,
 )
 
-BUCKET_DOCUMENTOS = "documents"
+DOCUMENTS_BUCKET = "documents"
 
 
-class ArchivoPrivadoSupabase:
+class SupabasePrivateFile:
     """Use the user's session and preserve RLS for every Storage operation."""
 
     def __init__(
@@ -25,20 +25,20 @@ class ArchivoPrivadoSupabase:
         anon_key: str,
         token: str,
         url_public: str | None = None,
-        transporte: httpx.AsyncBaseTransport | None = None,
+        transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self._storage_url = f"{supabase_url.rstrip('/')}/storage/v1/"
         # The browser receives the signed URL, so it must use the **public** URL:
         # `host.docker.internal` does not resolve in the browser from inside a
         # container, causing the request to fail with "Failed to fetch".
-        self._storage_url_publica = f"{(url_public or supabase_url).rstrip('/')}/storage/v1/"
-        self._cabeceras = {
+        self._storage_url_public = f"{(url_public or supabase_url).rstrip('/')}/storage/v1/"
+        self._headers = {
             "apikey": anon_key,
             "Authorization": f"Bearer {token}",
         }
         # The transport can be injected (like the API HTTP client), allowing
         # tests to intercept Storage without opening a socket.
-        self._transporte = transporte
+        self._transport = transport
 
     async def metadata(self, path: str) -> tuple[int, str]:
         """Return the object's actual metadata: size and content type.
@@ -47,16 +47,16 @@ class ArchivoPrivadoSupabase:
         was registered without a file (SP-04). This is a 404, not a service
         failure.
         """
-        body = await self._pedir(
+        body = await self._request(
             "GET",
-            f"object/info/{BUCKET_DOCUMENTOS}/{path}",
-            sin_archivo="The file does not exist in Storage yet",
+            f"object/info/{DOCUMENTS_BUCKET}/{path}",
+            no_file="The file does not exist in Storage yet",
         )
-        tipo = body.get("content_type", body.get("contentType"))
+        content_type = body.get("content_type", body.get("contentType"))
         size = body.get("size")
-        if not isinstance(size, int) or not isinstance(tipo, str):
+        if not isinstance(size, int) or not isinstance(content_type, str):
             raise ServiceUnavailableError("Storage returned incomplete metadata")
-        return size, tipo
+        return size, content_type
 
     async def download_url(self, path: str, expires_in: int) -> str:
         """Return the signed download URL with a TTL in seconds.
@@ -64,32 +64,32 @@ class ArchivoPrivadoSupabase:
         If the object is not in Storage, return a 404 with the SP-08 message:
         the document has no archived file.
         """
-        body = await self._pedir(
+        body = await self._request(
             "POST",
-            f"object/sign/{BUCKET_DOCUMENTOS}/{path}",
+            f"object/sign/{DOCUMENTS_BUCKET}/{path}",
             body={"expiresIn": expires_in},
-            sin_archivo="This document has no archived file",
+            no_file="This document has no archived file",
         )
         signed_url = body.get("signedURL")
         if not isinstance(signed_url, str):
             raise ServiceUnavailableError("Storage did not return a signed URL")
-        url = httpx.URL(f"{self._storage_url_publica.rstrip('/')}{signed_url}")
+        url = httpx.URL(f"{self._storage_url_public.rstrip('/')}{signed_url}")
         return str(url.copy_add_param("download", ""))
 
     async def delete(self, path: str) -> None:
         """Delete an object using the actor's JWT and Storage RLS."""
-        await self._pedir(
+        await self._request(
             "DELETE",
-            f"object/{BUCKET_DOCUMENTOS}",
+            f"object/{DOCUMENTS_BUCKET}",
             body={"prefixes": [path]},
         )
 
-    async def _pedir(
+    async def _request(
         self,
-        metodo: str,
-        ruta: str,
+        method: str,
+        route: str,
         body: dict[str, Any] | None = None,
-        sin_archivo: str = "The file does not exist in Storage",
+        no_file: str = "The file does not exist in Storage",
     ) -> dict[str, Any]:
         """Send a Storage request and map its errors.
 
@@ -107,22 +107,22 @@ class ArchivoPrivadoSupabase:
             async with httpx.AsyncClient(
                 base_url=self._storage_url,
                 timeout=15.0,
-                transport=self._transporte,
-            ) as cliente:
-                response = await cliente.request(
-                    metodo,
-                    ruta,
+                transport=self._transport,
+            ) as client:
+                response = await client.request(
+                    method,
+                    route,
                     json=body,
-                    headers=self._cabeceras,
+                    headers=self._headers,
                 )
         except httpx.HTTPError as error:
             raise ServiceUnavailableError("Storage did not respond") from error
         if response.status_code >= 400:
-            raise _error_de_storage(response, sin_archivo)
-        return _cuerpo(response)
+            raise _storage_error(response, no_file)
+        return _body(response)
 
 
-def _cuerpo(response: httpx.Response) -> dict[str, Any]:
+def _body(response: httpx.Response) -> dict[str, Any]:
     """Return the Storage response body if it is JSON."""
     try:
         body = response.json()
@@ -131,24 +131,24 @@ def _cuerpo(response: httpx.Response) -> dict[str, Any]:
     return body if isinstance(body, dict) else {}
 
 
-def _estado_de_storage(response: httpx.Response) -> int:
+def _storage_status(response: httpx.Response) -> int:
     """Return the status Storage intends to convey.
 
     The HTTP status is 400 for most errors; the actual status is in the body,
     in `statusCode`.
     """
-    body = _cuerpo(response)
+    body = _body(response)
     try:
         return int(body["statusCode"])
-    except (KeyError, TypeError, ValueError):
+    except KeyError, TypeError, ValueError:
         return response.status_code
 
 
-def _error_de_storage(response: httpx.Response, sin_archivo: str) -> DomainError:
+def _storage_error(response: httpx.Response, no_file: str) -> DomainError:
     """Return the domain error corresponding to the Storage failure."""
-    status = _estado_de_storage(response)
+    status = _storage_status(response)
     if status == 404:
-        return NotFoundError(sin_archivo)
+        return NotFoundError(no_file)
     if status in (401, 403):
         return ForbiddenError("The user token does not reach the private file")
     return ServiceUnavailableError("Storage is not available")

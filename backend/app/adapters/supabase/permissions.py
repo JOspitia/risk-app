@@ -23,12 +23,12 @@ PERMISSIONS_RPC_FUNCTION = "my_permissions"
 class PermissionsRepositorySupabase:
     """Implement the permissions port through a database RPC."""
 
-    def __init__(self, cliente: DataClient) -> None:
-        self._cliente = cliente
+    def __init__(self, client: DataClient) -> None:
+        self._client = client
 
     async def effective_permissions(self) -> frozenset[str]:
         """Return the authenticated user's permissions in their active organization."""
-        response = await self._cliente.llamar_rpc(PERMISSIONS_RPC_FUNCTION, {})
+        response = await self._client.call_rpc(PERMISSIONS_RPC_FUNCTION, {})
         if not isinstance(response, list):
             return frozenset()
         return frozenset(str(permission) for permission in response)

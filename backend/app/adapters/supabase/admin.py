@@ -12,7 +12,7 @@ The exception is **narrow and bounded**:
 - Business data (`profiles`, `organization_members`) is written with the
   **actor's JWT**, so RLS filters the request and the policy authorizes it
   (`SKILL.md` 5.2).
-- No end-user request router can reach it without the `usuarios.gestionar`
+- No end-user request router can reach it without the `users.manage`
   permission, and every operation is recorded in the audit log.
 
 **Why use the administration API instead of inserting into `auth.users`.**

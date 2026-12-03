@@ -28,13 +28,13 @@ logger = logging.getLogger(__name__)
 SMTP_TIMEOUT_SECONDS = 30.0
 
 
-class NotificadorCorreoSMTP:
+class SMTPEmailNotifier:
     """Send temporary credential emails over SMTP."""
 
     def __init__(self, config: Config) -> None:
         self._host = config.email_smtp_host
-        self._puerto = config.email_smtp_port
-        self._remitente = config.email_from
+        self._port = config.email_smtp_port
+        self._sender = config.email_from
         self._username = config.email_smtp_username
         self._password = config.email_smtp_password
         self._tls = config.email_smtp_tls
@@ -56,12 +56,12 @@ class NotificadorCorreoSMTP:
         # contents: the message contains the credential (HU-03, assumption 8).
         logger.info("Credential email sent to %s", email)
 
-    async def enviar_mensaje(self, destinatarios: list[str], asunto: str, body: str) -> None:
+    async def send_message(self, recipients: list[str], subject: str, body: str) -> None:
         """Send a follow-up message without logging its contents."""
         message = EmailMessage()
-        message["Subject"] = asunto
-        message["From"] = self._remitente
-        message["To"] = ", ".join(destinatarios)
+        message["Subject"] = subject
+        message["From"] = self._sender
+        message["To"] = ", ".join(recipients)
         message.set_content(body)
         try:
             await asyncio.to_thread(self._send, message)
@@ -87,14 +87,14 @@ class NotificadorCorreoSMTP:
             logger.error(
                 "SMTP follow-up connection failed (host=%s port=%s error_type=%s)",
                 self._host,
-                self._puerto,
+                self._port,
                 type(error).__name__,
             )
             raise
         except Exception as error:
             logger.error("SMTP follow-up delivery failed (error_type=%s)", type(error).__name__)
             raise
-        logger.info("Follow-up email sent to %s recipients", len(destinatarios))
+        logger.info("Follow-up email sent to %s recipients", len(recipients))
 
     def _compose_credential_email(
         self,
@@ -105,7 +105,7 @@ class NotificadorCorreoSMTP:
         """Compose the one-time credential email."""
         message = EmailMessage()
         message["Subject"] = "Your access to Risk-app"
-        message["From"] = self._remitente
+        message["From"] = self._sender
         message["To"] = email
         message.set_content(
             "We created an account for you in Risk-app.\n"
@@ -123,9 +123,9 @@ class NotificadorCorreoSMTP:
 
     def _send(self, message: EmailMessage) -> None:
         """Connect to the mail server and send the message in a worker thread."""
-        with smtplib.SMTP(self._host, self._puerto, timeout=SMTP_TIMEOUT_SECONDS) as cliente:
+        with smtplib.SMTP(self._host, self._port, timeout=SMTP_TIMEOUT_SECONDS) as client:
             if self._tls:
-                cliente.starttls()
+                client.starttls()
             if self._username:
-                cliente.login(self._username, self._password or "")
-            cliente.send_message(message)
+                client.login(self._username, self._password or "")
+            client.send_message(message)

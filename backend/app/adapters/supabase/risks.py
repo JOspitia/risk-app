@@ -67,7 +67,7 @@ class RiskRepositorySupabase(RiskRepository):
         note: str,
         recipients: list[str],
     ) -> UUID:
-        result = await self._client.llamar_rpc(
+        result = await self._client.call_rpc(
             "record_pentest_followup",
             {
                 "p_document_id": str(document_id),
@@ -81,13 +81,13 @@ class RiskRepositorySupabase(RiskRepository):
     async def get_pentest_follow_up_data(
         self, document_id: UUID, risk_ids: list[UUID]
     ) -> dict[str, Any]:
-        documents = await self._client.seleccionar(
+        documents = await self._client.select(
             "documents",
             "service,service_version,evaluation_name,default_owner_name,default_owner_email",
             {"id": f"eq.{document_id}", "deleted_at": "is.null"},
-            limite=1,
+            limit=1,
         )
-        risks = await self._client.seleccionar(
+        risks = await self._client.select(
             "risks",
             "id,key,title",
             {
@@ -95,31 +95,31 @@ class RiskRepositorySupabase(RiskRepository):
                 "id": f"in.({','.join(str(risk_id) for risk_id in risk_ids)})",
                 "detected_in_analysis": "eq.true",
             },
-            limite=200,
+            limit=200,
         )
         document = documents[0] if documents else {}
         return {"document": document, "risks": risks}
 
     async def update_follow_up_email_status(self, followup_id: UUID, status: str) -> None:
-        await self._client.llamar_rpc(
+        await self._client.call_rpc(
             "update_followup_email_status",
             {"p_followup_id": str(followup_id), "p_status": status},
         )
 
     async def list_pentest_follow_ups(self, document_id: UUID | None) -> list[dict[str, Any]]:
         filters = {"document_id": f"eq.{document_id}"} if document_id else {}
-        return await self._client.seleccionar(
+        return await self._client.select(
             "pentest_followups",
             "id,document_id,user_id,note,recipients,email_status,created_at,"
             "documents(service,service_version,evaluation_name,file_name),"
             "pentest_followup_risks(risk_id,risks(key,title,data))",
             filters,
-            orden="created_at.desc",
-            limite=200,
+            order="created_at.desc",
+            limit=200,
         )
 
     async def register_risk_response(self, risk_id: UUID, path: str, name: str, size: int) -> UUID:
-        result = await self._client.llamar_rpc(
+        result = await self._client.call_rpc(
             "register_risk_response",
             {
                 "p_risk_id": str(risk_id),
@@ -131,17 +131,17 @@ class RiskRepositorySupabase(RiskRepository):
         return UUID(str(result))
 
     async def list_risk_responses(self, risk_id: UUID) -> list[dict[str, Any]]:
-        result = await self._client.llamar_rpc("list_risk_responses", {"p_risk_id": str(risk_id)})
+        result = await self._client.call_rpc("list_risk_responses", {"p_risk_id": str(risk_id)})
         return [_map_response_file(row) for row in (result or [])]
 
     async def list_pentest_responses(self, document_id: UUID) -> list[dict[str, Any]]:
-        rows = await self._client.seleccionar(
+        rows = await self._client.select(
             "risk_responses",
             "id,file_name,file_path,size_bytes,created_at,"
             "risks!inner(id,key,title,data,document_id)",
             {"risks.document_id": f"eq.{document_id}"},
-            orden="created_at.desc",
-            limite=500,
+            order="created_at.desc",
+            limit=500,
         )
         resources = []
         for row in rows:
@@ -162,7 +162,7 @@ class RiskRepositorySupabase(RiskRepository):
     async def register_pentest_response_file(
         self, document_id: UUID, path: str, name: str, size: int
     ) -> UUID:
-        result = await self._client.llamar_rpc(
+        result = await self._client.call_rpc(
             "register_pentest_response_file",
             {
                 "p_document_id": str(document_id),
@@ -174,7 +174,7 @@ class RiskRepositorySupabase(RiskRepository):
         return UUID(str(result))
 
     async def list_pentest_response_files(self, document_id: UUID) -> list[dict[str, Any]]:
-        result = await self._client.llamar_rpc(
+        result = await self._client.call_rpc(
             "list_pentest_response_files", {"p_document_id": str(document_id)}
         )
         return [_map_response_file(row) for row in (result or [])]
@@ -182,11 +182,11 @@ class RiskRepositorySupabase(RiskRepository):
     async def list_risks(
         self, filters: dict[str, str], page: int, size: int
     ) -> tuple[list[dict[str, Any]], int]:
-        rows, total = await self._client.seleccionar_paginado(
+        rows, total = await self._client.select_paginated(
             "risks",
             RISK_COLUMNS,
             filters,
-            orden="updated_at.desc",
+            order="updated_at.desc",
             page=page,
             size=size,
         )
@@ -196,11 +196,11 @@ class RiskRepositorySupabase(RiskRepository):
         rows: list[dict[str, Any]] = []
         page = 1
         while True:
-            items, total = await self._client.seleccionar_paginado(
+            items, total = await self._client.select_paginated(
                 "risks",
                 RISK_COLUMNS,
                 filters,
-                orden="updated_at.desc",
+                order="updated_at.desc",
                 page=page,
                 size=100,
             )
@@ -210,9 +210,7 @@ class RiskRepositorySupabase(RiskRepository):
             page += 1
 
     async def get(self, risk_id: UUID) -> dict[str, Any] | None:
-        rows = await self._client.seleccionar(
-            "risks", RISK_COLUMNS, {"id": f"eq.{risk_id}"}, limite=1
-        )
+        rows = await self._client.select("risks", RISK_COLUMNS, {"id": f"eq.{risk_id}"}, limit=1)
         return _map_risk_row(rows[0]) if rows else None
 
     async def update_pentest(
@@ -225,22 +223,22 @@ class RiskRepositorySupabase(RiskRepository):
         )
         if not affected_rows:
             return None
-        rows = await self._client.seleccionar(
+        rows = await self._client.select(
             "documents",
             PENTEST_COLUMNS,
             {"id": f"eq.{document_id}", "deleted_at": "is.null"},
-            limite=1,
+            limit=1,
         )
         if not rows:
             return None
         return rows[0]
 
     async def get_history(self, risk_id: UUID) -> list[dict[str, Any]]:
-        rows = await self._client.seleccionar(
+        rows = await self._client.select(
             "risk_history",
             RISK_HISTORY_COLUMNS,
             {"risk_id": f"eq.{risk_id}"},
-            orden="created_at.desc,id.desc",
+            order="created_at.desc,id.desc",
         )
         return [_map_history_row(row) for row in rows]
 
@@ -252,7 +250,7 @@ class RiskRepositorySupabase(RiskRepository):
         result: dict[UUID, list[dict[str, Any]]] = {risk_id: [] for risk_id in risk_ids}
         for start_index in range(0, len(risk_ids), 100):
             ids = ",".join(str(risk_id) for risk_id in risk_ids[start_index : start_index + 100])
-            rows = await self._client.seleccionar(
+            rows = await self._client.select(
                 "risk_history",
                 RISK_HISTORY_COLUMNS,
                 {
@@ -260,7 +258,7 @@ class RiskRepositorySupabase(RiskRepository):
                     "type": "eq.followup",
                     "created_at": f"gte.{since}",
                 },
-                orden="created_at.desc,id.desc",
+                order="created_at.desc,id.desc",
             )
             for row in rows:
                 result.setdefault(UUID(str(row["risk_id"])), []).append(_map_history_row(row))
@@ -272,7 +270,7 @@ class RiskRepositorySupabase(RiskRepository):
         existing = await self.get(risk_id)
         if existing is None:
             raise NotFoundError("The vulnerability does not exist")
-        row = await self._client.llamar_rpc(
+        row = await self._client.call_rpc(
             "update_risk_management",
             {
                 "p_risk_id": str(risk_id),
@@ -293,7 +291,7 @@ class RiskRepositorySupabase(RiskRepository):
         return updated_row
 
     async def record_follow_up(self, risk_id: UUID, note: str, actor_id: UUID) -> dict[str, Any]:
-        row = await self._client.llamar_rpc(
+        row = await self._client.call_rpc(
             "record_risk_followup",
             {"p_risk_id": str(risk_id), "p_note": note},
         )

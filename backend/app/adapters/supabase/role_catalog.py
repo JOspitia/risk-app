@@ -25,60 +25,60 @@ from app.adapters.supabase.columns import (
 )
 from app.domain.entities.role import Role
 
-TABLA_ROLES = "roles"
-TABLA_ROL_PERMISOS = "role_permissions"
+ROLES_TABLE = "roles"
+ROLE_PERMISSIONS_TABLE = "role_permissions"
 
 # Database RPC functions that write to the catalog.
-NOMBE_FUNCION_CREAR_ROL = "create_role"
-NOMBE_FUNCION_ACTUALIZAR_ROL = "update_role"
-NOMBE_FUNCION_ELIMINAR_ROL = "delete_role"
+CREATE_ROLE_FUNCTION_NAME = "create_role"
+UPDATE_ROLE_FUNCTION_NAME = "update_role"
+DELETE_ROLE_FUNCTION_NAME = "delete_role"
 
 
-class CatalogoRolesRepositorySupabase:
+class RoleCatalogRepositorySupabase:
     """Implement the role-catalog port through PostgREST."""
 
-    def __init__(self, cliente: DataClient) -> None:
-        self._cliente = cliente
+    def __init__(self, client: DataClient) -> None:
+        self._client = client
 
     async def list(self) -> Sequence[Role]:
         """Return all roles and their permissions."""
-        roles = await self._cliente.seleccionar(
-            TABLA_ROLES,
+        roles = await self._client.select(
+            ROLES_TABLE,
             ROLE_COLUMNS,
             {},
-            orden="key.asc",
+            order="key.asc",
         )
-        matriz = await self._cliente.seleccionar(
-            TABLA_ROL_PERMISOS,
+        matrix = await self._client.select(
+            ROLE_PERMISSIONS_TABLE,
             ROLE_PERMISSION_COLUMNS,
             {},
-            orden="role.asc,permission.asc",
+            order="role.asc,permission.asc",
         )
-        return [_a_rol(row, matriz) for row in roles]
+        return [_to_role(row, matrix) for row in roles]
 
     async def get(self, key: str) -> Role | None:
         """Return the role with this key, or `None` if it is absent."""
-        rows = await self._cliente.seleccionar(
-            TABLA_ROLES,
+        rows = await self._client.select(
+            ROLES_TABLE,
             ROLE_COLUMNS,
             {"key": f"eq.{key}"},
-            limite=1,
+            limit=1,
         )
         if not rows:
             return None
 
-        matriz = await self._cliente.seleccionar(
-            TABLA_ROL_PERMISOS,
+        matrix = await self._client.select(
+            ROLE_PERMISSIONS_TABLE,
             ROLE_PERMISSION_COLUMNS,
             {"role": f"eq.{key}"},
-            orden="permission.asc",
+            order="permission.asc",
         )
-        return _a_rol(rows[0], matriz)
+        return _to_role(rows[0], matrix)
 
     async def create(self, role: Role) -> None:
         """Create the role and its matrix in one operation."""
-        await self._cliente.llamar_rpc(
-            NOMBE_FUNCION_CREAR_ROL,
+        await self._client.call_rpc(
+            CREATE_ROLE_FUNCTION_NAME,
             {
                 "p_key": role.key,
                 "p_name": role.name,
@@ -89,8 +89,8 @@ class CatalogoRolesRepositorySupabase:
 
     async def update(self, role: Role) -> None:
         """Replace the role and its matrix in one operation."""
-        await self._cliente.llamar_rpc(
-            NOMBE_FUNCION_ACTUALIZAR_ROL,
+        await self._client.call_rpc(
+            UPDATE_ROLE_FUNCTION_NAME,
             {
                 "p_key": role.key,
                 "p_name": role.name,
@@ -101,28 +101,28 @@ class CatalogoRolesRepositorySupabase:
 
     async def delete(self, key: str) -> None:
         """Delete the role and its matrix."""
-        await self._cliente.llamar_rpc(
-            NOMBE_FUNCION_ELIMINAR_ROL,
+        await self._client.call_rpc(
+            DELETE_ROLE_FUNCTION_NAME,
             {"p_key": key},
         )
 
 
-def _a_rol(row: dict[str, Any], matriz: list[dict[str, Any]]) -> Role:
+def _to_role(row: dict[str, Any], matrix: list[dict[str, Any]]) -> Role:
     """Map a `roles` row and its matrix entries to a domain entity."""
     key = str(row["key"])
     return Role(
         key=key,
         name=str(row["name"]),
-        description=_texto_opcional(row.get("description")),
+        description=_optional_text(row.get("description")),
         is_system=bool(row["is_system"]),
         permissions=tuple(
-            str(permission["permission"]) for permission in matriz if str(permission["role"]) == key
+            str(permission["permission"]) for permission in matrix if str(permission["role"]) == key
         ),
     )
 
 
-def _texto_opcional(value: Any) -> str | None:
+def _optional_text(value: Any) -> str | None:
     if value is None:
         return None
-    texto = str(value)
-    return texto or None
+    text = str(value)
+    return text or None

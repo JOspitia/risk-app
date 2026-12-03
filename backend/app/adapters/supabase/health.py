@@ -50,17 +50,17 @@ HEALTH_TIMEOUT = 2.0
 class SupabaseHealthRepository:
     """Implements the health port through PostgREST."""
 
-    def __init__(self, cliente: DataClient) -> None:
-        self._cliente = cliente
+    def __init__(self, client: DataClient) -> None:
+        self._client = client
 
     async def get_status(self) -> HealthStatus | None:
         """Return the schema status, or `None` if it could not be determined."""
         try:
-            rows = await self._cliente.seleccionar(
+            rows = await self._client.select(
                 HEALTH_VIEW,
                 HEALTH_COLUMNS,
                 {},
-                limite=1,
+                limit=1,
                 timeout=HEALTH_TIMEOUT,
             )
         except (httpx.HTTPError, NotFoundError, ForbiddenError, UnauthenticatedError) as exc:
@@ -77,8 +77,6 @@ class SupabaseHealthRepository:
 def _map_health_status(row: dict[str, Any]) -> HealthStatus:
     """Map a `public.health` row to the domain entity."""
     return HealthStatus(
-        roles_cargados=int(row.get("roles_loaded") or 0),
-        permisos_cargados=int(row.get("permissions_loaded") or 0),
+        roles_loaded=int(row.get("roles_loaded") or 0),
+        permissions_loaded=int(row.get("permissions_loaded") or 0),
     )
-
-

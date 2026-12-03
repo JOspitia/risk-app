@@ -27,6 +27,7 @@ import httpx
 from app.domain.errors import (
     ConflictError,
     DomainError,
+    DomainValidationError,
     DuplicateRoleError,
     ForbiddenError,
     InvalidConfigurationError,
@@ -36,46 +37,45 @@ from app.domain.errors import (
     SystemRoleError,
     UnauthenticatedError,
     UnexpectedError,
-    ValidationError,
 )
 
 # SQLState code used by Postgres functions to reject an operation because the
 # caller does not belong to the organization. PostgREST returns it in the error body.
-CODIGO_SIN_PERMISO = "42501"
+NO_PERMISSION_CODE = "42501"
 
 # SQLState code used by Postgres to reject a write that violates a unique index.
 # PostgREST returns it with 409, which the use case expects for a duplicate
 # (CE-08: two simultaneous uploads).
-CODIGO_UNICIDAD = "23505"
+UNIQUENESS_CODE = "23505"
 
 # Codes used by role-catalog functions to reject an operation. Each maps to a
 # domain error with its own status: the function reports what happened, and this
 # adapter maps it to the API response.
-CODIGO_ROL_DUPLICADO = "P0400"
-CODIGO_ROL_DE_SISTEMA = "P0401"
-CODIGO_PERMISO_DESCONOCIDO = "P0402"
-CODIGO_SIN_PERMISO_CATALOGO = "P0403"
-CODIGO_ROL_INEXISTENTE = "P0404"
-CODIGO_ROL_EN_USO = "P0405"
+DUPLICATE_ROLE_CODE = "P0400"
+SYSTEM_ROLE_CODE = "P0401"
+UNKNOWN_PERMISSION_CODE = "P0402"
+CATALOG_NO_PERMISSION_CODE = "P0403"
+NONEXISTENT_ROLE_CODE = "P0404"
+ROLE_IN_USE_CODE = "P0405"
 
 # Codes used by model-configuration functions to reject an operation. Each maps
 # to a domain error with its own status.
-CODIGO_CONFIGURACION_INVALIDA = "P0500"
-CODIGO_CONFIGURACION_PROHIBIDA = "P0501"
-CODIGO_DOCUMENTO_SIN_PERMISO = "P0601"
-CODIGO_DOCUMENTO_NO_ENCONTRADO = "P0600"
+INVALID_CONFIGURATION_CODE = "P0500"
+FORBIDDEN_CONFIGURATION_CODE = "P0501"
+DOCUMENT_NO_PERMISSION_CODE = "P0601"
+DOCUMENT_NOT_FOUND_CODE = "P0600"
 
-ERRORES_DE_FUNCION: dict[str, type[DomainError]] = {
-    CODIGO_ROL_DUPLICADO: DuplicateRoleError,
-    CODIGO_ROL_DE_SISTEMA: SystemRoleError,
-    CODIGO_PERMISO_DESCONOCIDO: ValidationError,
-    CODIGO_SIN_PERMISO_CATALOGO: ForbiddenError,
-    CODIGO_ROL_INEXISTENTE: NotFoundError,
-    CODIGO_ROL_EN_USO: ConflictError,
-    CODIGO_CONFIGURACION_INVALIDA: InvalidConfigurationError,
-    CODIGO_CONFIGURACION_PROHIBIDA: ForbiddenError,
-    CODIGO_DOCUMENTO_SIN_PERMISO: ForbiddenError,
-    CODIGO_DOCUMENTO_NO_ENCONTRADO: NotFoundError,
+FUNCTION_ERRORS: dict[str, type[DomainError]] = {
+    DUPLICATE_ROLE_CODE: DuplicateRoleError,
+    SYSTEM_ROLE_CODE: SystemRoleError,
+    UNKNOWN_PERMISSION_CODE: DomainValidationError,
+    CATALOG_NO_PERMISSION_CODE: ForbiddenError,
+    NONEXISTENT_ROLE_CODE: NotFoundError,
+    ROLE_IN_USE_CODE: ConflictError,
+    INVALID_CONFIGURATION_CODE: InvalidConfigurationError,
+    FORBIDDEN_CONFIGURATION_CODE: ForbiddenError,
+    DOCUMENT_NO_PERMISSION_CODE: ForbiddenError,
+    DOCUMENT_NOT_FOUND_CODE: NotFoundError,
     "P0900": InvalidOperationError,
     "P0901": InvalidOperationError,
     "P0902": InvalidOperationError,
@@ -101,24 +101,24 @@ def create_http_client(supabase_url: str, anon_key: str) -> httpx.AsyncClient:
 class DataClient:
     """Access data with the user's credentials propagated.
 
-    This is immutable: `con_token` returns another view of the same pool with
+    This is immutable: `with_token` returns another view of the same pool with
     the user's JWT. Requests from the same user share connections, not credentials.
     """
 
     http: httpx.AsyncClient
     token: str | None = None
 
-    def con_token(self, token: str) -> DataClient:
+    def with_token(self, token: str) -> DataClient:
         """Return a view of the same client that carries the user's JWT."""
         return DataClient(http=self.http, token=token)
 
-    async def seleccionar(
+    async def select(
         self,
-        tabla: str,
-        columnas: str,
-        filtros: dict[str, str],
-        orden: str | None = None,
-        limite: int | None = None,
+        table: str,
+        columns: str,
+        filters: dict[str, str],
+        order: str | None = None,
+        limit: int | None = None,
         timeout: float | None = None,
     ) -> list[dict[str, Any]]:
         """Run a parameterized query. Return the rows or an empty list.
@@ -134,16 +134,16 @@ class DataClient:
         uses it because it must not wait indefinitely: a probe that takes as
         long as the database is unavailable is no longer a useful probe.
         """
-        params: dict[str, str] = {"select": columnas}
-        params.update(filtros)
-        if orden is not None:
-            params["order"] = orden
-        if limite is not None:
-            params["limit"] = str(limite)
+        params: dict[str, str] = {"select": columns}
+        params.update(filters)
+        if order is not None:
+            params["order"] = order
+        if limit is not None:
+            params["limit"] = str(limit)
 
         if timeout is None:
             response = await self.http.get(
-                tabla,
+                table,
                 params=params,
                 headers=self._request_headers(),
             )
@@ -151,7 +151,7 @@ class DataClient:
             # In `httpx`, `timeout=None` means "no timeout," not "use the
             # default," so the no-timeout case has its own branch.
             response = await self.http.get(
-                tabla,
+                table,
                 params=params,
                 headers=self._request_headers(),
                 timeout=timeout,
@@ -160,13 +160,13 @@ class DataClient:
         body = response.json()
         return list(body) if isinstance(body, list) else []
 
-    async def seleccionar_paginado(
+    async def select_paginated(
         self,
-        tabla: str,
-        columnas: str,
-        filtros: dict[str, str],
+        table: str,
+        columns: str,
+        filters: dict[str, str],
         *,
-        orden: str | None = None,
+        order: str | None = None,
         page: int = 1,
         size: int = 20,
     ) -> tuple[list[dict[str, Any]], int]:
@@ -178,15 +178,15 @@ class DataClient:
         The total is sent in the `Content-Range` header (`0-19/47`), returned
         by PostgREST when using `Prefer: count=exact`.
         """
-        params: dict[str, str] = {"select": columnas}
-        params.update(filtros)
-        if orden is not None:
-            params["order"] = orden
+        params: dict[str, str] = {"select": columns}
+        params.update(filters)
+        if order is not None:
+            params["order"] = order
         params["limit"] = str(size)
         params["offset"] = str((page - 1) * size)
 
         response = await self.http.get(
-            tabla,
+            table,
             params=params,
             headers={**self._request_headers(), "Prefer": "count=exact"},
         )
@@ -201,13 +201,13 @@ class DataClient:
 
     async def update(
         self,
-        tabla: str,
-        filtros: dict[str, str],
-        cambios: dict[str, Any],
+        table: str,
+        filters: dict[str, str],
+        changes: dict[str, Any],
     ) -> int:
         """Run a parameterized update. Return the number of affected rows.
 
-        Filters are the **complete PostgREST expression**, as in `seleccionar`,
+        Filters are the **complete PostgREST expression**, as in `select`,
         and changes are sent as body parameters.
 
         The RLS policy determines which rows the write can reach: the request
@@ -219,27 +219,27 @@ class DataClient:
         "written" from "not written".
         """
         response = await self.http.patch(
-            tabla,
-            params=filtros,
-            json=cambios,
+            table,
+            params=filters,
+            json=changes,
             headers={**self._request_headers(), "Prefer": "count=exact"},
         )
         _raise_for_error_response(response)
         return _affected_row_count(response)
 
-    async def insertar(self, tabla: str, row: dict[str, Any]) -> None:
+    async def insert(self, table: str, row: dict[str, Any]) -> None:
         """Perform a write. Return an error if the policy rejects it."""
         response = await self.http.post(
-            tabla,
+            table,
             json=row,
             headers={**self._request_headers(), "Prefer": "return=minimal"},
         )
         _raise_for_error_response(response)
 
-    async def llamar_rpc(self, funcion: str, body: dict[str, Any]) -> Any:
+    async def call_rpc(self, function: str, body: dict[str, Any]) -> Any:
         """Request an atomic operation from Postgres (ADR-04, `SKILL.md` 6.1)."""
         response = await self.http.post(
-            f"rpc/{funcion}",
+            f"rpc/{function}",
             json=body,
             headers=self._request_headers(),
         )
@@ -270,8 +270,8 @@ def _total_count(response: httpx.Response) -> int:
     PostgREST returns `0-19/47` when there are 47 rows and 20 were requested.
     Without the header, the count is unknown, so return 0: "cannot be confirmed."
     """
-    rango = response.headers.get("content-range", "")
-    total = rango.rsplit("/", 1)[-1].strip()
+    content_range = response.headers.get("content-range", "")
+    total = content_range.rsplit("/", 1)[-1].strip()
     try:
         return int(total)
     except ValueError:
@@ -285,8 +285,8 @@ def _affected_row_count(response: httpx.Response) -> int:
     were. Without the header, the count is unknown, so return 0: "cannot
     confirm that a write occurred."
     """
-    rango = response.headers.get("content-range", "")
-    total = rango.rsplit("/", 1)[-1].strip()
+    content_range = response.headers.get("content-range", "")
+    total = content_range.rsplit("/", 1)[-1].strip()
     try:
         return int(total)
     except ValueError:
@@ -298,24 +298,24 @@ def _raise_for_error_response(response: httpx.Response) -> None:
 
     The database has already made the decision (through its policy or
     PostgreSQL function); this only maps the code. Preserve the original in
-    `detalle` so debugging information is not lost.
+    `detail` so debugging information is not lost.
     """
     if response.status_code < 400:
         return
 
     body = _error_body(response)
-    codigo = str(body.get("code", ""))
+    code = str(body.get("code", ""))
     detail = str(body.get("message", response.text))[:500]
 
-    error_de_funcion = ERRORES_DE_FUNCION.get(codigo)
-    if error_de_funcion is not None:
-        raise error_de_funcion(detail)
+    function_error = FUNCTION_ERRORS.get(code)
+    if function_error is not None:
+        raise function_error(detail)
 
-    if codigo == CODIGO_UNICIDAD or response.status_code == 409:
+    if code == UNIQUENESS_CODE or response.status_code == 409:
         # The unique index rejected the write: the resource's current state
         # conflicts with the operation. Return 409, not 500 (CE-08).
         raise ConflictError(detail)
-    if codigo == CODIGO_SIN_PERMISO:
+    if code == NO_PERMISSION_CODE:
         raise SessionNotRevocableError(detail)
     if response.status_code == 401:
         raise UnauthenticatedError(detail)

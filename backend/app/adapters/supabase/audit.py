@@ -16,39 +16,39 @@ from uuid import UUID
 from app.adapters.supabase.client import DataClient
 from app.domain.entities.audit import AuditEvent
 
-TABLA_AUDITORIA = "audit_log"
+AUDIT_TABLE = "audit_log"
 
 
 class SupabaseAuditRepository:
     """Implements the audit port through PostgREST."""
 
-    def __init__(self, cliente: DataClient) -> None:
-        self._cliente = cliente
+    def __init__(self, client: DataClient) -> None:
+        self._client = client
 
-    async def record(self, evento: AuditEvent) -> None:
-        await self._cliente.insertar(TABLA_AUDITORIA, _mapear_evento(evento))
+    async def record(self, event: AuditEvent) -> None:
+        await self._client.insert(AUDIT_TABLE, _map_event(event))
 
 
-def _mapear_evento(evento: AuditEvent) -> dict[str, Any]:
+def _map_event(event: AuditEvent) -> dict[str, Any]:
     """Map a domain event to an `audit_log` row."""
     return {
-        "user_id": _uuid_texto(evento.user_id),
-        "organization_id": _uuid_texto(evento.organization_id),
-        "actor": evento.actor,
-        "action": evento.action,
-        "entity": evento.entity,
-        "entity_id": _uuid_texto(evento.entidad_id),
-        "details": evento.details,
-        "ip": _ip_texto(evento.ip),
-        "user_agent": evento.user_agent,
+        "user_id": _uuid_text(event.user_id),
+        "organization_id": _uuid_text(event.organization_id),
+        "actor": event.actor,
+        "action": event.action,
+        "entity": event.entity,
+        "entity_id": _uuid_text(event.entity_id),
+        "details": event.details,
+        "ip": _ip_text(event.ip),
+        "user_agent": event.user_agent,
     }
 
 
-def _uuid_texto(value: UUID | None) -> str | None:
+def _uuid_text(value: UUID | None) -> str | None:
     return str(value) if value is not None else None
 
 
-def _ip_texto(value: str | None) -> str | None:
+def _ip_text(value: str | None) -> str | None:
     """The `ip` column uses the `inet` type and accepts only valid addresses.
 
     Without this check, a non-IP `Host` value (such as a proxy name or the
@@ -61,7 +61,3 @@ def _ip_texto(value: str | None) -> str | None:
     except ValueError:
         return None
     return value
-
-
-# Compatibility alias for existing consumers.
-AuditoriaRepositorySupabase = SupabaseAuditRepository

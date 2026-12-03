@@ -23,14 +23,14 @@ from app.domain.errors import (
     UnexpectedError,
 )
 from app.domain.ports.documents import (
-    AnalisisAPersistir,
-    AnalisisGuardado,
-    BloqueDocumento,
-    CriterioListado,
-    PaginaBloques,
-    PaginaDocumentos,
-    ResumenBloque,
-    TrabajoDocumento,
+    AnalysisToPersist,
+    BlockPage,
+    BlockSummary,
+    DocumentBlock,
+    DocumentJob,
+    DocumentPage,
+    ListCriteria,
+    SavedAnalysis,
 )
 
 DOCUMENTS_TABLE = "documents"
@@ -42,14 +42,14 @@ SAVE_ANALYSIS_FUNCTION = "save_analysis"
 DELETE_DOCUMENT_FUNCTION = "delete_document"
 
 
-class DocumentoRepositorySupabase:
+class DocumentRepositorySupabase:
     """Implement the document port with end-user RLS."""
 
-    def __init__(self, cliente: DataClient) -> None:
-        self._cliente = cliente
+    def __init__(self, client: DataClient) -> None:
+        self._client = client
 
     async def find_duplicate(self, user_id: UUID, sha256_hash: str) -> UUID | None:
-        rows = await self._cliente.seleccionar(
+        rows = await self._client.select(
             DOCUMENTS_TABLE,
             "id",
             {
@@ -57,12 +57,12 @@ class DocumentoRepositorySupabase:
                 "sha256_hash": f"eq.{sha256_hash}",
                 "deleted_at": "is.null",
             },
-            limite=1,
+            limit=1,
         )
         return UUID(str(rows[0]["id"])) if rows else None
 
     async def create(self, document: Document) -> None:
-        await self._cliente.insertar(
+        await self._client.insert(
             DOCUMENTS_TABLE,
             {
                 "id": str(document.id),
@@ -73,19 +73,15 @@ class DocumentoRepositorySupabase:
                 "total_pages": document.total_pages,
                 "size_bytes": document.size_bytes,
                 "mime_type": document.mime_type,
-                "processing_mode": "navegador_local",
+                "processing_mode": "browser_local",
                 "status": "in_progress",
                 "service": document.service,
                 "service_version": document.service_version,
                 "evaluation_name": document.evaluation_name,
                 "default_owner_name": document.default_owner_name,
                 "default_owner_email": document.default_owner_email,
-                "report_date": document.report_date.isoformat()
-                if document.report_date
-                else None,
-                "due_date": document.due_date.isoformat()
-                if document.due_date
-                else None,
+                "report_date": document.report_date.isoformat() if document.report_date else None,
+                "due_date": document.due_date.isoformat() if document.due_date else None,
                 "source_pentest_id": str(document.source_pentest_id)
                 if document.source_pentest_id
                 else None,
@@ -93,7 +89,7 @@ class DocumentoRepositorySupabase:
         )
 
     async def get(self, user_id: UUID, document_id: UUID) -> Document | None:
-        rows = await self._cliente.seleccionar(
+        rows = await self._client.select(
             DOCUMENTS_TABLE,
             DOCUMENT_QUERY_COLUMNS,
             {
@@ -101,7 +97,7 @@ class DocumentoRepositorySupabase:
                 "user_id": f"eq.{user_id}",
                 "deleted_at": "is.null",
             },
-            limite=1,
+            limit=1,
         )
         return _map_document(rows[0]) if rows else None
 
@@ -113,11 +109,11 @@ class DocumentoRepositorySupabase:
         out the row, this returns no document and the use case responds with
         404 without confirming whether the identifier exists (SP-02).
         """
-        rows = await self._cliente.seleccionar(
+        rows = await self._client.select(
             DOCUMENTS_TABLE,
             DOCUMENT_QUERY_COLUMNS,
             {"id": f"eq.{document_id}", "deleted_at": "is.null"},
-            limite=1,
+            limit=1,
         )
         return _map_document(rows[0]) if rows else None
 
@@ -132,7 +128,7 @@ class DocumentoRepositorySupabase:
         mime_type: str,
     ) -> None:
         """Replace metadata only while this owner's document remains unarchived."""
-        rows_updated = await self._cliente.update(
+        rows_updated = await self._client.update(
             DOCUMENTS_TABLE,
             {
                 "id": f"eq.{document_id}",
@@ -152,15 +148,15 @@ class DocumentoRepositorySupabase:
             raise ConflictError("The document is no longer pending upload")
 
     async def has_analysis(self, document_id: UUID) -> bool:
-        rows = await self._cliente.seleccionar(
+        rows = await self._client.select(
             ANALYSES_TABLE,
             "id",
             {"document_id": f"eq.{document_id}"},
-            limite=1,
+            limit=1,
         )
         return bool(rows)
 
-    async def list_page(self, criteria: CriterioListado) -> PaginaDocumentos:
+    async def list_page(self, criteria: ListCriteria) -> DocumentPage:
         """Return one page of visible documents and their total count.
 
         The use case resolves the scope before calling this method:
@@ -174,24 +170,24 @@ class DocumentoRepositorySupabase:
             filters["user_id"] = f"eq.{criteria.user_id}"
         if criteria.organization_id is not None:
             filters["organization_id"] = f"eq.{criteria.organization_id}"
-        if criteria.plantilla_id is not None:
-            document_ids = await self._documents_for_template(criteria.plantilla_id)
+        if criteria.template_id is not None:
+            document_ids = await self._documents_for_template(criteria.template_id)
             if not document_ids:
-                return PaginaDocumentos(documentos=[], total=0)
+                return DocumentPage(documents=[], total=0)
             filters["id"] = (
                 "in.(" + ",".join(str(document_id) for document_id in document_ids) + ")"
             )
 
-        rows, total = await self._cliente.seleccionar_paginado(
+        rows, total = await self._client.select_paginated(
             DOCUMENTS_TABLE,
             DOCUMENT_QUERY_COLUMNS,
             filters,
-            orden="created_at.desc",
+            order="created_at.desc",
             page=criteria.page,
             size=criteria.size,
         )
-        return PaginaDocumentos(
-            documentos=[_map_document(row) for row in rows],
+        return DocumentPage(
+            documents=[_map_document(row) for row in rows],
             total=total,
         )
 
@@ -204,11 +200,11 @@ class DocumentoRepositorySupabase:
         """
         documents: dict[UUID, None] = {}
         for table in (ANALYSES_TABLE, "analysis_history"):
-            rows = await self._cliente.seleccionar(
+            rows = await self._client.select(
                 table,
                 "document_id",
                 {"template_id": f"eq.{template_id}"},
-                limite=1000,
+                limit=1000,
             )
             for row in rows:
                 documents[UUID(str(row["document_id"]))] = None
@@ -228,7 +224,7 @@ class DocumentoRepositorySupabase:
         no longer exists (it may have been deleted between the read and write),
         and reporting a successful archive would be incorrect.
         """
-        rows_updated = await self._cliente.update(
+        rows_updated = await self._client.update(
             DOCUMENTS_TABLE,
             {
                 "id": f"eq.{document_id}",
@@ -253,17 +249,17 @@ class DocumentoRepositorySupabase:
     ) -> None:
         """Mark the document as deleted and clean up its dependents in one RPC."""
         try:
-            ip_auditoria = str(ip_address(ip)) if ip is not None else None
+            audit_ip = str(ip_address(ip)) if ip is not None else None
         except ValueError:
             # Test clients, misconfigured proxies, and invalid internal hosts
             # must not roll back deletion because of an inet column.
-            ip_auditoria = None
+            audit_ip = None
         try:
-            await self._cliente.llamar_rpc(
-            DELETE_DOCUMENT_FUNCTION,
+            await self._client.call_rpc(
+                DELETE_DOCUMENT_FUNCTION,
                 {
                     "p_document_id": str(document_id),
-                    "p_ip": ip_auditoria,
+                    "p_ip": audit_ip,
                     "p_user_agent": user_agent,
                 },
             )
@@ -278,7 +274,7 @@ class DocumentoRepositorySupabase:
             raise
 
 
-class AnalisisRepositorySupabase:
+class AnalysisRepositorySupabase:
     """Implement the analysis port through the `save_analysis` RPC.
 
     The RPC is `security definer` and performs the complete unit of work:
@@ -286,30 +282,31 @@ class AnalisisRepositorySupabase:
     exists (CA-08 and ADR-29).
     """
 
-    def __init__(self, cliente: DataClient) -> None:
-        self._cliente = cliente
+    def __init__(self, client: DataClient) -> None:
+        self._client = client
 
-    async def save(self, analysis: AnalisisAPersistir) -> UUID:
+    async def save(self, analysis: AnalysisToPersist) -> UUID:
         """Persist the result and return the analysis identifier."""
         try:
-            result = await self._cliente.llamar_rpc(
+            result = await self._client.call_rpc(
                 SAVE_ANALYSIS_FUNCTION,
                 {
                     "p_document_id": str(analysis.document_id),
-                    "p_template_id": str(analysis.plantilla_id),
-                    "p_template_version": analysis.plantilla_version,
-                    "p_model": analysis.modelo,
-                    "p_total_chunks": analysis.total_bloques,
-                    "p_executive_summary": analysis.resumen_ejecutivo,
-                    "p_risks": [_risk_to_sql(risk) for risk in analysis.risks],
-                    "p_summaries": [_summary_to_sql(summary) for summary in analysis.resumenes],
+                    "p_template_id": str(analysis.template_id),
+                    "p_template_version": analysis.template_version,
+                    "p_model": analysis.model,
+                    "p_total_chunks": analysis.total_blocks,
+                    "p_executive_summary": analysis.executive_summary,
+                    "p_risks": analysis.risks,
+                    "p_summaries": analysis.summaries,
                     "p_chunks": [_chunk_to_sql(chunk) for chunk in analysis.chunks],
                 },
             )
         except UnexpectedError as error:
             raise _map_function_error(error) from error
         return UUID(str(result))
-    async def get(self, document_id: UUID) -> AnalisisGuardado | None:
+
+    async def get(self, document_id: UUID) -> SavedAnalysis | None:
         """Return the persisted analysis if it exists and is visible to the actor.
 
         RLS on `document_analyses` exposes only analyses of documents the actor
@@ -317,103 +314,77 @@ class AnalisisRepositorySupabase:
         an error), return no result and let the use case respond with 404
         (SP-11 and SP-12).
         """
-        rows = await self._cliente.seleccionar(
+        rows = await self._client.select(
             ANALYSES_TABLE,
             DOCUMENT_ANALYSIS_QUERY_COLUMNS,
             {"document_id": f"eq.{document_id}"},
-            limite=1,
+            limit=1,
         )
         if not rows:
             return None
         row = rows[0]
         summaries = row.get("summaries")
-        return AnalisisGuardado(
+        return SavedAnalysis(
             document_id=UUID(str(row["document_id"])),
-            total_bloques=int(row.get("total_chunks") or 0),
-            resumen_ejecutivo=(
+            total_blocks=int(row.get("total_chunks") or 0),
+            executive_summary=(
                 str(row["executive_summary"]) if row.get("executive_summary") else None
             ),
             risks=list(row.get("risks") or []),
-            resumenes=[
-                ResumenBloque(
-                    indice=int(summary.get("chunk_index", 0)),
-                    pages=str(summary.get("paginas", "")),
+            summaries=[
+                BlockSummary(
+                    index=int(summary.get("index", 0)),
+                    pages=str(summary.get("pages", "")),
                     summary=str(summary.get("summary", "")),
                 )
                 for summary in (summaries if isinstance(summaries, list) else [])
             ],
-            plantilla_version=(
+            template_version=(
                 int(row["template_version"]) if row.get("template_version") else None
             ),
         )
 
 
 def _chunk_to_sql(chunk: dict[str, Any]) -> dict[str, Any]:
-    """Translate the application chunk DTO to the `save_analysis` SQL contract."""
+    """Translate the application block DTO to the `save_analysis` SQL contract.
+
+    The block vocabulary is English everywhere; `chunk_index` is the **column**
+    name the `chunks` table and the `save_analysis` function read, so it is the
+    only key that differs from the application shape.
+    """
     return {
-        "chunk_index": chunk["indice"],
-        "start_page": chunk["pagina_inicio"],
-        "end_page": chunk["pagina_fin"],
-        "summary": chunk["resumen"],
-        "structured_data": [
-            _risk_to_sql(risk)
-            for risk in chunk.get("datos_estructurados", chunk.get("items_estructurados", []))
-        ],
+        "chunk_index": chunk["index"],
+        "start_page": chunk["start_page"],
+        "end_page": chunk["end_page"],
+        "summary": chunk["summary"],
+        "structured_data": list(chunk.get("structured_data", [])),
     }
 
 
-def _risk_to_sql(risk: dict[str, Any]) -> dict[str, Any]:
-    """Translate the application risk DTO to the English SQL JSON contract."""
-    evidence = risk.get("evidencia", risk.get("evidence", {}))
-    return {
-        "key": risk.get("clave", risk.get("key", "")),
-        "title": risk.get("titulo", risk.get("title", "")),
-        "description": risk.get("descripcion", risk.get("description", "")),
-        "confidence": risk.get("confianza", risk.get("confidence")),
-        "evidence": {
-            "pages": evidence.get("paginas", evidence.get("pages", [])),
-            "quote": evidence.get("cita", evidence.get("quote", "")),
-        },
-        "data": risk.get("datos", risk.get("data", {})),
-    }
-
-
-def _summary_to_sql(summary: dict[str, Any]) -> dict[str, Any]:
-    """Translate an application chunk summary to its English JSON shape."""
-    return {
-        "chunk_index": summary.get("indice", summary.get("chunk_index", 0)),
-        "pages": summary.get("paginas", summary.get("pages", "")),
-        "summary": summary.get("resumen", summary.get("summary", "")),
-        "items": [
-            _risk_to_sql(risk) for risk in summary.get("items", summary.get("risks", []))
-        ],
-    }
-
-
-class BloqueRepositorySupabase:
+class BlockRepositorySupabase:
     """Document chunks, including each data point's source page (CA-09)."""
 
-    def __init__(self, cliente: DataClient) -> None:
-        self._cliente = cliente
+    def __init__(self, client: DataClient) -> None:
+        self._client = client
 
     async def list_page(
         self,
         document_id: UUID,
         page: int,
         size: int,
-    ) -> PaginaBloques:
-        rows, total = await self._cliente.seleccionar_paginado(
+    ) -> BlockPage:
+        rows, total = await self._client.select_paginated(
             CHUNKS_TABLE,
             CHUNK_QUERY_COLUMNS,
             {"document_id": f"eq.{document_id}"},
-            orden="chunk_index.asc",
+            order="chunk_index.asc",
             page=page,
             size=size,
         )
-        return PaginaBloques(
+        return BlockPage(
             chunks=[
-                BloqueDocumento(
-                    indice=int(row.get("chunk_index", 0)),
+                DocumentBlock(
+                    index=int(row.get("chunk_index", 0)),
                     pages=f"{row.get('start_page')}-{row.get('end_page')}",
                     summary=str(row.get("summary") or ""),
                     data=list(row.get("structured_data") or []),
@@ -424,36 +395,36 @@ class BloqueRepositorySupabase:
         )
 
 
-class TrabajoDocumentoRepositorySupabase:
+class DocumentJobRepositorySupabase:
     """The latest job for a document: its analysis progress (CA-10).
 
     A document can have multiple jobs, one per attempt. The relevant job is
     **the latest one**, with the most recent `created_at`.
     """
 
-    def __init__(self, cliente: DataClient) -> None:
-        self._cliente = cliente
+    def __init__(self, client: DataClient) -> None:
+        self._client = client
 
-    async def get_latest_job(self, document_id: UUID) -> TrabajoDocumento | None:
-        rows = await self._cliente.seleccionar(
+    async def get_latest_job(self, document_id: UUID) -> DocumentJob | None:
+        rows = await self._client.select(
             JOBS_TABLE,
             JOB_DOCUMENT_QUERY_COLUMNS,
             {"document_id": f"eq.{document_id}", "deleted_at": "is.null"},
-            orden="created_at.desc",
-            limite=1,
+            order="created_at.desc",
+            limit=1,
         )
         if not rows:
             return None
         row = rows[0]
-        return TrabajoDocumento(
+        return DocumentJob(
             id=UUID(str(row["id"])),
             status=str(row.get("status") or ""),
-            progreso=int(row.get("progress") or 0),
-            paso_actual=(str(row["current_step"]) if row.get("current_step") else None),
-            duracion_ms=(int(row["duration_ms"]) if row.get("duration_ms") else None),
-            error_mensaje=(str(row["error_message"]) if row.get("error_message") else None),
-            iniciado_en=_parse_datetime(row.get("started_at")),
-            finalizado_en=_parse_datetime(row.get("finished_at")),
+            progress=int(row.get("progress") or 0),
+            current_step=(str(row["current_step"]) if row.get("current_step") else None),
+            duration_ms=(int(row["duration_ms"]) if row.get("duration_ms") else None),
+            error_message=(str(row["error_message"]) if row.get("error_message") else None),
+            started_at=_parse_datetime(row.get("started_at")),
+            finished_at=_parse_datetime(row.get("finished_at")),
         )
 
 

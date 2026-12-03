@@ -39,9 +39,7 @@ MEMBERSHIP_COLUMNS = "organization_id, user_id, role"
 REVOKED_SESSION_COLUMNS = "session_id, user_id, revoked_at, expires_at"
 
 # `audit_log`: the audit trail. The database sets `created_at`.
-AUDIT_COLUMNS = (
-    "user_id,organization_id,actor,action,entity,entity_id,details,ip,user_agent"
-)
+AUDIT_COLUMNS = "user_id,organization_id,actor,action,entity,entity_id,details,ip,user_agent"
 
 # `roles`: the role catalog. `is_system` indicates a built-in role that cannot
 # be changed by the application.

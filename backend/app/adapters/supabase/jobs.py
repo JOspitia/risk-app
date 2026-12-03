@@ -30,7 +30,7 @@ class SupabaseJobRepository:
 
     async def create(self, document_id: UUID, user_id: UUID) -> dict[str, Any]:
         try:
-            row = await self._client.llamar_rpc("open_job", {"p_document_id": str(document_id)})
+            row = await self._client.call_rpc("open_job", {"p_document_id": str(document_id)})
         except UnexpectedError as error:
             detail = error.detail or ""
             if "job_already_active" in detail:
@@ -46,7 +46,7 @@ class SupabaseJobRepository:
 
     async def get(self, job_id: UUID) -> dict[str, Any] | None:
         try:
-            row = await self._client.llamar_rpc("get_job", {"p_job_id": str(job_id)})
+            row = await self._client.call_rpc("get_job", {"p_job_id": str(job_id)})
         except UnexpectedError as error:
             detail = error.detail or ""
             if "permission_denied" in detail:
@@ -62,14 +62,14 @@ class SupabaseJobRepository:
         return row
 
     async def list_jobs(self, user_id: UUID, limit: int) -> list[dict[str, Any]]:
-        rows = await self._client.seleccionar(
+        rows = await self._client.select(
             JOBS_TABLE,
             JOB_COLUMNS,
             {"user_id": f"eq.{user_id}", "deleted_at": "is.null"},
-            orden="created_at.desc",
-            limite=limit,
+            order="created_at.desc",
+            limit=limit,
         )
-        interrupted_jobs = await self._client.seleccionar(
+        interrupted_jobs = await self._client.select(
             JOBS_TABLE,
             "document_id",
             {
@@ -77,7 +77,7 @@ class SupabaseJobRepository:
                 "status": "eq.interrupted",
                 "deleted_at": "is.null",
             },
-            limite=1000,
+            limit=1000,
         )
         retry_count_by_document: dict[str, int] = {}
         for previous in interrupted_jobs:
@@ -88,9 +88,7 @@ class SupabaseJobRepository:
             row["activities"] = []
             # The limit is shown in the interface and enforced atomically by
             # `open_job`; this count is informational only.
-            row["retry_count"] = retry_count_by_document.get(
-                str(row["document_id"]), 0
-            )
+            row["retry_count"] = retry_count_by_document.get(str(row["document_id"]), 0)
             if row["status"] in ("queued", "in_progress"):
                 # Listing also detects lazy expirations. Only active jobs need
                 # this additional operation.
@@ -106,11 +104,11 @@ class SupabaseJobRepository:
         document_ids = list(dict.fromkeys(str(row["document_id"]) for row in jobs))
         if not document_ids:
             return
-        documents = await self._client.seleccionar(
+        documents = await self._client.select(
             DOCUMENTS_TABLE,
             DOCUMENT_COLUMNS,
             {"id": f"in.({','.join(document_ids)})", "deleted_at": "is.null"},
-            limite=len(document_ids),
+            limit=len(document_ids),
         )
         by_id = {str(document["id"]): document for document in documents}
         for job in jobs:
@@ -128,7 +126,7 @@ class SupabaseJobRepository:
 
     async def report_progress(self, job_id: UUID, report: dict[str, Any]) -> dict[str, Any]:
         try:
-            row = await self._client.llamar_rpc(
+            row = await self._client.call_rpc(
                 "report_job",
                 {"p_job_id": str(job_id), "p_report": report},
             )
