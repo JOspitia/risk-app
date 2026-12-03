@@ -13,15 +13,16 @@ The plan prepares Vercel first, leaves Supabase cleanup until the end, and deplo
 - [x] Local backend and frontend validations passed before integrating PR #50.
 - [x] Supabase CLI 3.4.0 recognizes the linked `risk-app` project.
 - [x] Supabase and Vercel sessions were started.
-- [x] Remote Supabase verified: `001`–`011` applied; `012`–`027` and `029`–`038` pending.
+- [x] Remote Supabase verified on 2026-12-03: the remote history matches the local one through `041` (40 migrations; there is no `028`).
 - [x] Vercel project `risk-app/risk-app` created, linked to `JOspitia/risk-app`, with Production branch `main`.
 - [x] Vercel configured with root `backend`, external files included, and frontend build output directed to `backend/dist`.
 - [x] Five Supabase variables added to Production without printing their values.
-- [ ] Complete `CORS_ORIGINS`, `VITE_API_BASE_URL`, and `EMAIL_FROM` once the final domain and approved sender are known.
+- [x] `CORS_ORIGINS` and `VITE_API_BASE_URL` are set to the production origin `https://risk-app-beta.vercel.app`; `risk-app.vercel.app` belongs to a different project and must not be used.
+- [ ] Complete `EMAIL_FROM` and the SMTP variables once an approved sender and a provider are known.
 - [ ] Verify a recoverable backup before cleaning up Supabase.
-- [ ] Validate migration `038` and its attachment integration locally before touching the cloud.
+- [x] The remote history contains `038`, and the remote schema matches the local one through `041`.
 
-The remote query performed when resuming confirmed that `001`–`011` are applied; `012`–`027` and `029`–`038` are still pending. The repository contains migrations through `038` (there is no migration `028`). Check the history again immediately before changing the cloud environment.
+The remote query performed on 2026-12-03 confirmed that the remote history matches the local one through `041` (40 migrations; there is no migration `028`). Check the history again immediately before changing the cloud environment.
 
 ## 0. Complete Local Validation of the New Migration
 
@@ -53,17 +54,17 @@ npx vercel env ls --environment production --scope risk-app --project risk-app
 
 The Vercel root is `backend`: it contains `api/index.py` and `pyproject.toml`, which the Python runtime requires. `backend/vercel.json` installs frontend dependencies from `../frontend`, runs its build, copies `frontend/dist` to `backend/dist`, and rewrites API routes. This root was chosen because a Vercel build confirmed that it does not recognize a Python function in `backend/api` when the project root is the monorepo root.
 
-Local verification confirmed that `npm --prefix ../frontend ci --legacy-peer-deps`, the Vite build, and copying to `backend/dist` work. `npx vercel build --prod` could not finish on Windows because the CLI cache could not create symlinks (`EPERM`); validate the remote build when the project is ready. The five Supabase variables are already in Production; the following three are still pending:
+Local verification confirmed that `npm --prefix ../frontend ci --legacy-peer-deps`, the Vite build, and copying to `backend/dist` work. `npx vercel build --prod` could not finish on Windows because the CLI cache could not create symlinks (`EPERM`); validate the remote build when the project is ready. The five Supabase variables are already in Production; `CORS_ORIGINS` and `VITE_API_BASE_URL` are set to the production origin, and only `EMAIL_FROM` and the SMTP variables are still pending:
 
 | Status | Scope | Variable | Expected value |
 |---|---|---|---|
 | Configured | Frontend | `VITE_SUPABASE_URL` | HTTPS URL for `risk-app` |
 | Configured | Frontend | `VITE_SUPABASE_PUBLISHABLE_KEY` | Publishable key; never the secret/service key |
-| Pending | Frontend | `VITE_API_BASE_URL` | Final HTTPS origin of the app on Vercel |
+| Configured | Frontend | `VITE_API_BASE_URL` | `https://risk-app-beta.vercel.app` |
 | Configured | Backend | `SUPABASE_URL` | HTTPS URL for `risk-app` |
 | Configured | Backend | `SUPABASE_ANON_KEY` | Publishable key used by the backend SDK |
 | Configured as a secret | Backend | `SUPABASE_SERVICE_ROLE_KEY` | Supabase secret key |
-| Pending | Backend | `CORS_ORIGINS` | Exact app origin(s); never `*` |
+| Configured | Backend | `CORS_ORIGINS` | `https://risk-app-beta.vercel.app`; never `*` |
 | Pending | Backend | `EMAIL_FROM` | Real sender approved for the demo |
 
 If real email delivery will be tested, also configure `EMAIL_SMTP_HOST`, `EMAIL_SMTP_PORT`, and, if required by the provider, `EMAIL_SMTP_USERNAME`, `EMAIL_SMTP_PASSWORD`, and `EMAIL_SMTP_TLS`. Without a real provider and SMTP credentials, leave the email-delivery test pending; `EMAIL_FROM` alone does not enable sending.
@@ -154,7 +155,7 @@ Only after verifying migrations, buckets, users/seeders, and variables:
 npx vercel --prod
 ```
 
-The deployment is built from source; Vercel does not run `docker-compose.yml` or the backend Dockerfile.
+The deployment is built from source; Vercel does not run `docker-compose.yml` or the backend Dockerfile. The project is connected to GitHub with `main` as its production branch, so merging into `main` also triggers a production deployment on `https://risk-app-beta.vercel.app`.
 
 ## 8. Verify the Published Demo
 
@@ -165,7 +166,7 @@ curl.exe -i https://<demo-domain>/health
 curl.exe -i https://<demo-domain>/api/v1/auth/me
 ```
 
-Expected results without a session: `/health` returns `200` and `/api/v1/auth/me` returns `401`. Then sign in and verify:
+Expected results without a session: `/api/v1/auth/me` returns `401`, and a preflight from the app origin returns `Access-Control-Allow-Origin` with that origin. In production `backend/vercel.json` rewrites `/health` to `index.html`, so it answers `200` with the application shell, not with the API health payload. Then sign in and verify:
 
 - [ ] The administrator can sign in, see their organization, and has the expected permissions.
 - [ ] The interface loads and calls the API without CORS errors.
