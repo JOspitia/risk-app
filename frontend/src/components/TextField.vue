@@ -5,7 +5,7 @@
  * Implements section 10.1 of `docs/FRONTEND-ARCHITECTURE.md`:
  *
  * - Label above the field, in `--text-sm` at weight 600.
- * - 32 px field, `--color-background` background, `--color-control-border` border.
+ * - 40 px field, `--color-background` background, `--color-control-border` border.
  * - **Square corners.** This component does not support a radius option.
  * - Focus is provided by the global `:focus-visible` ring: the field's radius
  *   and border do not change when focused.

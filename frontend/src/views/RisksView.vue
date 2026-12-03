@@ -349,7 +349,7 @@ async function saveFollowUp(sendEmail: boolean): Promise<void> {
         : [],
     )
     message.value = emailStatus === 'error'
-      ? 'Follow-up saved, but email delivery failed. Check the API logs for the SMTP failure category.'
+      ? 'The follow-up was saved, but the email could not be sent. It can be retried from the follow-up history.'
       : emailStatus === 'sent'
         ? 'Follow-up saved and email sent.'
         : 'Follow-up saved.'

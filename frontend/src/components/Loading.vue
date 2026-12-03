@@ -2,7 +2,7 @@
   <!--
     Loading state for a content block.
 
-    "Loading..." text in `--color-text-3` and a 2 px bar. **No animated
+    "Loading..." text in `--color-text-3` and a 2.5 px bar. **No animated
     skeletons**: in a 20-row table, a flashing skeleton is noise (section 12 of
     `docs/FRONTEND-ARCHITECTURE.md`).
   -->

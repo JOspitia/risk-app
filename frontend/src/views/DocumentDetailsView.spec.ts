@@ -142,6 +142,21 @@ function envelopePermissions(permissions: string[]): unknown {
   return envelopeOk({ permissions: permissions })
 }
 
+/**
+ * The label and the value of every `<dt>`/`<dd>` pair the screen draws.
+ *
+ * The pairs are read from the DOM, not from the text: a label and its value are
+ * separate elements, and a reading surface must show them as such.
+ */
+function labeledFields(root: Element): Record<string, string> {
+  const fields: Record<string, string> = {}
+  for (const term of Array.from(root.querySelectorAll('dt'))) {
+    const value = term.nextElementSibling
+    if (value !== null) fields[term.textContent?.trim() ?? ''] = value.textContent?.trim() ?? ''
+  }
+  return fields
+}
+
 describe('DocumentDetailsView', () => {
   let router: Router
   /** Effective session permissions, determined by the backend. */
@@ -235,6 +250,9 @@ describe('DocumentDetailsView', () => {
     expect(wrapper.text()).toContain('sample-contract.pdf')
     expect(wrapper.text()).toContain('Completed')
     expect(wrapper.text()).toContain('42')
+    // The status is a readable label, never the key the system stores
+    // (section 14 of `docs/FRONTEND-ARCHITECTURE.md`).
+    expect(wrapper.text()).not.toContain('completed')
   })
 
   it('shows the executive summary and risks with confidence and evidence pages', async () => {
@@ -262,6 +280,66 @@ describe('DocumentDetailsView', () => {
         query: { page: 1, size: 20 },
       },
     })
+  })
+
+  it('shows the extracted fields with labels instead of a raw payload dump', async () => {
+    const wrapper = await mountView()
+
+    // A reading surface does not show a raw payload: no `<pre>` dump and no
+    // quoted JSON keys (section 14 of `docs/FRONTEND-ARCHITECTURE.md`, ADR-79).
+    expect(wrapper.findAll('pre')).toHaveLength(0)
+    expect(wrapper.text()).not.toContain('"category"')
+    expect(wrapper.text()).not.toContain('"key"')
+    // The same information, with a readable label per field.
+    expect(labeledFields(wrapper.element)).toMatchObject({
+      Category: 'Security',
+      Key: 'r-3f9a2c',
+    })
+  })
+
+  it('shows an em dash for an empty value and joins a list with commas', async () => {
+    apiClient.GET.mockImplementation((path: string) => {
+      if (path === '/api/v1/permissions') return envelopePermissions(effectivePermissions)
+      if (path === '/api/v1/documents/{document_id}') return envelopeOk(DOCUMENT)
+      if (path === '/api/v1/documents/{document_id}/analysis') {
+        return envelopeOk({
+          ...ANALYSIS,
+          risks: [
+            {
+              ...ANALYSIS.risks[0],
+              data: {
+                category: 'Security',
+                severity: null,
+                cvss_score: '',
+                affected_components: ['api', 'web'],
+              },
+            },
+          ],
+        })
+      }
+      if (path === '/api/v1/documents/{document_id}/chunks') return envelopeBlocks([])
+      return envelopeError('Unstubbed route', 'unknown_error', 500)
+    })
+
+    const wrapper = await mountView()
+
+    expect(labeledFields(wrapper.element)).toMatchObject({
+      Category: 'Security',
+      Severity: '—',
+      'Cvss score': '—',
+      'Affected components': 'api, web',
+    })
+  })
+
+  it('does not draw the machine-only detail of a block', async () => {
+    const wrapper = await mountView()
+
+    // The block index and its page range say how the pipeline split the
+    // document; a decision does not need them (section 2, ADR-79).
+    const headings = wrapper.findAll('th[scope="col"]').map((cell) => cell.text().trim())
+    expect(headings).not.toContain('Block')
+    expect(headings).not.toContain('Pages')
+    expect(wrapper.text()).not.toContain('1-3')
   })
 
   it('does not display the bucket path', async () => {
@@ -297,9 +375,39 @@ describe('DocumentDetailsView', () => {
     // The document status and its progress.
     expect(wrapper.text()).toContain('In progress')
     expect(wrapper.text()).toContain('Analyzing block 7 of 34')
+    // The status is a readable label, never the key the system stores.
+    expect(wrapper.text()).not.toContain('in_progress')
     // And no empty analysis: no risk table and no blank summary.
     expect(wrapper.find('table').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('No executive summary')
+  })
+
+  it('humanizes a progress step that was stored as a key', async () => {
+    apiClient.GET.mockImplementation((path: string) => {
+      if (path === '/api/v1/permissions') return envelopePermissions(effectivePermissions)
+      if (path === '/api/v1/documents/{document_id}') {
+        return envelopeOk({
+          ...DOCUMENT,
+          status: 'in_progress',
+          job: {
+            status: 'in_progress',
+            progress: 100,
+            current_step: 'synthetic_demo_loaded',
+            duration_ms: null,
+          },
+        })
+      }
+      if (path === '/api/v1/documents/{document_id}/analysis') {
+        return envelopeError('The analysis does not exist yet', 'not_found', 404)
+      }
+      return envelopeError('Unstubbed route', 'unknown_error', 500)
+    })
+
+    const wrapper = await mountView()
+
+    // A raw key is never a label (section 14 of `docs/FRONTEND-ARCHITECTURE.md`).
+    expect(wrapper.text()).toContain('Synthetic demo loaded')
+    expect(wrapper.text()).not.toContain('synthetic_demo_loaded')
   })
 
   it('shows the error message for a failed document', async () => {

@@ -199,8 +199,10 @@ async function saveFollowUp(sendEmail: boolean): Promise<void> {
         ? draft.recipients.split(/[;,\n]/).map((value) => value.trim()).filter(Boolean)
         : [],
     )
+    // The message states what happened and what the person can do next; it never
+    // asks the reader to inspect the server (ADR-79).
     message.value = emailStatus === 'error'
-      ? 'Follow-up saved, but email delivery failed. Check the API logs for the SMTP failure category.'
+      ? 'Follow-up saved, but the email could not be sent. It can be retried from the follow-up history.'
       : emailStatus === 'sent'
         ? 'Follow-up saved and email sent.'
         : 'Follow-up saved without sending an email.'

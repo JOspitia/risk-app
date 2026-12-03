@@ -3,22 +3,21 @@
  * Portfolio breakdown.
  *
  * Presents the vulnerability status and the pentests grouped by service and
- * version. The section is rendered in two places: inside the vulnerability
- * summary screen, which passes the summary it already loaded, and on its own
- * screen (the portfolio summary route), where it loads the summary itself.
+ * version. It is a section of the vulnerability summary screen, which passes
+ * the summary it already loaded: ADR-79 retired the standalone route, so the
+ * section no longer loads anything on its own.
  *
  * The grouping is the point of the screen: a pentest belongs to a service and
  * a version, and the counts that matter are read per service, per version and
  * per status.
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 
 import Button from '@/components/Button.vue'
-import Loading from '@/components/Loading.vue'
 import Panel from '@/components/Panel.vue'
-import VulnerabilityNavigation from '@/components/VulnerabilityNavigation.vue'
-import { getRiskSummary, listRisks } from '@/services/risks'
+import { listRisks } from '@/services/risks'
 import type { Risk, RiskSummary } from '@/services/risks'
+import { statusLabel } from '@/shared/labels'
 
 type PentestSummary = RiskSummary['by_pentest'][number]
 type PentestGroup = {
@@ -26,40 +25,11 @@ type PentestGroup = {
   versions: { version: string; reports: PentestSummary[] }[]
 }
 
-const props = withDefaults(
-  defineProps<{
-    /** Summary to present. When omitted, the screen loads its own. */
-    summary?: RiskSummary | null
-  }>(),
-  {
-    summary: null,
-  },
-)
+const props = defineProps<{ summary: RiskSummary | null }>()
 
-const loadedSummary = ref<RiskSummary | null>(null)
-const loading = ref(false)
 const error = ref('')
 const findingsByPentest = ref<Record<string, Risk[]>>({})
 const loadingPentestId = ref<string | null>(null)
-
-/** The presented summary: the one received, or the one this screen loaded. */
-const summary = computed(() => props.summary ?? loadedSummary.value)
-
-/** Whether the section opens on its own screen. */
-const standalone = computed(() => props.summary === null)
-
-const statusLabels: Record<string, string> = {
-  open: 'Open',
-  in_remediation: 'In remediation',
-  pending_retest: 'Pending retest',
-  pending_validation: 'Pending validation',
-  accepted: 'Accepted',
-  closed: 'Closed',
-}
-
-function visibleStatus(value: string): string {
-  return statusLabels[value] ?? value
-}
 
 function visibleCode(risk: Risk): string {
   const code = risk.data['code']
@@ -70,7 +40,7 @@ function visibleCode(risk: Risk): string {
 /** The pentests grouped by service and by version. */
 const pentestGroups = computed<PentestGroup[]>(() => {
   const services = new Map<string, Map<string, PentestSummary[]>>()
-  for (const pentest of summary.value?.by_pentest ?? []) {
+  for (const pentest of props.summary?.by_pentest ?? []) {
     const service = pentest.service || 'Service not specified'
     const version = pentest.service_version || 'Version not specified'
     const versions = services.get(service) ?? new Map<string, PentestSummary[]>()
@@ -83,18 +53,6 @@ const pentestGroups = computed<PentestGroup[]>(() => {
     service,
     versions: [...versions.entries()].map(([version, reports]) => ({ version, reports })),
   }))
-})
-
-onMounted(async () => {
-  if (!standalone.value) return
-  loading.value = true
-  try {
-    loadedSummary.value = await getRiskSummary()
-  } catch (failure) {
-    error.value = failure instanceof Error ? failure.message : 'Could not load the vulnerability summary.'
-  } finally {
-    loading.value = false
-  }
 })
 
 async function togglePentestFindings(documentId: string): Promise<void> {
@@ -118,19 +76,6 @@ async function togglePentestFindings(documentId: string): Promise<void> {
 
 <template>
   <div class="space-y-6">
-    <template v-if="standalone">
-      <header class="border-b border-border pb-4">
-        <h1 class="text-xl font-semibold text-text">
-          Portfolio summary
-        </h1>
-        <p class="mt-1 text-sm text-text-3">
-          Vulnerability status and pentests by service and version.
-        </p>
-      </header>
-      <VulnerabilityNavigation />
-      <Loading v-if="loading" />
-    </template>
-
     <p
       v-if="error"
       class="border border-error bg-error-subtle p-3 text-sm text-error-text"
@@ -140,7 +85,7 @@ async function togglePentestFindings(documentId: string): Promise<void> {
     </p>
 
     <section
-      v-if="!loading && (!standalone || summary !== null)"
+      v-if="summary"
       class="space-y-3"
       aria-labelledby="portfolio-breakdown-title"
     >
@@ -159,7 +104,7 @@ async function togglePentestFindings(documentId: string): Promise<void> {
         <Panel title="Vulnerability status">
           <ul class="divide-y divide-border">
             <li
-              v-for="(count, status) in summary?.by_status ?? {}"
+              v-for="(count, status) in summary.by_status"
               :key="status"
               class="flex items-center justify-between gap-3 py-2"
             >
@@ -167,7 +112,7 @@ async function togglePentestFindings(documentId: string): Promise<void> {
                 class="text-sm text-link hover:underline"
                 :to="{ path: '/risks', query: { status: String(status) } }"
               >
-                {{ visibleStatus(String(status)) }}
+                {{ statusLabel(String(status)) }}
               </RouterLink>
               <span class="font-mono text-sm tabular-nums text-text">{{ count }}</span>
             </li>
@@ -232,7 +177,7 @@ async function togglePentestFindings(documentId: string): Promise<void> {
                       :key="status"
                       class="flex justify-between gap-2 text-text-3"
                     >
-                      <span>{{ visibleStatus(status) }}</span>
+                      <span>{{ statusLabel(status) }}</span>
                       <span class="font-mono tabular-nums text-text">{{ count }}</span>
                     </li>
                   </ul>

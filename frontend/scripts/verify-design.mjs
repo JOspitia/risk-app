@@ -453,7 +453,44 @@ for (const file of FILES) {
 }
 
 // ---------------------------------------------------------------------------
-// 5. Report
+// 6. No raw payload on a reading surface (14, ADR-79)
+// ---------------------------------------------------------------------------
+
+/** The ranges of the `<template>` blocks of a single-file component. */
+function templateRanges(text) {
+  const ranges = []
+  for (const match of text.matchAll(/<template[^>]*>/g)) {
+    const start = match.index + match[0].length
+    const end = text.indexOf('</template>', start)
+    ranges.push([start, end === -1 ? text.length : end])
+  }
+  return ranges
+}
+
+for (const file of FILES) {
+  if (!file.endsWith('.vue')) {
+    continue
+  }
+  const raw = readFileSync(file, 'utf8')
+  const text = withoutComments(raw, '.vue')
+  const name = relative(ROOT, file)
+  const ranges = templateRanges(text)
+
+  for (const match of text.matchAll(/JSON\.stringify\(/g)) {
+    const insideTemplate = ranges.some(([start, end]) => match.index >= start && match.index < end)
+    if (!insideTemplate) {
+      continue
+    }
+    problem(
+      `No raw payload on a reading surface (14)`,
+      `${name}:${lineOf(text, match.index)}`,
+      `A payload dump belongs to a developer tool, not to a screen. Show the fields with their labels.`,
+    )
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 7. Report
 // ---------------------------------------------------------------------------
 
 console.log(`Files reviewed: ${FILES.length}`)

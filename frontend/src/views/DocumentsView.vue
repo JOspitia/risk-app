@@ -593,6 +593,16 @@ function closePdfPreview(): void {
                 Uploaded
               </span>
             </th>
+            <!--
+              The row has five cells and the header has to have five too: without
+              this one the header band stops before the actions column.
+            -->
+            <th
+              scope="col"
+              class="border-b border-border bg-surface-2 px-2 py-1.5 text-left"
+            >
+              <span class="sr-only">Actions</span>
+            </th>
           </tr>
         </thead>
         <tbody>

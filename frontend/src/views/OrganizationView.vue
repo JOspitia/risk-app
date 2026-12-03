@@ -19,6 +19,7 @@ import InlineNotice from '@/components/InlineNotice.vue'
 import Loading from '@/components/Loading.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import Panel from '@/components/Panel.vue'
+import { roleLabel } from '@/shared/labels'
 import { useRoleCatalogStore } from '@/stores/roleCatalog'
 import { useSessionStore } from '@/stores/session'
 
@@ -100,7 +101,13 @@ function permissionLabel(permissionKey: string): string {
       >
         <p class="text-sm text-text-3">
           Effective role:
-          <span class="font-mono text-text-2">{{ catalog.roles.find((role) => role.key === currentRole)?.name ?? currentRole }}</span>
+          <!--
+            The catalog name when the role is in the catalog, and the shared
+            readable label otherwise: a stored key is never a label, and a label
+            is not set in monospace (sections 14 and 9.1 of
+            `docs/FRONTEND-ARCHITECTURE.md`).
+          -->
+          <span class="text-text-2">{{ catalog.roles.find((role) => role.key === currentRole)?.name ?? roleLabel(currentRole) }}</span>
         </p>
 
         <ul
@@ -185,14 +192,33 @@ function permissionLabel(permissionKey: string): string {
                 class="border-b border-border px-2 py-1.5 text-center"
                 :class="role.key === currentRole ? 'bg-primary-subtle' : ''"
               >
-                <span
-                  v-if="role.permissions.includes(permission)"
-                  class="text-primary-text"
-                >✓</span>
-                <span
-                  v-else
-                  class="text-text-4"
-                >—</span>
+                <!--
+                  The mark is an inline monochrome icon: 1.5 px stroke,
+                  `currentColor`, square corners, and never the only
+                  information, so the text alternative carries the meaning
+                  (section 8 of `docs/FRONTEND-ARCHITECTURE.md`).
+                -->
+                <template v-if="role.permissions.includes(permission)">
+                  <svg
+                    class="inline-block h-4 w-4 text-primary-text"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="square"
+                    aria-hidden="true"
+                  >
+                    <path d="M3 8.5L6.5 12L13 4.5" />
+                  </svg>
+                  <span class="sr-only">Granted</span>
+                </template>
+                <template v-else>
+                  <span
+                    class="text-text-4"
+                    aria-hidden="true"
+                  >—</span>
+                  <span class="sr-only">Not granted</span>
+                </template>
               </td>
             </tr>
           </tbody>

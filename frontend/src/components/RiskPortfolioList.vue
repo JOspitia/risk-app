@@ -22,8 +22,10 @@ import {
   listRisks,
   listFollowUpRisks,
   getRisk,
+  addRiskFollowUp,
 } from '@/services/risks'
 import type { RiskManagementChanges, Risk, RiskDetails } from '@/services/risks'
+import { STATUS_OPTIONS, statusLabel } from '@/shared/labels'
 
 const props = defineProps<{ mode: 'all' | 'follow-ups' | 'acceptances' }>()
 const route = useRoute()
@@ -35,6 +37,7 @@ const page = ref(1)
 const pageSize = 20
 const loading = ref(true)
 const saving = ref(false)
+const savingFollowUp = ref(false)
 const error = ref('')
 const message = ref('')
 const dialogConfirmation = ref('')
@@ -61,15 +64,6 @@ const risksByPentest = computed(() => {
   return [...groups.entries()].map(([documentId, group]) => ({ documentId, ...group }))
 })
 let searchTimer: ReturnType<typeof setTimeout> | undefined
-
-const statusOptions = [
-  { value: 'open', text: 'Open' },
-  { value: 'in_remediation', text: 'In remediation' },
-  { value: 'pending_retest', text: 'Pending retest' },
-  { value: 'pending_validation', text: 'Pending validation' },
-  { value: 'accepted', text: 'Accepted' },
-  { value: 'closed', text: 'Closed' },
-]
 
 async function loadRisks(): Promise<void> {
   loading.value = true
@@ -211,6 +205,29 @@ async function saveRisk(changes: RiskManagementChanges): Promise<void> {
   }
 }
 
+/**
+ * Records a follow-up on the finding that is open.
+ *
+ * The dialog sends the note, so recording a follow-up does not require closing
+ * the dialog and finding the finding again in the pentest form (ADR-79).
+ */
+async function saveFollowUp(note: string): Promise<void> {
+  if (!selectedRisk.value) return
+  savingFollowUp.value = true
+  error.value = ''
+  try {
+    await addRiskFollowUp(selectedRisk.value.risk.id, note)
+    selectedRisk.value = await getRisk(selectedRisk.value.risk.id)
+    dialogConfirmation.value = 'Follow-up recorded.'
+    message.value = dialogConfirmation.value
+    await loadRisks()
+  } catch (failure) {
+    error.value = failure instanceof Error ? failure.message : 'Could not record the follow-up.'
+  } finally {
+    savingFollowUp.value = false
+  }
+}
+
 function visibleService(risk: Risk): string {
   if (!risk.service) return 'Service not specified'
   return `${risk.service}${risk.service_version ? ` · v${risk.service_version}` : ''}`
@@ -220,10 +237,6 @@ function visibleCode(risk: Risk): string {
   const code = risk.data['code']
   if (typeof code === 'string' && code.trim()) return code
   return /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(risk.key) ? 'Finding' : risk.key
-}
-
-function visibleStatus(value: string): string {
-  return statusOptions.find((option) => option.value === value)?.text ?? value
 }
 
 function statusTone(value: string): 'success' | 'warning' | 'error' | 'info' | 'neutral' {
@@ -284,7 +297,7 @@ function chooseAcceptancePdf(riskId: string): void {
           <SelectField
             v-model="status"
             label="Status"
-            :options="statusOptions"
+            :options="STATUS_OPTIONS"
             placeholder="All statuses"
           />
           <TextField
@@ -425,7 +438,7 @@ function chooseAcceptancePdf(riskId: string): void {
             <TableColumn>{{ visibleService(risk) }}</TableColumn>
             <TableColumn>
               <StatusBadge
-                :text="visibleStatus(risk.status)"
+                :text="statusLabel(risk.status)"
                 :tone="statusTone(risk.status)"
               />
             </TableColumn>
@@ -456,9 +469,11 @@ function chooseAcceptancePdf(riskId: string): void {
       :detail="selectedRisk"
       :editable="permissions.has('risks.manage')"
       :saving="saving"
+      :follow-up-saving="savingFollowUp"
       :confirmation="dialogConfirmation"
       @close="closeRisk"
       @save="saveRisk"
+      @followup="saveFollowUp"
     />
   </section>
 </template>

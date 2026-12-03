@@ -15,8 +15,12 @@ const theme = useThemeStore()
 </script>
 
 <template>
+  <!--
+    The mode labels are hidden on a phone: the switch keeps its accessible name
+    and the top bar does not overflow at 360 px (ADR-81).
+  -->
   <label class="flex cursor-pointer items-center gap-2 text-sm text-text-3">
-     <span>Light</span>
+     <span class="hidden sm:inline">Light</span>
 
     <button
       type="button"
@@ -32,6 +36,6 @@ const theme = useThemeStore()
       />
     </button>
 
-     <span>Dark</span>
+     <span class="hidden sm:inline">Dark</span>
   </label>
 </template>

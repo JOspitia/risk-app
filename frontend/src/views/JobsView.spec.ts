@@ -9,6 +9,7 @@ vi.mock('@/api/client', () => ({
 }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: api.push }) }))
 
+import InlineNotice from '@/components/InlineNotice.vue'
 import JobsView from '@/views/JobsView.vue'
 
 function responseOk(data: unknown) {
@@ -66,6 +67,9 @@ describe('JobsView', () => {
 
     expect(wrapper.text()).toContain('Analysis tracking')
     expect(wrapper.text()).toContain('In progress')
+    // The status is a readable label, never the key the system stores
+    // (section 14 of `docs/FRONTEND-ARCHITECTURE.md`).
+    expect(wrapper.text()).not.toContain('in_progress')
     expect(wrapper.text()).toContain('Block 2 of 4 analyzed.')
     expect(wrapper.text()).toContain('00:12')
     expect(wrapper.text()).toContain('Quarterly pentest')
@@ -91,6 +95,61 @@ describe('JobsView', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('No analyses started')
+  })
+
+  it('humanizes a step that was stored as a key, and leaves a reported sentence alone', async () => {
+    api.get.mockResolvedValue(responseOk([{ ...job, current_step: 'synthetic_demo_loaded' }]))
+    const wrapper = mount(JobsView)
+    await flushPromises()
+
+    // A raw key is never a label (section 14 of `docs/FRONTEND-ARCHITECTURE.md`).
+    expect(wrapper.text()).toContain('Synthetic demo loaded')
+    expect(wrapper.text()).not.toContain('synthetic_demo_loaded')
+  })
+
+  it('shows an API error in the notice component with its token border', async () => {
+    api.get.mockResolvedValue({ response: { ok: false, status: 500 }, error: undefined })
+    const wrapper = mount(JobsView)
+    await flushPromises()
+
+    // The notice is the shared component: an error is never drawn by hand with
+    // a class that is not a token (sections 10 and 12 of
+    // `docs/FRONTEND-ARCHITECTURE.md`).
+    const notice = wrapper.findComponent(InlineNotice)
+    expect(notice.exists()).toBe(true)
+    expect(notice.props('tone')).toBe('error')
+
+    const alert = wrapper.get('[role="alert"]')
+    expect(alert.text()).toContain('Error 500')
+    expect(alert.classes()).toContain('border-error')
+    expect(alert.classes()).toContain('border-l-3')
+    expect(alert.classes()).not.toContain('border-error-border')
+  })
+
+  it('labels an activity without a message instead of showing its key', async () => {
+    api.get.mockImplementation(async (path: string) => {
+      if (path === '/api/v1/jobs') return responseOk([job])
+      return responseOk({
+        ...job,
+        activities: [{
+          report_id: 'report-1',
+          type: 'chunk',
+          message: null,
+          start_page: null,
+          end_page: null,
+          duration_ms: null,
+          created_at: '2026-11-29T10:00:12Z',
+        }],
+      })
+    })
+    const wrapper = mount(JobsView)
+    await flushPromises()
+    const viewActivity = wrapper.findAll('button').find((button) => button.text() === 'View activity')
+    await viewActivity?.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Chunk')
+    expect(wrapper.text()).not.toContain('chunk')
   })
 
   it('offers retry for an interrupted job and hides the action at the limit', async () => {

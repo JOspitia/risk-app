@@ -24,7 +24,7 @@
  * `docs/FRONTEND-ARCHITECTURE.md`).
  */
 type Property = {
-    /** 20 px SVG icon. */
+    /** 25 px SVG icon. */
   icon: 'device' | 'third_party' | 'file'
     /** Statement made by this property. */
   title: string

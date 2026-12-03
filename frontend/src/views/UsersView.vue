@@ -14,6 +14,7 @@ import { useRoleCatalogStore } from '@/stores/roleCatalog'
 import { useSessionStore } from '@/stores/session'
 import { useUsersStore } from '@/stores/users'
 import type { NewUserData, User } from '@/stores/users'
+import { roleLabel } from '@/shared/labels'
 
 const users = useUsersStore()
 const catalog = useRoleCatalogStore()
@@ -35,8 +36,7 @@ function isCurrentUser(user: User): boolean { return user.id === session.profile
 const roleOptions = computed(() => {
   if (catalog.roles.length > 0) return catalog.roles.map((role) => ({ value: role.key, label: role.name }))
   const inUse = new Set(users.users.map((user) => user.role))
-  const roleNames: Record<string, string> = { admin: 'Administrator', analyst: 'Analyst', auditor: 'Auditor' }
-  return [...inUse].map((key) => ({ value: key, label: roleNames[key] ?? key }))
+  return [...inUse].map((key) => ({ value: key, label: roleLabel(key) }))
 })
 function showNotice(message: string, tone: 'error' | 'warning' | 'success'): void { notice.value = { message, tone } }
 function openCreateDialog(): void { createError.value = null; createDialogOpen.value = true }
@@ -254,7 +254,9 @@ async function resendCredentials(user: User): Promise<void> {
             </td>
 
             <td class="px-2 py-1.5">
-              <div class="flex items-center gap-1">
+              <!-- An action label is never broken in two lines: "Resend
+                   credential" wrapped in a narrow column reads as two actions. -->
+              <div class="flex items-center gap-1 whitespace-nowrap">
                 <Button
                   :id="`resend-credentials-${user.id}`"
                   variant="ghost"

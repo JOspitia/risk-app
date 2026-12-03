@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import { nextTick } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const sessionMock = vi.hoisted(() => ({
@@ -81,7 +82,7 @@ describe('AppShell', () => {
     const { wrapper } = await mountShell()
     expect(wrapper.text()).toContain('Risk-app')
     expect(wrapper.text()).toContain('Carlos Gomez')
-    expect(wrapper.text()).toContain('(admin)')
+    expect(wrapper.text()).toContain('Administrator')
     expect(wrapper.find('#test-content').exists()).toBe(true)
     const shell = wrapper.find('div.h-dvh')
     expect(shell.classes()).toContain('fixed')
@@ -91,6 +92,40 @@ describe('AppShell', () => {
     expect(wrapper.find('main').classes()).toContain('min-h-0')
     expect(wrapper.find('main').classes()).toContain('min-w-0')
     expect(wrapper.find('main').classes()).toContain('overscroll-contain')
+  })
+
+  it('shows the role as a readable label, never the stored key', async () => {
+    const { wrapper } = await mountShell()
+
+    // The profile stores `admin`; a reading surface draws `Administrator` (ADR-79).
+    expect(wrapper.text()).not.toContain('admin')
+    expect(wrapper.text()).not.toContain('(Administrator)')
+    const role = wrapper.findAll('header span').filter((span) => span.text() === 'Administrator')
+    expect(role).toHaveLength(1)
+    // The role is not set in monospace (section 9.1).
+    expect(role.every((span) => !span.classes().includes('font-mono'))).toBe(true)
+  })
+
+  it('does not draw a placeholder for the active organization', async () => {
+    // The profile carries `organization_id` and no name, so nothing is drawn in
+    // its place: a literal placeholder tells the reader nothing (ADR-79, PP-28).
+    const { wrapper } = await mountShell()
+
+    expect(wrapper.text()).not.toContain('Active organization')
+    expect(wrapper.get('header').text()).not.toContain('Active organization')
+  })
+
+  it('orders and labels the sidebar for management', async () => {
+    permissions.has.mockReturnValue(true)
+    const { wrapper } = await mountShell()
+
+    // The order follows how often a decision is taken (ADR-79): the technical
+    // configuration is the last entry of the administration section.
+    expect(wrapper.findAll('aside nav').map((nav) => nav.findAll('a').map((link) => link.text())))
+      .toEqual([
+        ['Attention', 'Vulnerability', 'Documents', 'Analysis jobs'],
+        ['Organization', 'Users', 'Templates', 'Model configuration'],
+      ])
   })
 
   it('shows the main links in the sidebar', async () => {
@@ -156,5 +191,54 @@ describe('AppShell', () => {
     await flushPromises()
     expect(sessionMock.signOut).toHaveBeenCalled()
     expect(router.currentRoute.value.name).toBe('login')
+  })
+
+  it('keeps the sidebar hidden below `lg` until the toggle is pressed', async () => {
+    permissions.has.mockReturnValue(true)
+    const { wrapper } = await mountShell()
+
+    const toggle = wrapper.get('#shell-nav-toggle')
+    // The toggle belongs to the narrow layout: from `lg` the sidebar is a column.
+    expect(toggle.classes()).toContain('lg:hidden')
+    expect(toggle.attributes('aria-controls')).toBe('primary-navigation')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(wrapper.get('#primary-navigation').classes()).toContain('hidden')
+
+    await toggle.trigger('click')
+
+    const aside = wrapper.get('#primary-navigation')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(aside.classes()).toContain('absolute')
+    expect(aside.classes()).not.toContain('hidden')
+    // The veil separates the open drawer from the content it covers.
+    expect(wrapper.find('.bg-overlay\\/70').exists()).toBe(true)
+  })
+
+  it('closes the navigation drawer with Escape', async () => {
+    const { wrapper } = await mountShell()
+
+    await wrapper.get('#shell-nav-toggle').trigger('click')
+    expect(wrapper.get('#shell-nav-toggle').attributes('aria-expanded')).toBe('true')
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await nextTick()
+
+    expect(wrapper.get('#shell-nav-toggle').attributes('aria-expanded')).toBe('false')
+    expect(wrapper.get('#primary-navigation').classes()).toContain('hidden')
+  })
+
+  it('closes the navigation drawer when the route changes', async () => {
+    permissions.has.mockReturnValue(true)
+    const { wrapper, router } = await mountShell()
+
+    await wrapper.get('#shell-nav-toggle').trigger('click')
+    expect(wrapper.get('#shell-nav-toggle').attributes('aria-expanded')).toBe('true')
+
+    await router.push('/documents')
+    await flushPromises()
+
+    // A drawer that stays open covers the screen the reader asked for.
+    expect(wrapper.get('#shell-nav-toggle').attributes('aria-expanded')).toBe('false')
+    expect(wrapper.get('#primary-navigation').classes()).toContain('hidden')
   })
 })

@@ -3,17 +3,31 @@
  * AppShell: The application's main frame.
  *
  * Implements section 9 of `docs/FRONTEND-ARCHITECTURE.md`:
- * - 48 px top bar with the brand, organization, theme, user, and sign-out action.
- * - 232 px sidebar with module navigation based on permissions.
- * - Flexible content area with 20 px of padding.
+ * - 60 px top bar with the brand, theme, user, and sign-out action.
+ * - 260 px sidebar with module navigation based on permissions.
+ * - Flexible content area with 25 px of padding.
+ *
+ * The two frame measures are declared in pixels, not in spacing steps: the
+ * frame does not move when the spacing unit of ADR-80 changes.
  *
  * Rule 9.2: "An item without permission is not shown. Hidden, period."
+ *
+ * ADR-79 reorders and relabels the sidebar for management: the order follows how
+ * often a decision is taken, the home entry is labeled `Attention`, the role is a
+ * readable label, and the organization name is not drawn, because
+ * `ProfileResource` carries only `organization_id` (PP-28).
+ *
+ * ADR-81 makes the sidebar a drawer below the `lg` breakpoint: a fixed 260 px
+ * sidebar leaves 100 px of content at 360 px. The toggle lives in the top bar,
+ * the drawer closes when the route changes and when `Escape` is pressed, and
+ * from `lg` upwards the sidebar is a column of the layout again.
  */
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import Button from '@/components/Button.vue'
 import ThemeToggle from '@/components/ThemeToggle.vue'
+import { roleLabel } from '@/shared/labels'
 import { usePermissionsStore } from '@/stores/permissions'
 import { useSessionStore } from '@/stores/session'
 
@@ -37,11 +51,13 @@ type NavigationItem = {
     | 'risks'
 }
 
+// The order follows how often a decision is taken, not how the system is
+// organized (ADR-79). The home entry is labeled `Attention`; the route stays `/`.
 const mainSection: NavigationItem[] = [
-  { name: 'Home', path: '/', icon: 'home' },
+  { name: 'Attention', path: '/', icon: 'home' },
+  { name: 'Vulnerability', path: '/reports', permission: 'documents.view', icon: 'risks' },
   { name: 'Documents', path: '/documents', icon: 'documents' },
   { name: 'Analysis jobs', path: '/jobs', permission: 'documents.view', icon: 'jobs' },
-  { name: 'Vulnerability', path: '/reports', permission: 'documents.view', icon: 'risks' },
 ]
 
 const visibleMainItems = computed(() =>
@@ -50,19 +66,8 @@ const visibleMainItems = computed(() =>
   ),
 )
 
+// Technical configuration is the last entry of the administration section (ADR-79).
 const administrationSection: NavigationItem[] = [
-  {
-    name: 'Model configuration',
-    path: '/model',
-    permission: 'model_configuration.view',
-    icon: 'model',
-  },
-  {
-    name: 'Templates',
-    path: '/templates',
-    permission: 'templates.view',
-    icon: 'templates',
-  },
   {
     name: 'Organization',
     path: '/organization',
@@ -74,6 +79,18 @@ const administrationSection: NavigationItem[] = [
     path: '/users',
     permission: 'users.manage',
     icon: 'users',
+  },
+  {
+    name: 'Templates',
+    path: '/templates',
+    permission: 'templates.view',
+    icon: 'templates',
+  },
+  {
+    name: 'Model configuration',
+    path: '/model',
+    permission: 'model_configuration.view',
+    icon: 'model',
   },
 ]
 
@@ -88,7 +105,9 @@ function isActiveRoute(path: string): boolean {
     return route.path === '/'
   }
   if (path === '/reports') {
-    return ['/reports', '/portfolio-summary', '/risks', '/follow-ups', '/acceptances', '/vulnerability/reports']
+    // The Vulnerability item covers the whole module: the standalone
+    // `/portfolio-summary` route is retired (ADR-79).
+    return ['/reports', '/risks', '/follow-ups', '/acceptances', '/vulnerability/reports']
       .includes(route.path)
   }
   return route.path.startsWith(path)
@@ -105,31 +124,87 @@ const userName = computed(() => {
   return p.display_name ?? `${p.first_name} ${p.last_name}`
 })
 
+/**
+ * The role as a readable label, never the key the system stores (ADR-79).
+ * Without a profile there is no role to name, so nothing is drawn.
+ */
 const userRole = computed(() => {
   const role = session.profile?.role
-  const roleLabels: Record<string, string> = {
-    administrator: 'Administrator',
-    analyst: 'Analyst',
+  return role ? roleLabel(role) : ''
+})
+
+/** Whether the navigation drawer is open. It only draws below `lg`. */
+const navOpen = ref(false)
+
+function closeNav(): void {
+  navOpen.value = false
+}
+
+function onKeyDown(event: KeyboardEvent): void {
+  if (event.key === 'Escape') {
+    closeNav()
   }
-  return role ? roleLabels[role] ?? role : 'Analyst'
+}
+
+// A drawer that stays open after the reader chose a destination covers the
+// screen they asked for.
+watch(
+  () => route.fullPath,
+  () => closeNav(),
+)
+
+watch(navOpen, (open) => {
+  if (open) {
+    window.addEventListener('keydown', onKeyDown)
+  } else {
+    window.removeEventListener('keydown', onKeyDown)
+  }
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeyDown)
 })
 </script>
 
 <template>
   <div class="fixed inset-x-0 top-0 flex h-dvh w-full min-w-0 flex-col overflow-hidden bg-background text-text-2">
-    <!-- 48 px top bar -->
+    <!-- 60 px top bar -->
     <header class="flex h-12 shrink-0 items-center justify-between border-b border-border bg-surface-2 px-4">
       <div class="flex items-center gap-3">
+        <!--
+          Drawer toggle: only below `lg`, where the sidebar covers the content
+          instead of occupying a column of the layout (ADR-81).
+        -->
+        <button
+          id="shell-nav-toggle"
+          type="button"
+          class="flex h-8 w-8 items-center justify-center text-text-2 hover:text-text lg:hidden"
+          :aria-expanded="navOpen"
+          aria-controls="primary-navigation"
+          :aria-label="navOpen ? 'Close navigation' : 'Open navigation'"
+          @click="navOpen = !navOpen"
+        >
+          <svg
+            class="h-5 w-5"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            aria-hidden="true"
+          >
+            <path d="M4 7h16M4 12h16M4 17h16" />
+          </svg>
+        </button>
+
         <RouterLink
           to="/"
           class="text-base font-semibold text-text hover:text-primary-text"
         >
           Risk-app
         </RouterLink>
-        <span class="text-border">|</span>
-        <span class="text-xs text-text-3">
-          {{ session.profile?.organization_id ? 'Active organization' : 'Document analysis' }}
-        </span>
+        <!-- The active organization name is drawn only when the contract provides
+             it. `ProfileResource` carries `organization_id` and no name, so
+             nothing is drawn in its place (ADR-79, PP-28). -->
       </div>
 
       <div class="flex items-center gap-4">
@@ -139,8 +214,11 @@ const userRole = computed(() => {
           <span class="text-sm font-medium text-text">
             {{ userName }}
           </span>
-          <span class="font-mono text-xs text-text-3">
-            ({{ userRole }})
+          <span
+            v-if="userRole"
+            class="text-xs text-text-3"
+          >
+            {{ userRole }}
           </span>
         </div>
 
@@ -156,10 +234,22 @@ const userRole = computed(() => {
     </header>
 
     <!-- Main body with the sidebar and content -->
-    <div class="flex min-h-0 min-w-0 flex-1 overflow-hidden">
-      <!-- 232 px sidebar -->
+    <div class="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
+      <!--
+        The veil that separates the open drawer from the content. It is the same
+        opaque 70% veil the dialog uses, and it only exists below `lg`.
+      -->
+      <div
+        v-if="navOpen"
+        class="absolute inset-0 z-10 bg-overlay/70 lg:hidden"
+        @click="closeNav"
+      />
+
+      <!-- 260 px sidebar: a column from `lg`, a drawer below it -->
       <aside
-        class="flex w-[232px] shrink-0 flex-col justify-between border-r border-border bg-surface py-3"
+        id="primary-navigation"
+        class="w-[260px] shrink-0 flex-col justify-between overflow-y-auto border-r border-border bg-surface py-3"
+        :class="navOpen ? 'absolute inset-y-0 left-0 z-20 flex lg:static' : 'hidden lg:flex'"
         aria-label="Primary navigation"
       >
         <div class="flex flex-col gap-4">
@@ -357,8 +447,8 @@ const userRole = computed(() => {
         </div>
       </aside>
 
-      <!-- Flexible content area (20 px padding) -->
-      <main class="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain bg-background p-5">
+      <!-- Flexible content area: 20 px on a phone, 25 px from `lg` -->
+      <main class="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain bg-background p-4 lg:p-5">
         <slot />
       </main>
     </div>

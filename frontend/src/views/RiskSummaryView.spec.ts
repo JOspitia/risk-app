@@ -112,6 +112,7 @@ describe('RiskSummaryView', () => {
     expect(wrapper.text()).toContain('pentest.pdf · In remediation · Alex Owner')
     expect(wrapper.text()).toContain('Due in')
     expect(wrapper.text()).toContain('Dec 31, 2099')
+    expect(wrapper.text()).toContain('Record a follow-up')
     const vulnerabilityLink = wrapper.findAll('a').find((link) => link.text().includes('Authorization issue'))
     expect(vulnerabilityLink?.attributes('href')).toContain('document_id=document-1')
     expect(vulnerabilityLink?.attributes('href')).toContain('risk_id=risk-1')
@@ -130,6 +131,22 @@ describe('RiskSummaryView', () => {
     const wrapper = await mountSummary()
 
     expect(wrapper.text()).toContain('Follow-up required · No target date')
+    expect(wrapper.text()).toContain('Set a target date')
+  })
+
+  it('says there is nothing to attend when the inbox is empty', async () => {
+    summary.mockResolvedValue({
+      open: 0,
+      overdue: 0,
+      pending_follow_ups: 0,
+      current_acceptances: 0,
+      by_status: {},
+      by_pentest: [],
+      requiring_attention: [],
+    })
+    const wrapper = await mountSummary()
+
+    expect(wrapper.text()).toContain('No vulnerabilities need attention.')
   })
 
   it('highlights upcoming deadlines and displays severity without using it as priority', async () => {

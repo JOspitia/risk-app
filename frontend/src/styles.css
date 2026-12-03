@@ -104,23 +104,39 @@
    * Typography: section 5 of the design document.
    *
    * System fonts. No fonts are loaded over the network.
+   *
+   * The scale is the management scale of ADR-80: the base is 16 px. The
+   * previous 14 px base was chosen for density; the audience of this
+   * application reads the screen to decide, not to scan twenty rows.
    * ------------------------------------------------------------------ */
 
   --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
 
-  --text-xs: 12px;
-  --text-xs--line-height: 16px;
-  --text-sm: 13px;
-  --text-sm--line-height: 18px;
-  --text-base: 14px;
-  --text-base--line-height: 20px;
-  --text-lg: 16px;
-  --text-lg--line-height: 24px;
-  --text-xl: 20px;
-  --text-xl--line-height: 28px;
-  --text-2xl: 24px;
-  --text-2xl--line-height: 32px;
+  --text-xs: 13px;
+  --text-xs--line-height: 18px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 26px;
+  --text-xl: 24px;
+  --text-xl--line-height: 32px;
+  --text-2xl: 32px;
+  --text-2xl--line-height: 40px;
+
+  /* ------------------------------------------------------------------
+   * Spacing: section 6 of the design document (ADR-80).
+   *
+   * Tailwind derives every numeric spacing utility from this unit, so the
+   * density of the whole application is decided here and nowhere else:
+   * `h-8` is 8 x 5 px = 40 px, `p-4` is 20 px, `gap-4` is 20 px. A component
+   * that needs a different measure declares it in pixels; it does not
+   * redefine the unit.
+   * ------------------------------------------------------------------ */
+
+  --spacing: 0.3125rem;
 
   /* ------------------------------------------------------------------
    * Radius: section 3.2 of the design document.

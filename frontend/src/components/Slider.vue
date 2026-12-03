@@ -6,7 +6,7 @@
  * window**, and **overlap** (HU-04).
  *
  * Implements section 10.1 of `docs/FRONTEND-ARCHITECTURE.md`: label above,
- * 32 px control, and help and error messages below.
+ * 40 px control, and help and error messages below.
  *
  * - The label is associated with the control through `for` and `id`.
  * - The value uses `--font-mono` with tabular numerals: it is data, not

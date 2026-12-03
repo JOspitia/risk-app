@@ -2,8 +2,8 @@
 /**
  * Link that looks like a button.
  *
- * Implements section 10.2 of `docs/FRONTEND-ARCHITECTURE.md`: the same 32 px
- * height, 12 px padding and square corners as `Button.vue`, but rendered as a
+ * Implements section 10.2 of `docs/FRONTEND-ARCHITECTURE.md`: the same 40 px
+ * height, 15 px padding and square corners as `Button.vue`, but rendered as a
  * router link so it navigates instead of submitting.
  *
  * - **Square corners**: the control is a region, not an object (section 3.2).

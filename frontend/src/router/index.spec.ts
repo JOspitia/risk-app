@@ -87,15 +87,14 @@ describe('navigation guard', () => {
     expect(permissions.has).toHaveBeenCalledWith('documents.view')
   })
 
-  it('registers the portfolio summary route with the read permission', async () => {
-    sessionMock.authenticated = true
-    permissions.has.mockImplementation((permission: string) => permission === 'documents.view')
+  it('does not serve the retired portfolio summary route', () => {
+    // The portfolio breakdown is embedded in the summary screen and no
+    // navigation element linked the standalone route (ADR-79).
     const router = createAppRouter(createMemoryHistory())
 
-    await router.push('/portfolio-summary')
-
-    expect(router.currentRoute.value.name).toBe('risk-portfolio-summary')
-    expect(permissions.has).toHaveBeenCalledWith('documents.view')
+    expect(router.getRoutes().map((route) => route.path)).not.toContain('/portfolio-summary')
+    expect(router.getRoutes().map((route) => route.name)).not.toContain('risk-portfolio-summary')
+    expect(router.resolve('/portfolio-summary').matched).toHaveLength(0)
   })
 
   it('redirects to password change when the backend requires it', async () => {
