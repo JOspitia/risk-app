@@ -4,7 +4,7 @@
 
 - **HU ID:** `HU-11`
 - **Date:** 2026-11-27
-- **Status:** Implemented and audited on 2026-12-02. CA-01–CA-10 were checked against current code and focused tests.
+- **Status:** Implemented and audited on 2026-12-02. CA-01–CA-10 were checked against current code and focused tests. CA-11 was added and verified on 2026-12-03 with the guided field form.
 - **Covers:** RF-11 (view and edit templates without migrating the database)
 - **Related ADRs:** ADR-16 (the permission matrix lives in data), ADR-34 (editing a template creates a new version)
 - **Blocks:** HU-07 (analysis uses a template), HU-10 (reanalysis uses the current template)
@@ -45,12 +45,13 @@ This user story covers:
 | 6 | Validate the schema against the subset of JSON Schema supported by the engine |
 | 7 | See which analyses used each version |
 | 8 | Seed a generic v1 template that works from the first migration |
+| 9 | Capture the fields in a guided form; the JSON Schema is generated from the rows and the raw JSON stays available as an advanced mode |
 
 ### Out of scope
 
 | # | Out of scope | Goes in |
 |---|---|---|
-| 1 | **Visual editor** with drag-and-drop fields | Out of scope. In v1, JSON and the instruction are edited |
+| 1 | **Visual editor** with drag-and-drop fields | Out of scope. The fields are captured in a guided form and the JSON Schema is generated from them; the raw JSON stays available as an advanced mode |
 | 2 | Templates **per document** | Out of scope. The template belongs to the organization |
 | 3 | **Analysis history** by template version | The `document_analyses` table stores `template_version`; the query already exists |
 | 4 | Templates for **hosted mode** | Outside v1 (ADR-19) |
@@ -178,21 +179,23 @@ values (
 ### 7.2 Create a template
 
 1. The administrator opens the editor.
-2. They enter the name, instruction, and schema (JSON).
-3. The frontend calls `POST /api/v1/templates`.
-4. The use case checks `templates.edit` **in the use case**.
-5. The backend validates:
+2. They enter the name and the instruction, and capture the fields in a guided form: for each field, the name in `snake_case`, the type (text, number, whole number, yes/no, list of text), what the model should extract, and whether it is required. The form shows the label the reader will see next to the field name, and generates the JSON Schema from the rows.
+3. The form refuses a field name that every finding already carries (`key`, `title`, `description`, `evidence`, `confidence`). The pipeline wraps the schema as the `data` object of a finding, so a repeated name asks the model for something the response already has and the analysis extracts nothing.
+4. An advanced mode shows the raw JSON for a schema the form cannot represent, such as an `enum` or a nested object. While that mode is open, the JSON is the source of truth; switching back to the guided form is refused, with the reason, when the JSON cannot be read as rows.
+5. The frontend calls `POST /api/v1/templates`.
+6. The use case checks `templates.edit` **in the use case**.
+7. The backend validates:
    - that the schema is valid JSON,
    - that the schema falls within the **subset supported by the engine** (section 6 of
      `SKILL.md`): no `oneOf`, `anyOf`, `allOf`, `if/then/else`, or `patternProperties`,
    - that there are no more than `max_fields_per_template` fields,
    - that the instruction does not exceed `max_instruction_length`.
-6. The template is inserted with `version = 1` and `active = true`.
-7. It responds with 201 and the resource.
+8. The template is inserted with `version = 1` and `active = true`.
+9. It responds with 201 and the resource.
 
 ### 7.3 Edit a template
 
-1. The administrator edits an existing template.
+1. The administrator edits an existing template, in the guided form or in the advanced mode.
 2. The frontend calls `PUT /api/v1/templates/{id}` with the new schema and instruction.
 3. The backend validates it as it does during creation.
 4. In a transaction, the backend **deactivates** the active version and **inserts** the new version with `version = previous + 1` and `active = true`.
@@ -319,6 +322,16 @@ values (
 **When** another template with the same name is created
 **Then** the response is 409
 **PASS** — `backend/tests/integration/test_templates.py::test_duplicate_name_in_organization_returns_409` verifies 409 and the `duplicate_template` error code.
+
+### CA-11: The fields are captured without writing JSON
+**Given** an administrator creating or editing a template
+**When** the editor opens
+**Then** the guided form is the default mode, asks for the field name, type, description, and whether the field is required, and sends the schema generated from the rows
+**And** the raw JSON stays available as an advanced mode, where the JSON is the source of truth
+**And** switching back to the guided form is refused, with the reason, when the JSON cannot be read as rows
+**And** a field name that every finding already carries is refused, so a template that cannot be analyzed is not saved
+**And** the limits of the name, the instruction, and the number of fields are shown on the field instead of a 422 after saving
+**PASS** — `frontend/src/views/TemplateEditorView.spec.ts` ("the guided form" and "switching between the two modes") and `frontend/src/shared/templateFields.spec.ts` verify the generated schema, the label shown next to the field name, the five types, the per-row errors, the reserved names, the limits, and the strict mode switch.
 
 ## 11. Focused verification (2026-12-02)
 
