@@ -52,9 +52,9 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY package.json package-lock.json ./
 COPY index.html tsconfig*.json vite.config.ts ./
 COPY src ./src
-# The design verifier (`scripts/verificar-diseno.mjs`) runs as part of
+# The design verifier (`scripts/verify-design.mjs`) runs as part of
 # `npm run build`. Without this copy, the image build fails with
-# "Cannot find module '/app/scripts/verificar-diseno.mjs'".
+# "Cannot find module '/app/scripts/verify-design.mjs'".
 COPY scripts ./scripts
 # `public/` is optional for the app, but the directory must exist: Docker has no
 # "copy if present" operation, and the image build fails with "/public: not found"
@@ -75,13 +75,13 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY package.json package-lock.json ./
 COPY index.html tsconfig*.json vite.config.ts ./
 COPY src ./src
-# El verificador del diseno (`scripts/verificar-diseno.mjs`) corre dentro de
-# `npm run build`. Sin esta copia, el build de la imagen falla con
-# "Cannot find module '/app/scripts/verificar-diseno.mjs'".
+# The design verifier (`scripts/verify-design.mjs`) runs inside
+# `npm run build`. Without this copy, the image build fails with
+# "Cannot find module '/app/scripts/verify-design.mjs'".
 COPY scripts ./scripts
-# `public/` es opcional para la app, pero la carpeta tiene que existir: Docker no
-# tiene "copiar si existe", y sin la carpeta el build de la imagen se cae con
-# "/public: not found". La lleva un `.gitkeep`.
+# `public/` is optional for the app, but the directory must exist: Docker has no
+# "copy if present" operation, and without the directory the image build fails
+# with "/public: not found". A `.gitkeep` keeps it in the repository.
 COPY public ./public
 ARG VITE_SUPABASE_URL
 ARG VITE_SUPABASE_PUBLISHABLE_KEY
