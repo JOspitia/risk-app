@@ -402,7 +402,7 @@ async function continueWithExistingDocument(): Promise<void> {
         <Button
           v-if="existingDocumentId"
           id="continue-existing-document"
-          variante="secundario"
+          variant="secondary"
           @click="continueWithExistingDocument"
         >
           Continue with the existing document
@@ -453,7 +453,7 @@ async function continueWithExistingDocument(): Promise<void> {
         <div class="flex flex-wrap gap-2">
           <Button
             id="save-upload-pdf"
-            variante="primary"
+            variant="primary"
             :disabled="!metadata || !metadataComplete || busy || archived || loadingSource"
             @click="saveAndUpload"
           >

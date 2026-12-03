@@ -10,7 +10,7 @@ import VulnerabilityNavigation from '@/components/VulnerabilityNavigation.vue'
         Acceptances
       </h1>
       <p class="mt-1 text-sm text-text-3">
-        An expired acceptance requires follow-up again.
+        Review accepted risks, their expiry dates, and supporting PDFs. Expired acceptances require follow-up again.
       </p>
     </header>
     <VulnerabilityNavigation />

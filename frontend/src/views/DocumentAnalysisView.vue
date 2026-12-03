@@ -84,140 +84,141 @@ import { useSessionStore } from '@/stores/session'
 
 const route = useRoute()
 const router = useRouter()
-const modeloStore = useModelStore()
+const modelStore = useModelStore()
 const downloads = useDownloadsStore()
 const capabilities = useCapabilitiesStore()
 const session = useSessionStore()
 
 /** Current view phase. */
-type Fase = 'preparando' | 'listo' | 'analizando' | 'enviando' | 'terminado'
+type Phase = 'preparing' | 'ready' | 'analyzing' | 'sending' | 'finished'
 
-const fase = ref<Fase>('preparando')
+const phase = ref<Phase>('preparing')
 const documentHasArchivedFile = ref(false)
 /** View mode: analysis (HU-07) or reanalysis (HU-10). */
-const esReanalisis = computed(() => route.name === 'document-reanalysis')
+const isReanalysis = computed(() => route.name === 'document-reanalysis')
 /** Active template: analysis instruction and schema. */
-const plantilla = ref<AnalysisTemplate | null>(null)
-const paqueteOffline = ref<OfflineAnalysisPackage | null>(null)
-const paqueteOfflineGuardado = ref(false)
-const enLinea = ref(navigator.onLine)
-const templatesDisponibles = ref<Template[]>([])
-const plantillaSeleccionadaId = ref('')
+const template = ref<AnalysisTemplate | null>(null)
+const offlinePackage = ref<OfflineAnalysisPackage | null>(null)
+const offlinePackageSaved = ref(false)
+const online = ref(navigator.onLine)
+const availableTemplates = ref<Template[]>([])
+const selectedTemplateId = ref('')
 /** Latest error message, displayed in the view rather than a toast. */
 const error = ref<string | null>(null)
-const messageExito = ref<string | null>(null)
+const successMessage = ref<string | null>(null)
 /** Notice tone: a submission failure is a warning, not an error. */
-const tonoError = ref<'error' | 'warning'>('error')
+const errorTone = ref<'error' | 'warning'>('error')
 /** Latest progress event reported by the pipeline. */
-const progreso = ref<AnalysisProgress | null>(null)
+const progress = ref<AnalysisProgress | null>(null)
 /** Displayed percentage; it never decreases (CA-09). */
-const porcentaje = ref(0)
-const trabajoId = ref<string | null>(null)
-const tiempoTranscurrido = ref('00:00')
-const statusTrabajo = ref<string | null>(null)
-const actividadesTrabajo = ref<Array<{
-  id_reporte: string
-  tipo: string
+const percentage = ref(0)
+const jobId = ref<string | null>(null)
+const elapsedTime = ref('00:00')
+const jobStatus = ref<string | null>(null)
+/** The job activities, with the canonical API field names. */
+const jobActivities = ref<Array<{
+  report_id: string
+  type: string
   message: string | null
-  pagina_inicio: number | null
-  pagina_fin: number | null
-  duracion_ms: number | null
-  creado_en: string
+  start_page: number | null
+  end_page: number | null
+  duration_ms: number | null
+  created_at: string
 }>>([])
-let temporizadorTrabajo: ReturnType<typeof setInterval> | null = null
-let temporizadorRedireccion: ReturnType<typeof setTimeout> | null = null
-let colaDeReportes: Promise<void> = Promise.resolve()
+let jobTimer: ReturnType<typeof setInterval> | null = null
+let redirectTimer: ReturnType<typeof setTimeout> | null = null
+let reportQueue: Promise<void> = Promise.resolve()
 /** Analysis result, once complete. */
-const resultado = ref<AnalysisResult | null>(null)
+const result = ref<AnalysisResult | null>(null)
 /**
   * Comparison with the previous analysis, when returned by the API.
  *
   * It is **informational**: it alerts but does not block or roll back (S8).
   * No comparison is shown for the document's first analysis.
  */
-const comparacion = ref<ComparacionAnalisis | null>(null)
+const comparison = ref<ComparacionAnalisis | null>(null)
 /** Analysis completed, but the result could not be submitted (SP-09). */
-const envioPendiente = ref(false)
+const pendingSubmission = ref(false)
 /** Whether the model is on this device; `null` until checked. */
-const modeloListo = ref<boolean | null>(null)
+const modelReady = ref<boolean | null>(null)
 /** Whether the model download dialog is open. */
-const dialogoModelo = ref(false)
+const modelDialog = ref(false)
 /** Number of document chunks, shown before starting. */
-const totalDeBloques = ref(0)
-/** Eventos sanitizados: nunca incluyen el prompt ni la salida del modelo. */
-const eventosConsola = ref<string[]>(['Console ready. Document content is not displayed here.'])
-const inferenciaEnCurso = ref(false)
-const segundosInferencia = ref(0)
-let temporizadorInferencia: ReturnType<typeof setInterval> | null = null
+const totalChunks = ref(0)
+/** Sanitized events: they never include the prompt or the model output. */
+const consoleEvents = ref<string[]>(['Console ready. Document content is not displayed here.'])
+const inferenceRunning = ref(false)
+const inferenceSeconds = ref(0)
+let inferenceTimer: ReturnType<typeof setInterval> | null = null
 
-const statusInferencia = computed(() => {
-  if (!inferenciaEnCurso.value) return null
-  const minutos = String(Math.floor(segundosInferencia.value / 60)).padStart(2, '0')
-  const segundos = String(segundosInferencia.value % 60).padStart(2, '0')
-  return `Inference in progress: ${minutos}:${segundos}; no model response. The timer measures waiting time, not generated tokens. Each request has a 2-minute limit.`
+const inferenceStatus = computed(() => {
+  if (!inferenceRunning.value) return null
+  const minutos = String(Math.floor(inferenceSeconds.value / 60)).padStart(2, '0')
+  const segundos = String(inferenceSeconds.value % 60).padStart(2, '0')
+  return `Inference in progress: ${minutos}:${segundos}; no response from the model yet. This timer measures waiting time, not generated tokens. Each request is limited to 2 minutes.`
 })
 
-function registrarEventoConsola(message: string): void {
+function logConsoleEvent(message: string): void {
   const hora = new Date().toLocaleTimeString('en-US', { hour12: false })
-  eventosConsola.value = [...eventosConsola.value, `[${hora}] ${message}`].slice(-30)
+  consoleEvents.value = [...consoleEvents.value, `[${hora}] ${message}`].slice(-30)
 }
 
 /** Document being analyzed, identified by the route. */
 const documentoId = computed(() => {
-  const valor = route.params['id']
-  if (Array.isArray(valor)) return valor[0] ?? ''
-  return valor ?? ''
+  const value = route.params['id']
+  if (Array.isArray(value)) return value[0] ?? ''
+  return value ?? ''
 })
 
-/** The modelo configuration determines the modelo and chunk size. */
-const configuracion = computed(() => {
-  if (modeloStore.configuracion !== null) {
+/** The model configuration determines the model and chunk size. */
+const configuration = computed(() => {
+  if (modelStore.configuracion !== null) {
     return {
-      modelo: modeloStore.configuracion.model,
-      ventana_contexto: modeloStore.configuracion.context_window,
-      overlap_paginas: modeloStore.configuracion.overlap_pages,
-      temperatura: modeloStore.configuracion.temperature,
+      model: modelStore.configuracion.model,
+      contextWindow: modelStore.configuracion.context_window,
+      overlapPages: modelStore.configuracion.overlap_pages,
+      temperature: modelStore.configuracion.temperature,
     }
   }
-  const offlineModel = paqueteOffline.value?.model
+  const offlineModel = offlinePackage.value?.model
   return offlineModel === undefined ? null : {
-    modelo: offlineModel.key,
-    ventana_contexto: offlineModel.contextWindow,
-    overlap_paginas: offlineModel.overlapPages,
-    temperatura: offlineModel.temperature,
+    model: offlineModel.key,
+    contextWindow: offlineModel.contextWindow,
+    overlapPages: offlineModel.overlapPages,
+    temperature: offlineModel.temperature,
   }
 })
 
-/** El modelo elegido, en el roleCatalog. */
-const modeloEnCatalogo = computed(
-  () => modeloStore.modelos.find((unModelo) => unModelo.key === configuracion.value?.modelo) ?? null,
+/** The chosen model, in the role catalog. */
+const selectedModel = computed(
+  () => modelStore.modelos.find((item) => item.key === configuration.value?.model) ?? null,
 )
-const usaProveedorExterno = computed(() => modeloEnCatalogo.value?.provider === 'deepseek')
+const usesExternalProvider = computed(() => selectedModel.value?.provider === 'deepseek')
 
-/** Los bytes que ocupa el modelo en el equipo. */
-const bytesDelModelo = computed(() => bytesDeModelo(modeloEnCatalogo.value?.estimated_vram_mb ?? 0))
+/** The bytes the model takes on the device. */
+const modelBytes = computed(() => bytesDeModelo(selectedModel.value?.estimated_vram_mb ?? 0))
 
-/** El status del modelo en este equipo. */
-const statusDelModelo = computed(() =>
-  configuracion.value === null ? null : downloads.statusDe(configuracion.value.modelo),
+/** The status of the model on this device. */
+const modelStatus = computed(() =>
+  configuration.value === null ? null : downloads.statusDe(configuration.value.model),
 )
 
-/** Las paginas por bloque: las deriva la ventana de contexto (CA-03). */
-const pagesPerChunkDelModelo = computed(() =>
-  configuracion.value === null ? 0 : pagesPerChunk(configuracion.value.ventana_contexto),
+/** The pages per chunk: they come from the context window (CA-03). */
+const modelPagesPerChunk = computed(() =>
+  configuration.value === null ? 0 : pagesPerChunk(configuration.value.contextWindow),
 )
 
 /** Analysis is available when a template and selected model are available. */
 const puedeAnalizar = computed(
-  () => fase.value === 'listo' && plantilla.value !== null
-    && (documentHasArchivedFile.value || paqueteOffline.value !== null)
-    && (usaProveedorExterno.value || modeloListo.value === true),
+  () => phase.value === 'ready' && template.value !== null
+    && (documentHasArchivedFile.value || offlinePackage.value !== null)
+    && (usesExternalProvider.value || modelReady.value === true),
 )
 
-/** Lo que esta haciendo el pipeline ahora mismo. */
-const descripcionProgreso = computed(() => {
-  if (statusInferencia.value !== null) return statusInferencia.value
-  const evento = progreso.value
+/** What the pipeline is doing right now. */
+const progressDescription = computed(() => {
+  if (inferenceStatus.value !== null) return inferenceStatus.value
+  const evento = progress.value
   if (evento === null) return ''
   switch (evento.etapa) {
     case 'extraccion':
@@ -231,14 +232,14 @@ const descripcionProgreso = computed(() => {
   }
 })
 
-/** El texto de un error cualquiera. */
-function messageDe(fallo: unknown, porDefecto: string): string {
+/** The text of any error. */
+function messageOf(fallo: unknown, porDefecto: string): string {
   return fallo instanceof Error ? fallo.message : porDefecto
 }
 
 onMounted(() => {
-  window.addEventListener('online', actualizarEstadoDeRed)
-  window.addEventListener('offline', actualizarEstadoDeRed)
+  window.addEventListener('online', updateNetworkState)
+  window.addEventListener('offline', updateNetworkState)
   window.addEventListener('online', reintentarPendientes)
   void preparar()
 })
@@ -248,30 +249,31 @@ watch(documentoId, (nuevo, anterior) => {
 })
 
 onUnmounted(() => {
-  window.removeEventListener('online', actualizarEstadoDeRed)
-  window.removeEventListener('offline', actualizarEstadoDeRed)
+  window.removeEventListener('online', updateNetworkState)
+  window.removeEventListener('offline', updateNetworkState)
   window.removeEventListener('online', reintentarPendientes)
-  detenerTemporizadorInferencia()
-  detenerPollingTrabajo()
-  if (temporizadorRedireccion !== null) clearTimeout(temporizadorRedireccion)
+  stopInferenceTimer()
+  stopJobPolling()
+  if (redirectTimer !== null) clearTimeout(redirectTimer)
 })
 
 /**
- * Prepara el analisis: configuracion, plantilla y modelo.
+ * Prepares the analysis: configuration, template and model.
  *
- * El PDF **no** se pide aqui: se pide cuando el analisis empieza, para que
- * el documento no se descargue del storage si al final no se analiza.
+ * The PDF is **not** requested here: it is requested when the analysis
+ * starts, so the document is not downloaded from storage if it ends up not
+ * being analyzed.
  *
  * In reanalysis mode, first verify that the document can be
- * reanalizar (S5): si no se puede, el motivo se muestra en pantalla y el
- * flujo termina, sin abrir trabajo y sin descargar el PDF.
+ * reanalyzed (S5): if it cannot, the reason is shown on screen and the flow
+ * ends, without opening a job and without downloading the PDF.
  */
 async function preparar(): Promise<void> {
-  fase.value = 'preparando'
+  phase.value = 'preparing'
   documentHasArchivedFile.value = false
   error.value = null
-  paqueteOffline.value = null
-  paqueteOfflineGuardado.value = false
+  offlinePackage.value = null
+  offlinePackageSaved.value = false
   try {
     const userId = session.session?.user.id
     if (userId === undefined) throw new Error('The authenticated user could not be identified.')
@@ -283,131 +285,131 @@ async function preparar(): Promise<void> {
         throw errorFromResponse(documentResponse.error, documentResponse.response.status)
       }
       if (documentResponse.data?.data?.has_file !== true) {
-        tonoError.value = 'warning'
+        errorTone.value = 'warning'
         error.value = 'This document has no archived PDF. Return to Documents and retry the upload before analyzing it.'
         return
       }
       documentHasArchivedFile.value = true
     }
     if (!navigator.onLine) {
-      if (esReanalisis.value) throw new Error('Reanalysis requires a connection. Only prepared first-time analyses are available offline.')
+      if (isReanalysis.value) throw new Error('Reanalysis requires a connection. Only prepared first-time analyses are available offline.')
       const savedPackage = await getOfflinePackage(userId, documentoId.value)
       if (savedPackage === null) {
         throw new Error('This document is not prepared for offline analysis. Connect and prepare it first.')
       }
-      paqueteOffline.value = savedPackage
-      plantilla.value = {
+      offlinePackage.value = savedPackage
+      template.value = {
         plantillaId: savedPackage.template.templateId,
         version: savedPackage.template.version,
         instruccion: savedPackage.template.instruction,
         esquema: savedPackage.template.schema,
       }
-      plantillaSeleccionadaId.value = savedPackage.template.templateId
-      modeloListo.value = await isModelCached(savedPackage.model.key)
-      if (!modeloListo.value) throw new Error('The modelo for this offline package is no longer available on this device.')
+      selectedTemplateId.value = savedPackage.template.templateId
+      modelReady.value = await isModelCached(savedPackage.model.key)
+      if (!modelReady.value) throw new Error('The model for this offline package is no longer available on this device.')
       const pending = await getPendingResult(userId, documentoId.value)
       if (pending !== null) {
-        resultado.value = pending.result
-        envioPendiente.value = true
-        fase.value = 'terminado'
+        result.value = pending.result
+        pendingSubmission.value = true
+        phase.value = 'finished'
         return
       }
-      fase.value = 'listo'
+      phase.value = 'ready'
       return
     }
-    await modeloStore.cargar()
-    if (modeloStore.configuracion === null) {
+    await modelStore.cargar()
+    if (modelStore.configuracion === null) {
       throw new Error(
-        'Could not load modelo configuration. Check your connection and try again.',
+        'Could not load model configuration. Check your connection and try again.',
       )
     }
     await capabilities.detect()
     const templatesVisibles = await listTemplates()
-const templatesOrganizacion = templatesVisibles.filter((opcion) => !opcion.isSystemTemplate)
+const templatesOrganizacion = templatesVisibles.filter((option) => !option.isSystemTemplate)
     const grupoDisponible = templatesOrganizacion.length > 0
       ? templatesOrganizacion
-      : templatesVisibles.filter((opcion) => opcion.isSystemTemplate)
-    templatesDisponibles.value = grupoDisponible.filter((opcion) => opcion.activa)
-    if (esReanalisis.value) {
-      plantilla.value = await pedirLparseTemplate()
-      plantillaSeleccionadaId.value = plantilla.value.plantillaId
+      : templatesVisibles.filter((option) => option.isSystemTemplate)
+    availableTemplates.value = grupoDisponible.filter((option) => option.activa)
+    if (isReanalysis.value) {
+      template.value = await requestActiveTemplate()
+      selectedTemplateId.value = template.value.plantillaId
     } else {
       const predeterminada =
-        templatesDisponibles.value.find((opcion) => opcion.activa && !opcion.isSystemTemplate) ??
-        templatesDisponibles.value.find((opcion) => opcion.activa) ??
-        templatesDisponibles.value[0]
+        availableTemplates.value.find((option) => option.activa && !option.isSystemTemplate) ??
+        availableTemplates.value.find((option) => option.activa) ??
+        availableTemplates.value[0]
       if (predeterminada === undefined) {
         throw new Error('No active template versions are available for analysis.')
       }
       seleccionarTemplate(predeterminada.plantilla_id)
     }
-    modeloListo.value = modeloEnCatalogo.value?.provider === 'deepseek'
+    modelReady.value = selectedModel.value?.provider === 'deepseek'
       ? true
-      : await isModelCached(modeloStore.configuracion.model)
-    if (esReanalisis.value) {
-      const status = await pedirElEstadoDeReanalisis()
+      : await isModelCached(modelStore.configuracion.model)
+    if (isReanalysis.value) {
+      const status = await readReanalysisStatus()
       if (!status.sePuede) {
 // Without reanalysis, there is no job or PDF: keep the reason on screen and
 // stop the flow here.
-        tonoError.value = 'warning'
+        errorTone.value = 'warning'
         error.value = status.message ?? 'This document cannot be reanalyzed.'
         return
       }
     }
-    fase.value = 'listo'
-    paqueteOfflineGuardado.value = (await getOfflinePackage(userId, documentoId.value)) !== null
+    phase.value = 'ready'
+    offlinePackageSaved.value = (await getOfflinePackage(userId, documentoId.value)) !== null
     const pending = await getPendingResult(userId, documentoId.value)
     if (pending !== null) {
-      resultado.value = pending.result
-      envioPendiente.value = true
-      fase.value = 'terminado'
+      result.value = pending.result
+      pendingSubmission.value = true
+      phase.value = 'finished'
     }
-    if (!esReanalisis.value && getNextQueuedDocument() === documentoId.value) void analizar()
+    if (!isReanalysis.value && getNextQueuedDocument() === documentoId.value) void analizar()
   } catch (fallo) {
-    tonoError.value = 'error'
-    error.value = messageDe(fallo, 'Could not prepare document analysis.')
+    errorTone.value = 'error'
+    error.value = messageOf(fallo, 'Could not prepare document analysis.')
   }
 }
 
-/** La eleccion del analisis es local al documento; no activa la plantilla global. */
+/** The analysis choice is local to the document; it does not activate the global template. */
 function seleccionarTemplate(plantillaId: string): void {
-  plantillaSeleccionadaId.value = plantillaId
-  const seleccionada = templatesDisponibles.value.find(
-    (opcion) => opcion.plantilla_id === plantillaId,
+  selectedTemplateId.value = plantillaId
+  const selected = availableTemplates.value.find(
+    (option) => option.plantilla_id === plantillaId,
   )
-  plantilla.value = seleccionada === undefined
+  template.value = selected === undefined
     ? null
     : {
-        plantillaId: seleccionada.plantilla_id,
-        version: seleccionada.version,
-        instruccion: seleccionada.instruccion,
-        esquema: seleccionada.esquema,
+        plantillaId: selected.plantilla_id,
+        version: selected.version,
+        instruccion: selected.instruccion,
+        esquema: selected.esquema,
       }
 }
 
-const textoTemplateSeleccionada = computed(() => {
-  const seleccionada = templatesDisponibles.value.find(
-    (opcion) => opcion.plantilla_id === plantilla.value?.plantillaId,
+const selectedTemplateText = computed(() => {
+  const selected = availableTemplates.value.find(
+    (option) => option.plantilla_id === template.value?.plantillaId,
   )
-  return seleccionada === undefined
-    ? (plantilla.value?.plantillaId ?? 'No template selected')
-    : `${seleccionada.nombre} · v${seleccionada.version}`
+  return selected === undefined
+    ? (template.value?.plantillaId ?? 'No template selected')
+    : `${selected.nombre} · v${selected.version}`
 })
 
 const opcionesTemplate = computed(() =>
-  templatesDisponibles.value.map((opcion) => ({
-    value: opcion.plantilla_id,
-    text: `${opcion.nombre} · v${opcion.version}${opcion.activa ? ' · activa' : ''}`,
+  availableTemplates.value.map((option) => ({
+    value: option.plantilla_id,
+    text: `${option.nombre} · v${option.version}${option.activa ? ' · active' : ''}`,
   })),
 )
 
 /**
  * Reanalysis status: whether it is available and why not.
  *
- * Es una consulta de solo lectura: la UI decide si ofrece la accion (CA-04)
- * sin depender de la consulta de resultados.
+ * It is a read-only query: the UI decides if it offers the action (CA-04)
+ * without depending on the results query.
  */
-async function pedirElEstadoDeReanalisis(): Promise<EstadoReanalisis> {
+async function readReanalysisStatus(): Promise<EstadoReanalisis> {
   const response = await apiClient.GET('/api/v1/documents/{document_id}/reanalyze', {
     params: { path: { document_id: documentoId.value } },
   })
@@ -417,8 +419,8 @@ async function pedirElEstadoDeReanalisis(): Promise<EstadoReanalisis> {
   return evaluateReanalysis(response.data?.data)
 }
 
-/** La plantilla activa: la instruccion y el esquema los decide el servidor. */
-async function pedirLparseTemplate(): Promise<AnalysisTemplate> {
+/** The active template: the server decides the instruction and the schema. */
+async function requestActiveTemplate(): Promise<AnalysisTemplate> {
   const response = await apiClient.GET('/api/v1/templates/active', {})
   if (!response.response.ok) {
     throw errorFromResponse(response.error, response.response.status)
@@ -436,15 +438,15 @@ async function pedirLparseTemplate(): Promise<AnalysisTemplate> {
 }
 
 /**
- * El PDF, en este equipo.
+ * The PDF, on this device.
  *
- * Se pide la URL firmada y se descarga del storage privado: los
- * bytes **no** van a la API (CA-10). La request con contenido del documento
- * es la del resultado ya procesado.
+ * The signed URL is requested and the file is downloaded from the private
+ * storage: the bytes **do not** go to the API (CA-10). The request with the
+ * document content is the one of the already processed result.
  */
-async function pedirElPdf(): Promise<File> {
-  if (paqueteOffline.value !== null) {
-    return new File([paqueteOffline.value.pdf], 'document.pdf', { type: 'application/pdf' })
+async function requestPdf(): Promise<File> {
+  if (offlinePackage.value !== null) {
+    return new File([offlinePackage.value.pdf], 'document.pdf', { type: 'application/pdf' })
   }
   const response = await apiClient.GET('/api/v1/documents/{document_id}/download', {
     params: { path: { document_id: documentoId.value } },
@@ -468,13 +470,13 @@ async function pedirElPdf(): Promise<File> {
  * Start an analysis or reanalysis job.
  *
  * Reanalysis **does not** use `POST /api/v1/jobs`; it has its own endpoint,
- * que comprueba las precondiciones del documento (archivado, sin trabajo
- * vivo, con analisis anterior y con la plantilla vigente distinta) y abre un
- * trabajo de tipo `reanalysis` (ADR-48). El trabajo del analisis anterior no
- * se toca.
+ * which checks the document preconditions (archived, no live job, with a
+ * previous analysis and with a different current template) and opens a job of
+ * type `reanalysis` (ADR-48). The job of the previous analysis is not
+ * touched.
  */
-async function abrirElTrabajo(): Promise<{ id: string; status: string }> {
-  if (esReanalisis.value) {
+async function openJob(): Promise<{ id: string; status: string }> {
+  if (isReanalysis.value) {
     const apertura = await apiClient.POST('/api/v1/documents/{document_id}/reanalyze', {
       params: { path: { document_id: documentoId.value } },
     })
@@ -485,7 +487,7 @@ async function abrirElTrabajo(): Promise<{ id: string; status: string }> {
     if (datos === null || datos === undefined) {
       throw new Error('The API did not return the reanalysis job.')
     }
-    return { id: datos.trabajo_id, status: 'en_cola' }
+    return { id: datos.trabajo_id, status: 'queued' }
   }
   const apertura = await apiClient.POST('/api/v1/jobs', {
     body: { document_id: documentoId.value },
@@ -501,162 +503,162 @@ async function abrirElTrabajo(): Promise<{ id: string; status: string }> {
 }
 
 /**
- * Corre el pipeline y envia el resultado.
+ * Runs the pipeline and sends the result.
  *
- * El orden es el de la HU: el PDF, el texto, los bloques, el mapa y el
- * reduce, y al final el envio.
+ * The order is the one of the user story: the PDF, the text, the chunks, the
+ * map and the reduce, and finally the submission.
  */
 async function analizar(): Promise<void> {
   if (!puedeAnalizar.value) return
-  const config = configuracion.value
-  const plantillaActiva = plantilla.value
+  const config = configuration.value
+  const plantillaActiva = template.value
   if (config === null || plantillaActiva === null) return
 
   error.value = null
-  resultado.value = null
-  comparacion.value = null
-  envioPendiente.value = false
-  progreso.value = null
-  porcentaje.value = 0
-  totalDeBloques.value = 0
-  eventosConsola.value = []
-  registrarEventoConsola(
-    esReanalisis.value ? 'Reanalysis started on this device.' : 'Analysis started on this device.',
+  result.value = null
+  comparison.value = null
+  pendingSubmission.value = false
+  progress.value = null
+  percentage.value = 0
+  totalChunks.value = 0
+  consoleEvents.value = []
+  logConsoleEvent(
+    isReanalysis.value ? 'Reanalysis started on this device.' : 'Analysis started on this device.',
   )
-  fase.value = 'analizando'
+  phase.value = 'analyzing'
 
 // Local engines must be downloaded. A remote proveedor uses no device storage
 // and is not checked against the Cache API.
-  const modeloConfigurado = modeloStore.modelos.find((item) => item.key === config.modelo)
-  if (modeloConfigurado?.provider !== 'deepseek' && !(await isModelCached(config.modelo))) {
-    modeloListo.value = false
-    fase.value = 'listo'
-    tonoError.value = 'warning'
+  const configuredModel = modelStore.modelos.find((item) => item.key === config.model)
+  if (configuredModel?.provider !== 'deepseek' && !(await isModelCached(config.model))) {
+    modelReady.value = false
+    phase.value = 'ready'
+    errorTone.value = 'warning'
     error.value =
-      'The modelo is not on this device. Download it to analyze this document; it only needs to be downloaded once.'
-    dialogoModelo.value = true
+      'The model is not on this device. Download it to analyze this document; it only needs to be downloaded once.'
+    modelDialog.value = true
     return
   }
 
-  if (navigator.onLine && paqueteOffline.value === null) {
+  if (navigator.onLine && offlinePackage.value === null) {
     try {
-      const trabajo = await abrirElTrabajo()
-      trabajoId.value = trabajo.id
-      statusTrabajo.value = trabajo.status
-      await reportarTrabajo(0, 'Analysis started', 'extraccion', 'Analysis queued.')
-      iniciarPollingTrabajo()
+      const trabajo = await openJob()
+      jobId.value = trabajo.id
+      jobStatus.value = trabajo.status
+      await reportJob(0, 'Analysis started', 'extraccion', 'Analysis queued.')
+      startJobPolling()
     } catch (fallo) {
-      tonoError.value = 'error'
-      error.value = messageDe(fallo, 'Could not start analysis tracking.')
-      fase.value = 'listo'
+      errorTone.value = 'error'
+      error.value = messageOf(fallo, 'Could not start analysis tracking.')
+      phase.value = 'ready'
       return
     }
   }
 
-  let modeloDelNavegador: { model: AnalysisEngine; cerrar: () => void } | null = null
+  let browserModel: { model: AnalysisEngine; cerrar: () => void } | null = null
   try {
 // 1. The PDF on this device.
-    registrarEventoConsola('Requesting the PDF from private storage.')
-    const archivo = await pedirElPdf()
-    registrarEventoConsola('PDF downloaded to this device.')
+    logConsoleEvent('Requesting the PDF from private storage.')
+    const archivo = await requestPdf()
+    logConsoleEvent('PDF downloaded to this device.')
 // 2. Extract text page by page.
     const paginas = await extractPdfPages(archivo)
     const texto = paginas.map(cleanPageText)
-    registrarEventoConsola(`Text extracted locally: ${paginas.length} pages.`)
-    await reportarTrabajo(5, 'Extracting text', 'extraccion', 'Text extracted locally.')
-// 3. Create chunks using the size derived from the modelo's context window.
-    const bloquesPorBloque = pagesPerChunk(config.ventana_contexto)
+    logConsoleEvent(`Text extracted locally: ${paginas.length} pages.`)
+    await reportJob(5, 'Extracting text', 'extraccion', 'Text extracted locally.')
+// 3. Create chunks using the size derived from the model's context window.
+    const bloquesPorBloque = pagesPerChunk(config.contextWindow)
     const tokensDisponiblesEntrada = calculateMapInputTokenBudget(
-      config.ventana_contexto,
+      config.contextWindow,
       plantillaActiva,
     )
-    totalDeBloques.value = countInferenceBlocks(
+    totalChunks.value = countInferenceBlocks(
       texto,
       bloquesPorBloque,
-      config.overlap_paginas,
+      config.overlapPages,
       tokensDisponiblesEntrada,
     )
-    registrarEventoConsola(`Planned inference requests: ${totalDeBloques.value}.`)
+    logConsoleEvent(`Planned inference requests: ${totalChunks.value}.`)
 // 4. Run map and reduce with the browser engine.
-    modeloDelNavegador = modeloConfigurado?.provider === 'deepseek'
+    browserModel = configuredModel?.provider === 'deepseek'
       ? createDeepSeekAnalysisEngine()
-      : await createWebLLMAnalysisEngine(config.modelo)
-    registrarEventoConsola(modeloConfigurado?.provider === 'deepseek'
+      : await createWebLLMAnalysisEngine(config.model)
+    logConsoleEvent(configuredModel?.provider === 'deepseek'
       ? 'Warning: document text is being sent to DeepSeek for cloud inference.'
-      : 'Local modelo ready. Inference started; generating and validating JSON.')
-    iniciarTemporizadorInferencia()
+      : 'Local model ready. Inference started; generating and validating JSON.')
+    startInferenceTimer()
     const salida = await analyzePages(texto, {
       plantilla: plantillaActiva,
       pagesPerChunk: bloquesPorBloque,
-      solapamiento: config.overlap_paginas,
+      solapamiento: config.overlapPages,
       tokensDisponiblesEntrada,
-      temperatura: config.temperatura,
-      model: modeloDelNavegador.model,
-      alProgresar: registrarProgreso,
+      temperatura: config.temperature,
+      model: browserModel.model,
+      alProgresar: recordProgress,
     })
-    resultado.value = salida
-    registrarEventoConsola('Inference completed and output validated.')
+    result.value = salida
+    logConsoleEvent('Inference completed and output validated.')
     const userId = session.session?.user.id
     if (userId === undefined) throw new Error('The authenticated user could not be identified.')
     await savePendingResult(userId, documentoId.value, salida)
     if (!navigator.onLine) {
-      envioPendiente.value = true
-      fase.value = 'terminado'
-      messageExito.value = 'Analysis completed offline. The result is saved on this device and will be sent when the connection returns.'
+      pendingSubmission.value = true
+      phase.value = 'finished'
+      successMessage.value = 'Analysis completed offline. The result is saved on this device and will be sent when the connection returns.'
       await deleteOfflinePackage(userId, documentoId.value)
-      paqueteOfflineGuardado.value = false
+      offlinePackageSaved.value = false
       return
     }
 // 5. Submit the results: the only request containing document content.
-    fase.value = 'enviando'
-    registrarEventoConsola('Sending only the processed result to the server.')
-    await enviarElResultado(salida)
+    phase.value = 'sending'
+    logConsoleEvent('Sending only the processed result to the server.')
+    await sendResult(salida)
     await deletePendingResult(userId, documentoId.value)
     await deleteOfflinePackage(userId, documentoId.value)
-    paqueteOfflineGuardado.value = false
-    await esperarReportes()
-    envioPendiente.value = false
-    fase.value = 'terminado'
-    registrarEventoConsola(
-      esReanalisis.value
+    offlinePackageSaved.value = false
+    await waitForReports()
+    pendingSubmission.value = false
+    phase.value = 'finished'
+    logConsoleEvent(
+      isReanalysis.value
         ? 'Reanalysis completed and results saved.'
         : 'Analysis completed and results saved.',
     )
     const esCabezaDeCola =
-      !esReanalisis.value && getNextQueuedDocument() === documentoId.value
+      !isReanalysis.value && getNextQueuedDocument() === documentoId.value
     const siguiente = esCabezaDeCola
       ? completeQueuedDocument(documentoId.value)
       : null
     if (siguiente !== null) {
       await router.push({ name: 'document-analysis', params: { id: siguiente } })
     } else {
-      messageExito.value = esReanalisis.value
+      successMessage.value = isReanalysis.value
         ? 'Reanalysis completed and saved successfully. Returning to reports...'
         : 'Analysis completed and saved successfully. Returning to reports...'
-      temporizadorRedireccion = setTimeout(() => {
+      redirectTimer = setTimeout(() => {
         void router.push({ name: 'documents' })
       }, 1200)
     }
   } catch (fallo) {
 // A submission failure is not an analysis failure: the local result exists;
 // it still needs to be sent (SP-09).
-    if (resultado.value !== null) {
+    if (result.value !== null) {
       const userId = session.session?.user.id
       if (userId !== undefined) {
         try {
-          await savePendingResult(userId, documentoId.value, resultado.value)
+          await savePendingResult(userId, documentoId.value, result.value)
         } catch {
           error.value = 'The analysis finished, but this device could not save the result locally. Keep this tab open and retry sending.'
         }
       }
-      envioPendiente.value = true
-      tonoError.value = 'warning'
+      pendingSubmission.value = true
+      errorTone.value = 'warning'
       error.value =
         'Analysis completed on this device, but the result could not be sent. Retry sending without running the analysis again.'
     } else {
-      if (trabajoId.value !== null) {
-        void reportarTrabajo(
-          porcentaje.value,
+      if (jobId.value !== null) {
+        void reportJob(
+          percentage.value,
           'Analysis stopped',
           'persistencia',
           'Analysis ended with an error.',
@@ -664,57 +666,57 @@ async function analizar(): Promise<void> {
           'Analysis failed in the browser.',
         )
       }
-      tonoError.value = 'error'
-      error.value = messageDe(fallo, 'Could not complete document analysis.')
-      registrarEventoConsola('Analysis stopped. See the error details above.')
+      errorTone.value = 'error'
+      error.value = messageOf(fallo, 'Could not complete document analysis.')
+      logConsoleEvent('Analysis stopped. See the error details above.')
     }
-    fase.value = resultado.value === null ? 'listo' : 'terminado'
+    phase.value = result.value === null ? 'ready' : 'finished'
   } finally {
-    detenerTemporizadorInferencia()
+    stopInferenceTimer()
 // Always close the engine; otherwise the Web Worker remains active on the
 // device and the next analysis cannot start.
-    modeloDelNavegador?.cerrar()
+    browserModel?.cerrar()
   }
 }
 
-function iniciarTemporizadorInferencia(): void {
-  detenerTemporizadorInferencia()
-  segundosInferencia.value = 0
-  inferenciaEnCurso.value = true
-  temporizadorInferencia = setInterval(() => {
-    segundosInferencia.value += 1
+function startInferenceTimer(): void {
+  stopInferenceTimer()
+  inferenceSeconds.value = 0
+  inferenceRunning.value = true
+  inferenceTimer = setInterval(() => {
+    inferenceSeconds.value += 1
   }, 1000)
 }
 
-function detenerTemporizadorInferencia(): void {
-  if (temporizadorInferencia !== null) clearInterval(temporizadorInferencia)
-  temporizadorInferencia = null
-  inferenciaEnCurso.value = false
+function stopInferenceTimer(): void {
+  if (inferenceTimer !== null) clearInterval(inferenceTimer)
+  inferenceTimer = null
+  inferenceRunning.value = false
 }
 
-/** Registra el avance del pipeline. El porcentaje nunca baja. */
-function registrarProgreso(evento: AnalysisProgress): void {
-  progreso.value = evento
+/** Records the progress of the pipeline. The percentage never goes down. */
+function recordProgress(evento: AnalysisProgress): void {
+  progress.value = evento
   if (evento.etapa === 'bloque') {
-    registrarEventoConsola(
+    logConsoleEvent(
       `Block ${evento.completados} of ${evento.total} completed (pages ${evento.paginaInicio}-${evento.paginaFin}).`,
     )
   } else if (evento.etapa === 'reduce') {
-    registrarEventoConsola(`Consolidation: ${evento.completados} of ${evento.total}.`)
+    logConsoleEvent(`Consolidation: ${evento.completados} of ${evento.total}.`)
   }
   const avance = evento.total > 0
     ? evento.etapa === 'bloque'
       ? Math.floor(5 + (evento.completados * 85) / evento.total)
       : Math.floor(90 + (evento.completados * 8) / evento.total)
     : 0
-  if (avance > porcentaje.value) porcentaje.value = avance
+  if (avance > percentage.value) percentage.value = avance
   const tipo = evento.etapa === 'bloque' ? 'bloque' : 'reduce'
   const message = evento.etapa === 'bloque'
      ? `Block ${evento.completados} of ${evento.total} completed.`
      : `Consolidation ${evento.completados} of ${evento.total}.`
-  colaDeReportes = colaDeReportes.then(() => reportarTrabajo(
-    porcentaje.value,
-    descripcionProgreso.value,
+  reportQueue = reportQueue.then(() => reportJob(
+    percentage.value,
+    progressDescription.value,
     tipo,
     message,
     'en_proceso',
@@ -724,7 +726,7 @@ function registrarProgreso(evento: AnalysisProgress): void {
   ))
 }
 
-async function reportarTrabajo(
+async function reportJob(
   avance: number,paso: string,tipo: 'extraccion' | 'bloque' | 'reduce' | 'persistencia',
   message: string,
   status: 'en_proceso' | 'error' = 'en_proceso',
@@ -732,7 +734,7 @@ async function reportarTrabajo(
   paginaInicio?: number,
   paginaFin?: number,
 ): Promise<void> {
-  const id = trabajoId.value
+  const id = jobId.value
   if (id === null) return
   const actividad = {
     report_id: crypto.randomUUID(),
@@ -769,11 +771,11 @@ async function reportarTrabajo(
 // Persisting the result is the source of truth for analysis success. A failed
 // auxiliary progress report must not turn a persisted analysis into a false
 // submission error.
-  registrarEventoConsola('Progress update could not be reported; analysis continues.')
+  logConsoleEvent('Progress update could not be reported; analysis continues.')
 }
 
-async function esperarReportes(): Promise<void> {
-  await colaDeReportes
+async function waitForReports(): Promise<void> {
+  await reportQueue
 }
 
 function toApiRisk(risk: Riesgo) {
@@ -787,19 +789,19 @@ function toApiRisk(risk: Riesgo) {
   }
 }
 
-function iniciarPollingTrabajo(): void {
-  detenerPollingTrabajo()
-  void consultarTrabajo()
-  temporizadorTrabajo = setInterval(() => void consultarTrabajo(), 2000)
+function startJobPolling(): void {
+  stopJobPolling()
+  void readJob()
+  jobTimer = setInterval(() => void readJob(), 2000)
 }
 
-function detenerPollingTrabajo(): void {
-  if (temporizadorTrabajo !== null) clearInterval(temporizadorTrabajo)
-  temporizadorTrabajo = null
+function stopJobPolling(): void {
+  if (jobTimer !== null) clearInterval(jobTimer)
+  jobTimer = null
 }
 
-async function consultarTrabajo(): Promise<void> {
-  const id = trabajoId.value
+async function readJob(): Promise<void> {
+  const id = jobId.value
   if (id === null) return
   try {
     const response = await apiClient.GET('/api/v1/jobs/{job_id}', {
@@ -808,31 +810,32 @@ async function consultarTrabajo(): Promise<void> {
     if (!response.response.ok) return
     const trabajo = response.data?.data
     if (trabajo === null || trabajo === undefined) return
-    statusTrabajo.value = trabajo.status
-    porcentaje.value = Math.max(porcentaje.value, trabajo.progress)
+    jobStatus.value = trabajo.status
+    percentage.value = Math.max(percentage.value, trabajo.progress)
     const segundos = Math.floor((trabajo.duration_ms ?? 0) / 1000)
-    tiempoTranscurrido.value = `${String(Math.floor(segundos / 60)).padStart(2, '0')}:${String(Math.max(0, segundos % 60)).padStart(2, '0')}`
-    actividadesTrabajo.value = (trabajo.activities ?? []).map((activity) => ({
-      id_reporte: activity.report_id,tipo: activity.type,
+    elapsedTime.value = `${String(Math.floor(segundos / 60)).padStart(2, '0')}:${String(Math.max(0, segundos % 60)).padStart(2, '0')}`
+    jobActivities.value = (trabajo.activities ?? []).map((activity) => ({
+      report_id: activity.report_id,
+      type: activity.type,
       message: activity.message,
-      pagina_inicio: activity.start_page,
-      pagina_fin: activity.end_page,
-      duracion_ms: activity.duration_ms,
-      creado_en: activity.created_at,
+      start_page: activity.start_page,
+      end_page: activity.end_page,
+      duration_ms: activity.duration_ms,
+      created_at: activity.created_at,
     }))
-    if (!['queued', 'in_progress'].includes(trabajo.status)) detenerPollingTrabajo()
+    if (!['queued', 'in_progress'].includes(trabajo.status)) stopJobPolling()
   } catch {
 // Analysis continues in the Worker; the next cycle retries the read.
   }
 }
 
 /**
- * Envia el resultado del analisis.
+ * Sends the result of the analysis.
  *
- * Lo que se manda es el resultado ya procesado: el texto del documento no
- * viaja (CA-10). El backend lo valida todo otra vez (CA-05).
+ * What is sent is the already processed result: the document text does not
+ * travel (CA-10). The backend validates everything again (CA-05).
  */
-async function enviarElResultado(salida: AnalysisResult): Promise<void> {
+async function sendResult(salida: AnalysisResult): Promise<void> {
   const response = await apiClient.POST('/api/v1/documents/{document_id}/analysis', {
     params: { path: { document_id: documentoId.value } },
     body: {
@@ -855,47 +858,47 @@ async function enviarElResultado(salida: AnalysisResult): Promise<void> {
   }
 // The API returns the comparison with the previous analysis in the same
 // resource (ADR-49). It is **informational**: it does not block or roll back.
-  comparacion.value = readAnalysisComparison(response.data?.data)
+  comparison.value = readAnalysisComparison(response.data?.data)
 }
 
-/** Reintenta el envio del resultado, sin volver a analizar (SP-09). */
-async function reenviarElResultado(): Promise<void> {
-  if (resultado.value === null) return
-  fase.value = 'enviando'
+/** Retries the submission of the result, without analyzing again (SP-09). */
+async function resendResult(): Promise<void> {
+  if (result.value === null) return
+  phase.value = 'sending'
   error.value = null
   try {
-    await enviarElResultado(resultado.value)
+    await sendResult(result.value)
     const userId = session.session?.user.id
     if (userId !== undefined) {
       await deletePendingResult(userId, documentoId.value)
       await deleteOfflinePackage(userId, documentoId.value)
-      paqueteOfflineGuardado.value = false
+      offlinePackageSaved.value = false
     }
-    envioPendiente.value = false
-    fase.value = 'terminado'
+    pendingSubmission.value = false
+    phase.value = 'finished'
   } catch {
-    envioPendiente.value = true
-    tonoError.value = 'warning'
+    pendingSubmission.value = true
+    errorTone.value = 'warning'
     error.value =
       'The result still cannot be sent. Check your connection and try again.'
-    fase.value = 'terminado'
+    phase.value = 'finished'
   }
 }
 
-async function prepararParaUsoSinConexion(): Promise<void> {
+async function prepareForOfflineUse(): Promise<void> {
   const userId = session.session?.user.id
-  const config = configuracion.value
-  const selectedTemplate = plantilla.value
+  const config = configuration.value
+  const selectedTemplate = template.value
   if (!navigator.onLine || userId === undefined || config === null || selectedTemplate === null) return
-  if (usaProveedorExterno.value) {
+  if (usesExternalProvider.value) {
     error.value = 'Cloud models cannot be used for offline analysis.'
-    tonoError.value = 'warning'
+    errorTone.value = 'warning'
     return
   }
   error.value = null
   try {
     await navigator.storage?.persist()
-    const pdf = await pedirElPdf()
+    const pdf = await requestPdf()
     await saveOfflinePackage(
       userId,
       documentoId.value,
@@ -907,18 +910,18 @@ async function prepararParaUsoSinConexion(): Promise<void> {
         schema: selectedTemplate.esquema,
       },
       {
-        key: config.modelo,
-        contextWindow: config.ventana_contexto,
-        temperature: config.temperatura,
-        overlapPages: config.overlap_paginas,
+        key: config.model,
+        contextWindow: config.contextWindow,
+        temperature: config.temperature,
+        overlapPages: config.overlapPages,
       },
     )
-    paqueteOffline.value = await getOfflinePackage(userId, documentoId.value)
-    paqueteOfflineGuardado.value = true
-    messageExito.value = 'This document is ready for offline analysis on this device.'
+    offlinePackage.value = await getOfflinePackage(userId, documentoId.value)
+    offlinePackageSaved.value = true
+    successMessage.value = 'This document is ready for offline analysis on this device.'
   } catch (fallo) {
-    tonoError.value = 'error'
-    error.value = messageDe(fallo, 'Could not prepare this document for offline analysis.')
+    errorTone.value = 'error'
+    error.value = messageOf(fallo, 'Could not prepare this document for offline analysis.')
   }
 }
 
@@ -927,30 +930,30 @@ function reintentarPendientes(): void {
   if (userId === undefined) return
   void syncPendingResults(userId).then(async () => {
     const pending = await getPendingResult(userId, documentoId.value)
-    if (pending === null && envioPendiente.value) {
-      envioPendiente.value = false
-      messageExito.value = 'The pending analysis result was sent to the server.'
+    if (pending === null && pendingSubmission.value) {
+      pendingSubmission.value = false
+      successMessage.value = 'The pending analysis result was sent to the server.'
     }
   })
 }
 
-function actualizarEstadoDeRed(): void {
-  enLinea.value = navigator.onLine
+function updateNetworkState(): void {
+  online.value = navigator.onLine
 }
 
-/** Descarga el modelo en este equipo (HU-05). */
-async function descargarElModelo(): Promise<void> {
-  const config = modeloStore.configuracion
-  if (config === null || usaProveedorExterno.value) return
+/** Downloads the model on this device (HU-05). */
+async function downloadModel(): Promise<void> {
+  const config = modelStore.configuracion
+  if (config === null || usesExternalProvider.value) return
   await downloads.descargar(
     config.model,
-    bytesDelModelo.value,
+    modelBytes.value,
     undefined,
     capabilities.espacio?.libreMb,
   )
-  modeloListo.value = await isModelCached(config.model)
-  if (modeloListo.value) {
-    dialogoModelo.value = false
+  modelReady.value = await isModelCached(config.model)
+  if (modelReady.value) {
+    modelDialog.value = false
     error.value = null
   }
 }
@@ -962,33 +965,33 @@ function confidenceTone(confidence: string): 'success' | 'warning' | 'neutro' {
   return 'neutro'
 }
 
-/** El texto del boton principal: segun el modo y la fase de la pantalla. */
-const textoDelButton = computed(() => {
-  const enCurso = fase.value === 'analizando' || fase.value === 'enviando'
-  if (esReanalisis.value) return enCurso ? 'Reanalyzing...' : 'Reanalyze document'
+/** The text of the main button: according to the mode and the phase of the screen. */
+const buttonText = computed(() => {
+  const enCurso = phase.value === 'analyzing' || phase.value === 'sending'
+  if (isReanalysis.value) return enCurso ? 'Reanalyzing...' : 'Reanalyze document'
   return enCurso ? 'Analyzing...' : 'Analyze document'
 })
 
-const statusTrabajoVisible = computed(() => {
-  const etiquetas: Record<string, string> = {
-    en_cola: 'Queued',
-    en_proceso: 'In progress',
-    completado: 'Completed',
+const visibleJobStatus = computed(() => {
+  const labels: Record<string, string> = {
+    queued: 'Queued',
+    in_progress: 'In progress',
+    completed: 'Completed',
     error: 'Error',
-    cancelado: 'Canceled',
-    interrumpido: 'Interrupted',
+    canceled: 'Canceled',
+    interrupted: 'Interrupted',
   }
-  return statusTrabajo.value ? etiquetas[statusTrabajo.value] ?? statusTrabajo.value : 'Preparing'
+  return jobStatus.value ? labels[jobStatus.value] ?? jobStatus.value : 'Preparing'
 })
 
 /**
- * Los tres grupos de la comparacion, para mostrarlos en la misma forma.
+ * The three groups of the comparison, shown in the same shape.
  *
- * Persisten, nuevos y desaparecidos: la comparacion la calcula el servidor
- * y aqui solo se ordena para la pantalla.
+ * Persisting, new and gone: the server calculates the comparison and here it
+ * is only sorted for the screen.
  */
-const gruposDeComparacion = computed(() => {
-  const comparacionActual = comparacion.value
+const comparisonGroups = computed(() => {
+  const comparacionActual = comparison.value
   if (comparacionActual === null) return []
   return [
     { titulo: 'Unchanged', risks: comparacionActual.persisten },
@@ -997,12 +1000,12 @@ const gruposDeComparacion = computed(() => {
   ]
 })
 
-/** El aviso de la caida de hallazgos, vacio cuando no hay aviso. */
-const avisoDeComparacion = computed(() => comparacion.value?.aviso ?? '')
+/** The notice of the drop in findings, empty when there is no notice. */
+const comparisonNotice = computed(() => comparison.value?.aviso ?? '')
 
-/** La advertencia de templates distintas, vacia cuando no hay. */
-const advertenciaDeComparacion = computed(
-  () => comparacion.value?.advertencia_plantilla ?? '',
+/** The warning about different templates, empty when there is none. */
+const comparisonWarning = computed(
+  () => comparison.value?.advertencia_plantilla ?? '',
 )
 </script>
 
@@ -1010,14 +1013,14 @@ const advertenciaDeComparacion = computed(
   <div class="space-y-6">
     <header class="border-b border-border pb-4">
       <h1 class="text-xl font-semibold text-text">
-        {{ esReanalisis ? 'Reanalyze document' : 'Analyze document' }}
+        {{ isReanalysis ? 'Reanalyze document' : 'Analyze document' }}
       </h1>
       <p class="mt-1 text-sm text-text-3">
-        <template v-if="esReanalisis">
+        <template v-if="isReanalysis">
           Analyze the document again with the current template.
         </template>
         <template v-else>
-          <template v-if="usaProveedorExterno">
+          <template v-if="usesExternalProvider">
             Text is sent to DeepSeek for cloud analysis. Use synthetic or non-confidential documents only.
           </template>
           <template v-else>
@@ -1027,30 +1030,30 @@ const advertenciaDeComparacion = computed(
       </p>
     </header>
 
-    <Panel :title="esReanalisis ? 'Reanalysis' : 'Setup'">
+    <Panel :title="isReanalysis ? 'Reanalysis' : 'Setup'">
       <div class="space-y-4">
         <p class="text-sm text-text-2">
-          <template v-if="esReanalisis">
+          <template v-if="isReanalysis">
             Reanalysis processes the document again with the current template. It takes as long as an analysis.
           </template>
           <template v-else>
-            <template v-if="usaProveedorExterno">
-              The analysis runs on DeepSeek; no modelo download is needed. Progress is shown here.
+            <template v-if="usesExternalProvider">
+              The analysis runs on DeepSeek; no model download is needed. Progress is shown here.
             </template>
             <template v-else>
-              A 100-page document takes minutes, not seconds. The modelo runs on this device, and progress is shown here.
+              A 100-page document takes minutes, not seconds. The model runs on this device, and progress is shown here.
             </template>
           </template>
         </p>
 
         <InlineNotice
-          v-if="usaProveedorExterno"
+          v-if="usesExternalProvider"
           message="Privacy warning: text extracted from this document will be sent to DeepSeek, an external service. Use synthetic or non-confidential documents only."
           tone="warning"
         />
 
         <InlineNotice
-          v-if="!esReanalisis && !usaProveedorExterno"
+          v-if="!isReanalysis && !usesExternalProvider"
           message="Offline preparation stores this PDF, template, settings, and pending results in this browser on this device until the result is sent. Use only a trusted, private device."
           tone="warning"
         />
@@ -1058,12 +1061,12 @@ const advertenciaDeComparacion = computed(
         <InlineNotice
           v-if="error !== null"
           :message="error"
-          :tone="tonoError"
+          :tone="errorTone"
         />
 
         <InlineNotice
-          v-if="messageExito !== null"
-          :message="messageExito"
+          v-if="successMessage !== null"
+          :message="successMessage"
           tone="success"
         />
 
@@ -1073,7 +1076,7 @@ const advertenciaDeComparacion = computed(
               Template
             </dt>
             <dd class="break-all text-text">
-              {{ textoTemplateSeleccionada }}
+              {{ selectedTemplateText }}
             </dd>
           </div>
           <div>
@@ -1081,7 +1084,7 @@ const advertenciaDeComparacion = computed(
               Model
             </dt>
             <dd class="text-text">
-              {{ modeloEnCatalogo?.name ?? configuracion?.modelo ?? 'Not configured' }}
+              {{ selectedModel?.name ?? configuration?.model ?? 'Not configured' }}
             </dd>
           </div>
           <div>
@@ -1089,71 +1092,71 @@ const advertenciaDeComparacion = computed(
               Chunk size
             </dt>
             <dd class="text-text">
-              {{ pagesPerChunkDelModelo }} pages per chunk
+              {{ modelPagesPerChunk }} pages per chunk
             </dd>
           </div>
         </dl>
 
         <SelectField
-          v-if="!esReanalisis"
-          id="plantilla-analisis"
-          v-model="plantillaSeleccionadaId"
+          v-if="!isReanalysis"
+          id="analysis-template"
+          v-model="selectedTemplateId"
           label="Template for this analysis"
           :options="opcionesTemplate"
-          :disabled="fase !== 'listo' || opcionesTemplate.length === 0 || paqueteOfflineGuardado"
+          :disabled="phase !== 'ready' || opcionesTemplate.length === 0 || offlinePackageSaved"
           help="Only active versions are shown. The selection applies to this analysis and does not change other templates."
           @update:model-value="seleccionarTemplate"
         />
 
         <div class="flex flex-wrap items-center gap-2">
           <StatusBadge
-            v-if="usaProveedorExterno"
-            text="Cloud modelo · no download required"
+            v-if="usesExternalProvider"
+            text="Cloud model · no download required"
             tone="neutro"
           />
           <StatusBadge
-            v-else-if="modeloListo === true"
+            v-else-if="modelReady === true"
             text="Model available on this device"
             tone="success"
           />
           <StatusBadge
-            v-else-if="modeloListo === false"
+            v-else-if="modelReady === false"
             text="Model not downloaded"
             tone="warning"
           />
 
           <Button
-            v-if="!esReanalisis && !usaProveedorExterno && enLinea && !paqueteOfflineGuardado"
-            id="preparar-analisis-offline"
-            variante="secundario"
-            :disabled="fase !== 'listo' || plantilla === null || modeloListo !== true"
-            @click="prepararParaUsoSinConexion"
+            v-if="!isReanalysis && !usesExternalProvider && online && !offlinePackageSaved"
+            id="prepare-offline-analysis"
+            variant="secondary"
+            :disabled="phase !== 'ready' || template === null || modelReady !== true"
+            @click="prepareForOfflineUse"
           >
             Prepare for offline use
           </Button>
 
           <StatusBadge
-            v-else-if="paqueteOfflineGuardado"
+            v-else-if="offlinePackageSaved"
             text="Prepared for offline analysis"
             tone="success"
           />
 
           <Button
-            :id="esReanalisis ? 'reanalizar-documento' : 'analizar-documento'"
-            variante="primary"
+            :id="isReanalysis ? 'reanalyze-document' : 'analyze-document'"
+            variant="primary"
             :disabled="!puedeAnalizar"
             @click="analizar"
           >
-            {{ textoDelButton }}
+            {{ buttonText }}
           </Button>
 
           <Button
-            v-if="modeloListo === false"
-            id="descargar-modelo"
-            variante="secundario"
-            @click="dialogoModelo = true"
+            v-if="modelReady === false"
+            id="download-model"
+            variant="secondary"
+            @click="modelDialog = true"
           >
-            Download modelo
+            Download model
           </Button>
         </div>
 
@@ -1168,72 +1171,72 @@ const advertenciaDeComparacion = computed(
             role="log"
           >
             <li
-              v-for="(evento, indice) in eventosConsola"
+              v-for="(evento, indice) in consoleEvents"
               :key="`${indice}-${evento}`"
             >
               {{ evento }}
             </li>
           </ol>
           <p
-            v-if="statusInferencia !== null"
+            v-if="inferenceStatus !== null"
             class="mt-2 text-xs text-text-2"
             role="status"
           >
-            {{ statusInferencia }}
+            {{ inferenceStatus }}
           </p>
         </div>
       </div>
     </Panel>
 
     <Panel
-      v-if="progreso !== null || trabajoId !== null"
+      v-if="progress !== null || jobId !== null"
       title="Progress"
     >
       <p
         class="mb-2 text-sm text-text-2"
         role="status"
       >
-        Status: {{ statusTrabajoVisible }} · Elapsed time: {{ tiempoTranscurrido }}
+        Status: {{ visibleJobStatus }} · Elapsed time: {{ elapsedTime }}
       </p>
       <ProgressBar
-        :percentage="porcentaje"
+        :percentage="percentage"
         label="Analysis progress"
       />
       <p
         class="mt-2 text-sm text-text-2"
         role="status"
       >
-        {{ descripcionProgreso }}
+        {{ progressDescription }}
       </p>
       <ol
-        v-if="actividadesTrabajo.length > 0"
+        v-if="jobActivities.length > 0"
         class="mt-3 space-y-1 border-t border-border pt-3 text-xs text-text-3"
         aria-label="Job activity"
       >
         <li
-          v-for="actividad in actividadesTrabajo"
-          :key="actividad.id_reporte"
+          v-for="activity in jobActivities"
+          :key="activity.report_id"
         >
-          {{ actividad.message }}<span v-if="actividad.pagina_inicio !== null"> · pages {{ actividad.pagina_inicio }}-{{ actividad.pagina_fin }}</span>
+          {{ activity.message }}<span v-if="activity.start_page !== null"> · pages {{ activity.start_page }}-{{ activity.end_page }}</span>
         </li>
       </ol>
       <p
-        v-if="totalDeBloques > 0"
+        v-if="totalChunks > 0"
         class="mt-1 text-xs text-text-3"
       >
-        Analysis requires {{ totalDeBloques }} inference requests.
+        Analysis requires {{ totalChunks }} inference requests.
       </p>
     </Panel>
 
     <Panel
-      v-if="resultado !== null"
+      v-if="result !== null"
       title="Result"
     >
       <h2 class="text-base font-semibold text-text">
         Executive summary
       </h2>
       <p class="mt-1 text-sm text-text-2">
-        {{ resultado.resumenEjecutivo }}
+        {{ result.resumenEjecutivo }}
       </p>
 
       <h2 class="mt-4 text-base font-semibold text-text">
@@ -1241,9 +1244,9 @@ const advertenciaDeComparacion = computed(
       </h2>
 
       <EmptyState
-        v-if="resultado.risks.length === 0"
+        v-if="result.risks.length === 0"
         title="No vulnerabilities found"
-        text="The modelo found no vulnerabilities in this document. This does not mean that none exist."
+        text="The model found no vulnerabilities in this document. This does not mean that none exist."
       />
 
       <table
@@ -1283,7 +1286,7 @@ const advertenciaDeComparacion = computed(
         </thead>
         <tbody>
           <tr
-            v-for="riesgo in resultado.risks"
+            v-for="riesgo in result.risks"
             :key="riesgo.clave"
             class="border-b border-border"
           >
@@ -1309,13 +1312,13 @@ const advertenciaDeComparacion = computed(
       </table>
 
       <div
-        v-if="envioPendiente"
+        v-if="pendingSubmission"
         class="mt-4 flex flex-wrap items-center gap-2"
       >
         <Button
           id="retry-result"
-          variante="secundario"
-          @click="reenviarElResultado"
+          variant="secondary"
+          @click="resendResult"
         >
           Retry sending
         </Button>
@@ -1323,7 +1326,7 @@ const advertenciaDeComparacion = computed(
     </Panel>
 
     <Panel
-      v-if="comparacion !== null"
+      v-if="comparison !== null"
       title="Comparison with previous analysis"
     >
       <dl class="grid gap-2 border border-border bg-surface-2 p-3 text-sm sm:grid-cols-3">
@@ -1332,7 +1335,7 @@ const advertenciaDeComparacion = computed(
             Fields detected before
           </dt>
           <dd class="text-text">
-            {{ comparacion?.fields_detectados_anterior ?? 0 }}
+            {{ comparison?.fields_detectados_anterior ?? 0 }}
           </dd>
         </div>
         <div>
@@ -1340,7 +1343,7 @@ const advertenciaDeComparacion = computed(
             Fields detected now
           </dt>
           <dd class="text-text">
-            {{ comparacion?.fields_detectados_actual ?? 0 }}
+            {{ comparison?.fields_detectados_actual ?? 0 }}
           </dd>
         </div>
         <div>
@@ -1348,28 +1351,28 @@ const advertenciaDeComparacion = computed(
             Fields lost
           </dt>
           <dd class="text-text">
-            {{ comparacion?.fields_perdidos ?? 0 }}
+            {{ comparison?.fields_perdidos ?? 0 }}
           </dd>
         </div>
       </dl>
 
       <InlineNotice
-        v-if="avisoDeComparacion !== ''"
+        v-if="comparisonNotice !== ''"
         class="mt-3"
-        :message="avisoDeComparacion"
+        :message="comparisonNotice"
         tone="warning"
       />
 
       <InlineNotice
-        v-if="advertenciaDeComparacion !== ''"
+        v-if="comparisonWarning !== ''"
         class="mt-3"
-        :message="advertenciaDeComparacion"
+        :message="comparisonWarning"
         tone="warning"
       />
 
       <div class="mt-4 grid gap-4 sm:grid-cols-3">
         <div
-          v-for="grupo in gruposDeComparacion"
+          v-for="grupo in comparisonGroups"
           :key="grupo.titulo"
         >
           <h3 class="text-sm font-semibold text-text-2">
@@ -1404,23 +1407,23 @@ const advertenciaDeComparacion = computed(
     </Panel>
 
     <ModelDownloadDialog
-      :open="dialogoModelo"
-      :nombre-modelo="modeloEnCatalogo?.name ?? configuracion?.modelo ?? ''"
-      :bytes-totales="bytesDelModelo"
-      :downloading="statusDelModelo?.status === 'descargando'"
+      :open="modelDialog"
+      :nombre-modelo="selectedModel?.name ?? configuration?.model ?? ''"
+      :bytes-totales="modelBytes"
+      :downloading="modelStatus?.status === 'descargando'"
       :progress="
-        statusDelModelo === null
+        modelStatus === null
           ? null
-          : {porcentaje: statusDelModelo.porcentaje,
-            bytesDescargados: statusDelModelo.bytesDescargados,
-            bytesTotales: statusDelModelo.bytesTotales,
-            segundosRestantes: statusDelModelo.segundosRestantes,
+          : {porcentaje: modelStatus.porcentaje,
+            bytesDescargados: modelStatus.bytesDescargados,
+            bytesTotales: modelStatus.bytesTotales,
+            segundosRestantes: modelStatus.segundosRestantes,
           }
       "
-      :error="statusDelModelo?.error?.message ?? null"
-      @close="dialogoModelo = false"
-      @descargar="descargarElModelo"
-      @reintentar="descargarElModelo"
+      :error="modelStatus?.error?.message ?? null"
+      @close="modelDialog = false"
+      @descargar="downloadModel"
+      @reintentar="downloadModel"
     />
   </div>
 </template>

@@ -1,27 +1,27 @@
 <script setup lang="ts">
 /**
- * Listado de documentos (HU-09).
+ * Document list (HU-09).
  *
- * La pantalla es `/documentos`. Muestra los documentos visibles con su
- * status y su fecha, pagina con los metadatos que devuelve la API y filtra
- * por ambito, status y plantilla.
+ * The screen is `/documents`. It shows the visible documents with their
+ * status and their date, pages with the metadata the API returns, and it
+ * filters by scope, status and template.
  *
- * **El filtro vive en la URL** (CA-13): el ambito y el status se leen de la
- * query y se escriben al cambiar, para que el enlace de la vista se pueda
- * compartir. No hay un status suelto al lado de la URL: hay una sola fuente,
- * la URL.
+ * **The filter lives in the URL** (CA-13): the scope and the status are read
+ * from the query and written when they change, so the link to the view can
+ * be shared. There is no loose status next to the URL: there is one single
+ * source, the URL.
  *
- * **El ambito lo decide el permiso** (SP-04): el selector solo ofrece
- * `organizacion` si la persona tiene `analyses.view_all`. Sin ese permiso,
- * la API responde con la list propia: menos resultados, no un error. La
- * pantalla no inventa un 403.
+ * **The scope is decided by the permission** (SP-04): the selector only
+ * offers `organization` when the person has `analyses.view_all`. Without that
+ * permission, the API answers with the own list: fewer results, not an
+ * error. The screen does not invent a 403.
  *
- * **Los parametros fuera de rango se recortan, no se rechazan** (SP-05 a
- * SP-07): los recorta la API. Si la pagina esta mas alla del total, la
- * list sale vacia con los metadatos correctos, y eso no es un error.
+ * **Out-of-range parameters are clamped, not rejected** (SP-05 to SP-07):
+ * the API clamps them. When the page is beyond the total, the list comes
+ * back empty with the right metadata, and that is not an error.
  *
- * **La path del bucket no se pide ni se muestra** (CA-14): el DTO no la
- * trae y esta pantalla tampoco la busca.
+ * **The bucket path is neither requested nor shown** (CA-14): the DTO does
+ * not carry it and this screen does not look for it.
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -29,6 +29,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { apiClient, errorFromResponse } from '@/api/client'
 import InlineNotice from '@/components/InlineNotice.vue'
 import Button from '@/components/Button.vue'
+import LinkButton from '@/components/LinkButton.vue'
 import SelectField from '@/components/SelectField.vue'
 import Loading from '@/components/Loading.vue'
 import EmptyState from '@/components/EmptyState.vue'
@@ -39,293 +40,292 @@ import { listTemplateFilterOptions, type TemplateFilterOption } from '@/services
 import { usePermissionsStore } from '@/stores/permissions'
 import type { components } from '@/api/types'
 
-/** El status por el que se puede filtrar. */
-type EstadoFiltro = 'todos' | 'en_proceso' | 'completado' | 'error' | 'interrumpido'
+/** The status the list can be filtered by. */
+type StatusFilter = 'todos' | 'in_progress' | 'completed' | 'error' | 'interrupted'
 
-/** El ambito por el que se puede filtrar. */
-type AmbitoFiltro = 'mis_documentos' | 'organizacion'
+/** The scope the list can be filtered by. */
+type ScopeFilter = 'my_documents' | 'organization'
 
 /**
- * Un documento del listdo.
+ * A document of the listing.
  *
- * Son los fields que la tabla muestra. El DTO del backend no expone la path
- * del bucket (CA-14), y esta pantalla no la busca.
+ * These are the fields the table shows. The backend DTO does not expose the
+ * bucket path (CA-14), and this screen does not look for it.
  */
-type Documento = {
-  documento_id: string
-  nombre_archivo: string
-  total_paginas: number
+type Document = {
+  document_id: string
+  file_name: string
+  total_pages: number
   has_file: boolean
   status: string
-  creado_en?: string | null
-  servicio?: string | null
-  version_servicio?: string | null
-  nombre_evaluacion?: string | null
-  owner_defecto_nombre?: string | null
-  fecha_reporte?: string | null
-  fecha_vencimiento?: string | null
+  created_at?: string | null
+  service?: string | null
+  service_version?: string | null
+  evaluation_name?: string | null
+  default_owner_name?: string | null
+  report_date?: string | null
+  due_date?: string | null
 }
-type DocumentoApi = components['schemas']['DocumentoListadoResource']
+type DocumentApi = components['schemas']['DocumentoListadoResource']
 
-function mapearDocumento(documento: DocumentoApi): Documento {
-  const statusLocal: Record<string, string> = {
-    queued: 'en_cola',
-    in_progress: 'en_proceso',
-    completed: 'completado',
-    error: 'error',
-    interrupted: 'interrumpido',
-  }
+/**
+ * A document of the listing.
+ *
+ * The API payload is read with the canonical English names; the status keeps
+ * the value the API emits.
+ */
+function mapDocument(document: DocumentApi): Document {
   return {
-    documento_id: documento.document_id,
-    nombre_archivo: documento.file_name,
-    total_paginas: documento.total_pages,
-    has_file: documento.has_file,
-    status: statusLocal[documento.state] ?? documento.state,
-    ...(documento.created_at !== undefined ? { creado_en: documento.created_at } : {}),
-    ...(documento.service !== undefined ? { servicio: documento.service } : {}),
-    ...(documento.service_version !== undefined ? { version_servicio: documento.service_version } : {}),
-    ...(documento.evaluation_name !== undefined ? { nombre_evaluacion: documento.evaluation_name } : {}),
-    ...(documento.default_owner_name !== undefined ? { owner_defecto_nombre: documento.default_owner_name } : {}),
-    ...(documento.report_date !== undefined ? { fecha_reporte: documento.report_date } : {}),
-    ...(documento.due_date !== undefined ? { fecha_vencimiento: documento.due_date } : {}),
+    document_id: document.document_id,
+    file_name: document.file_name,
+    total_pages: document.total_pages,
+    has_file: document.has_file,
+    status: document.status,
+    ...(document.created_at !== undefined ? { created_at: document.created_at } : {}),
+    ...(document.service !== undefined ? { service: document.service } : {}),
+    ...(document.service_version !== undefined ? { service_version: document.service_version } : {}),
+    ...(document.evaluation_name !== undefined ? { evaluation_name: document.evaluation_name } : {}),
+    ...(document.default_owner_name !== undefined ? { default_owner_name: document.default_owner_name } : {}),
+    ...(document.report_date !== undefined ? { report_date: document.report_date } : {}),
+    ...(document.due_date !== undefined ? { due_date: document.due_date } : {}),
   }
 }
 
-type GrupoServicio = { servicio: string; versiones: { version: string; documentos: Documento[] }[] }
+type ServiceGroup = { service: string; versions: { version: string; documents: Document[] }[] }
 
-/** Los statuss por los que se filtra, con su texto. */
-const ESTADOS: { value: EstadoFiltro; text: string }[] = [
+/** The statuses the list is filtered by, with their text. */
+const STATUSES: { value: StatusFilter; text: string }[] = [
   { value: 'todos', text: 'All' },
-  { value: 'en_proceso', text: 'In progress' },
-  { value: 'completado', text: 'Completed' },
+  { value: 'in_progress', text: 'In progress' },
+  { value: 'completed', text: 'Completed' },
   { value: 'error', text: 'Error' },
-  { value: 'interrumpido', text: 'Interrupted' },
+  { value: 'interrupted', text: 'Interrupted' },
 ]
 
-/** Los ambitos por los que se filtra, con su texto. */
-const AMBITOS: { value: AmbitoFiltro; text: string }[] = [
-  { value: 'mis_documentos', text: 'My documents' },
-  { value: 'organizacion', text: 'Organization' },
+/** The scopes the list is filtered by, with their text. */
+const SCOPES: { value: ScopeFilter; text: string }[] = [
+  { value: 'my_documents', text: 'My documents' },
+  { value: 'organization', text: 'Organization' },
 ]
 
-/** El tamano de pagina por defecto (HU-09, seccion 4). */
-const TAMANO_POR_DEFECTO = 20
-/** El tamano maximo que acepta la API. */
-const TAMANO_MAXIMO = 100
-const UUID_VALIDO = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+/** The default page size (HU-09, section 4). */
+const DEFAULT_PAGE_SIZE = 20
+/** The maximum size the API accepts. */
+const MAX_PAGE_SIZE = 100
+const VALID_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 const route = useRoute()
 const router = useRouter()
 const permissions = usePermissionsStore()
 
-/** Los documentos de la pagina que se esta viendo. */
-const documentos = ref<Documento[]>([])
-/** La pantalla esta pidiendo el listdo. */
-const cargando = ref(true)
-/** El message de la API, si la consulta fallo. Vive en la pantalla. */
+/** The documents of the page being shown. */
+const documents = ref<Document[]>([])
+/** The screen is requesting the listing. */
+const loading = ref(true)
+/** The message of the API, if the query failed. It lives in the screen. */
 const error = ref<string | null>(null)
 
-/** El filtro por status. Lo que devuelve el selector. */
-const filtroEstado = ref('todos')
-/** El filtro por ambito. Lo que devuelve el selector. */
-const filtroAmbito = ref('mis_documentos')
-/** El filtro por plantilla: su identificador. */
-const filtroTemplate = ref('')
-/** Versiones disponibles: se resuelven desde analisis vigentes e historicos. */
-const opcionesFiltroTemplates = ref<TemplateFilterOption[]>([])
-const cargandoOpcionesTemplate = ref(true)
-const errorOpcionesTemplate = ref<string | null>(null)
-/** La pagina que se esta viendo. */
-const pagina = ref(1)
-/** El tamano de pagina. */
-const tamano = ref(TAMANO_POR_DEFECTO)
-/** El total de documentos visibles. */
+/** The status filter. What the selector returns. */
+const statusFilter = ref('todos')
+/** The scope filter. What the selector returns. */
+const scopeFilter = ref('organization')
+/** The template filter: its identifier. */
+const templateFilter = ref('')
+/** Available versions: they come from current and historical analyses. */
+const templateFilterOptions = ref<TemplateFilterOption[]>([])
+const loadingTemplateOptions = ref(true)
+const templateOptionsError = ref<string | null>(null)
+/** The page being shown. */
+const page = ref(1)
+/** The page size. */
+const size = ref(DEFAULT_PAGE_SIZE)
+/** The total of visible documents. */
 const total = ref(0)
-/** Cuantas paginas hay. */
-const totalPaginas = ref(0)
-/** Hay una pagina siguiente. */
-const haySiguiente = ref(false)
-/** Hay una pagina anterior. */
-const hayAnterior = ref(false)
+/** How many pages there are. */
+const totalPages = ref(0)
+/** There is a next page. */
+const hasNext = ref(false)
+/** There is a previous page. */
+const hasPrevious = ref(false)
 const pdfPreviewUrl = ref('')
 const pdfPreviewTitle = ref('')
 const pdfPreviewOpen = ref(false)
-const documentosAgrupados = computed<GrupoServicio[]>(() => {
-  const servicios = new Map<string, Map<string, Documento[]>>()
-  for (const documento of documentos.value) {
-    const servicio = documento.servicio || 'Service not specified'
-    const version = documento.version_servicio || 'Version not specified'
-    const versiones = servicios.get(servicio) ?? new Map<string, Documento[]>()
-    const reportes = versiones.get(version) ?? []
-    reportes.push(documento)
-    versiones.set(version, reportes)
-    servicios.set(servicio, versiones)
+const groupedDocuments = computed<ServiceGroup[]>(() => {
+  const services = new Map<string, Map<string, Document[]>>()
+  for (const document of documents.value) {
+    const service = document.service || 'Service not specified'
+    const version = document.service_version || 'Version not specified'
+    const versions = services.get(service) ?? new Map<string, Document[]>()
+    const reports = versions.get(version) ?? []
+    reports.push(document)
+    versions.set(version, reports)
+    services.set(service, versions)
   }
-  return [...servicios.entries()].map(([servicio, versiones]) => ({
-    servicio,
-    versiones: [...versiones.entries()].map(([version, reportes]) => ({ version, documentos: reportes })),
+  return [...services.entries()].map(([service, versions]) => ({
+    service,
+    versions: [...versions.entries()].map(([version, reports]) => ({ version, documents: reports })),
   }))
 })
 
 onMounted(() => {
-  // Los permissions son de la session y se consultan una vez. Sin esto, quien
-  // entra directo a esta pantalla tendria la list vacia y el boton de
-  // carga no se mostraria nunca.
+  // The permissions come from the session and are fetched once. Without this,
+  // whoever opens this screen directly would get an empty list and the
+  // upload button would never be shown.
   void permissions.load()
-  leerElFiltroDeLaUrl()
-  void cargarDocumentos()
-  void cargarOpcionesTemplate()
+  readFilterFromUrl()
+  void loadDocuments()
+  void loadTemplateOptions()
 })
 
-// El filtro vive en la URL: si la URL cambia, el listdo se vuelve a pedir.
-// Asi funciona tambien el boton de atras del navegador y un enlace
-// compartido con el filtro puesto.
+// The filter lives in the URL: when the URL changes, the list is requested
+// again. That is how the browser back button and a shared link with the
+// filter set work too.
 watch(
   () => route.fullPath,
   () => {
-    leerElFiltroDeLaUrl()
-    void cargarDocumentos()
+    readFilterFromUrl()
+    void loadDocuments()
   },
 )
 
-/** El valor de un parametro de la query. La query siempre trae texto. */
-function valorDeLaQuery(clave: string): string {
-  const valor = route.query[clave]
-  if (typeof valor === 'string') return valor
-  if (Array.isArray(valor)) {
-    const first = valor[0]
+/** The value of a query parameter. The query always carries text. */
+function queryValue(clave: string): string {
+  const value = route.query[clave]
+  if (typeof value === 'string') return value
+  if (Array.isArray(value)) {
+    const first = value[0]
     return typeof first === 'string' ? first : ''
   }
   return ''
 }
 
-async function cargarOpcionesTemplate(): Promise<void> {
-  cargandoOpcionesTemplate.value = true
-  errorOpcionesTemplate.value = null
+async function loadTemplateOptions(): Promise<void> {
+  loadingTemplateOptions.value = true
+  templateOptionsError.value = null
   try {
-    opcionesFiltroTemplates.value = await listTemplateFilterOptions()
+    templateFilterOptions.value = await listTemplateFilterOptions()
   } catch (fallo) {
-    errorOpcionesTemplate.value =
+    templateOptionsError.value =
       fallo instanceof Error ? fallo.message : 'Could not load templates.'
   } finally {
-    cargandoOpcionesTemplate.value = false
+    loadingTemplateOptions.value = false
   }
 }
 
-const opcionesDeTemplate = computed(() =>
-  opcionesFiltroTemplates.value.map((opcion) => ({
-    value: opcion.plantilla_id,
-    text: `${opcion.nombre} · v${opcion.version} · ${opcion.analisis} analyses${opcion.isSystemTemplate ? ' · system' : ''}`,
+const templateOptions = computed(() =>
+  templateFilterOptions.value.map((option) => ({
+    value: option.plantilla_id,
+    text: `${option.nombre} · v${option.version} · ${option.analisis} analyses${option.isSystemTemplate ? ' · system' : ''}`,
   })),
 )
 
-const ayudaFiltroTemplate = computed(() => {
-  if (errorOpcionesTemplate.value !== null) return errorOpcionesTemplate.value
-  if (cargandoOpcionesTemplate.value) return 'Loading template versions...'
-  if (opcionesDeTemplate.value.length === 0) {
+const templateFilterHelp = computed(() => {
+  if (templateOptionsError.value !== null) return templateOptionsError.value
+  if (loadingTemplateOptions.value) return 'Loading template versions...'
+  if (templateOptions.value.length === 0) {
     return 'No analyses are associated with a template version yet.'
   }
   return 'Filter by the version used for analysis, including history.'
 })
 
-/** El texto de un status es uno de los que acepta el filtro. */
-function esEstado(valor: string): valor is EstadoFiltro {
-  return ESTADOS.some((status) => status.value === valor)
+/** The text of a status is one of the ones the filter accepts. */
+function isStatus(value: string): value is StatusFilter {
+  return STATUSES.some((status) => status.value === value)
 }
 
-/** El texto de un ambito es uno de los que acepta el filtro. */
-function esAmbito(valor: string): valor is AmbitoFiltro {
-  return AMBITOS.some((ambito) => ambito.value === valor)
+/** The text of a scope is one of the ones the filter accepts. */
+function isScope(value: string): value is ScopeFilter {
+  return SCOPES.some((scope) => scope.value === value)
 }
 
 /**
- * Lee el filtro de la URL.
+ * Reads the filter from the URL.
  *
- * Lo que no esta en la URL es el valor por defecto: un enlace con un filtro
- * que no existe se abre con el filtro de siempre, no con un error.
+ * What is not in the URL is the default value: a link with a filter that
+ * does not exist opens with the usual filter, not with an error.
  */
-function leerElFiltroDeLaUrl(): void {
-  const status = valorDeLaQuery('filtro_status')
-  filtroEstado.value = esEstado(status) ? status : 'todos'
+function readFilterFromUrl(): void {
+  const status = queryValue('status')
+  statusFilter.value = isStatus(status) ? status : 'todos'
 
-  const ambito = valorDeLaQuery('filtro_ambito')
-  filtroAmbito.value = esAmbito(ambito) ? ambito : 'mis_documentos'
+  const scope = queryValue('scope')
+  scopeFilter.value = isScope(scope) ? scope : 'organization'
 
-  const plantilla = valorDeLaQuery('filtro_plantilla')
-  filtroTemplate.value = UUID_VALIDO.test(plantilla) ? plantilla : ''
+  const template = queryValue('template')
+  templateFilter.value = VALID_UUID.test(template) ? template : ''
 
-  const paginaDeLaUrl = Number.parseInt(valorDeLaQuery('page'), 10)
-  pagina.value = Number.isFinite(paginaDeLaUrl) && paginaDeLaUrl > 0 ? paginaDeLaUrl : 1
+  const paginaDeLaUrl = Number.parseInt(queryValue('page'), 10)
+  page.value = Number.isFinite(paginaDeLaUrl) && paginaDeLaUrl > 0 ? paginaDeLaUrl : 1
 
-  const tamanoDeLaUrl = Number.parseInt(valorDeLaQuery('size'), 10)
-  tamano.value =
+  const tamanoDeLaUrl = Number.parseInt(queryValue('size'), 10)
+  size.value =
     Number.isFinite(tamanoDeLaUrl) && tamanoDeLaUrl > 0
-      ? Math.min(tamanoDeLaUrl, TAMANO_MAXIMO)
-      : TAMANO_POR_DEFECTO
+      ? Math.min(tamanoDeLaUrl, MAX_PAGE_SIZE)
+      : DEFAULT_PAGE_SIZE
 }
 
-/** El status validado: el que se manda a la API. */
-function statusParaLaApi(): EstadoFiltro {
-  return esEstado(filtroEstado.value) ? filtroEstado.value : 'todos'
+/** The validated status: the one sent to the API. */
+function statusForApi(): StatusFilter {
+  return isStatus(statusFilter.value) ? statusFilter.value : 'todos'
 }
 
-/** El ambito validado: el que se manda a la API. */
-function ambitoParaLaApi(): AmbitoFiltro {
-  return esAmbito(filtroAmbito.value) ? filtroAmbito.value : 'mis_documentos'
+/** The validated scope: the one sent to the API. */
+function scopeForApi(): ScopeFilter {
+  return isScope(scopeFilter.value) ? scopeFilter.value : 'organization'
 }
 
 /**
- * Escribe el filtro en la URL.
+ * Writes the filter to the URL.
  *
- * Con el filtro en la URL, el enlace de la vista se puede compartir: quien
- * lo abre ve la misma list (CA-13).
+ * With the filter in the URL, the link to the view can be shared: whoever
+ * opens it sees the same list (CA-13).
  */
-async function escribirElFiltroEnLaUrl(): Promise<void> {
+async function writeFilterToUrl(): Promise<void> {
   const query: Record<string, string> = {
-    filtro_status: statusParaLaApi(),
-    filtro_ambito: ambitoParaLaApi(),
-    page: String(pagina.value),
-    size: String(tamano.value),
+    status: statusForApi(),
+    scope: scopeForApi(),
+    page: String(page.value),
+    size: String(size.value),
   }
-  if (filtroTemplate.value !== '') {
-    query['filtro_plantilla'] = filtroTemplate.value
+  if (templateFilter.value !== '') {
+    query['template'] = templateFilter.value
   }
   await router.replace({ query })
 }
 
-/** Aplica el filtro: se escribe en la URL y el listdo se vuelve a pedir. */
-async function aplicarElFiltro(): Promise<void> {
-  pagina.value = 1
-  await escribirElFiltroEnLaUrl()
+/** Applies the filter: it is written to the URL and the list is requested again. */
+async function applyFilter(): Promise<void> {
+  page.value = 1
+  await writeFilterToUrl()
 }
 
-/** Cambia de pagina. */
-async function irAPagina(nuevaPagina: number): Promise<void> {
-  if (nuevaPagina < 1) return
-  pagina.value = nuevaPagina
-  await escribirElFiltroEnLaUrl()
+/** Changes the page. */
+async function goToPage(newPage: number): Promise<void> {
+  if (newPage < 1) return
+  page.value = newPage
+  await writeFilterToUrl()
 }
 
 /**
- * Pide el listdo de documentos con el filtro y la pagina que se ven.
+ * Requests the document listing with the filter and the page being shown.
  *
- * Los parametros fuera de rango los recorta la API (SP-05 a SP-07): aqui no
- * se rechazan, se mandan tal cual.
+ * Out-of-range parameters are clamped by the API (SP-05 to SP-07): they are
+ * not rejected here, they are sent as they are.
  */
-async function cargarDocumentos(): Promise<void> {
-  cargando.value = true
+async function loadDocuments(): Promise<void> {
+  loading.value = true
   error.value = null
   try {
     const response = await apiClient.GET('/api/v1/documents', {
       params: {
         query: {
-          page: pagina.value,
-          size: tamano.value,
-          status: statusParaLaApi(),
-          scope: ambitoParaLaApi(),
-          ...(filtroTemplate.value === ''
+          page: page.value,
+          size: size.value,
+          status: statusForApi(),
+          scope: scopeForApi(),
+          ...(templateFilter.value === ''
             ? {}
-            : { template_id: filtroTemplate.value }),
+            : { template_id: templateFilter.value }),
         },
       },
     })
@@ -333,108 +333,108 @@ async function cargarDocumentos(): Promise<void> {
       throw errorFromResponse(response.error, response.response.status)
     }
 
-    // El envelope trae la pagina con sus documentos y, al lado, los
-    // metadatos de la pagina (SKILL.md 8).
+    // The envelope carries the page with its documents and, next to it, the
+    // page metadata (SKILL.md 8).
     const body = response.data
-    documentos.value = (body?.data?.documents ?? []).map(mapearDocumento)
-    total.value = body?.total ?? documentos.value.length
-    tamano.value = body?.size ?? tamano.value
-    pagina.value = body?.page ?? pagina.value
-    totalPaginas.value = body?.totalPages ?? Math.ceil(total.value / tamano.value)
-    haySiguiente.value = body?.hasNext ?? false
-    hayAnterior.value = body?.hasPrevious ?? false
+    documents.value = (body?.data?.documents ?? []).map(mapDocument)
+    total.value = body?.total ?? documents.value.length
+    size.value = body?.size ?? size.value
+    page.value = body?.page ?? page.value
+    totalPages.value = body?.totalPages ?? Math.ceil(total.value / size.value)
+    hasNext.value = body?.hasNext ?? false
+    hasPrevious.value = body?.hasPrevious ?? false
   } catch (fallo) {
     error.value =
       fallo instanceof Error
         ? fallo.message
         : 'Could not load documents. Check your connection and try again.'
   } finally {
-    cargando.value = false
+    loading.value = false
   }
 }
 
-/** El texto que dice el status de un documento. */
-function textoDelEstado(status: string): string {
+/** The label that states the status of a document. */
+function statusLabel(status: string): string {
   switch (status) {
-    case 'en_proceso':
+    case 'in_progress':
       return 'In progress'
-    case 'completado':
+    case 'completed':
       return 'Completed'
     case 'error':
       return 'Error'
-    case 'interrumpido':
+    case 'interrupted':
       return 'Interrupted'
-    case 'en_cola':
+    case 'queued':
       return 'Queued'
     default:
       return status
   }
 }
 
-/** El color de la insignia del status. */
-function tonoDelEstado(
+/** The tone of the status badge. */
+function statusTone(
   status: string,
 ): 'success' | 'warning' | 'error' | 'info' | 'neutro' {
   switch (status) {
-    case 'completado':
+    case 'completed':
       return 'success'
     case 'error':
       return 'error'
-    case 'interrumpido':
-    case 'en_cola':
+    case 'interrupted':
+    case 'queued':
       return 'warning'
-    case 'en_proceso':
+    case 'in_progress':
       return 'info'
     default:
       return 'neutro'
   }
 }
 
-/** La fecha de carga del documento. */
-function fechaDe(iso: string | null): string {
+/** The upload date of the document. */
+function formatDate(iso: string | null): string {
   if (iso === null || iso === '') return '—'
   const fecha = new Date(iso)
   if (Number.isNaN(fecha.getTime())) return '—'
   return fecha.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })
 }
 
-/** Se puede analizar: hay permiso para analizar. */
-const puedeAnalizar = computed(() => permissions.has('documents.analyze'))
+/** Analysis is possible: there is permission to analyze. */
+const canAnalyze = computed(() => permissions.has('documents.analyze'))
 
 /**
- * El ambito que se ofrece.
+ * The scope that is offered.
  *
- * `organizacion` solo si la persona tiene `analyses.view_all`: sin ese
- * permiso la API responde con la list propia (SP-04).
+ * `organization` only when the person has `analyses.view_all`: without that
+ * permission the API answers with the own list (SP-04).
  */
-const opcionesDeAmbito = computed(() =>
-  AMBITOS.filter(
-    (ambito) => ambito.value === 'mis_documentos' || permissions.has('analyses.view_all'),
+const scopeOptions = computed(() =>
+  SCOPES.filter(
+    (scope) => scope.value === 'my_documents' || permissions.has('analyses.view_all'),
   ),
 )
 
-/** Los statuss que se ofrecen. */
-const opcionesDeEstado = computed(() => ESTADOS)
+/** The statuses that are offered. */
+const statusOptions = computed(() => STATUSES)
 
 /**
- * El texto no promete lo que la persona no puede hacer: sin el permiso de
- * analizar, la carga no existe para ella.
+ * The text does not promise what the person cannot do: without the analyze
+ * permission, the upload does not exist for them.
  */
-const textoEmptyState = computed(() => {
+const emptyStateText = computed(() => {
   if (total.value > 0) {
     return 'There are no documents on this page. Return to the first page to view them.'
   }
-  return puedeAnalizar.value
+  return canAnalyze.value
     ? 'Upload a PDF. It is validated in your browser and archived in your organization’s private storage. The document is registered as soon as it is uploaded.'
     : 'Uploading a document to this organization requires the documents.analyze permission.'
 })
 
-/** El titulo del status vacio: hay documentos o falta esta pagina. */
-const tituloEmptyState = computed(() =>
+/** The title of the empty state: there are documents or this page is missing. */
+const emptyStateTitle = computed(() =>
   total.value > 0 ? 'No documents on this page' : 'No documents yet',
 )
 
-async function visualizarPdf(documentoId: string): Promise<void> {
+async function viewPdf(documentoId: string): Promise<void> {
   try {
     const response = await apiClient.GET('/api/v1/documents/{document_id}/download', {
       params: { path: { document_id: documentoId } },
@@ -445,7 +445,7 @@ async function visualizarPdf(documentoId: string): Promise<void> {
       const previewUrl = new URL(url)
       previewUrl.searchParams.delete('download')
       pdfPreviewUrl.value = previewUrl.toString()
-      pdfPreviewTitle.value = documentos.value.find((documento) => documento.documento_id === documentoId)?.nombre_archivo
+      pdfPreviewTitle.value = documents.value.find((document) => document.document_id === documentoId)?.file_name
         ?? 'Report preview'
       pdfPreviewOpen.value = true
     }
@@ -473,7 +473,7 @@ function closePdfPreview(): void {
       </div>
       <div class="flex flex-wrap items-center gap-3">
         <RouterLink
-          v-if="puedeAnalizar"
+          v-if="canAnalyze"
           to="/documents/new"
           class="inline-flex h-8 items-center border border-transparent bg-primary px-3 text-sm font-medium text-white hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
@@ -486,37 +486,37 @@ function closePdfPreview(): void {
     </header>
 
     <!--
-      Los filtros viven en la URL: por eso estan arriba de la tabla y no
-      dentro de ella. Cambiar un filtro escribe en la query y el listdo se
-      vuelve a pedir.
+      The filters live in the URL: that is why they are above the table and
+      not inside it. Changing a filter writes to the query and the list is
+      requested again.
     -->
     <div class="flex flex-wrap items-end gap-3">
       <SelectField
-        id="filtro-status"
-        v-model="filtroEstado"
+        id="filter-status"
+        v-model="statusFilter"
         class="w-44"
         label="Status"
-        :options="opcionesDeEstado"
-        @update:model-value="aplicarElFiltro"
+        :options="statusOptions"
+        @update:model-value="applyFilter"
       />
       <SelectField
-        id="filtro-ambito"
-        v-model="filtroAmbito"
+        id="filter-scope"
+        v-model="scopeFilter"
         class="w-56"
         label="Scope"
-        :options="opcionesDeAmbito"
-        @update:model-value="aplicarElFiltro"
+        :options="scopeOptions"
+        @update:model-value="applyFilter"
       />
       <SelectField
-        id="filtro-plantilla"
-        v-model="filtroTemplate"
+        id="filter-template"
+        v-model="templateFilter"
         class="w-72"
         label="Template"
-        :help="ayudaFiltroTemplate"
-        :options="opcionesDeTemplate"
+        :help="templateFilterHelp"
+        :options="templateOptions"
         placeholder="All templates"
-        :disabled="cargandoOpcionesTemplate || opcionesDeTemplate.length === 0"
-        @update:model-value="aplicarElFiltro"
+        :disabled="loadingTemplateOptions || templateOptions.length === 0"
+        @update:model-value="applyFilter"
       />
     </div>
 
@@ -528,16 +528,16 @@ function closePdfPreview(): void {
 
     <Button
       v-if="error !== null"
-      id="reintentar-listdo"
+      id="retry-load"
       class="mt-3"
-      variante="secundario"
-      @click="cargarDocumentos"
+      variant="secondary"
+      @click="loadDocuments"
     >
       Retry
     </Button>
 
     <Loading
-      v-if="cargando"
+      v-if="loading"
       class="mt-6"
     />
 
@@ -547,9 +547,9 @@ function closePdfPreview(): void {
       title="Documents"
     >
       <EmptyState
-        v-if="documentos.length === 0"
-        :title="tituloEmptyState"
-        :text="textoEmptyState"
+        v-if="documents.length === 0"
+        :title="emptyStateTitle"
+        :text="emptyStateText"
       />
 
       <table
@@ -597,20 +597,20 @@ function closePdfPreview(): void {
         </thead>
         <tbody>
           <template
-            v-for="grupo in documentosAgrupados"
-            :key="grupo.servicio"
+            v-for="grupo in groupedDocuments"
+            :key="grupo.service"
           >
             <tr class="border-b border-border bg-surface-2">
               <th
                 colspan="5"
                 class="px-2 py-2 text-left font-semibold"
               >
-                {{ grupo.servicio }}
+                {{ grupo.service }}
               </th>
             </tr>
             <template
-              v-for="grupoVersion in grupo.versiones"
-              :key="`${grupo.servicio}-${grupoVersion.version}`"
+              v-for="grupoVersion in grupo.versions"
+              :key="`${grupo.service}-${grupoVersion.version}`"
             >
               <tr class="border-b border-border">
                 <th
@@ -621,8 +621,8 @@ function closePdfPreview(): void {
                 </th>
               </tr>
               <tr
-                v-for="documento in grupoVersion.documentos"
-                :key="documento.documento_id"
+                v-for="document in grupoVersion.documents"
+                :key="document.document_id"
                 class="border-b border-border"
               >
                 <th
@@ -630,57 +630,60 @@ function closePdfPreview(): void {
                   class="px-2 py-1.5 text-left font-normal"
                 >
                   <RouterLink
-                    :to="`/documents/${documento.documento_id}`"
+                    :to="`/documents/${document.document_id}`"
                     class="font-semibold text-text-2 hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   >
-                    {{ documento.version_servicio ? `Version ${documento.version_servicio} · ` : '' }}{{ documento.nombre_evaluacion || documento.nombre_archivo }}
-                    <span class="mt-1 block text-xs text-text-3">{{ documento.fecha_reporte || '—' }} · {{ documento.nombre_archivo }} · {{ documento.owner_defecto_nombre || 'Unassigned' }}{{ documento.fecha_vencimiento ? ` · Due ${documento.fecha_vencimiento}` : '' }}</span>
+                    {{ document.service_version ? `Version ${document.service_version} · ` : '' }}{{ document.evaluation_name || document.file_name }}
+                    <span class="mt-1 block text-xs text-text-3">{{ document.report_date || '—' }} · {{ document.file_name }} · {{ document.default_owner_name || 'Unassigned' }}{{ document.due_date ? ` · Due ${document.due_date}` : '' }}</span>
                   </RouterLink>
                 </th>
 
                 <td class="px-2 py-1.5">
                   <StatusBadge
-                    :text="textoDelEstado(documento.status)"
-                    :tone="tonoDelEstado(documento.status)"
+                    :text="statusLabel(document.status)"
+                    :tone="statusTone(document.status)"
                   />
                 </td>
 
                 <td class="px-2 py-1.5 text-text-2">
-                  {{ documento.total_paginas ?? '—' }}
+                  {{ document.total_pages ?? '—' }}
                 </td>
 
                 <td class="px-2 py-1.5 text-text-2">
-                  {{ fechaDe(documento.creado_en ?? null) }}
+                  {{ formatDate(document.created_at ?? null) }}
                 </td>
                 <td class="px-2 py-1.5">
-                  <div class="flex flex-wrap gap-2">
-                    <button
-                      class="inline-flex h-8 items-center justify-center px-3 text-sm font-medium text-enlace hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                      type="button"
-                      @click="visualizarPdf(documento.documento_id)"
+                  <div class="flex flex-wrap justify-end gap-2">
+                    <Button
+                      variant="ghost"
+                      @click="viewPdf(document.document_id)"
                     >
                       View PDF
-                    </button>
-                    <RouterLink
-                      class="inline-flex h-8 items-center justify-center px-3 text-sm font-medium text-enlace hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                      :to="{ path: '/risks', query: { document_id: documento.documento_id } }"
-                    >View findings</RouterLink>
-                    <RouterLink
-                      v-if="documento.has_file"
-                      class="inline-flex h-8 items-center justify-center px-3 text-sm font-medium text-enlace hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                      :to="`/documents/${documento.documento_id}`"
-                    >Extract / reanalyze</RouterLink>
+                    </Button>
+                    <LinkButton
+                      :to="{ path: '/risks', query: { document_id: document.document_id } }"
+                    >
+                      View findings
+                    </LinkButton>
+                    <LinkButton
+                      v-if="document.has_file"
+                      :to="`/documents/${document.document_id}`"
+                    >
+                      Extract / reanalyze
+                    </LinkButton>
                     <template v-else>
-                      <RouterLink
-                        class="inline-flex h-8 items-center justify-center px-3 text-sm font-medium text-enlace hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                        :to="{ name: 'new-document', query: { retry_upload: documento.documento_id } }"
-                      >Retry PDF upload</RouterLink>
+                      <LinkButton
+                        :to="{ name: 'new-document', query: { retry_upload: document.document_id } }"
+                      >
+                        Retry PDF upload
+                      </LinkButton>
                       <span class="text-text-3">Archive the PDF before analysis</span>
                     </template>
-                    <RouterLink
-                      class="inline-flex h-8 items-center justify-center px-3 text-sm font-medium text-enlace hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                      :to="{ name: 'new-document', query: { clone: documento.documento_id } }"
-                    >Clone as next version</RouterLink>
+                    <LinkButton
+                      :to="{ name: 'new-document', query: { clone: document.document_id } }"
+                    >
+                      Clone as next version
+                    </LinkButton>
                   </div>
                 </td>
               </tr>
@@ -690,30 +693,31 @@ function closePdfPreview(): void {
       </table>
 
       <!--
-        La paginacion se pinta con los metadatos que devuelve la API: la
-        pagina actual, el total y si hay pagina siguiente o anterior.
+        The pagination is drawn with the metadata the API returns: the
+        current page, the total, and whether there is a next or previous
+        page.
       -->
       <div
         v-if="total > 0"
         class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3"
       >
         <p class="text-xs text-text-3">
-          Page {{ pagina }} of {{ totalPaginas }} · {{ total }} documents
+          Page {{ page }} of {{ totalPages }} · {{ total }} documents
         </p>
         <div class="flex items-center gap-2">
           <Button
-            id="pagina-anterior"
-            variante="fantasma"
-            :disabled="!hayAnterior"
-            @click="irAPagina(pagina - 1)"
+            id="previous-page"
+            variant="ghost"
+            :disabled="!hasPrevious"
+            @click="goToPage(page - 1)"
           >
             Previous
           </Button>
           <Button
-            id="pagina-siguiente"
-            variante="fantasma"
-            :disabled="!haySiguiente"
-            @click="irAPagina(pagina + 1)"
+            id="next-page"
+            variant="ghost"
+            :disabled="!hasNext"
+            @click="goToPage(page + 1)"
           >
             Next
           </Button>

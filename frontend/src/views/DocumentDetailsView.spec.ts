@@ -49,21 +49,22 @@ import DocumentDetailsView from '@/views/DocumentDetailsView.vue'
 
 const ID = 'd1c00000-0000-0000-0000-000000000000'
 
-const DOCUMENTO = {
+const DOCUMENT = {
   document_id: ID,
   file_name: 'sample-contract.pdf',
-  state: 'completado',
+  status: 'completed',
   total_pages: 42,
   error_message: null,
   has_file: true,
   created_at: '2026-11-29T10:00:00Z',
-  trabajo: null,
+  job: null,
   // The bucket path is not part of the DTO (CA-14). Include it deliberately:
   // the view must ignore it even if someone adds it to the response.
   storage_path: 'organizations/c41a/documents/d1c0/sample-contract.pdf',
+  file_path: 'organizations/c41a/documents/d1c0/sample-contract.pdf',
 }
 
-const ANALISIS = {
+const ANALYSIS = {
   document_id: ID,
   total_chunks: 2,
   executive_summary: 'The document contains a relevant security finding.',
@@ -72,18 +73,18 @@ const ANALISIS = {
       key: 'r-3f9a2c',
       title: 'Unencrypted credential handling',
       description: 'Credentials appear in plaintext in section 4.2.',
-      datos: { category: 'Security' },
+      data: { category: 'Security' },
       evidence: {
         pages: [12, 13],
         quote: 'The system stores keys in plaintext.',
       },
-      confidence: 'alta',
+      confidence: 'high',
     },
   ],
   summaries: [
     { index: 1, pages: '1-20', summary: 'The first chunk describes the contract subject.' },
   ],
-  plantilla_version: 3,
+  template_version: 3,
 }
 
 /** Successful API response envelope. */
@@ -101,12 +102,12 @@ function envelopeOk(data: unknown): unknown {
   }
 }
 
-function envelopeBloques(bloques: unknown[], total = bloques.length): unknown {
+function envelopeBloques(chunks: unknown[], total = chunks.length): unknown {
   return {
     data: {
       success: true,
       message: 'Chunks retrieved',
-      data: { chunks: bloques },
+      data: { chunks: chunks },
       errors: null,
       timestamp: '2026-11-29T12:00:00Z',
       page: 1,
@@ -156,8 +157,8 @@ describe('DocumentDetailsView', () => {
     apiClient.DELETE.mockImplementation(() => envelopeOk(null))
     apiClient.GET.mockImplementation((path: string) => {
       if (path === '/api/v1/permissions') return envelopePermisos(permissionsEfectivos)
-      if (path === '/api/v1/documents/{document_id}') return envelopeOk(DOCUMENTO)
-      if (path === '/api/v1/documents/{document_id}/analysis') return envelopeOk(ANALISIS)
+      if (path === '/api/v1/documents/{document_id}') return envelopeOk(DOCUMENT)
+      if (path === '/api/v1/documents/{document_id}/analysis') return envelopeOk(ANALYSIS)
       if (path === '/api/v1/documents/{document_id}/reanalyze') {
         return envelopeOk({
           document_id: ID,
@@ -177,7 +178,7 @@ describe('DocumentDetailsView', () => {
       if (path === '/api/v1/documents/{document_id}/download') {
         return envelopeOk({ signed_url: 'https://storage/firmado.pdf', expires_in: 3600 })
       }
-      return envelopeError('Ruta sin stub', 'desconocido', 500)
+      return envelopeError('Unstubbed route', 'unknown_error', 500)
     })
 
     router = createRouter({
@@ -266,8 +267,8 @@ describe('DocumentDetailsView', () => {
   it('does not display the bucket path', async () => {
     const wrapper = await montar()
 
-    expect(wrapper.text()).not.toContain('organizaciones/c41a')
-    expect(wrapper.text()).not.toContain('ruta_archivo')
+    expect(wrapper.text()).not.toContain('organizations/c41a')
+    expect(wrapper.text()).not.toContain('file_path')
   })
 
   it('shows status and progress on analysis 404 instead of an empty analysis', async () => {
@@ -275,30 +276,30 @@ describe('DocumentDetailsView', () => {
       if (path === '/api/v1/permissions') return envelopePermisos(permissionsEfectivos)
       if (path === '/api/v1/documents/{document_id}') {
         return envelopeOk({
-          ...DOCUMENTO,
-          state: 'en_proceso',
-          trabajo: {
-            state: 'en_proceso',
+          ...DOCUMENT,
+          status: 'in_progress',
+          job: {
+            status: 'in_progress',
             progress: 40,
-            current_step: 'Analizando bloque 7 de 34',
-            duracion_ms: null,
+            current_step: 'Analyzing block 7 of 34',
+            duration_ms: null,
           },
         })
       }
       if (path === '/api/v1/documents/{document_id}/analysis') {
-        return envelopeError('El analisis no existe todavia', 'no_encontrado', 404)
+        return envelopeError('The analysis does not exist yet', 'not_found', 404)
       }
-      return envelopeError('Ruta sin stub', 'desconocido', 500)
+      return envelopeError('Unstubbed route', 'unknown_error', 500)
     })
 
     const wrapper = await montar()
 
-    // El status del documento y su avance.
+    // The document status and its progress.
     expect(wrapper.text()).toContain('In progress')
-    expect(wrapper.text()).toContain('Analizando bloque 7 de 34')
-    // Y ningun analisis vacio: sin tabla de risks ni resumen en blanco.
+    expect(wrapper.text()).toContain('Analyzing block 7 of 34')
+    // And no empty analysis: no risk table and no blank summary.
     expect(wrapper.find('table').exists()).toBe(false)
-    expect(wrapper.text()).not.toContain('Sin resumen ejecutivo')
+    expect(wrapper.text()).not.toContain('No executive summary')
   })
 
   it('shows the error message for a failed document', async () => {
@@ -306,21 +307,21 @@ describe('DocumentDetailsView', () => {
       if (path === '/api/v1/permissions') return envelopePermisos(permissionsEfectivos)
       if (path === '/api/v1/documents/{document_id}') {
         return envelopeOk({
-          ...DOCUMENTO,
-          state: 'error',
-          error_message: 'El analisis fallo en el navegador.',
+          ...DOCUMENT,
+          status: 'error',
+          error_message: 'The analysis failed in the browser.',
         })
       }
       if (path === '/api/v1/documents/{document_id}/analysis') {
-        return envelopeError('El analisis no existe todavia', 'no_encontrado', 404)
+        return envelopeError('The analysis does not exist yet', 'not_found', 404)
       }
-      return envelopeError('Ruta sin stub', 'desconocido', 500)
+      return envelopeError('Unstubbed route', 'unknown_error', 500)
     })
 
     const wrapper = await montar()
 
     expect(wrapper.text()).toContain('Error')
-    expect(wrapper.text()).toContain('El analisis fallo en el navegador.')
+    expect(wrapper.text()).toContain('The analysis failed in the browser.')
   })
 
   it('navigates to analysis from the analyze button', async () => {
@@ -328,16 +329,16 @@ describe('DocumentDetailsView', () => {
     apiClient.GET.mockImplementation((path: string) => {
       if (path === '/api/v1/permissions') return envelopePermisos(permissionsEfectivos)
       if (path === '/api/v1/documents/{document_id}') {
-        return envelopeOk({ ...DOCUMENTO, state: 'en_proceso' })
+        return envelopeOk({ ...DOCUMENT, status: 'in_progress' })
       }
       if (path === '/api/v1/documents/{document_id}/analysis') {
-        return envelopeError('El analisis no existe todavia', 'no_encontrado', 404)
+        return envelopeError('The analysis does not exist yet', 'not_found', 404)
       }
-      return envelopeError('Ruta sin stub', 'desconocido', 500)
+      return envelopeError('Unstubbed route', 'unknown_error', 500)
     })
 
     const wrapper = await montar()
-    await wrapper.find('#analizar-desde-detail').trigger('click')
+    await wrapper.find('#analyze-from-detail').trigger('click')
     await flushPromises()
 
     expect(router.currentRoute.value.name).toBe('document-analysis')
@@ -348,16 +349,16 @@ describe('DocumentDetailsView', () => {
     apiClient.GET.mockImplementation((path: string) => {
       if (path === '/api/v1/permissions') return envelopePermisos(permissionsEfectivos)
       if (path === '/api/v1/documents/{document_id}') {
-        return envelopeOk({ ...DOCUMENTO, state: 'en_proceso' })
+        return envelopeOk({ ...DOCUMENT, status: 'in_progress' })
       }
       if (path === '/api/v1/documents/{document_id}/analysis') {
-        return envelopeError('El analisis no existe todavia', 'no_encontrado', 404)
+        return envelopeError('The analysis does not exist yet', 'not_found', 404)
       }
-      return envelopeError('Ruta sin stub', 'desconocido', 500)
+      return envelopeError('Unstubbed route', 'unknown_error', 500)
     })
 
     const wrapper = await montar()
-    await wrapper.find('#encolar-analisis').trigger('click')
+    await wrapper.find('#queue-analysis').trigger('click')
     await flushPromises()
 
     expect(localStorage.getItem('riskapp.cola-analisis')).toContain(ID)
@@ -369,7 +370,7 @@ describe('DocumentDetailsView', () => {
 
     const wrapper = await montar()
 
-    expect(wrapper.find('#analizar-desde-detail').exists()).toBe(false)
+    expect(wrapper.find('#analyze-from-detail').exists()).toBe(false)
   })
 
   it('offers reanalysis when the template changed and permission is granted', async () => {
@@ -378,7 +379,7 @@ describe('DocumentDetailsView', () => {
 
     const wrapper = await montar()
 
-    expect(wrapper.find('#reanalizar-desde-detail').exists()).toBe(true)
+    expect(wrapper.find('#reanalyze-from-detail').exists()).toBe(true)
   })
 
   it('does not offer reanalysis when the template has not changed', async () => {
@@ -387,7 +388,7 @@ describe('DocumentDetailsView', () => {
 
     const wrapper = await montar()
 
-    expect(wrapper.find('#reanalizar-desde-detail').exists()).toBe(false)
+    expect(wrapper.find('#reanalyze-from-detail').exists()).toBe(false)
   })
 
   it('does not offer reanalysis without analysis permission', async () => {
@@ -396,7 +397,7 @@ describe('DocumentDetailsView', () => {
 
     const wrapper = await montar()
 
-    expect(wrapper.find('#reanalizar-desde-detail').exists()).toBe(false)
+    expect(wrapper.find('#reanalyze-from-detail').exists()).toBe(false)
   })
 
   it('the reanalysis button opens the reanalysis view', async () => {
@@ -404,7 +405,7 @@ describe('DocumentDetailsView', () => {
     sePuedeReanalizar = true
 
     const wrapper = await montar()
-    await wrapper.find('#reanalizar-desde-detail').trigger('click')
+    await wrapper.find('#reanalyze-from-detail').trigger('click')
     await flushPromises()
 
     expect(router.currentRoute.value.name).toBe('document-reanalysis')
@@ -414,14 +415,14 @@ describe('DocumentDetailsView', () => {
   it('does not show the delete action without permission', async () => {
     const wrapper = await montar()
 
-    expect(wrapper.find('#eliminar-documento').exists()).toBe(false)
+    expect(wrapper.find('#delete-document').exists()).toBe(false)
   })
 
   it('confirms the file is also deleted and cannot be recovered', async () => {
     permissionsEfectivos = ['documents.view', 'documents.delete']
 
     const wrapper = await montar()
-    await wrapper.find('#eliminar-documento').trigger('click')
+    await wrapper.find('#delete-document').trigger('click')
 
     expect(wrapper.get('[role="dialog"]').text()).toContain('original file')
     expect(wrapper.get('[role="dialog"]').text()).toContain('cannot be undone')
@@ -432,7 +433,7 @@ describe('DocumentDetailsView', () => {
     permissionsEfectivos = ['documents.view', 'documents.delete']
 
     const wrapper = await montar()
-    await wrapper.find('#eliminar-documento').trigger('click')
+    await wrapper.find('#delete-document').trigger('click')
     await wrapper.get('[role="dialog"]').get('button:not([aria-label])').trigger('click')
 
     expect(apiClient.DELETE).not.toHaveBeenCalled()
@@ -442,8 +443,8 @@ describe('DocumentDetailsView', () => {
     permissionsEfectivos = ['documents.view', 'documents.delete']
 
     const wrapper = await montar()
-    await wrapper.find('#eliminar-documento').trigger('click')
-    await wrapper.find('#confirmar-eliminar-documento').trigger('click')
+    await wrapper.find('#delete-document').trigger('click')
+    await wrapper.find('#confirm-delete-document').trigger('click')
     await flushPromises()
 
     expect(apiClient.DELETE).toHaveBeenCalledWith('/api/v1/documents/{document_id}', {
@@ -455,15 +456,15 @@ describe('DocumentDetailsView', () => {
   it('shows the deletion error and keeps the detail view open', async () => {
     permissionsEfectivos = ['documents.view', 'documents.delete']
     apiClient.DELETE.mockImplementation(() =>
-      envelopeError('No se pudo eliminar el archivo', 'error_inesperado', 500),
+      envelopeError('The file could not be deleted', 'unexpected_error', 500),
     )
 
     const wrapper = await montar()
-    await wrapper.find('#eliminar-documento').trigger('click')
-    await wrapper.find('#confirmar-eliminar-documento').trigger('click')
+    await wrapper.find('#delete-document').trigger('click')
+    await wrapper.find('#confirm-delete-document').trigger('click')
     await flushPromises()
 
-    expect(wrapper.text()).toContain('No se pudo eliminar el archivo')
+    expect(wrapper.text()).toContain('The file could not be deleted')
     expect(router.currentRoute.value.name).toBe('document-details')
   })
 
@@ -471,7 +472,7 @@ describe('DocumentDetailsView', () => {
     const abierto = vi.spyOn(window, 'open').mockImplementation(() => null)
 
     const wrapper = await montar()
-    await wrapper.find('#descargar-documento').trigger('click')
+    await wrapper.find('#download-document').trigger('click')
     await flushPromises()
 
     expect(abierto).toHaveBeenCalledWith(
@@ -485,8 +486,8 @@ describe('DocumentDetailsView', () => {
     const abierto = vi.spyOn(window, 'open').mockImplementation(() => null)
     apiClient.GET.mockImplementation((path: string) => {
       if (path === '/api/v1/permissions') return envelopePermisos(permissionsEfectivos)
-      if (path === '/api/v1/documents/{document_id}') return envelopeOk(DOCUMENTO)
-      if (path === '/api/v1/documents/{document_id}/analysis') return envelopeOk(ANALISIS)
+      if (path === '/api/v1/documents/{document_id}') return envelopeOk(DOCUMENT)
+      if (path === '/api/v1/documents/{document_id}/analysis') return envelopeOk(ANALYSIS)
       if (path === '/api/v1/documents/{document_id}/download') {
         return envelopeOk({
           signed_url: 'https://storage/firmado.pdf?token=temporal&download=',
@@ -494,11 +495,11 @@ describe('DocumentDetailsView', () => {
         })
       }
       if (path === '/api/v1/documents/{document_id}/chunks') return envelopeBloques([])
-      return envelopeError('Ruta sin stub', 'desconocido', 500)
+      return envelopeError('Unstubbed route', 'unknown_error', 500)
     })
 
     const wrapper = await montar()
-    await wrapper.find('#previsualizar-documento').trigger('click')
+    await wrapper.find('#preview-document').trigger('click')
     await flushPromises()
 
     expect(abierto).toHaveBeenCalledWith(
@@ -513,20 +514,20 @@ describe('DocumentDetailsView', () => {
     let intentos = 0
     apiClient.GET.mockImplementation((path: string) => {
       if (path === '/api/v1/permissions') return envelopePermisos(permissionsEfectivos)
-      if (path === '/api/v1/documents/{document_id}') return envelopeOk(DOCUMENTO)
-      if (path === '/api/v1/documents/{document_id}/analysis') return envelopeOk(ANALISIS)
+      if (path === '/api/v1/documents/{document_id}') return envelopeOk(DOCUMENT)
+      if (path === '/api/v1/documents/{document_id}/analysis') return envelopeOk(ANALYSIS)
       if (path === '/api/v1/documents/{document_id}/download') {
         intentos += 1
         if (intentos === 1) {
-          return envelopeError('El enlace firmado ya expiro', 'enlace_expirado', 403)
+          return envelopeError('The signed link expired', 'link_expired', 403)
         }
         return envelopeOk({ signed_url: 'https://storage/firmado-nuevo.pdf', expires_in: 3600 })
       }
-      return envelopeError('Ruta sin stub', 'desconocido', 500)
+      return envelopeError('Unstubbed route', 'unknown_error', 500)
     })
 
     const wrapper = await montar()
-    await wrapper.find('#descargar-documento').trigger('click')
+    await wrapper.find('#download-document').trigger('click')
     await flushPromises()
 
     expect(intentos).toBe(2)

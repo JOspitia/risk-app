@@ -1,27 +1,28 @@
 <script setup lang="ts">
 /**
- * Detalle de un documento (HU-09).
+ * Document details (HU-09).
  *
- * La pantalla es `/documentos/:id`. Muestra el documento con su status, su
- * resultado (el resumen ejecutivo, los risks y los resumenes por bloque) y
- * el boton de descarga.
+ * The screen is `/documents/:id`. It shows the document with its status, its
+ * result (the executive summary, the risks and the summaries per block) and
+ * the download button.
  *
- * **El analisis puede no existir todavia** (CA-11): un documento en proceso o
- * en error responde 404 en el endpoint de analisis. La pantalla entonces
- * muestra el status del documento y su avance: **nunca un analisis vacio**.
+ * **The analysis may not exist yet** (CA-11): a document in progress or in
+ * error answers 404 on the analysis endpoint. The screen then shows the
+ * document status and its progress: **never an empty analysis**.
  *
- * **La descarga va por URL firmada** (CA-07): el backend genera una URL de
- * una hora y el navegador abre esa URL. Si el storage responde 400 o
- * 403, el enlace expiro y la pantalla pide uno nuevo (SP-10).
+ * **The download goes through a signed URL** (CA-07): the backend generates a
+ * one-hour URL and the browser opens that URL. If the storage answers 400 or
+ * 403, the link expired and the screen asks for a new one (SP-10).
  *
- * **La path del bucket no se pide ni se muestra** (CA-14): el DTO no la
- * trae y esta pantalla tampoco la busca.
+ * **The bucket path is neither requested nor shown** (CA-14): the DTO does
+ * not carry it and this screen does not look for it.
  *
- * Lo que si es de HU-07 es la **entrada al analisis**: el boton lleva a la
- * pantalla que dispara el pipeline en el navegador. Y lo que es de HU-10 es la
- * **reanalyze entry point**: the action is offered **only** when the template
- * cambio desde el analisis anterior y la persona tiene el permiso de analizar
- * (CA-04). Sin las dos condiciones, la accion no aparece.
+ * What belongs to HU-07 is the **entry to the analysis**: the button leads to
+ * the screen that runs the pipeline in the browser. And what belongs to
+ * HU-10 is the **reanalyze entry point**: the action is offered **only** when
+ * the template changed since the previous analysis and the person has the
+ * analyze permission (CA-04). Without both conditions, the action does not
+ * appear.
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -36,529 +37,505 @@ import EmptyState from '@/components/EmptyState.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import Panel from '@/components/Panel.vue'
 import { enqueueDocument } from '@/services/analysisQueue'
+import type { components } from '@/api/types'
 import { confidenceLabel } from '@/shared/confidence'
 import { evaluateReanalysis, type EstadoReanalisis } from '@/services/reanalysis'
 import { usePermissionsStore } from '@/stores/permissions'
 
 /**
- * El documento: lo que el detail muestra del archivo y de su status.
+ * The document: what the detail screen shows about the file and its status.
  *
- * El DTO del backend no expone la path del bucket (CA-14), y esta pantalla
- * no la busca.
+ * The backend DTO does not expose the bucket path (CA-14), and this screen
+ * does not look for it.
  */
-type Documento = {
-  documento_id: string
-  nombre_archivo: string
-  total_paginas: number
-  status: string
-  error_message?: string | null
-  tiene_archivo: boolean
-  creado_en?: string | null
-  trabajo?: Trabajo | null
-}
-
-/** El ultimo trabajo del documento: su avance (CA-10). */
-type Trabajo = {
-  status: string
-  progreso: number
-  paso_actual?: string | null
-  duracion_ms?: number | null
-}
+type DocumentDetail = components['schemas']['DocumentoDetalleResource']
 
 /**
- * Un riesgo del analisis, con los fields que la pantalla muestra.
+ * A risk of the analysis, with the fields the screen shows.
  *
- * El backend los manda como `list[dict]`: la forma la fija el pipeline
- * (`docs/ANALYSIS-RESULT-CONTRACT.md`), no el DTO de la API. Por eso los
- * fields se leen con una comprobacion: lo que no llega con la forma
- * esperada no se muestra, y la pantalla no se rompe.
+ * The backend sends them as `list[dict]`: the shape is the pipeline's
+ * (`docs/ANALYSIS-RESULT-CONTRACT.md`), not the API DTO's. That is why the
+ * fields are read with a check: what does not arrive with the expected shape
+ * is not shown, and the screen does not break.
  */
-type Riesgo = {
-  clave: string
-  titulo: string
-  descripcion: string
-  datos: Record<string, unknown>
-  evidencia: { paginas: number[]; cita: string }
+type Risk = {
+  key: string
+  title: string
+  description: string
+  data: Record<string, unknown>
+  evidence: { pages: number[]; quote: string }
   confidence: string
 }
 
-/** El resumen de un bloque (HU-09, seccion 6). */
-type ResumenBloque = {
-  indice: number
-  paginas: string
-  resumen: string
+/** The summary of a block (HU-09, section 6). */
+type Summary = {
+  index: number
+  pages: string
+  summary: string
 }
 
-/** El analisis completo (HU-09, seccion 6). */
-type Analisis = {
-  documento_id: string
-  total_bloques: number
-  resumen_ejecutivo?: string | null
-  risks: Riesgo[]
-  resumenes: ResumenBloque[]
-  plantilla_version?: number | null
+/** The analysis of the document (HU-09, section 6). */
+type Analysis = {
+  document_id: string
+  total_chunks: number
+  executive_summary?: string | null
+  risks: Risk[]
+  summaries: Summary[]
+  template_version?: number | null
 }
 
-type Bloque = {
-  indice: number
-  paginas: string
-  resumen: string
-  datos: Record<string, unknown>[]
+/** A block of the analysis (HU-09, section 6). */
+type Block = {
+  index: number
+  pages: string
+  summary: string
+  data: Record<string, unknown>[]
 }
 
 const route = useRoute()
 const router = useRouter()
 const permissions = usePermissionsStore()
 
-/** El documento que se muestra. */
-const documento = ref<Documento | null>(null)
-/** La pantalla esta pidiendo el documento. */
-const cargando = ref(true)
-/** El message de la API, si la consulta del documento fallo. */
+/** The document that is shown. */
+const documentDetail = ref<DocumentDetail | null>(null)
+/** The screen is requesting the document. */
+const loading = ref(true)
+/** The message of the API, if the document query failed. */
 const error = ref<string | null>(null)
 
-/** El analisis del documento, si ya existe. */
-const analisis = ref<Analisis | null>(null)
-/** La pantalla esta pidiendo el analisis. */
-const cargandoAnalisis = ref(true)
-/** El message de la API, si la consulta del analisis fallo. */
-const errorAnalisis = ref<string | null>(null)
-/** El analisis no existe todavia: 404, no un analisis vacio (CA-11). */
-const analisisAusente = ref(false)
-/** La pagina de bloques actualmente visible. */
-const bloques = ref<Bloque[]>([])
-const cargandoBloques = ref(false)
-const errorBloques = ref<string | null>(null)
-const paginaBloques = ref(1)
-const totalBloques = ref(0)
-const tamanoPaginaBloques = 20
+/** The analysis of the document, if it already exists. */
+const analysis = ref<Analysis | null>(null)
+/** The screen is requesting the analysis. */
+const loadingAnalysis = ref(true)
+/** The message of the API, if the analysis query failed. */
+const analysisError = ref<string | null>(null)
+/** The analysis does not exist yet: 404, not an empty analysis (CA-11). */
+const analysisMissing = ref(false)
+/** The page of blocks currently visible. */
+const blocks = ref<Block[]>([])
+const loadingBlocks = ref(false)
+const blocksError = ref<string | null>(null)
+const blocksPage = ref(1)
+const totalBlocks = ref(0)
+const blocksPageSize = 20
 
 /**
- * El avance del trabajo, si el documento esta en proceso (CA-10).
+ * The job progress, when the document is being processed (CA-10).
  *
- * Lo trae el detail: el ultimo trabajo del documento.
+ * It comes with the detail: the last job of the document.
  */
-const avance = computed<Trabajo | null>(() => documento.value?.trabajo ?? null)
+const jobProgress = computed(() => documentDetail.value?.job ?? null)
 
-/** Se esta generando el enlace de descarga. */
-const descargando = ref(false)
-/** El message de la API, si la descarga fallo. */
-const errorDescarga = ref<string | null>(null)
-/** El aviso de la ultima descarga. */
-const avisoDescarga = ref<string | null>(null)
-const dialogoEliminarAbierto = ref(false)
-const eliminando = ref(false)
-const errorEliminar = ref<string | null>(null)
+/** The download link is being generated. */
+const downloading = ref(false)
+/** The message of the API, if the download failed. */
+const downloadError = ref<string | null>(null)
+/** The notice of the last download. */
+const downloadNotice = ref<string | null>(null)
+const deleteDialogOpen = ref(false)
+const deleting = ref(false)
+const deleteError = ref<string | null>(null)
 
-/** El documento que se muestra: lo dice la path. */
-const documentoId = computed(() => {
-  const valor = route.params['id']
-  if (Array.isArray(valor)) return valor[0] ?? ''
-  return valor ?? ''
+/** The document that is shown: the path says it. */
+const documentId = computed(() => {
+  const value = route.params['id']
+  if (Array.isArray(value)) return value[0] ?? ''
+  return value ?? ''
 })
 
 /**
  * Reanalysis status.
  *
- * Es una consulta de solo lectura: la API dice si el documento se puede
- * reanalizar y por que no. La accion se ofrece con esa response (CA-04),
- * sin depender de la consulta de resultados.
+ * It is a read-only query: the API says whether the document can be
+ * reanalyzed and why not. The action is offered with that response (CA-04),
+ * without depending on the results query.
  */
-const statusReanalisis = ref<EstadoReanalisis | null>(null)
+const reanalysisStatus = ref<EstadoReanalisis | null>(null)
 
-/** Consulta si el documento se puede reanalizar con la plantilla vigente. */
-async function consultarElEstadoDeReanalisis(): Promise<void> {
+/** Reads whether the document can be reanalyzed with the current template. */
+async function readReanalysisStatus(): Promise<void> {
   try {
     const response = await apiClient.GET('/api/v1/documents/{document_id}/reanalyze', {
-      params: { path: { document_id: documentoId.value } },
+      params: { path: { document_id: documentId.value } },
     })
     if (!response.response.ok) {
       throw errorFromResponse(response.error, response.response.status)
     }
-    statusReanalisis.value = evaluateReanalysis(response.data?.data)
+    reanalysisStatus.value = evaluateReanalysis(response.data?.data)
   } catch {
 // If the status cannot be checked, do not offer the action: missing
 // permissions are denied (AGENTS.md rule 2.2).
-    statusReanalisis.value = { sePuede: false, message: null }
+    reanalysisStatus.value = { sePuede: false, message: null }
   }
 }
 
 onMounted(() => {
   void permissions.load()
-  void cargar()
+  void load()
 })
 
 // This component can display another document: reload everything when the
 // route ID changes.
-watch(documentoId, () => {
-  void cargar()
+watch(documentId, () => {
+  void load()
 })
 
-/** El texto de un fallo cualquiera, para la persona que lo lee. */
-function messageDe(fallo: unknown, porDefecto: string): string {
-  return fallo instanceof Error ? fallo.message : porDefecto
+/** The text of any failure, for the person who reads it. */
+function messageOf(failure: unknown, fallback: string): string {
+  return failure instanceof Error ? failure.message : fallback
 }
 
-/** Carga el documento y su analisis. */
-async function cargar(): Promise<void> {
-  await cargarElDocumento()
-  await cargarElAnalisis()
-  await consultarElEstadoDeReanalisis()
+/** Loads the document and its analysis. */
+async function load(): Promise<void> {
+  await loadDocument()
+  await loadAnalysis()
+  await readReanalysisStatus()
 }
 
-/** Pide el documento. */
-async function cargarElDocumento(): Promise<void> {
-  cargando.value = true
+/** Requests the document. */
+async function loadDocument(): Promise<void> {
+  loading.value = true
   error.value = null
   try {
     const response = await apiClient.GET('/api/v1/documents/{document_id}', {
-      params: { path: { document_id: documentoId.value } },
+      params: { path: { document_id: documentId.value } },
     })
     if (!response.response.ok) {
       throw errorFromResponse(response.error, response.response.status)
     }
-    const datos = response.data?.data
-    documento.value = datos ? {
-      documento_id: datos.document_id,
-      nombre_archivo: datos.file_name,
-      total_paginas: datos.total_pages,
-      status: datos.state,
-      ...(datos.error_message === undefined ? {} : { error_message: datos.error_message }),
-      tiene_archivo: datos.has_file,
-      ...(datos.created_at === undefined ? {} : { creado_en: datos.created_at }),
-      trabajo: datos.trabajo ? {
-        status: datos.trabajo.state,
-        progreso: datos.trabajo.progress,
-        ...(datos.trabajo.current_step === undefined ? {} : { paso_actual: datos.trabajo.current_step }),
-        ...(datos.trabajo.duration_ms === undefined ? {} : { duracion_ms: datos.trabajo.duration_ms }),
-      } : null,
-    } : null
-  } catch (fallo) {
-    documento.value = null
-    error.value = messageDe(
-      fallo,
+    // The API payload is used as it is: the canonical English names.
+    const data = response.data?.data
+    documentDetail.value = data ?? null
+  } catch (failure) {
+    documentDetail.value = null
+    error.value = messageOf(
+      failure,
       'Could not load the document. Check your connection and try again.',
     )
   } finally {
-    cargando.value = false
+    loading.value = false
   }
 }
 
 /**
- * Pide el analisis.
+ * Requests the analysis.
  *
- * Un 404 significa que el analisis todavia no existe (documento en proceso o
- * en error): no es un fallo de la pantalla y **no se inventa un analisis
- * vacio** (CA-11).
+ * A 404 means that the analysis does not exist yet (document in progress or
+ * in error): it is not a screen failure and **no empty analysis is
+ * invented** (CA-11).
  */
-async function cargarElAnalisis(): Promise<void> {
-  cargandoAnalisis.value = true
-  errorAnalisis.value = null
-  analisisAusente.value = false
-  paginaBloques.value = 1
-  totalBloques.value = 0
-  bloques.value = []
-  errorBloques.value = null
+async function loadAnalysis(): Promise<void> {
+  loadingAnalysis.value = true
+  analysisError.value = null
+  analysisMissing.value = false
+  blocksPage.value = 1
+  totalBlocks.value = 0
+  blocks.value = []
+  blocksError.value = null
   try {
     const response = await apiClient.GET('/api/v1/documents/{document_id}/analysis', {
-      params: { path: { document_id: documentoId.value } },
+      params: { path: { document_id: documentId.value } },
     })
     if (response.response.status === 404) {
-      analisis.value = null
-      analisisAusente.value = true
+      analysis.value = null
+      analysisMissing.value = true
       return
     }
     if (!response.response.ok) {
       throw errorFromResponse(response.error, response.response.status)
     }
-    const datos = response.data?.data
-    if (datos === null || datos === undefined) {
-      analisis.value = null
+    const data = response.data?.data
+    if (data === null || data === undefined) {
+      analysis.value = null
       return
     }
-    const riesgos = datos.risks ?? []
-    analisis.value = {
-      documento_id: datos.document_id,
-      total_bloques: datos.total_chunks,
-      ...(datos.executive_summary === undefined ? {} : { resumen_ejecutivo: datos.executive_summary }),
-      ...(datos.template_version === undefined ? {} : { plantilla_version: datos.template_version }),
-      risks: riesgos.flatMap((riesgo) => {
-        const normalizado = normalizarRiesgo(riesgo)
-        return normalizado === null ? [] : [normalizado]
+    const risks = data.risks ?? []
+    analysis.value = {
+      document_id: data.document_id,
+      total_chunks: data.total_chunks,
+      ...(data.executive_summary === undefined ? {} : { executive_summary: data.executive_summary }),
+      ...(data.template_version === undefined ? {} : { template_version: data.template_version }),
+      risks: risks.flatMap((risk) => {
+        const normalized = normalizeRisk(risk)
+        return normalized === null ? [] : [normalized]
       }),
-      resumenes: (datos.summaries ?? []).map((summary) => ({
-        indice: summary.index,
-        paginas: summary.pages,
-        resumen: summary.summary,
+      summaries: (data.summaries ?? []).map((summary) => ({
+        index: summary.index,
+        pages: summary.pages,
+        summary: summary.summary,
       })),
     }
-    await cargarBloques()
-  } catch (fallo) {
-    analisis.value = null
-    errorAnalisis.value = messageDe(
-      fallo,
+    await loadBlocks()
+  } catch (failure) {
+    analysis.value = null
+    analysisError.value = messageOf(
+      failure,
       'Could not load the analysis. Check your connection and try again.',
     )
   } finally {
-    cargandoAnalisis.value = false
+    loadingAnalysis.value = false
   }
 }
 
-/** Convierte un riesgo del JSONB a la forma que consume la pantalla. */
-function normalizarRiesgo(valor: unknown): Riesgo | null {
-  if (typeof valor !== 'object' || valor === null || Array.isArray(valor)) return null
-  const riesgo = valor as Record<string, unknown>
-  const evidencia = riesgo['evidence'] ?? riesgo['evidencia']
-  if (typeof evidencia !== 'object' || evidencia === null || Array.isArray(evidencia)) return null
-  const evidenciaObjeto = evidencia as Record<string, unknown>
-  const paginas = evidenciaObjeto['pages'] ?? evidenciaObjeto['paginas']
-  const confidence = riesgo['confidence'] ?? riesgo['confianza']
-  const key = riesgo['key'] ?? riesgo['clave']
-  const titulo = riesgo['title'] ?? riesgo['titulo']
-  const descripcion = riesgo['description'] ?? riesgo['descripcion']
+/**
+ * Turns a risk from the JSONB into the shape the screen consumes.
+ *
+ * The fields are the canonical API names; what does not arrive with the
+ * expected shape is not shown.
+ */
+function normalizeRisk(value: unknown): Risk | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
+  const risk = value as Record<string, unknown>
+  const evidence = risk['evidence']
+  if (typeof evidence !== 'object' || evidence === null || Array.isArray(evidence)) return null
+  const evidenceObject = evidence as Record<string, unknown>
+  const pages = evidenceObject['pages']
+  const confidence = risk['confidence']
+  const key = risk['key']
+  const title = risk['title']
+  const description = risk['description']
   if (
     typeof key !== 'string' ||
-    typeof titulo !== 'string' ||
-    typeof descripcion !== 'string' ||
+    typeof title !== 'string' ||
+    typeof description !== 'string' ||
     (typeof confidence !== 'string' && confidence !== null) ||
-    !Array.isArray(paginas) ||
-    !paginas.every((pagina) => typeof pagina === 'number')
+    !Array.isArray(pages) ||
+    !pages.every((page) => typeof page === 'number')
   ) {
     return null
   }
-  const datos = riesgo['datos']
+  const data = risk['data']
   return {
-    clave: key,
-    titulo,
-    descripcion,
-    datos: typeof datos === 'object' && datos !== null && !Array.isArray(datos)
-      ? datos as Record<string, unknown>
+    key: key,
+    title,
+    description,
+    data: typeof data === 'object' && data !== null && !Array.isArray(data)
+      ? data as Record<string, unknown>
       : {},
-    evidencia: {
-      paginas: paginas as number[],
-      cita: typeof evidenciaObjeto['quote'] === 'string' ? evidenciaObjeto['quote'] :
-        typeof evidenciaObjeto['cita'] === 'string' ? evidenciaObjeto['cita'] : '',
+    evidence: {
+      pages: pages as number[],
+      quote: typeof evidenceObject['quote'] === 'string' ? evidenceObject['quote'] : '',
     },
     confidence: typeof confidence === 'string' ? confidence : '',
   }
 }
 
-/** Pide una pagina de bloques con los datos que originaron cada riesgo. */
-async function cargarBloques(): Promise<void> {
-  cargandoBloques.value = true
-  errorBloques.value = null
+/** Requests a page of blocks with the data that originated each risk. */
+async function loadBlocks(): Promise<void> {
+  loadingBlocks.value = true
+  blocksError.value = null
   try {
     const response = await apiClient.GET('/api/v1/documents/{document_id}/chunks', {
       params: {
-        path: { document_id: documentoId.value },
-        query: { page: paginaBloques.value, size: tamanoPaginaBloques },
+        path: { document_id: documentId.value },
+        query: { page: blocksPage.value, size: blocksPageSize },
       },
     })
     if (!response.response.ok) {
       throw errorFromResponse(response.error, response.response.status)
     }
-    const pagina = response.data
-    bloques.value = (pagina?.data?.chunks ?? []).map((bloque) => ({
-      indice: bloque.index,
-      paginas: bloque.pages,
-      resumen: bloque.summary,
-      datos: bloque.data ?? [],
+    const page = response.data
+    blocks.value = (page?.data?.chunks ?? []).map((block) => ({
+      index: block.index,
+      pages: block.pages,
+      summary: block.summary,
+      data: block.data ?? [],
     }))
-    totalBloques.value = pagina?.total ?? 0
-  } catch (fallo) {
-    bloques.value = []
-    errorBloques.value = messageDe(
-      fallo,
+    totalBlocks.value = page?.total ?? 0
+  } catch (failure) {
+    blocks.value = []
+    blocksError.value = messageOf(
+      failure,
       'Could not load the analysis blocks.',
     )
   } finally {
-    cargandoBloques.value = false
+    loadingBlocks.value = false
   }
 }
 
-function cambiarPaginaBloques(delta: number): void {
-  paginaBloques.value = Math.max(1, paginaBloques.value + delta)
-  void cargarBloques()
+function changeBlocksPage(delta: number): void {
+  blocksPage.value = Math.max(1, blocksPage.value + delta)
+  void loadBlocks()
 }
 
-const totalPaginasBloques = computed(() =>
-  totalBloques.value === 0 ? 0 : Math.ceil(totalBloques.value / tamanoPaginaBloques),
+const totalBlocksPages = computed(() =>
+  totalBlocks.value === 0 ? 0 : Math.ceil(totalBlocks.value / blocksPageSize),
 )
 
 /**
- * Pide el enlace de descarga.
+ * Requests the download link.
  *
- * La URL firmada dura una hora (CA-07). El PDF no pasa por el backend: lo
- * baja el navegador directamente del storage privado.
+ * The signed URL lasts one hour (CA-07). The PDF does not go through the
+ * backend: the browser downloads it directly from the private storage.
  */
-async function pedirElEnlace(): Promise<{ url: string; caduca: number } | null> {
+async function requestLink(): Promise<{ url: string; expiresIn: number } | null> {
   const response = await apiClient.GET('/api/v1/documents/{document_id}/download', {
-    params: { path: { document_id: documentoId.value } },
+    params: { path: { document_id: documentId.value } },
   })
   if (!response.response.ok) {
     throw errorFromResponse(response.error, response.response.status)
   }
-  const datos = response.data?.data
-  if (datos === null || datos === undefined) {
+  const data = response.data?.data
+  if (data === null || data === undefined) {
     return null
   }
-  return { url: datos.signed_url, caduca: datos.expires_in }
+  return { url: data.signed_url, expiresIn: data.expires_in }
 }
 
-/** Abre el enlace en una pestana nueva. */
-function abrirElEnlace(url: string): void {
+/** Opens the link in a new tab. */
+function openLink(url: string): void {
   window.open(url, '_blank', 'noopener')
 }
 
-/** Abre el PDF en el visor del navegador, quitando el modo de descarga forzada. */
-function abrirVistaPrevia(url: string): void {
-  const urlVistaPrevia = new URL(url)
-  urlVistaPrevia.searchParams.delete('download')
-  window.open(urlVistaPrevia.toString(), '_blank', 'noopener')
+/** Opens the PDF in the browser viewer, dropping the forced download mode. */
+function openPreview(url: string): void {
+  const previewUrl = new URL(url)
+  previewUrl.searchParams.delete('download')
+  window.open(previewUrl.toString(), '_blank', 'noopener')
 }
 
-/** Abre una vista previa temporal sin iniciar la descarga local del PDF. */
-async function previsualizar(): Promise<void> {
-  descargando.value = true
-  errorDescarga.value = null
-  avisoDescarga.value = null
+/** Opens a temporary preview without starting the local download of the PDF. */
+async function preview(): Promise<void> {
+  downloading.value = true
+  downloadError.value = null
+  downloadNotice.value = null
   try {
-    const enlace = await pedirElEnlace()
-    if (enlace === null) {
-      errorDescarga.value = 'Could not create a preview link for this document.'
+    const link = await requestLink()
+    if (link === null) {
+      downloadError.value = 'Could not create a preview link for this document.'
       return
     }
-    abrirVistaPrevia(enlace.url)
-  } catch (fallo) {
-    errorDescarga.value = messageDe(
-      fallo,
+    openPreview(link.url)
+  } catch (failure) {
+    downloadError.value = messageOf(
+      failure,
       'Could not open the preview. Check your connection and try again.',
     )
   } finally {
-    descargando.value = false
+    downloading.value = false
   }
 }
 
 /**
- * Descarga el archivo original.
+ * Downloads the original file.
  *
- * Si el storage responde 400 o 403, el enlace expiro (SP-10): se
- * pide uno nuevo y se abre ese.
+ * If the storage answers 400 or 403, the link expired (SP-10): a new one is
+ * requested and that one is opened.
  */
-async function descargar(): Promise<void> {
-  descargando.value = true
-  errorDescarga.value = null
-  avisoDescarga.value = null
+async function download(): Promise<void> {
+  downloading.value = true
+  downloadError.value = null
+  downloadNotice.value = null
   try {
-    const enlace = await pedirElEnlace()
-    if (enlace === null) {
-      errorDescarga.value = 'Could not create a download link.'
+    const link = await requestLink()
+    if (link === null) {
+      downloadError.value = 'Could not create a download link.'
       return
     }
-    abrirElEnlace(enlace.url)
-  } catch (fallo) {
-    const status = fallo instanceof ApiError ? fallo.status : 0
+    openLink(link.url)
+  } catch (failure) {
+    const status = failure instanceof ApiError ? failure.status : 0
     if (status === 400 || status === 403) {
       try {
-        const nuevo = await pedirElEnlace()
-        if (nuevo !== null) {
-          abrirElEnlace(nuevo.url)
-          avisoDescarga.value = 'The previous link expired; a new one has been generated.'
+        const renewed = await requestLink()
+        if (renewed !== null) {
+          openLink(renewed.url)
+          downloadNotice.value = 'The previous link expired; a new one has been generated.'
           return
         }
-      } catch (segundoFallo) {
-        errorDescarga.value = messageDe(
-          segundoFallo,
+      } catch (secondFailure) {
+        downloadError.value = messageOf(
+          secondFailure,
           'Could not create a download link. Check your connection and try again.',
         )
         return
       }
     }
-    errorDescarga.value = messageDe(
-      fallo,
+    downloadError.value = messageOf(
+      failure,
       'Could not create a download link. Check your connection and try again.',
     )
   } finally {
-    descargando.value = false
+    downloading.value = false
   }
 }
 
-/** Lanza el analisis del documento (HU-07). */
-function analizar(): void {
-  void router.push({ name: 'document-analysis', params: { id: documentoId.value } })
+/** Starts the analysis of the document (HU-07). */
+function analyze(): void {
+  void router.push({ name: 'document-analysis', params: { id: documentId.value } })
 }
 
 /** Start reanalysis with the current template (HU-10). */
-function reanalizar(): void {
-  void router.push({ name: 'document-reanalysis', params: { id: documentoId.value } })
+function reanalyze(): void {
+  void router.push({ name: 'document-reanalysis', params: { id: documentId.value } })
 }
 
-/** Encola el documento para el analisis local (HU-08). */
-function encolarAnalisis(): void {
-  const cola = enqueueDocument(documentoId.value)
-  if (cola[0] === documentoId.value) analizar()
+/** Queues the document for the local analysis (HU-08). */
+function queueAnalysis(): void {
+  const queue = enqueueDocument(documentId.value)
+  if (queue[0] === documentId.value) analyze()
 }
 
-/** Abre la confirmacion explicita del borrado irreversible (HU-12, CA-09). */
-function pedirConfirmacionDeBorrado(): void {
-  errorEliminar.value = null
-  dialogoEliminarAbierto.value = true
+/** Opens the explicit confirmation of the irreversible deletion (HU-12, CA-09). */
+function askDeleteConfirmation(): void {
+  deleteError.value = null
+  deleteDialogOpen.value = true
 }
 
-/** Elimina el documento y su archivo; al terminar vuelve al listdo. */
-async function eliminarDocumento(): Promise<void> {
-  eliminando.value = true
-  errorEliminar.value = null
+/** Deletes the document and its file; when it is done it returns to the listing. */
+async function deleteDocument(): Promise<void> {
+  deleting.value = true
+  deleteError.value = null
   try {
     const response = await apiClient.DELETE('/api/v1/documents/{document_id}', {
-      params: { path: { document_id: documentoId.value } },
+      params: { path: { document_id: documentId.value } },
     })
     if (!response.response.ok) {
       throw errorFromResponse(response.error, response.response.status)
     }
-    dialogoEliminarAbierto.value = false
+    deleteDialogOpen.value = false
     await router.push({ name: 'documents' })
-  } catch (fallo) {
-    errorEliminar.value = messageDe(
-      fallo,
+  } catch (failure) {
+    deleteError.value = messageOf(
+      failure,
       'Could not delete the document. The file and record have not changed.',
     )
   } finally {
-    eliminando.value = false
+    deleting.value = false
   }
 }
 
-/** El texto que dice el status de un documento. */
-function textoDelEstado(status: string): string {
+/** The label that states the status of a document. */
+function statusLabel(status: string): string {
   switch (status) {
-    case 'en_proceso':
+    case 'in_progress':
       return 'In progress'
-    case 'completado':
+    case 'completed':
       return 'Completed'
     case 'error':
       return 'Error'
-    case 'interrumpido':
+    case 'interrupted':
       return 'Interrupted'
-    case 'en_cola':
+    case 'queued':
       return 'Queued'
     default:
       return status
   }
 }
 
-/** El color de la insignia del status. */
-function tonoDelEstado(
+/** The tone of the status badge. */
+function statusTone(
   status: string,
 ): 'success' | 'warning' | 'error' | 'info' | 'neutro' {
   switch (status) {
-    case 'completado':
+    case 'completed':
       return 'success'
     case 'error':
       return 'error'
-    case 'interrumpido':
-    case 'en_cola':
+    case 'interrupted':
+    case 'queued':
       return 'warning'
-    case 'en_proceso':
+    case 'in_progress':
       return 'info'
     default:
       return 'neutro'
@@ -572,60 +549,61 @@ function confidenceTone(confidence: string): 'success' | 'warning' | 'neutro' {
   return 'neutro'
 }
 
-/** La fecha de un dato con marca de tiempo. */
-function fechaDe(iso: string | null): string {
+/** The date of a timestamped value. */
+function formatDate(iso: string | null): string {
   if (iso === null || iso === '') return '—'
-  const fecha = new Date(iso)
-  if (Number.isNaN(fecha.getTime())) return '—'
-  return fecha.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return '—'
+  return date.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })
 }
 
-/** El tiempo que lleva el trabajo en marcha. */
-function duracionDe(milisegundos: number | null): string {
-  if (milisegundos === null) return '—'
-  const segundos = Math.floor(milisegundos / 1000)
+/** The time the job has been running. */
+function formatDuration(milliseconds: number | null): string {
+  if (milliseconds === null) return '—'
+  const segundos = Math.floor(milliseconds / 1000)
   const minutos = String(Math.floor(segundos / 60)).padStart(2, '0')
   const resto = String(segundos % 60).padStart(2, '0')
   return `${minutos}:${resto}`
 }
 
-/** Se puede analizar: hay permiso y el documento no esta completado. */
-const puedeAnalizar = computed(
+/** Analysis is possible: there is permission and the document is not completed. */
+const canAnalyze = computed(
   () =>
     permissions.has('documents.analyze') &&
-    documento.value !== null &&
-    documento.value.tiene_archivo &&
-    documento.value.status !== 'completado',
+    documentDetail.value !== null &&
+    documentDetail.value.has_file &&
+    documentDetail.value.status !== 'completed',
 )
 
-/** Se puede descargar: el permiso lo exige (CA-08). */
-const puedeDescargar = computed(() => permissions.has('files.download'))
+/** Download is possible: the permission requires it (CA-08). */
+const canDownload = computed(() => permissions.has('files.download'))
 
-/** El permiso se vuelve a validar en el caso de uso; aqui solo oculta la accion. */
-const puedeEliminar = computed(
-  () => documento.value !== null && permissions.has('documents.delete'),
-)
-
-/**
- * Se puede reanalizar: la API lo dice y la persona tiene el permiso (CA-04).
- *
- * Son las dos condiciones: sin permiso la accion no se ofrece, y si la
- * plantilla no cambio desde el analisis anterior tampoco hay nada que
- * reanalizar.
- */
-const puedeReanalizar = computed(
-  () => statusReanalisis.value?.sePuede === true && permissions.has('documents.analyze') && documento.value?.tiene_archivo === true,
+/** The permission is validated again in the use case; here it only hides the action. */
+const canDelete = computed(
+  () => documentDetail.value !== null && permissions.has('documents.delete'),
 )
 
 /**
- * El message de la pantalla sin analisis.
+ * Reanalysis is possible: the API says so and the person has the permission
+ * (CA-04).
  *
- * Depende del status del documento: un documento en proceso va a tener
- * analisis, y uno en error no lo va a tener nunca.
+ * They are the two conditions: without permission the action is not offered,
+ * and if the template did not change since the previous analysis there is
+ * nothing to reanalyze.
  */
-const messageSinAnalisis = computed(() => {
-  const status = documento.value?.status
-  if (status === 'en_proceso') {
+const canReanalyze = computed(
+  () => reanalysisStatus.value?.sePuede === true && permissions.has('documents.analyze') && documentDetail.value?.has_file === true,
+)
+
+/**
+ * The message of the screen without analysis.
+ *
+ * It depends on the document status: a document in progress will have an
+ * analysis, and one in error will never have it.
+ */
+const messageWithoutAnalysis = computed(() => {
+  const status = documentDetail.value?.status
+  if (status === 'in_progress') {
     return 'Analysis is in progress. The executive summary and findings will appear here when it is complete.'
   }
   if (status === 'error') {
@@ -634,9 +612,9 @@ const messageSinAnalisis = computed(() => {
   return 'There is no analysis for this document yet.'
 })
 
-/** El titulo de la seccion del resultado. */
-const tituloDelResultado = computed(() =>
-  analisisAusente.value ? 'No analysis yet' : 'Analysis results',
+/** The title of the result section. */
+const resultTitle = computed(() =>
+  analysisMissing.value ? 'No analysis yet' : 'Analysis results',
 )
 </script>
 
@@ -645,7 +623,7 @@ const tituloDelResultado = computed(() =>
     <header class="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-4">
       <div>
         <h1 class="text-xl font-semibold text-text">
-          {{ documento?.nombre_archivo ?? 'Document' }}
+          {{ documentDetail?.file_name ?? 'Document' }}
         </h1>
         <p class="mt-1 text-sm text-text-3">
           Analysis status and results.
@@ -654,52 +632,52 @@ const tituloDelResultado = computed(() =>
 
       <div class="flex flex-wrap items-center gap-2">
         <Button
-          v-if="puedeDescargar"
-          id="previsualizar-documento"
-          variante="secundario"
-          :disabled="descargando"
-          @click="previsualizar"
+          v-if="canDownload"
+          id="preview-document"
+          variant="secondary"
+          :disabled="downloading"
+          @click="preview"
         >
-          {{ descargando ? 'Preparing...' : 'Preview' }}
+          {{ downloading ? 'Preparing...' : 'Preview' }}
         </Button>
         <Button
-          v-if="puedeDescargar"
-          id="descargar-documento"
-          variante="secundario"
-          :disabled="descargando"
-          @click="descargar"
+          v-if="canDownload"
+          id="download-document"
+          variant="secondary"
+          :disabled="downloading"
+          @click="download"
         >
-          {{ descargando ? 'Preparing...' : 'Download original' }}
+          {{ downloading ? 'Preparing...' : 'Download original' }}
         </Button>
         <Button
-          v-if="puedeAnalizar"
-          id="analizar-desde-detail"
-          variante="primary"
-          @click="analizar"
+          v-if="canAnalyze"
+          id="analyze-from-detail"
+          variant="primary"
+          @click="analyze"
         >
           Analyze document
         </Button>
         <Button
-          v-if="puedeAnalizar"
-          id="encolar-analisis"
-          variante="secundario"
-          @click="encolarAnalisis"
+          v-if="canAnalyze"
+          id="queue-analysis"
+          variant="secondary"
+          @click="queueAnalysis"
         >
           Queue analysis
         </Button>
         <Button
-          v-if="puedeReanalizar"
-          id="reanalizar-desde-detail"
-          variante="secundario"
-          @click="reanalizar"
+          v-if="canReanalyze"
+          id="reanalyze-from-detail"
+          variant="secondary"
+          @click="reanalyze"
         >
           Reanalyze with the current template
         </Button>
         <Button
-          v-if="puedeEliminar"
-          id="eliminar-documento"
-          variante="peligro"
-          @click="pedirConfirmacionDeBorrado"
+          v-if="canDelete"
+          id="delete-document"
+          variant="danger"
+          @click="askDeleteConfirmation"
         >
           Delete document
         </Button>
@@ -707,21 +685,21 @@ const tituloDelResultado = computed(() =>
     </header>
 
     <InlineNotice
-      v-if="documento !== null && !documento.tiene_archivo"
+      v-if="documentDetail !== null && !documentDetail.has_file"
       tone="warning"
       message="This report is registered, but its PDF is not archived. Return to Documents and choose Retry PDF upload before analyzing it."
     />
 
     <InlineNotice
-      v-if="errorEliminar !== null"
+      v-if="deleteError !== null"
       class="mt-6"
-      :message="errorEliminar"
+      :message="deleteError"
     />
 
     <Dialog
-      :open="dialogoEliminarAbierto"
+      :open="deleteDialogOpen"
       title="Delete document"
-      @close="dialogoEliminarAbierto = false"
+      @close="deleteDialogOpen = false"
     >
       <p class="text-sm text-text-2">
         This document and its original file will be permanently deleted from storage.
@@ -729,19 +707,19 @@ const tituloDelResultado = computed(() =>
       </p>
       <template #acciones>
         <Button
-          variante="secundario"
-          :disabled="eliminando"
-          @click="dialogoEliminarAbierto = false"
+          variant="secondary"
+          :disabled="deleting"
+          @click="deleteDialogOpen = false"
         >
           Cancel
         </Button>
         <Button
-          id="confirmar-eliminar-documento"
-          variante="peligro"
-          :disabled="eliminando"
-          @click="eliminarDocumento"
+          id="confirm-delete-document"
+          variant="danger"
+          :disabled="deleting"
+          @click="deleteDocument"
         >
-          {{ eliminando ? 'Deleting...' : 'Delete permanently' }}
+          {{ deleting ? 'Deleting...' : 'Delete permanently' }}
         </Button>
       </template>
     </Dialog>
@@ -753,20 +731,20 @@ const tituloDelResultado = computed(() =>
     />
 
     <InlineNotice
-      v-if="avisoDescarga !== null"
+      v-if="downloadNotice !== null"
       class="mt-6"
-      :message="avisoDescarga"
+      :message="downloadNotice"
       tone="warning"
     />
 
     <InlineNotice
-      v-if="errorDescarga !== null"
+      v-if="downloadError !== null"
       class="mt-6"
-      :message="errorDescarga"
+      :message="downloadError"
     />
 
     <Loading
-      v-if="cargando"
+      v-if="loading"
       class="mt-6"
     />
 
@@ -779,8 +757,8 @@ const tituloDelResultado = computed(() =>
             </dt>
             <dd class="mt-1">
               <StatusBadge
-                :text="textoDelEstado(documento?.status ?? '')"
-                :tone="tonoDelEstado(documento?.status ?? '')"
+                :text="statusLabel(documentDetail?.status ?? '')"
+                :tone="statusTone(documentDetail?.status ?? '')"
               />
             </dd>
           </div>
@@ -789,7 +767,7 @@ const tituloDelResultado = computed(() =>
               Pages
             </dt>
             <dd class="mt-1 text-sm text-text-2">
-              {{ documento?.total_paginas ?? '—' }}
+              {{ documentDetail?.total_pages ?? '—' }}
             </dd>
           </div>
           <div>
@@ -797,57 +775,57 @@ const tituloDelResultado = computed(() =>
               Uploaded
             </dt>
             <dd class="mt-1 text-sm text-text-2">
-              {{ fechaDe(documento?.creado_en ?? null) }}
+              {{ formatDate(documentDetail?.created_at ?? null) }}
             </dd>
           </div>
         </dl>
 
         <InlineNotice
-          v-if="documento?.status === 'error' && documento.error_message != null"
+          v-if="documentDetail?.status === 'error' && documentDetail.error_message != null"
           class="mt-3"
-          :message="documento.error_message"
+          :message="documentDetail.error_message"
         />
       </Panel>
 
       <!--
-        El avance de un documento que esta en proceso (CA-10). El progreso
-        vive en el trabajo, no en el documento.
+        The progress of a document that is being processed (CA-10). The
+        progress lives in the job, not in the document.
       -->
       <Panel
-        v-if="avance !== null"
+        v-if="jobProgress !== null"
         title="Progress"
       >
         <ProgressBar
-          :percentage="avance.progreso"
+          :percentage="jobProgress.progress"
           label="Analysis progress"
         />
         <p
           class="mt-2 text-sm text-text-2"
           role="status"
         >
-          {{ avance.paso_actual ?? 'Waiting for the next step' }}
+          {{ jobProgress.current_step ?? 'Waiting for the next step' }}
         </p>
         <p class="mt-1 text-xs text-text-3">
-          {{ textoDelEstado(avance.status) }} · Duration: {{ duracionDe(avance.duracion_ms ?? null) }}
+          {{ statusLabel(jobProgress.status) }} · Duration: {{ formatDuration(jobProgress.duration_ms ?? null) }}
         </p>
       </Panel>
 
-      <Panel :title="tituloDelResultado">
-        <Loading v-if="cargandoAnalisis" />
+      <Panel :title="resultTitle">
+        <Loading v-if="loadingAnalysis" />
 
         <InlineNotice
-          v-else-if="errorAnalisis !== null"
-          :message="errorAnalisis"
+          v-else-if="analysisError !== null"
+          :message="analysisError"
         />
 
         <!--
-          El analisis todavia no existe (CA-11): se dice, pero no se inventa
-          un analisis vacio.
+          The analysis does not exist yet (CA-11): it is said, but no empty
+          analysis is invented.
         -->
         <EmptyState
-          v-else-if="analisis === null"
-          :title="tituloDelResultado"
-          :text="messageSinAnalisis"
+          v-else-if="analysis === null"
+          :title="resultTitle"
+          :text="messageWithoutAnalysis"
         />
 
         <template v-else>
@@ -855,7 +833,7 @@ const tituloDelResultado = computed(() =>
             Executive summary
           </h2>
           <p class="mt-1 text-sm text-text-2">
-            {{ analisis.resumen_ejecutivo ?? 'No executive summary' }}
+            {{ analysis.executive_summary ?? 'No executive summary' }}
           </p>
 
           <h2 class="mt-4 text-base font-semibold text-text">
@@ -863,7 +841,7 @@ const tituloDelResultado = computed(() =>
           </h2>
 
           <EmptyState
-            v-if="analisis.risks.length === 0"
+            v-if="analysis.risks.length === 0"
             title="No vulnerabilities found"
             text="The model found no vulnerabilities in this document. This does not mean that none exist."
           />
@@ -905,36 +883,36 @@ const tituloDelResultado = computed(() =>
             </thead>
             <tbody>
               <tr
-                v-for="riesgo in analisis.risks"
-                :key="riesgo.clave"
+                v-for="risk in analysis.risks"
+                :key="risk.key"
                 class="border-b border-border"
               >
                 <td class="px-2 py-1.5 align-top">
                   <p class="font-semibold text-text-2">
-                    {{ riesgo.titulo }}
+                    {{ risk.title }}
                   </p>
                   <p class="text-text-2">
-                    {{ riesgo.descripcion }}
+                    {{ risk.description }}
                   </p>
                   <pre
-                    v-if="Object.keys(riesgo.datos).length > 0"
+                    v-if="Object.keys(risk.data).length > 0"
                     class="mt-1 whitespace-pre-wrap font-mono text-xs text-text-3"
-                  >{{ JSON.stringify(riesgo.datos, null, 2) }}</pre>
+                  >{{ JSON.stringify(risk.data, null, 2) }}</pre>
                 </td>
                 <td class="px-2 py-1.5 align-top">
                   <StatusBadge
-                    v-if="riesgo.confidence !== ''"
-                    :text="confidenceLabel(riesgo.confidence)"
-                    :tone="confidenceTone(riesgo.confidence)"
+                    v-if="risk.confidence !== ''"
+                    :text="confidenceLabel(risk.confidence)"
+                    :tone="confidenceTone(risk.confidence)"
                   />
                 </td>
                 <td class="px-2 py-1.5 align-top text-text-2">
-                  Pages {{ riesgo.evidencia.paginas.join(', ') }}
+                  Pages {{ risk.evidence.pages.join(', ') }}
                   <p
-                    v-if="riesgo.evidencia.cita !== ''"
+                    v-if="risk.evidence.quote !== ''"
                     class="mt-1 text-xs text-text-3"
                   >
-                    {{ riesgo.evidencia.cita }}
+                    {{ risk.evidence.quote }}
                   </p>
                 </td>
               </tr>
@@ -946,19 +924,19 @@ const tituloDelResultado = computed(() =>
           </h2>
 
           <EmptyState
-            v-if="!cargandoBloques && errorBloques === null && bloques.length === 0"
+            v-if="!loadingBlocks && blocksError === null && blocks.length === 0"
             title="Analysis has no blocks"
             text="There is no source data to display for this document."
           />
 
-          <Loading v-else-if="cargandoBloques" />
+          <Loading v-else-if="loadingBlocks" />
           <InlineNotice
-            v-else-if="errorBloques !== null"
-            :message="errorBloques"
+            v-else-if="blocksError !== null"
+            :message="blocksError"
           />
 
           <div
-            v-else-if="bloques.length > 0"
+            v-else-if="blocks.length > 0"
             class="mt-2 max-h-96 overflow-y-auto"
           >
             <table class="w-full border-collapse text-sm">
@@ -996,48 +974,48 @@ const tituloDelResultado = computed(() =>
               </thead>
               <tbody>
                 <tr
-                  v-for="bloque in bloques"
-                  :key="bloque.indice"
+                  v-for="block in blocks"
+                  :key="block.index"
                   class="border-b border-border"
                 >
                   <th
                     scope="row"
                     class="px-2 py-1.5 text-left font-normal font-mono text-xs text-text-2"
                   >
-                    {{ bloque.indice }}
+                    {{ block.index }}
                   </th>
                   <td class="px-2 py-1.5 font-mono text-xs text-text-2">
-                    {{ bloque.paginas }}
+                    {{ block.pages }}
                   </td>
                   <td class="px-2 py-1.5 text-text-2">
-                    <p>{{ bloque.resumen }}</p>
+                    <p>{{ block.summary }}</p>
                     <pre
-                      v-if="bloque.datos.length > 0"
+                      v-if="block.data.length > 0"
                       class="mt-1 whitespace-pre-wrap font-mono text-xs"
-                    >{{ JSON.stringify(bloque.datos, null, 2) }}</pre>
+                    >{{ JSON.stringify(block.data, null, 2) }}</pre>
                   </td>
                 </tr>
               </tbody>
             </table>
             <nav
-              v-if="totalPaginasBloques > 1"
+              v-if="totalBlocksPages > 1"
               class="mt-2 flex items-center justify-between"
               aria-label="Block pagination"
             >
               <Button
-                id="pagina-bloques-anterior"
-                variante="secundario"
-                :disabled="paginaBloques <= 1"
-                @click="cambiarPaginaBloques(-1)"
+                id="blocks-previous-page"
+                variant="secondary"
+                :disabled="blocksPage <= 1"
+                @click="changeBlocksPage(-1)"
               >
                 Previous
               </Button>
-              <span class="text-xs text-text-3">Page {{ paginaBloques }} of {{ totalPaginasBloques }} · {{ totalBloques }} blocks</span>
+              <span class="text-xs text-text-3">Page {{ blocksPage }} of {{ totalBlocksPages }} · {{ totalBlocks }} blocks</span>
               <Button
-                id="pagina-bloques-siguiente"
-                variante="secundario"
-                :disabled="paginaBloques >= totalPaginasBloques"
-                @click="cambiarPaginaBloques(1)"
+                id="blocks-next-page"
+                variant="secondary"
+                :disabled="blocksPage >= totalBlocksPages"
+                @click="changeBlocksPage(1)"
               >
                 Next
               </Button>

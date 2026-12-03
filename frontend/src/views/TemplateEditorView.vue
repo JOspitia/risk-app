@@ -336,7 +336,7 @@ async function confirmarDesactivacion(): Promise<void> {
       <!-- The only primary action on this screen. -->
       <Button
         id="guardar-plantilla"
-        variante="primary"
+        variant="primary"
         :disabled="guardando || cargando || (!esNueva && plantilla === null)"
         @click="guardar"
       >
@@ -491,7 +491,7 @@ async function confirmarDesactivacion(): Promise<void> {
                 <Button
                   v-if="!version.activa"
                   :id="`activar-version-${version.version}`"
-                  variante="fantasma"
+                  variant="ghost"
                   :disabled="guardando"
                   @click="activar(version.version)"
                 >
@@ -500,7 +500,7 @@ async function confirmarDesactivacion(): Promise<void> {
                 <Button
                   v-else
                   :id="`desactivar-version-${version.version}`"
-                  variante="fantasma"
+                  variant="ghost"
                   :disabled="guardando"
                   @click="pedirDesactivacion(version.version)"
                 >
@@ -526,14 +526,14 @@ async function confirmarDesactivacion(): Promise<void> {
 
       <template #acciones>
         <Button
-          variante="secundario"
+          variant="secondary"
           @click="confirmandoDesactivar = false"
         >
           Cancel
         </Button>
         <Button
           id="confirmar-desactivar"
-          variante="peligro"
+          variant="danger"
           :disabled="guardando"
           @click="confirmarDesactivacion"
         >

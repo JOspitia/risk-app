@@ -14,7 +14,7 @@ import type { Router } from 'vue-router'
  * The in-memory router still verifies URL-based filters (CA-13).
  */
 const apiClient = vi.hoisted(() => ({ GET: vi.fn() }))
-const OPCION_PLANTILLA = {
+const TEMPLATE_OPTION = {
   template_id: '9f0c0000-0000-0000-0000-000000000000',
   name: 'Vulnerability findings',
   version: 1,
@@ -55,10 +55,10 @@ vi.mock('@/api/client', () => {
 
 import DocumentsView from '@/views/DocumentsView.vue'
 
-const DOCUMENTO = {
+const DOCUMENT = {
   document_id: 'd1c00000-0000-0000-0000-000000000000',
   file_name: 'sample-contract.pdf',
-  state: 'completed',
+  status: 'completed',
   total_pages: 42,
   error_message: null,
   has_file: true,
@@ -97,8 +97,8 @@ function envelopeOpcionesTemplate(): unknown {
   return {
     data: {
       success: true,
-      message: 'Opciones consultadas',
-      data: [OPCION_PLANTILLA],
+      message: 'Template options retrieved',
+      data: [TEMPLATE_OPTION],
       errors: null,
       timestamp: '2026-11-29T12:00:00Z',
     },
@@ -127,7 +127,7 @@ function envelopePermisos(permissions: string[]): unknown {
   return {
     data: {
       success: true,
-      message: 'Permisos consultados',
+      message: 'Permissions retrieved',
       data: { permissions: permissions },
       errors: null,
       timestamp: '2026-11-29T12:00:00Z',
@@ -148,7 +148,7 @@ describe('DocumentsView', () => {
     apiClient.GET.mockImplementation((path: string) => {
       if (path === '/api/v1/permissions') return envelopePermisos(permissionsEfectivos)
       if (path === '/api/v1/templates/filter-options') return envelopeOpcionesTemplate()
-      if (path === '/api/v1/documents') return envelopeListado([DOCUMENTO])
+      if (path === '/api/v1/documents') return envelopeListado([DOCUMENT])
       return envelopeError('Unstubbed API route', 'unknown_error', 500)
     })
 
@@ -183,23 +183,23 @@ describe('DocumentsView', () => {
   }
 
   /** Most recent list request and its parameters. */
-  function llamadaAlListado(): { path: string; opciones: unknown } | undefined {
+  function llamadaAlListado(): { path: string; options: unknown } | undefined {
     const llamadas = apiClient.GET.mock.calls.filter((c) => c[0] === '/api/v1/documents')
     const llamada = llamadas[llamadas.length - 1]
     if (llamada === undefined) return undefined
-    return { path: llamada[0] as string,opciones: llamada[1] }
+    return { path: llamada[0] as string,options: llamada[1] }
   }
 
   it('requests documents using URL filters and pagination', async () => {
-    await montar('/documents?filtro_status=completado&filtro_ambito=organizacion&page=2&size=20')
+    await montar('/documents?status=completed&scope=organization&page=2&size=20')
 
-    expect(llamadaAlListado()?.opciones).toEqual({
+    expect(llamadaAlListado()?.options).toEqual({
       params: {
         query: {
           page: 2,
           size: 20,
-          status: 'completado',
-          scope: 'organizacion',
+          status: 'completed',
+          scope: 'organization',
         },
       },
     })
@@ -211,13 +211,15 @@ describe('DocumentsView', () => {
     expect(wrapper.text()).toContain('sample-contract.pdf')
     expect(wrapper.text()).toContain('Completed')
     expect(wrapper.text()).toContain('42')
+    // The status badge of the row reads the `status` field of the API.
+    expect(wrapper.findAll('td')[0]?.text()).toBe('Completed')
   })
 
   it('does not offer analysis for a document whose PDF is not archived', async () => {
     apiClient.GET.mockImplementation((path: string) => {
       if (path === '/api/v1/permissions') return envelopePermisos(permissionsEfectivos)
       if (path === '/api/v1/templates/filter-options') return envelopeOpcionesTemplate()
-      if (path === '/api/v1/documents') return envelopeListado([{ ...DOCUMENTO, has_file: false }])
+      if (path === '/api/v1/documents') return envelopeListado([{ ...DOCUMENT, has_file: false }])
       return envelopeError('Unstubbed API route', 'unknown_error', 500)
     })
 
@@ -230,31 +232,31 @@ describe('DocumentsView', () => {
   it('links each row to its document details', async () => {
     const wrapper = await montar()
 
-    const enlace = wrapper.find(`a[href="/documents/${DOCUMENTO.document_id}"]`)
+    const enlace = wrapper.find(`a[href="/documents/${DOCUMENT.document_id}"]`)
     expect(enlace.exists()).toBe(true)
   })
 
   it('View findings opens the pentest using the document_id query parameter', async () => {
     const wrapper = await montar()
 
-    const enlace = wrapper.find(`a[href="/risks?document_id=${DOCUMENTO.document_id}"]`)
+    const enlace = wrapper.find(`a[href="/risks?document_id=${DOCUMENT.document_id}"]`)
     expect(enlace.exists()).toBe(true)
   })
 
   it('writes filter changes to the URL and reloads the list', async () => {
     const wrapper = await montar()
 
-    await wrapper.find('#filtro-status').setValue('error')
+    await wrapper.find('#filter-status').setValue('error')
     await flushPromises()
 
-    expect(router.currentRoute.value.query['filtro_status']).toBe('error')
-    expect(llamadaAlListado()?.opciones).toEqual({
+    expect(router.currentRoute.value.query['status']).toBe('error')
+    expect(llamadaAlListado()?.options).toEqual({
       params: {
         query: {
           page: 1,
           size: 20,
           status: 'error',
-          scope: 'mis_documentos',
+          scope: 'organization',
         },
       },
     })
@@ -263,19 +265,19 @@ describe('DocumentsView', () => {
   it('writes the template filter to the URL and requests it from the API', async () => {
     const wrapper = await montar()
 
-    await wrapper.find('#filtro-plantilla').setValue(OPCION_PLANTILLA.template_id)
+    await wrapper.find('#filter-template').setValue(TEMPLATE_OPTION.template_id)
     await flushPromises()
 
-    expect(router.currentRoute.value.query['filtro_plantilla']).toBe(
+    expect(router.currentRoute.value.query['template']).toBe(
       '9f0c0000-0000-0000-0000-000000000000',
     )
-    expect(llamadaAlListado()?.opciones).toEqual({
+    expect(llamadaAlListado()?.options).toEqual({
       params: {
         query: {
           page: 1,
           size: 20,
           status: 'todos',
-          scope: 'mis_documentos',
+          scope: 'organization',
           template_id: '9f0c0000-0000-0000-0000-000000000000',
         },
       },
@@ -285,8 +287,8 @@ describe('DocumentsView', () => {
   it('shows the template name and version instead of its UUID', async () => {
     const wrapper = await montar()
 
-    expect(wrapper.find('#filtro-plantilla').text()).toContain('Vulnerability findings · v1')
-    expect(wrapper.find('#filtro-plantilla').text()).not.toContain(OPCION_PLANTILLA.template_id)
+    expect(wrapper.find('#filter-template').text()).toContain('Vulnerability findings · v1')
+    expect(wrapper.find('#filter-template').text()).not.toContain(TEMPLATE_OPTION.template_id)
     expect(wrapper.text()).not.toContain('No analyses are associated')
   })
 
@@ -294,7 +296,7 @@ describe('DocumentsView', () => {
     apiClient.GET.mockImplementation((path: string) => {
       if (path === '/api/v1/permissions') return envelopePermisos(permissionsEfectivos)
       if (path === '/api/v1/templates/filter-options') return envelopeOpcionesTemplate()
-      if (path === '/api/v1/documents') return envelopeListado([DOCUMENTO])
+      if (path === '/api/v1/documents') return envelopeListado([DOCUMENT])
       if (path === '/api/v1/documents/{document_id}/download') {
         return {
           data: { data: { signed_url: 'https://storage.example/report.pdf?download=report.pdf' } },
@@ -315,16 +317,16 @@ describe('DocumentsView', () => {
   })
 
   it('ignores a template filter that is not a UUID', async () => {
-    await montar('/documents?filtro_plantilla=12')
+    await montar('/documents?template=12')
 
-    expect(router.currentRoute.value.query['filtro_plantilla']).toBe('12')
-    expect(llamadaAlListado()?.opciones).toEqual({
+    expect(router.currentRoute.value.query['template']).toBe('12')
+    expect(llamadaAlListado()?.options).toEqual({
       params: {
         query: {
           page: 1,
           size: 20,
           status: 'todos',
-          scope: 'mis_documentos',
+          scope: 'organization',
         },
       },
     })
@@ -333,12 +335,12 @@ describe('DocumentsView', () => {
   it('offers organization scope only when the user has permission', async () => {
     const wrapper = await montar()
 
-    const opciones = wrapper
-      .find('#filtro-ambito')
+    const options = wrapper
+      .find('#filter-scope')
       .findAll('option')
       .map((opcion) => opcion.text())
 
-    expect(opciones).not.toContain('Organization')
+    expect(options).not.toContain('Organization')
   })
 
   it('offers organization scope when the user has permission', async () => {
@@ -346,12 +348,12 @@ describe('DocumentsView', () => {
 
     const wrapper = await montar()
 
-    const opciones = wrapper
-      .find('#filtro-ambito')
+    const options = wrapper
+      .find('#filter-scope')
       .findAll('option')
       .map((opcion) => opcion.text())
 
-    expect(opciones).toContain('Organization')
+    expect(options).toContain('Organization')
   })
 
   it('shows an empty state instead of an error when there are no documents', async () => {
@@ -405,7 +407,7 @@ describe('DocumentsView', () => {
     apiClient.GET.mockImplementation((path: string) => {
       if (path === '/api/v1/permissions') return envelopePermisos(permissionsEfectivos)
       if (path === '/api/v1/documents') {
-        return envelopeListado([DOCUMENTO], {
+        return envelopeListado([DOCUMENT], {
           page: 1,
           total: 47,
           totalPages: 3,
@@ -421,7 +423,7 @@ describe('DocumentsView', () => {
     expect(wrapper.text()).toContain('Page 1 of 3')
     expect(wrapper.text()).toContain('47')
 
-    await wrapper.find('#pagina-siguiente').trigger('click')
+    await wrapper.find('#next-page').trigger('click')
     await flushPromises()
 
     expect(router.currentRoute.value.query['page']).toBe('2')

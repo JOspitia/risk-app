@@ -58,7 +58,7 @@ const VERSION_ACTIVA = {
   instruction: 'Extract the risk fields from the document.',
   schema: ESQUEMA,
   created_at: '2026-11-29T10:00:00Z',
-  analisis: 3,
+  analyses: 3,
 }
 
 const VERSION_ANTERIOR = {
@@ -67,7 +67,7 @@ const VERSION_ANTERIOR = {
   instruction: 'The first version instruction.',
   schema: ESQUEMA,
   created_at: '2026-11-28T10:00:00Z',
-  analisis: 7,
+  analyses: 7,
 }
 
 const DETALLE = {
@@ -78,7 +78,7 @@ const DETALLE = {
   version: 2,
   instruction: VERSION_ACTIVA.instruction,
   schema: ESQUEMA,
-  versiones: [VERSION_ACTIVA, VERSION_ANTERIOR],
+  versions: [VERSION_ACTIVA, VERSION_ANTERIOR],
 }
 
 const DETALLE_INACTIVA = {
@@ -88,7 +88,7 @@ const DETALLE_INACTIVA = {
   active: false,
   organization_id: 'c41a0000-0000-0000-0000-000000000000',
   is_system: false,
-  versiones: [
+  versions: [
     {
       ...VERSION_ACTIVA,
       version: 3,

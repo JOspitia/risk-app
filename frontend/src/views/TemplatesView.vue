@@ -115,7 +115,7 @@ function sePuedeEditar(plantilla: Template): boolean {
       v-if="error !== null"
       id="reintentar-listdo"
       class="mt-3"
-      variante="secundario"
+      variant="secondary"
       @click="cargarTemplates"
     >
       Retry
