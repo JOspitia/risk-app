@@ -140,7 +140,7 @@ def _storage_status(response: httpx.Response) -> int:
     body = _body(response)
     try:
         return int(body["statusCode"])
-    except KeyError, TypeError, ValueError:
+    except (KeyError, TypeError, ValueError):
         return response.status_code
 
 
