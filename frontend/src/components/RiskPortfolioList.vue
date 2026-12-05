@@ -446,7 +446,7 @@ function chooseAcceptancePdf(riskId: string): void {
             <TableColumn>
               <span :class="risk.overdue ? 'font-semibold text-error-text' : ''">
                 <template v-if="mode === 'acceptances'">
-                  {{ risk.decision === 'exception' ? 'Exception' : 'Acceptance' }} · {{ risk.decision_at ?? '—' }}
+                  {{ risk.decision === 'remediation' ? 'Remediation' : 'Acceptance' }} · {{ risk.decision_at ?? '—' }}
                 </template>
                 <template v-else>{{ risk.target_date ?? '—' }}</template>
               </span>

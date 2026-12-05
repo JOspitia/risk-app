@@ -268,5 +268,5 @@ _STATUS_FROM_HTTP = {
     "closed": "closed",
 }
 _STATUS_TO_HTTP = {value: key for key, value in _STATUS_FROM_HTTP.items()}
-_DECISION_FROM_HTTP = {"acceptance": "acceptance", "exception": "exception"}
+_DECISION_FROM_HTTP = {"acceptance": "acceptance", "remediation": "remediation"}
 _DECISION_TO_HTTP = {value: key for key, value in _DECISION_FROM_HTTP.items()}

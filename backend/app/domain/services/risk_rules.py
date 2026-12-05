@@ -14,7 +14,7 @@ RISK_STATUSES = (
     "accepted",
     "closed",
 )
-RISK_DECISIONS = ("acceptance", "exception")
+RISK_DECISIONS = ("acceptance", "remediation")
 
 
 def sanitize_search(text: str) -> str:
@@ -43,7 +43,7 @@ def is_overdue(risk: dict[str, Any], today: date) -> bool:
 
 
 def is_acceptance_current(risk: dict[str, Any], today: date) -> bool:
-    """An acceptance/exception remains current through its expiry date."""
+    """An acceptance/remediation remains current through its expiry date."""
     expiry = date_from_value(risk.get("decision_at")) or date_from_value(risk.get("target_date"))
     return (
         risk.get("status") == "accepted"

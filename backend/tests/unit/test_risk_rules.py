@@ -22,10 +22,13 @@ def test_due_today_is_not_overdue_and_closed_risk_never_expires() -> None:
 def test_current_acceptance_requires_type_and_due_date_today_or_later() -> None:
     today = date(2026, 11, 29)
     assert is_acceptance_current(
-        {"status": "accepted", "decision": "exception", "decision_at": "2026-11-29"}, today
+        {"status": "accepted", "decision": "remediation", "decision_at": "2026-11-29"}, today
     )
     assert not is_acceptance_current(
         {"status": "accepted", "decision": None, "decision_at": "2026-12-01"}, today
+    )
+    assert not is_acceptance_current(
+        {"status": "accepted", "decision": "exception", "decision_at": "2026-11-29"}, today
     )
     assert not is_acceptance_current(
         {"status": "accepted", "decision": "acceptance", "decision_at": "2026-11-28"}, today

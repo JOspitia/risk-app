@@ -590,7 +590,7 @@ status      Open | In remediation | Pending retest |
             Pending validation | Accepted | Closed
 owner       owner's email
 due         target date / acceptance expiration
-decision    (empty) | Risk acceptance | Exception
+decision    (empty) | Risk acceptance | Remediation
 notes       comments and closure validation
 ```
 

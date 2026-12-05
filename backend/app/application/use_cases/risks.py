@@ -583,7 +583,7 @@ def _detailed_report(row: dict[str, Any], today: date) -> dict[str, Any]:
         if isinstance(vulnerability_code, str) and vulnerability_code.strip()
         else ""
     )
-    decision = {"acceptance": "Risk acceptance", "exception": "Exception"}.get(
+    decision = {"acceptance": "Risk acceptance", "remediation": "Remediation"}.get(
         dto.decision or "", ""
     )
     return {

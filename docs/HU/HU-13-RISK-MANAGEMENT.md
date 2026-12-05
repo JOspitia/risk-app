@@ -213,7 +213,7 @@ risks
   status              text not null default 'open'
   assignee            text
   target_date         date
-  decision            text                     -- null | 'acceptance' | 'exception'
+  decision            text                     -- null | 'acceptance' | 'remediation'
   decision_at         date
   notes               text
   created_at          timestamptz not null default now()
@@ -289,7 +289,7 @@ separate permission: document visibility is sufficient.
    - **Status**: one of the six.
    - **Owner**: the email address of the person responsible.
    - **Target date**: the date by which it will be resolved.
-   - **Decision**: none, risk acceptance, or exception.
+   - **Decision**: none, risk acceptance, or remediation.
    - **Notes**: comments and closure validation.
 4. If the selected status is `closed` and notes are empty, the backend responds **422**: “Record the closure validation.”
 5. If the selected status is `accepted` and the decision or expiration date is missing, the backend responds **422**: “An acceptance requires a type and expiration date.”
@@ -345,7 +345,7 @@ separate permission: document visibility is sufficient.
 | SP-09 | The risk's document is **deleted** | The risk is deleted with it (cascade), as is its history | — |
 | SP-10 | Two people change the status **at the same time** | The last write wins. History records **both** changes, with their authors and timestamps | 200 |
 | SP-11 | The user **cannot see** the risk's document | 404. Its existence is not confirmed | 404 |
-| SP-12 | The decision is an **exception** | Accepted like an acceptance: the exception also expires on its date | 200 |
+| SP-12 | The decision is a **remediation** | Accepted like an acceptance: the remediation also expires on its date | 200 |
 
 ---
 
