@@ -200,7 +200,7 @@ onBeforeUnmount(() => {
           to="/"
           class="text-base font-semibold text-text hover:text-primary-text"
         >
-          Risk-app
+          Vulnerabilities
         </RouterLink>
         <!-- The active organization name is drawn only when the contract provides
              it. `ProfileResource` carries `organization_id` and no name, so

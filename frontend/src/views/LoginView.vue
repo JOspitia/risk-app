@@ -61,7 +61,7 @@ async function submit(): Promise<void> {
       <header class="flex items-center justify-between border-b border-border px-6 py-3">
         <div class="flex items-baseline gap-3">
           <span class="text-base font-semibold text-text">
-            Risk-app
+            Vulnerabilities
           </span>
           <span class="text-xs text-text-4">
             Private document analysis
