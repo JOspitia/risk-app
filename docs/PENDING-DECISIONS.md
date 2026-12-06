@@ -410,6 +410,9 @@ Neither option was sufficient on its own. That is why there are two.
   With the service key, RLS would not apply and the probe would misrepresent what the server sees.
 - `supabase/migrations/013_public_health_view.sql`: the view, readable by `anon` and
   by `authenticated`.
+- `supabase/migrations/043_advisor_findings_health_view_and_acl.sql`: the view reads with
+  the privileges of the querying role (`security_invoker`), so the two catalogs it counts
+  gained a read policy for `anon` (ADR-86).
 
 **What was also corrected.** The `public.health` view mentioned in architecture section 8.1
 did not exist in any migration, and `GET /health` did not query it. It now exists, and

@@ -1879,7 +1879,9 @@ the migrations have been applied:
 
 ```sql
 -- Public view: exposes no business data.
-create or replace view public.health as
+create or replace view public.health
+with (security_invoker = true)
+as
   select
     (select count(*) from public.roles) as roles_loaded,
     (select count(*) from public.permissions) as permissions_loaded;
@@ -1887,7 +1889,10 @@ create or replace view public.health as
 
 `GET /ready` returns **200** if the query returns rows and the roles are loaded, and
 **503** if Supabase is unavailable or the schema has not been applied. It does not use
-`service_role`: the view is readable by everyone and contains no user data.
+`service_role`: the view is readable by everyone and contains no user data. The view
+reads with the privileges of the **querying role** (`security_invoker`), so the two
+catalogs it counts are readable by `anon`: they are system reference data with no
+personal data, which the interface already shows to a signed-in user (ADR-86).
 
 Both return the API envelope. A health check that always returns 200 is useless: it cannot
 distinguish "everything is fine" from "the database is unavailable." But one that depends
@@ -2126,6 +2131,8 @@ file, not a new project**.
 | ADR-83 | The analysis response states which template produced it and when | 2026-12-03 | Accepted | The results screen has to tell a non-technical user what was analysed, and the analysis response carried only `template_version`: the template name and the timestamp were columns of `document_analyses` that no DTO exposed, so the screen could not say which template was used or when. `AnalysisResource` now adds `template_name` and `analyzed_at` (`document_analyses.created_at`), both nullable: the name is null when the template is not visible to the actor or no longer exists, and the timestamp is null when it is unknown. The name is resolved under RLS with the actor's JWT, in one batched read and never one query per analysis. `template_id`, `user_id` and `model` stay out of the response: they are internal identifiers or technical detail that a reading surface must not show. The envelope, the status codes, the pagination metadata, the permissions, the `analysis_history` comparison projection, and the reanalysis rule of HU-10 do not change. |
 | ADR-84 | A template field cannot repeat a field of the analysis envelope | 2026-12-03 | Accepted | The first sample seeder declared `title` and `description` as data fields, and the analyses of those templates extracted nothing: the schema describes the `data` object of a finding inside the fixed envelope `{summary, risks[{key, title, description, data, evidence, confidence}]}`, so a repeated name asks the model for something the response already carries, the model returns an empty `data`, and the analysis silently produces no findings. The rule now lives in the domain (`validate_template_schema`): a **top-level** field named `key`, `title`, `description`, `evidence`, or `confidence` is rejected with 422 and the reason; a nested object may still declare its own `title`. It is a domain rule and not only a form check, because the guided form can be bypassed from the advanced mode of the editor and by direct API calls. The status code, the `invalid_template_schema` error code, the envelope, the permissions, and the data model do not change. The repair script inserts corrected versions directly, so the defective templates of the demo can still be repaired. |
 | ADR-85 | The second recorded decision is a remediation, and the stored value is renamed to match | 2026-12-05 | Accepted | The decision vocabulary is part of the data model and of the API contract, so it cannot be renamed in the interface alone: the dropdown, the API, the export and the stored rows would then say different things for the same decision. The customer-facing term for the second decision is "Remediation", so the value is renamed end to end: the domain tuple (`RISK_DECISIONS`), the HTTP mapping, the RPC validation, the CHECK constraint of `risks.decision`, the existing rows, the dropdown options, the acceptances queue label and the exported report label. The rows are renamed and not dropped: the decision keeps its meaning, its expiry date and its history entries. The rules do not change: an accepted risk still requires a decision type and an expiry date, and the expiry applies the same way to a remediation as to an acceptance. `in_remediation` remains a status and not a decision. A decision outside the vocabulary is refused with 422 for every status, so a value the column forbids never reaches the database. |
+
+| ADR-86 | The readiness probe reads the catalog with the querying role, and the trigger functions are not callable by an anonymous visitor | 2026-12-06 | Accepted | The Supabase advisor reported three findings on the deployed schema: an **ERROR** because `public.health` ran with the privileges of its owner (lint 0010), a WARN because `security.token_session_id()` had no `search_path` of its own (lint 0011), and a WARN because `anon` could execute two trigger functions (lint 0028). The view is recreated with `security_invoker = true`, so it enforces the permissions and the RLS policies of the querying role. The probe is a public endpoint and it never reads with the service key, because bypassing RLS would make the probe misrepresent what the server can see; for the counts to stay real, the role and permission catalogs gained a read policy for `anon`. They are system reference data with no personal data, which the interface already shows to a signed-in user. The helper that reads the session claim gets `search_path = ''` because it reads no relation. The two trigger functions lose the EXECUTE grant of `anon`: PostgreSQL does not check that privilege when a trigger fires, and nothing calls them through the Data API. The business RPCs keep their `authenticated` grant (ADR-37). |
 
 
 ### 10.1 Recording a New Decision
