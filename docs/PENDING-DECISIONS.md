@@ -36,7 +36,7 @@ When a question is closed, record the answer here, add it as an ADR in
 | PP-24 | Pentest cloning/versioning | High | **Closed** — inherits service, owner, and name; increments final numeric version segment; does not copy dates or findings |
 | PP-25 | Report and pentest cardinality | High | **Closed** — one PDF per version/report; cloning creates the next report and links its source |
 | PP-26 | Manual expiration date and follow-up grouping | Medium | **Closed** — optional/manual expiration; repeatable follow-ups without calculated periodicity |
-| PP-27 | Reusable email templates | Medium | **Open** — scope, permissions, and editable fields |
+| PP-27 | Reusable email templates | Medium | **Closed** — organization-scoped; managed with `risks.manage`; the body is editable and the subject belongs to the base template (ADR-87) |
 | PP-28 | The name of the active organization in the profile contract | Low | **Open** — the top bar draws nothing until the contract provides it |
 | PP-29 | Whether `/documents` and `/documents/:id` declare `documents.view` in the router | Medium | **Open** — the screen map assigns the permission and the router does not declare it |
 | PP-30 | ADR-76, cited by HU-06, does not exist in the ADR table | Low | **Open** — documentation gap; the decision must be identified, not reconstructed |
@@ -666,16 +666,32 @@ monitoring date or monthly cadence is calculated. `created_at` records when it w
 **Implementation.** Fields `due_date`, `pentest_followups`, and
 `pentest_followup_risks`; ADR-61 and migrations 033–035.
 
-### PP-27 — Custom Email Templates — OPEN
+### PP-27 — Custom Email Templates — CLOSED
 
-**What is being decided.** The customer requests a base template and the ability to create
-reusable templates. It remains to be defined who creates/edits them, their scope (user or
-organization), and whether the subject and body or only the body can be customized.
+**Decision.** Reusable email templates are scoped to the **organization**, not to the
+person. A template is managed by the holders of `risks.manage`: they create, edit,
+activate, and deactivate the organization's templates; every member of the organization
+may use an active template when sending. The **body** is the editable part; the
+**subject** belongs to the base template and is not customizable, so a sent message keeps
+a subject the organization recognizes. A personal template is not a thing: a template is
+shared inside the organization and is listed with its author.
 
-**Partially implemented.** A base template is generated when sending. It remains open
-whether custom templates belong to a person or an organization, who can manage them, and
-which parts (subject/body) are editable. The current permission is `risks.manage`; it will
-not be used as the template-administration contract until this is defined.
+**Rationale.** A pentest report is read by the organization, not by one analyst, and a
+template that only its author can see is a message draft, not a reusable template.
+`risks.manage` is the permission that already guards the sending of a report, so the
+administration of its templates does not introduce a second permission. The subject stays
+fixed because it identifies the report type to the recipient and is part of the base
+contract of the email (ADR-87).
+
+**Implementation.** The scope and the permissions are documented here and in ADR-87. The
+base template continues to be generated when sending, and `risks.manage` remains the
+permission that governs the sending. Building the management interface (create, edit,
+activate, deactivate, list) is a separate delivery and stays open as a proposal.
+
+**Assumption.** The customer did not answer the decision request during the closing of
+the verification gates, so the recommended option was recorded: organization scope,
+`risks.manage` for management, editable body, fixed subject. If the customer decides
+otherwise, ADR-87 is amended and the scope moves with it.
 
 ### PP-16 — Permission Required for Each Role-Catalog Operation
 
