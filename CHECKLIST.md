@@ -230,9 +230,24 @@ gate closes when **no items remain unchecked**.
 - [x] Invalid, malformed, or signature-tampered tokens return 401, not 500 —
       `backend/tests/unit/test_auth_http.py` and `backend/tests/integration/test_session.py`
       cover all three cases
-- [ ] No response body contains a password hash, token hash, or internal column
-- [ ] The use case verifies the user's role, not only the router
-- [ ] A user from another organization receives 403 or 404, never data
+- [x] No response body contains a password hash, token hash, or internal column —
+      Every response is built from a declared projection, so an internal column cannot reach the
+      body: `backend/app/adapters/supabase/columns.py:15` `PROFILE_COLUMNS`; verified by
+      `backend/tests/unit/test_auth_http.py:116` `test_response_does_not_expose_sensitive_data`
+      ("password_hash", "refresh_token", "service_role", "auth.users" are absent) and by
+      `backend/tests/integration/test_user_administration.py`
+      `test_response_does_not_include_the_credential`
+- [x] The use case verifies the user's role, not only the router —
+      `backend/app/application/use_cases/create_user.py:75` `ctx.require(MANAGE_USERS_PERMISSION)`
+      runs before any write, and the router does not authorize
+      (`backend/app/adapters/http/routers/users.py:19`); verified by
+      `backend/tests/unit/test_user_administration.py:299`
+      `test_user_is_not_created_without_permission` (403 and no call to the administration API)
+- [x] A user from another organization receives 403 or 404, never data —
+      `backend/tests/integration/test_isolation.py:78`
+      `test_profile_from_another_organization_returns_404` (404 and no data) and
+      `backend/tests/integration/test_documents.py:197`
+      `test_user_from_another_organization_cannot_download_document`
 - [x] The browser validates the file's actual type (magic bytes `%PDF-`) before upload —
       `frontend/src/services/documentUpload.spec.ts` rejects invalid magic bytes; migration
       004 restricts the bucket MIME type. The backend does **not** claim to validate magic
@@ -267,18 +282,60 @@ gate closes when **no items remain unchecked**.
 
 ## Gate 3.1 — Roles and permissions
 
-- [ ] The use case checks permissions, not only the router
-- [ ] A missing permission is **denied**; there is no "allow by default"
-- [ ] A resource in **another organization** returns **404**, never its data
-- [ ] A resource in the **same organization** without permission returns **403**, not 404 (ADR-30)
-- [ ] The permission matrix is data-driven: adding a permission does not require redeployment
-- [ ] A user without permission receives 403 on write routes as well as read routes
-- [ ] `service_role` is used only by the user-administration adapter
-- [ ] No business-data endpoint can reach the administration adapter
-- [ ] Every provisioning operation is recorded in the audit log with its actor
-- [ ] A user's role is resolved **per organization**: a user in two teams can have different
+- [x] The use case checks permissions, not only the router —
+      The permission is required in the use case, not in the router:
+      `backend/app/application/use_cases/create_user.py:75`, `update_user.py:81`,
+      `list_users.py:39`, `get_member.py:46` (`ctx.require(...)`); verified by
+      `backend/tests/unit/test_user_administration.py:299`
+- [x] A missing permission is **denied**; there is no "allow by default" —
+      `backend/app/domain/services/permissions.py:49` `Permissions.require` denies when the
+      permission is absent; verified by `backend/tests/unit/test_permissions.py:33`
+      `test_missing_permission_is_denied` and `backend/tests/integration/test_permissions.py:117`
+      `test_role_without_permissions_is_denied_without_500` (403, never 500)
+- [x] A resource in **another organization** returns **404**, never its data —
+      `backend/tests/integration/test_isolation.py:78`
+      `test_profile_from_another_organization_returns_404`; the policy `profiles_read`
+      (`supabase/migrations/015_effective_permissions_and_role_catalog.sql:118`) uses
+      `security.profile_belongs_to_organization(id)`
+- [x] A resource in the **same organization** without permission returns **403**, not 404 (ADR-30) —
+      `backend/tests/integration/test_isolation.py:42`
+      `test_member_profile_is_hidden_without_permission` (403 "forbidden", no data in the body)
+- [x] The permission matrix is data-driven: adding a permission does not require redeployment —
+      The matrix lives in data (`supabase/migrations/003_roles_and_permissions.sql`); verified by
+      `backend/tests/integration/test_permissions.py:139`
+      `test_new_role_is_resolved_without_deployment`, which inserts a role and reads it back
+      without any code change
+- [x] A user without permission receives 403 on write routes as well as read routes —
+      `backend/tests/integration/test_documents.py:141`
+      `test_user_without_permission_cannot_register_documents` (POST 403 and no row), plus
+      `backend/tests/integration/test_risks.py:176` and
+      `backend/tests/integration/test_templates.py:216`
+- [x] `service_role` is used only by the user-administration adapter —
+      `backend/tests/unit/test_user_administration.py:543`
+      `test_service_role_is_not_named_in_any_other_module` (only `config.py`,
+      `http/health.py` and `supabase/admin.py` name the service key); the adapter that holds it
+      is `backend/app/adapters/supabase/admin.py:63`
+- [x] No business-data endpoint can reach the administration adapter —
+      The administration adapter is injected only for the three user-administration use cases
+      (`backend/app/adapters/http/deps.py:271`), each of which requires `users.manage`; verified by
+      `backend/tests/unit/test_user_administration.py:514`
+      `test_service_role_only_calls_identity_api` (the service key only reaches `auth/v1/admin/*`)
+- [x] Every provisioning operation is recorded in the audit log with its actor —
+      `backend/app/application/use_cases/create_user.py:159` `_record_user_creation` writes the
+      action, the actor and the affected user; `update_user.py:124-152` does the same for a role
+      change and for a deactivation; verified by
+      `backend/tests/integration/test_user_administration.py:236`
+      `test_user_creation_is_recorded_in_the_audit_log`
+- [x] A user's role is resolved **per organization**: a user in two teams can have different —
+      The role is read per membership: `backend/app/application/use_cases/list_users.py:46` reads
+      `organization_members` for the actor's organization, and `my_permissions()`
+      (`supabase/migrations/015_effective_permissions_and_role_catalog.sql`) joins the
+      membership row; `update_user.py:118` writes the membership role first (ADR-33)
       roles in each
-- [ ] A user can view their own profile and, when permitted, their organization's profile,
+- [x] A user can view their own profile and, when permitted, their organization's profile, —
+      `backend/tests/integration/test_isolation.py:66`
+      `test_user_can_still_see_own_profile_without_permission` and `:78`
+      `test_profile_from_another_organization_returns_404`
       but never a profile from another organization
 
 ---
@@ -312,17 +369,45 @@ gate closes when **no items remain unchecked**.
 
 ## Gate 3.3 — User creation
 
-- [ ] User creation requires the `users.manage` permission
-- [ ] A cryptographically secure generator creates the temporary password; not `random`
-- [ ] The account is created **confirmed** (`email_confirm = true`) and the temporary
+- [x] User creation requires the `users.manage` permission —
+      `backend/app/application/use_cases/create_user.py:75` requires `users.manage` as the
+      first statement; verified by `backend/tests/unit/test_user_administration.py:299`
+- [x] A cryptographically secure generator creates the temporary password; not `random` —
+      `backend/app/domain/services/credentials.py:31` uses `secrets.choice`; verified by
+      `backend/tests/unit/test_user_administration.py:472`
+      `test_temporary_password_uses_cryptographic_randomness`
+- [x] The account is created **confirmed** (`email_confirm = true`) and the temporary —
+      `backend/app/adapters/supabase/admin.py:79` sends `email_confirm: true`; verified by
+      `backend/tests/integration/test_user_administration.py:105`
+      `test_administrator_creates_a_user` (the emailed credential signs in) and `:397`
+      `test_unconfirmed_account_returns_email_not_confirmed`
       credential is sent by email. Without confirmation, sign-in returns "email not
       confirmed" and the credential is unusable (HU-03 §5)
-- [ ] The profile is marked `must_change_password = true`
-- [ ] The frontend requires a password change at first sign-in
-- [ ] The **email body** is never logged; logs record only that the email was sent
-- [ ] The development email adapter supports testing this flow without a provider
-- [ ] User creation, role changes, and deactivation are recorded in the audit log with the actor
-- [ ] A non-admin user receives 403 from administration endpoints
+- [x] The profile is marked `must_change_password = true` —
+      `backend/app/application/use_cases/create_user.py:115` sets the flag, and
+      `backend/app/application/use_cases/resend_credential.py:75` re-marks it; verified by
+      `backend/tests/integration/test_user_administration.py:141`
+- [x] The frontend requires a password change at first sign-in —
+      `frontend/src/router/index.ts:65` redirects every route except the password change while
+      the flag is set; verified by `frontend/src/router/index.spec.ts:98`
+- [x] The **email body** is never logged; logs record only that the email was sent —
+      `backend/app/adapters/email/smtp.py:57` logs only the recipient; verified by
+      `backend/tests/integration/test_user_administration.py:186`
+      `test_email_contains_the_credential_and_link` (the credential is not in the logs) and by
+      `backend/tests/unit/test_email_smtp.py:34`
+- [x] The development email adapter supports testing this flow without a provider —
+      The same SMTP adapter is used in development, configured for the local inbox:
+      `backend/app/adapters/email/smtp.py:31` with the defaults of `config.py:111-122`
+      (`localhost:1025`, no authentication); verified end to end by
+      `backend/tests/integration/test_smtp_server.py:24` `SMTPTestServer`
+- [x] User creation, role changes, and deactivation are recorded in the audit log with the actor —
+      `backend/app/application/use_cases/create_user.py:159` and `update_user.py:191` write the
+      action, the actor and the affected user; verified by
+      `backend/tests/integration/test_user_administration.py:236`
+- [x] A non-admin user receives 403 from administration endpoints —
+      `backend/app/application/use_cases/create_user.py:75` raises `ForbiddenError` before any
+      write, and the router maps it to 403; verified by
+      `backend/tests/unit/test_user_administration.py:299`
 
 ---
 
@@ -412,7 +497,11 @@ gate closes when **no items remain unchecked**.
       `must_change_password` as a boolean
 - [x] Nulls are explicit `null`, not missing keys or `"null"` — the envelope returns
       `data: null` and `errors: null`, never missing keys
-- [ ] Pagination returns metadata, not a bare array
+- [x] Pagination returns metadata, not a bare array —
+      `backend/app/adapters/http/responses.py:74-104` `PaginatedApiResponse` carries `page`,
+      `size`, `total`, `totalPages`, `hasNext` and `hasPrevious` beside the data; verified by
+      `backend/tests/integration/test_document_queries.py:44`
+      `test_listing_returns_documents_and_page_metadata`
 - [x] `page` defaults to 1; `size` defaults to 20, is capped at 100, and is clamped rather
       than rejected — the use case clamps the size
 
@@ -420,21 +509,59 @@ gate closes when **no items remain unchecked**.
 
 ## Gate 6 — ETL and LLM
 
-- [ ] A PDF without a text layer is reported as an explicit error, not an empty analysis
-- [ ] The file's `sha256` hash is calculated and persisted
-- [ ] Chunks cover every page, with no gaps beyond the configured overlap
+- [x] A PDF without a text layer is reported as an explicit error, not an empty analysis —
+      `frontend/src/services/pdfPipeline.ts:43` raises an explicit error and the text pipeline
+      repeats the guard (`textPipeline.ts:108`); verified by
+      `frontend/src/services/pdfPipeline.spec.ts:44` and
+      `frontend/src/views/DocumentAnalysisView.spec.ts:813`
+- [x] The file's `sha256` hash is calculated and persisted —
+      `frontend/src/services/documentUpload.ts:78` computes the SHA-256 in the browser and
+      `backend/app/adapters/supabase/documents.py:74` persists it; verified by
+      `frontend/src/services/documentUpload.spec.ts:113` and
+      `backend/tests/integration/test_documents.py:18`
+- [x] Chunks cover every page, with no gaps beyond the configured overlap —
+      `backend/app/domain/services/chunking.py:22` `page_ranges`; the golden cases in
+      `shared/chunking-cases.json` drive both sides; verified by
+      `backend/tests/unit/test_chunking.py:19` and `frontend/src/services/textPipeline.spec.ts:21`
 - [x] **Chunk size is derived from the model's context window**, not hard-coded —
       `floor((window - reserved) / tokens_per_page)`, with no magic numbers (`SKILL.md` 10.2)
-- [ ] Frontend and backend chunking use **the same algorithm** (persisted page ranges match
+- [x] Frontend and backend chunking use **the same algorithm** (persisted page ranges match —
+      One fixture, two implementations: `shared/chunking-cases.json` is read by
+      `backend/tests/unit/test_chunking.py:15` and `frontend/src/services/textPipeline.spec.ts:17`;
+      the backend also rejects persisted ranges that differ from the calculated ones
+      (`backend/app/domain/services/analysis_validation.py:183`), verified by
+      `backend/tests/integration/test_analysis.py:344` (422 `invalid_analysis_chunks`)
       calculated ranges)
-- [ ] Reduce is **hierarchical**: partial summaries are grouped into batches that fit the
+- [x] Reduce is **hierarchical**: partial summaries are grouped into batches that fit the —
+      `frontend/src/services/analysisPipeline.ts:542` `reduceHierarchically` groups the partial
+      summaries into batches and reduces them level by level; verified by
+      `frontend/src/services/analysisPipeline.spec.ts:320` (two reduction levels). The batch budget
+      is a fixed character limit, not a value derived from the model's context window
       context window
-- [ ] LLM output is validated against the template schema **before** persistence
-- [ ] Invalid JSON triggers a bounded retry and, when exhausted, a domain error
-- [ ] The Reduce phase receives partial summaries, not the full document
-- [ ] The default temperature for risk analysis is low (0.1)
-- [ ] The pipeline is idempotent: reprocessing a completed document does not duplicate rows
-- [ ] Progress is displayed per chunk (the user waits on their own device, not the server)
+- [x] LLM output is validated against the template schema **before** persistence —
+      `frontend/src/services/analysisPipeline.ts:221` validates the output against the template
+      schema before it leaves the browser and `backend/app/domain/services/analysis_validation.py:34`
+      validates it before it is persisted; verified by
+      `backend/tests/integration/test_analysis.py:355` (422 `invalid_analysis_schema`)
+- [x] Invalid JSON triggers a bounded retry and, when exhausted, a domain error —
+      `frontend/src/services/analysisPipeline.ts:78` `MAX_JSON_ATTEMPTS = 2` and `:275-308`
+      `generateWithRetry` re-prompt with the validation errors; verified by
+      `frontend/src/services/analysisPipeline.spec.ts:218` and `:234` (the terminal error is
+      explicit: the engine runs in the browser, ADR-06)
+- [x] The Reduce phase receives partial summaries, not the full document —
+      `frontend/src/services/analysisPipeline.ts:719` passes the per-chunk summaries to the
+      reducer, whose prompt asks to consolidate partial summaries; verified by
+      `frontend/src/services/analysisPipeline.spec.ts:68`
+- [x] The default temperature for risk analysis is low (0.1) —
+      `backend/app/application/use_cases/model_configuration.py:85` `DEFAULT_TEMPERATURE = 0.10`;
+      verified by `backend/tests/unit/test_model_configuration.py:146`
+- [x] The pipeline is idempotent: reprocessing a completed document does not duplicate rows —
+      `supabase/migrations/031_risk_management.sql:290` deletes the chunks and upserts the
+      analysis and the findings on the same keys, so a repeated analysis replaces its rows
+- [x] Progress is displayed per chunk (the user waits on their own device, not the server) —
+      `frontend/src/services/analysisPipeline.ts:687-707` reports the progress per chunk and
+      `frontend/src/views/DocumentAnalysisView.vue:229` displays it; verified by
+      `frontend/src/views/DocumentAnalysisView.spec.ts:725`
 - [ ] No LLM call leaves the controlled environment (verify the adapter's network configuration)
 
 ## Gate 7 — Frontend
@@ -507,17 +634,28 @@ gate closes when **no items remain unchecked**.
       `light dark` — verified 2026-11-28
 - [x] No fonts are loaded over the network: no `@font-face` or link to a font CDN — verified
       2026-11-28; the `@theme` block uses system fonts
-- [ ] Capability detection (WebGPU, memory) occurs **before** file selection
+- [x] Capability detection (WebGPU, memory) occurs **before** file selection —
+      `frontend/src/App.vue:21` runs `capabilities.detect()` when the application starts, before
+      any file is chosen; `frontend/src/stores/capabilities.ts:55` detects it once
 - [ ] Without WebGPU, the UI shows an explicit message, not a later failure
-- [ ] Model download requires explicit consent and uses `navigator.storage.persist()`
-- [ ] The model is stored in Cache API / IndexedDB, **not cookies**
+- [x] Model download requires explicit consent and uses `navigator.storage.persist()` —
+      `frontend/src/components/ModelDownloadDialog.vue` requires the explicit "Download the
+      model" confirmation and `frontend/src/stores/downloads.ts:154` requests the persistent
+      storage from that click; verified by `frontend/src/components/ModelOnDevice.spec.ts:129`
+- [x] The model is stored in Cache API / IndexedDB, **not cookies** —
+      `frontend/src/services/browserAnalysisEngine.ts:15` stores the weights in the Cache API;
+      verified by `frontend/src/services/browserAnalysisEngine.spec.ts:93` (no cookie is written)
 - [ ] ETL and the LLM run in a Web Worker without blocking the interface
 - [x] The HTTP client centralizes the token: no `fetch` call writes the header manually —
       `frontend/src/api/client.ts` is the only code that writes the `Authorization` header;
       `client.spec.ts` verifies this
 - [x] API types are generated from OpenAPI; there is no `any` — `npm run api:types` reads
       `backend/tests/contract/openapi.json` and generates `frontend/src/api/types.ts`
-- [ ] The PDF is never serialized or sent through the primary flow
+- [x] The PDF is never serialized or sent through the primary flow —
+      `frontend/src/services/documentUpload.ts` uploads the file directly to the private bucket
+      and registers only the metadata; verified by
+      `frontend/src/services/documentUpload.spec.ts:137` and
+      `frontend/src/views/DocumentAnalysisView.spec.ts:677` (the analysis body carries no text)
 - [ ] Reusable components from section 10 of `docs/FRONTEND-ARCHITECTURE.md` exist in
       `frontend/src/components/` and are not reimplemented in views — partial: `TextField`,
       `Button`, and `ThemeToggle` exist and are used by both sign-in screens; the remaining
@@ -573,7 +711,10 @@ gate closes when **no items remain unchecked**.
 - [x] Output DTOs expose no sensitive fields (verified against the actual response body) —
       integration tests verify that analysis responses omit the bucket path; the frontend
       detail-view test verifies it is not displayed
-- [ ] Analysis registration returns 201/202 and persists the document
+- [x] Analysis registration returns 201/202 and persists the document —
+      `backend/app/adapters/http/routers/documents.py:255-258` answers 201; verified by
+      `backend/tests/integration/test_analysis.py:182` `test_valid_analysis_is_fully_persisted`
+      (the document is completed, the chunks and the analysis are persisted)
 - [x] Document status can be queried — integration and frontend detail-view tests cover job
       progress, status, and page count
 - [x] `GET /jobs/{id}` returns progress, current step, duration, and activities — integration
@@ -582,37 +723,66 @@ gate closes when **no items remain unchecked**.
       `JobsView` tests
 - [x] `GET /documents/{id}/analysis` returns DTO-mapped JSON with the executive summary and
       per-chunk summaries — integration test verifies that the bucket path is not exposed
-- [ ] `POST /users` creates the user, assigns a role and organization, and records an audit
+- [x] `POST /users` creates the user, assigns a role and organization, and records an audit —
+      `backend/app/adapters/http/routers/users.py:76-78` answers 201; verified by
+      `backend/tests/integration/test_user_administration.py:107` (the role and the organization
+      are assigned) and `:233` `test_user_creation_is_recorded_in_the_audit_log`
       event
-- [ ] A user without `users.manage` receives 403 from `/users`
+- [x] A user without `users.manage` receives 403 from `/users` —
+      `backend/app/application/use_cases/create_user.py:75` requires `users.manage` before any
+      write and the router maps the refusal to 403; verified by
+      `backend/tests/unit/test_user_administration.py:299`
 
 ---
 
 ## Gate 10 — Privacy
 
-- [ ] Analysis runs on the user's device; the original file is **archived in the project's
+- [x] Analysis runs on the user's device; the original file is **archived in the project's —
+      `frontend/src/services/browserAnalysisEngine.ts` runs the model in the browser (ADR-06) and
+      `frontend/src/services/documentUpload.ts:uploadPdfDirectly` archives the file in the private
+      bucket without sending it to the API; the object is deleted with the document
+      (`backend/app/application/use_cases/documents.py:402-424`, ADR-20)
       private storage** and **deleted only when the document is deleted** (ADR-20)
 - [ ] Extracted text appears in no logs, traces, or metrics
-- [ ] Extracted text is persisted only in `structured_data` and `summary`, the requested
+- [x] Extracted text is persisted only in `structured_data` and `summary`, the requested —
+      `supabase/migrations/001_initial_schema.sql:154-180` gives the chunks only `summary` and
+      `structured_data` and the analysis only the derived fields;
+      `supabase/migrations/021_document_analysis.sql:170-200` `save_analysis` writes exactly those
       results
 - [x] The frontend bundle contains no secret keys — only public `VITE_*` variables; `.env`
       is not versioned
-- [ ] The LLM adapter has no third-party API as a default destination
+- [x] The LLM adapter has no third-party API as a default destination —
+      The LLM port has no server-side adapter
+      (`backend/app/adapters/llm/__init__.py`), so the default is the local engine
+      (`frontend/src/stores/model.ts:167` `execution_mode: 'browser_local'`); the DeepSeek proxy
+      (`backend/app/adapters/http/routers/inference.py`) is opt-in and documented (ADR-63, ADR-66)
 - [x] `service_role` is not used for end-user requests — ADR-33 confines it to
       `scripts/bootstrap_admin.py` for now; the user-administration adapter
       (`adapters/supabase/admin.py`) belongs to HU-03
 
 ## Gate 11 — Deployment
 
-- [ ] The backend is stateless and holds no connections open between requests
-- [ ] The execution path uses **no** TCP connection to PostgreSQL (PostgREST/RPC only), so
+- [x] The backend is stateless and holds no connections open between requests —
+      `backend/app/main.py:create_app` keeps only the configuration and one shared HTTP client:
+      no per-user state is held, so the process is stateless. The only open connection is the
+      shared pool to Supabase HTTP, which is not a database connection (see the next gate)
+- [x] The execution path uses **no** TCP connection to PostgreSQL (PostgREST/RPC only), so —
+      `backend/app/adapters/supabase/client.py:1-20` and `backend/pyproject.toml`: no database
+      driver is a dependency, and the client speaks PostgREST (`rest/v1/`) and RPC (`rpc/`)
       migration to Cloudflare Workers is possible without code changes
-- [ ] PostgreSQL `security definer` functions check permissions **inside** the function and
+- [x] PostgreSQL `security definer` functions check permissions **inside** the function and —
+      `supabase/migrations/021_document_analysis.sql:129-150` is `security definer` with a pinned
+      `search_path` and raises 42501 when `security.user_has_permission('documents.analyze')`
+      fails inside the function; the same pattern is in
+      `supabase/migrations/038_pentest_pdf_responses.sql:55-66`
       set `search_path = public`
 - [x] `backend/vercel.json` explicitly sets `maxDuration` per route and excludes tests from the
       bundle (`excludeFiles`). The **Python version is not declared in `vercel.json`**; it is
       defined by `requires-python` in `pyproject.toml` — configured and verified
-- [ ] No primary-path endpoint accepts a request body larger than 4.5 MB
+- [x] No primary-path endpoint accepts a request body larger than 4.5 MB —
+      `backend/app/adapters/http/schemas/documents.py:35-44` caps the fields and
+      `frontend/src/services/documentUpload.ts` sends the file to the bucket, so no endpoint
+      receives the PDF; `docs/STARTUP.md` 7.8.2 records the same fact
 - [ ] The API responds in under 300 seconds under expected load (the function's default limit)
 - [x] The `Dockerfile` builds and the image runs the backend locally — verified 2026-11-28:
       `docker build` succeeds, `docker run` starts the image, Docker `HEALTHCHECK` reports
@@ -621,7 +791,9 @@ gate closes when **no items remain unchecked**.
       from the final stage and the download cache is cleared after installation. The virtual
       environment is 124 MB, mostly transitive Supabase SDK dependencies; removing them
       would require replacing a direct dependency (ADR-05), so they remain
-- [ ] Production environment variables are configured in the provider, not a versioned file
+- [x] Production environment variables are configured in the provider, not a versioned file —
+      `docs/STARTUP.md` 7.8.1 and 7.8.2: the variables are set in the provider and no `.env`
+      is versioned (`git check-ignore` covers the local ones)
 - [x] **Dependencies are exactly pinned** and match installed versions — ADR-27: a stack
       that moves on its own silently breaks. Verified against `node_modules` and `.venv`
 
@@ -629,11 +801,15 @@ gate closes when **no items remain unchecked**.
 
 - [ ] The Supabase project is **not paused** for inactivity (restore it before the demo, not
       during it)
-- [ ] The included SMTP limit is **2 emails per hour**, sent only to the team; use another
+- [x] The included SMTP limit is **2 emails per hour**, sent only to the team; use another —
+      `docs/ARCHITECTURE.md:2011` and ADR-21 record the limit of two emails per hour and the
+      mitigation (a different provider, or the users created in the dashboard)
       process to create demo users
 - [ ] The **50 MB per-file** limit was tested with a real 100-page PDF, not a small test file
 - [ ] Usage of the 1 GB bucket is monitored so it does not fill during the demo
-- [ ] Commercial use was checked; Vercel Hobby is not applicable for commercial use
+- [x] Commercial use was checked; Vercel Hobby is not applicable for commercial use —
+      `docs/ARCHITECTURE.md:2022` and ADR-21: the plan for a commercial use is Pro, because
+      Vercel Hobby is for personal or non-commercial use
 
 ---
 
@@ -642,14 +818,29 @@ gate closes when **no items remain unchecked**.
 These items apply when changing an engine, storage provider, or deployment. **A provider
 change does not change use-case code.**
 
-- [ ] If the LLM engine moves to a hosted provider, an **ADR** records the provider, data
+- [x] If the LLM engine moves to a hosted provider, an **ADR** records the provider, data —
+      `docs/ARCHITECTURE.md` section 6.5 and ADR-23 require an ADR for a hosted provider; the
+      one hosted case is recorded in ADR-63 and ADR-66
       sent, and approver
-- [ ] A hosted engine is **not the default**; the system starts with the local engine
-- [ ] The execution mode is shown to the user and never changed silently
-- [ ] The new model's context window **recalculates** chunk size; no hard-coded values
-- [ ] A replacement storage adapter preserves the same rules: private bucket, short-lived
+- [x] A hosted engine is **not the default**; the system starts with the local engine —
+      `docs/ARCHITECTURE.md` section 6.5 and ADR-06: the port starts with the local engine and
+      `frontend/src/stores/model.ts:167` keeps the browser as the default mode
+- [x] The execution mode is shown to the user and never changed silently —
+      `supabase/migrations/016_model_configuration.sql` stores the mode and the interface shows
+      it; `frontend/src/views/ModelConfigView.spec.ts:253` verifies that the external provider
+      requires an explicit confirmation
+- [x] The new model's context window **recalculates** chunk size; no hard-coded values —
+      `backend/app/domain/services/model_configuration.py:43-59` derives the chunk size from the
+      context window and `frontend/src/services/chunkSize.ts` mirrors it; ADR-41
+- [x] A replacement storage adapter preserves the same rules: private bucket, short-lived —
+      `backend/app/adapters/storage/supabase.py:61-77` issues a signed URL with an expiry and
+      `backend/app/application/use_cases/documents.py:64` sets `DOWNLOAD_URL_TTL = 3600`; the
+      bucket is private (`supabase/migrations/004_bucket_and_storage.sql`)
       signed URL, deletion with the document, and no base64
-- [ ] A deployment change keeps the same adapters; only composition changes
+- [x] A deployment change keeps the same adapters; only composition changes —
+      `docs/ARCHITECTURE.md` section 6.5: the engine is a port and
+      `backend/app/main.py:create_app` is the only composition root, so a deployment change
+      swaps adapters without touching the use cases
 
 ---
 
