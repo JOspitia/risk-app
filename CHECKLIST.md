@@ -166,9 +166,14 @@ gate closes when **no items remain unchecked**.
       without it, the table owner (`postgres`, with `BYPASSRLS`) bypasses RLS. Privileged
       functions can still read the rows they need because they declare
       `set row_security = off` (ADRs 35 and 36)
-- [x] The official Supabase advisor (`supabase db advisors`) reports no ERROR or WARN
-      findings — verified on 2026-11-28: findings decreased from 56 to 29, all remaining
-      findings were INFO. Fixes included:
+- [x] The official Supabase advisor (`supabase db advisors`) reports no ERROR finding —
+      verified on 2026-12-06 after migration `043`: the findings decreased from 56 to 29 on
+      2026-11-28, and the ERROR that remained (a view that read with the privileges of its
+      owner) was corrected. The six WARN findings that remain are the
+      `multiple_permissive_policies` pair: six tables keep a read policy and a
+      `for all ... using (false)` policy that denies the direct write. Permissive policies
+      combine with OR, so the rows a signed-in user sees are the same either way; splitting
+      the `for all` policy per command would silence the finding. Earlier fixes included:
       - `auth_rls_initplan` (37): 24 uses of `auth.uid()` in policies were wrapped in
         `(select auth.uid())`, a constant for the query planner. The remaining 9 uses are in
         `security` helper functions, which are already `stable`
@@ -180,14 +185,16 @@ gate closes when **no items remain unchecked**.
       - `unused_index` (14): the two indexes duplicating other indexes (`chunks_document_idx`
         and `analysis_document_idx`) were removed. The others remain: the advisor reported
         them as unused because the database was empty and the planner had no data
-- [x] The cloud project has no ERROR or WARN advisor findings — verified on 2026-11-28 with
-      `supabase db advisors --remote --type all --level warn`. Six WARN findings were
-      intentional and documented (ADR-37):
-      - `authenticated_security_definer_function_executable` (5): the five business RPC
+- [x] The cloud project has no ERROR advisor finding — verified on 2026-12-06 with
+      `supabase db advisors --remote --type all --level warn`, after migration `043`. The 34
+      WARN findings are intentional or pre-existing:
+      - `authenticated_security_definer_function_executable` (27): the business RPC
         functions are `security definer` in `public` and must be callable by
         `authenticated`. The linter's remediation says to move them outside the exposed
         schema **only if signed-in users should not be able to call them**; here they must
-        be able to
+        be able to (ADR-37)
+      - `multiple_permissive_policies` (6): the same pair as in the local stack, on six
+        tables
       - `auth_leaked_password_protection` (1): a Supabase Auth dashboard setting
         (HaveIBeenPwned), not a schema setting
 

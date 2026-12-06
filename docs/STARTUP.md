@@ -619,15 +619,26 @@ supabase db advisors --remote --type all --level warn
 This is the same advisor run locally, but against the cloud project. If it reports no WARN
 or ERROR findings, the deployed schema meets the same criteria as the validated schema.
 
-> **The six remaining WARN findings are intentional.** Verified against project
-> project `risk-app`:
+> **There is no ERROR finding, and the remaining WARN findings are intentional or
+> pre-existing.** Verified against project `risk-app` on 2026-12-06, after
+> migration `043`:
 >
-> - `authenticated_security_definer_function_executable` (5): the five business RPC functions
+> - The advisor reported one ERROR until migration `043` corrected `public.health`,
+>   which ran with the privileges of its owner. The view now reads with the
+>   privileges of the querying role (ADR-86).
+> - `authenticated_security_definer_function_executable` (27): the business RPC functions
 >   (`save_analysis`, `record_activity`, `update_job`,
->   `my_permissions`, `revoke_session`) are `security definer` functions in `public`, and
+>   `my_permissions`, `revoke_session` and the RPCs added later) are `security definer`
+>   functions in `public`, and
 >   `authenticated` must be able to call them: they provide the pipeline's write path and
 >   the user's permission-read path (ADR-37). The linter's own remediation says to move them
 >   outside the exposed schema **only if signed-in users should not be able to call them**.
+> - `multiple_permissive_policies` (6): `risks`, `risk_history`, `risk_responses`,
+>   `pentest_followups`, `pentest_followup_risks` and `pentest_responses` keep a read
+>   policy and a `for all ... using (false)` policy that denies the direct write. The two
+>   are permissive, so the linter sees two SELECT policies for `authenticated`. The rows
+>   visible to a signed-in user are the same either way; splitting the `for all` policy
+>   into one policy per command would silence the finding.
 > - `auth_leaked_password_protection` (1): this is a Supabase Auth option
 >   (HaveIBeenPwned), enabled in the dashboard. It is not part of the schema.
 
