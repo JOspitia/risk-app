@@ -608,7 +608,7 @@ cannot be styled with the tokens, and the design system is the standard.
 | `/documents/:id` | Analysis details and results | HU-09 | `documents.view` | Complete: states what was analysed (template and version, date, number of findings, sections reviewed) and then presents the findings and the sections as readable lists with labelled fields; download, preview, deletion, and reanalysis are available |
 | `/documents/new` | Pentest/report modal, PDF upload, and local extraction | HU-06 / HU-13 | `documents.analyze` | Complete: captures metadata/owner and clones to a new version without copying findings |
 | `/documents/:id/analysis` | Live analysis tracking | HU-08 | `documents.analyze` | Complete: execution, reporting, and sequential progress for the local queue |
-| `/jobs` | Analysis job inbox and activities | HU-08 | `documents.view` | Complete: recent jobs, activities, and limited retry |
+| `/jobs` | Analyses grouped by document | HU-08 | `documents.view` | Complete: each document is written once with its attempts underneath (the date, the status in plain words, the elapsed time, and the activity read under the attempt); the progress and the current step are shown while the attempt runs, and a stopped attempt offers the retry |
 | `/templates` | Template list | HU-11 | `templates.view` | Complete |
 | `/templates/:id` | Template editor | HU-11 | `templates.edit` | Complete: the fields are captured in a guided form and the JSON Schema is generated from the rows; the raw JSON stays available as an advanced mode, where it is the source of truth |
 | `/model` | Engine configuration | HU-04 | `model_configuration.view` | Complete |

@@ -39,21 +39,29 @@ const job = {
   activities: [],
 }
 
+function detailOf(extra: Record<string, unknown> = {}) {
+  return responseOk({
+    ...job,
+    activities: [{
+      report_id: 'report-1',
+      type: 'chunk',
+      message: 'Block 2 completed.',
+      start_page: 4,
+      end_page: 6,
+      duration_ms: 3000,
+      created_at: '2026-11-29T10:00:12Z',
+    }],
+    ...extra,
+  })
+}
+
 describe('JobsView', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     api.get.mockReset()
     api.get.mockImplementation(async (path: string) => {
       if (path === '/api/v1/jobs') return responseOk([job])
-  return responseOk({ ...job, activities: [{
-        report_id: 'report-1',
-        type: 'chunk',
-        message: 'Block 2 completed.',
-        start_page: 4,
-        end_page: 6,
-        duration_ms: 3000,
-        created_at: '2026-11-29T10:00:12Z',
-      }] })
+      return detailOf()
     })
   })
 
@@ -61,40 +69,45 @@ describe('JobsView', () => {
     vi.useRealTimers()
   })
 
-  it('lists job progress and opens its activity log', async () => {
+  it('lists the analyses with the document written once', async () => {
     const wrapper = mount(JobsView)
     await flushPromises()
 
-    expect(wrapper.text()).toContain('Analysis tracking')
-    expect(wrapper.text()).toContain('In progress')
+    expect(wrapper.text()).toContain('Analyses')
+    expect(wrapper.text()).toContain('Quarterly pentest')
+    // The document identity is written once: the file, the service and the
+    // owner are not repeated on every attempt.
+    expect(wrapper.text()).toContain('pentest-report.pdf · Cloud platform · 2.4 · Security team')
+    expect(wrapper.text()).toContain('Analyses')
     // The status is a readable label, never the key the system stores
     // (section 14 of `docs/FRONTEND-ARCHITECTURE.md`).
+    expect(wrapper.text()).toContain('Analyzing')
     expect(wrapper.text()).not.toContain('in_progress')
     expect(wrapper.text()).toContain('Block 2 of 4 analyzed.')
     expect(wrapper.text()).toContain('00:12')
-    expect(wrapper.text()).toContain('Quarterly pentest')
-    expect(wrapper.text()).toContain('Cloud platform')
-    expect(wrapper.text()).toContain('Security team')
-    expect(wrapper.text()).not.toContain(job.id)
-    expect(wrapper.text()).not.toContain(job.document_id)
-
-    const viewActivity = wrapper.findAll('button').find((button) => button.text() === 'View activity')
-    expect(viewActivity).toBeDefined()
-    await viewActivity?.trigger('click')
-    await flushPromises()
-
-    expect(wrapper.text()).toContain('Block 2 completed.')
-    expect(wrapper.text()).toContain('pages 4–6')
     expect(wrapper.text()).not.toContain(job.id)
     expect(wrapper.text()).not.toContain(job.document_id)
   })
 
-  it('shows an empty state when no jobs have started', async () => {
+  it('groups the attempts of the same document under it', async () => {
+    api.get.mockResolvedValue(responseOk([
+      { ...job, id: 'job-2', started_at: '2026-11-29T12:00:00Z', status: 'completed' },
+      { ...job, id: 'job-1', started_at: '2026-11-29T10:00:00Z', status: 'completed' },
+    ]))
+    const wrapper = mount(JobsView)
+    await flushPromises()
+
+    // One document, two attempts: the document is written once.
+    expect(wrapper.text().match(/Quarterly pentest/g)).toHaveLength(1)
+    expect(wrapper.findAll('li')).toHaveLength(2)
+  })
+
+  it('shows an empty state when no analyses have started', async () => {
     api.get.mockResolvedValue(responseOk([]))
     const wrapper = mount(JobsView)
     await flushPromises()
 
-    expect(wrapper.text()).toContain('No analyses started')
+    expect(wrapper.text()).toContain('No analyses yet')
   })
 
   it('humanizes a step that was stored as a key, and leaves a reported sentence alone', async () => {
@@ -126,11 +139,25 @@ describe('JobsView', () => {
     expect(alert.classes()).not.toContain('border-error-border')
   })
 
+  it('opens the activity of an attempt under the attempt', async () => {
+    const wrapper = mount(JobsView)
+    await flushPromises()
+
+    const details = wrapper.findAll('button').find((button) => button.text() === 'Details')
+    expect(details).toBeDefined()
+    await details?.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Block 2 completed.')
+    expect(wrapper.text()).toContain('pages 4–6')
+    expect(wrapper.text()).not.toContain(job.id)
+    expect(wrapper.text()).not.toContain(job.document_id)
+  })
+
   it('labels an activity without a message instead of showing its key', async () => {
     api.get.mockImplementation(async (path: string) => {
       if (path === '/api/v1/jobs') return responseOk([job])
-      return responseOk({
-        ...job,
+      return detailOf({
         activities: [{
           report_id: 'report-1',
           type: 'chunk',
@@ -144,20 +171,23 @@ describe('JobsView', () => {
     })
     const wrapper = mount(JobsView)
     await flushPromises()
-    const viewActivity = wrapper.findAll('button').find((button) => button.text() === 'View activity')
-    await viewActivity?.trigger('click')
+    const details = wrapper.findAll('button').find((button) => button.text() === 'Details')
+    await details?.trigger('click')
     await flushPromises()
 
     expect(wrapper.text()).toContain('Chunk')
     expect(wrapper.text()).not.toContain('chunk')
   })
 
-  it('offers retry for an interrupted job and hides the action at the limit', async () => {
+  it('offers retry for a stopped attempt and hides the action at the limit', async () => {
     api.get.mockResolvedValue(responseOk([
       { ...job, status: 'interrupted', retry_count: 2 },
     ]))
     const wrapper = mount(JobsView)
     await flushPromises()
+
+    // A stopped attempt is "Stopped" for the person reading it.
+    expect(wrapper.text()).toContain('Stopped')
 
     const retryButton = wrapper.findAll('button').find((button) => button.text() === 'Retry analysis')
     expect(retryButton).toBeDefined()
@@ -175,15 +205,14 @@ describe('JobsView', () => {
     expect(wrapper.findAll('button').some((button) => button.text() === 'Retry analysis')).toBe(false)
   })
 
-  it('automatically refreshes the selected job every two seconds', async () => {
+  it('automatically refreshes the running attempt every two seconds', async () => {
     let detail = 0
     api.get.mockImplementation(async (path: string) => {
       if (path === '/api/v1/jobs') {
         return responseOk([{ ...job, progress: detail === 0 ? 45 : 70 }])
       }
       detail += 1
-      return responseOk({
-        ...job,
+      return detailOf({
         progress: detail === 1 ? 45 : 70,
         activities: [{
           report_id: `report-${detail}`,
@@ -198,8 +227,8 @@ describe('JobsView', () => {
     })
     const wrapper = mount(JobsView)
     await flushPromises()
-    const viewActivity = wrapper.findAll('button').find((button) => button.text() === 'View activity')
-    await viewActivity?.trigger('click')
+    const details = wrapper.findAll('button').find((button) => button.text() === 'Details')
+    await details?.trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain('Block 2 completed.')
 

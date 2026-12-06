@@ -304,7 +304,9 @@ gate closes when **no items remain unchecked**.
       interface — `frontend/src/services/analysisQueue.ts` and
       `frontend/src/views/DocumentAnalysisView.spec.ts`
 - [x] The UI shows the percentage, current step in plain language, and elapsed time —
-      `frontend/src/views/JobsView.vue` and `frontend/src/views/JobsView.spec.ts`
+      `frontend/src/views/JobsView.vue` and `frontend/src/views/JobsView.spec.ts`; the progress
+      and the step are shown while the attempt runs, and a finished attempt shows its status and
+      its elapsed time instead of a step that repeats the status
 
 ---
 
