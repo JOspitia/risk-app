@@ -14,6 +14,7 @@ from app.domain.errors import (
 )
 
 DOCUMENTS_BUCKET = "documents"
+RESPONSES_BUCKET = "responses"
 
 
 class SupabasePrivateFile:
@@ -26,6 +27,7 @@ class SupabasePrivateFile:
         token: str,
         url_public: str | None = None,
         transport: httpx.AsyncBaseTransport | None = None,
+        bucket: str = DOCUMENTS_BUCKET,
     ) -> None:
         self._storage_url = f"{supabase_url.rstrip('/')}/storage/v1/"
         # The browser receives the signed URL, so it must use the **public** URL:
@@ -36,6 +38,10 @@ class SupabasePrivateFile:
             "apikey": anon_key,
             "Authorization": f"Bearer {token}",
         }
+        # The bucket is a parameter because the project has two private buckets:
+        # `documents` holds the archived reports and `responses` holds the PDF
+        # responses of the findings and of the pentest (HU-13).
+        self._bucket = bucket
         # The transport can be injected (like the API HTTP client), allowing
         # tests to intercept Storage without opening a socket.
         self._transport = transport
@@ -49,7 +55,7 @@ class SupabasePrivateFile:
         """
         body = await self._request(
             "GET",
-            f"object/info/{DOCUMENTS_BUCKET}/{path}",
+            f"object/info/{self._bucket}/{path}",
             no_file="The file does not exist in Storage yet",
         )
         content_type = body.get("content_type", body.get("contentType"))
@@ -66,7 +72,7 @@ class SupabasePrivateFile:
         """
         body = await self._request(
             "POST",
-            f"object/sign/{DOCUMENTS_BUCKET}/{path}",
+            f"object/sign/{self._bucket}/{path}",
             body={"expiresIn": expires_in},
             no_file="This document has no archived file",
         )
@@ -80,7 +86,7 @@ class SupabasePrivateFile:
         """Delete an object using the actor's JWT and Storage RLS."""
         await self._request(
             "DELETE",
-            f"object/{DOCUMENTS_BUCKET}",
+            f"object/{self._bucket}",
             body={"prefixes": [path]},
         )
 

@@ -18,7 +18,7 @@ from typing import cast
 from fastapi import Request
 
 from app.adapters.email.smtp import SMTPEmailNotifier
-from app.adapters.storage.supabase import SupabasePrivateFile
+from app.adapters.storage.supabase import RESPONSES_BUCKET, SupabasePrivateFile
 from app.adapters.supabase.admin import SupabaseUserAdministrator
 from app.adapters.supabase.audit import SupabaseAuditRepository
 from app.adapters.supabase.client import DataClient
@@ -399,6 +399,21 @@ def _private_file(request: Request) -> SupabasePrivateFile:
     )
 
 
+def _response_file(request: Request) -> SupabasePrivateFile:
+    """Return the adapter of the `responses` bucket (the PDF responses)."""
+    client = data_client(request)
+    config = cast(Config, request.app.state.config)
+    if client.token is None:
+        raise UnauthenticatedError()
+    return SupabasePrivateFile(
+        supabase_url=config.supabase_url,
+        anon_key=config.supabase_anon_key,
+        token=client.token,
+        url_public=config.url_public,
+        bucket=RESPONSES_BUCKET,
+    )
+
+
 def case_list_documents(request: Request) -> ListDocuments:
     client = data_client(request)
     return ListDocuments(
@@ -473,6 +488,8 @@ def case_delete_document(request: Request) -> DeleteDocument:
         documents=DocumentRepositorySupabase(client),
         files=_private_file(request),
         audit=SupabaseAuditRepository(client),
+        risks=RiskRepositorySupabase(client),
+        response_files=_response_file(request),
     )
 
 

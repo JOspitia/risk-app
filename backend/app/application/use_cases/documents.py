@@ -46,6 +46,7 @@ from app.domain.ports.documents import (
 )
 from app.domain.ports.model_configuration import EngineConfigurationRepository
 from app.domain.ports.reanalysis import AnalysisQuery, CurrentAnalysis
+from app.domain.ports.risks import RiskRepository
 from app.domain.ports.templates import ExtractionTemplate, TemplateRepository
 from app.domain.services.analysis_comparison import ComparableAnalysis, compare_analyses
 from app.domain.services.analysis_validation import validate_analysis_result
@@ -405,6 +406,8 @@ class DeleteDocument:
     documents: DocumentRepository
     files: PrivateFile
     audit: AuditRepository
+    risks: RiskRepository | None = None
+    response_files: PrivateFile | None = None
 
     async def execute(self, document_id: UUID, ctx: AuditContext) -> None:
         ctx.require(DELETE_PERMISSION)
@@ -430,6 +433,8 @@ class DeleteDocument:
                     detail=message,
                 ) from error
 
+        await self._delete_response_files(document_id, ctx)
+
         try:
             await self.documents.delete(document_id, ctx.ip, ctx.user_agent)
         except DomainError as error:
@@ -439,6 +444,27 @@ class DeleteDocument:
                 getattr(error, "detail", None) or str(error),
             )
             raise
+
+    async def _delete_response_files(self, document_id: UUID, ctx: AuditContext) -> None:
+        """Delete the PDF responses of the report and of its findings.
+
+        The objects live in the `responses` bucket (HU-13). The rows are
+        removed by the deletion function, so the paths are read first. A
+        failure stops the deletion: the report must not be deleted while its
+        response files stay in Storage.
+        """
+        if self.risks is None or self.response_files is None:
+            return
+        for path in await self.risks.list_response_file_paths(document_id):
+            try:
+                await _delete_file_verified(self.response_files, path)
+            except DomainError as error:
+                message = getattr(error, "detail", None) or str(error)
+                await self._record_failure(ctx, document_id, message)
+                raise UnexpectedError(
+                    "Could not delete the document and its response files",
+                    detail=message,
+                ) from error
 
     async def _record_failure(
         self,

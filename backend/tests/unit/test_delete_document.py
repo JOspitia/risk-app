@@ -182,3 +182,61 @@ async def test_administrator_can_delete_a_document_in_their_organization() -> No
 
     assert storage.deletions == [PATH]
     assert len(repo.deletions) == 1
+
+
+class InMemoryRisks:
+    """The PDF responses of the report and of its findings."""
+
+    def __init__(self, paths: list[str]) -> None:
+        self.paths = paths
+        self.reads = 0
+
+    async def list_response_file_paths(self, document_id: UUID) -> list[str]:
+        self.reads += 1
+        return list(self.paths)
+
+
+def _use_case_with_responses(
+    paths: list[str],
+    response_error: Exception | None = None,
+) -> tuple[DeleteDocument, InMemoryRepository, InMemoryStorage, InMemoryAudit, InMemoryStorage]:
+    repo = InMemoryRepository(_document())
+    storage = InMemoryStorage()
+    audit = InMemoryAudit()
+    responses = InMemoryStorage(response_error)
+    use_case = DeleteDocument(
+        repo,
+        storage,
+        audit,
+        risks=InMemoryRisks(paths),
+        response_files=responses,
+    )
+    return use_case, repo, storage, audit, responses
+
+
+async def test_response_files_are_deleted_before_the_document_is_removed() -> None:
+    """A report carries PDF responses; they must not survive its deletion."""
+    use_case, repo, _storage, _audit, responses = _use_case_with_responses(
+        [f"{OWNER_ID}/pentest/{DOCUMENT_ID}/a.pdf", f"{OWNER_ID}/{OWNER_ID}/b.pdf"]
+    )
+
+    await use_case.execute(DOCUMENT_ID, _context())
+
+    assert responses.deletions == [
+        f"{OWNER_ID}/pentest/{DOCUMENT_ID}/a.pdf",
+        f"{OWNER_ID}/{OWNER_ID}/b.pdf",
+    ]
+    assert len(repo.deletions) == 1
+
+
+async def test_a_failing_response_file_stops_the_deletion_and_is_audited() -> None:
+    use_case, repo, _storage, audit, responses = _use_case_with_responses(
+        [f"{OWNER_ID}/pentest/{DOCUMENT_ID}/a.pdf"],
+        response_error=ServiceUnavailableError("Storage did not respond"),
+    )
+
+    with pytest.raises(UnexpectedError):
+        await use_case.execute(DOCUMENT_ID, _context())
+
+    assert repo.deletions == []
+    assert any(event.action == "document.delete_failed" for event in audit.events)

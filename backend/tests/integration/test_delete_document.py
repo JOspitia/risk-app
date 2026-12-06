@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import uuid
+
 import httpx
 import pytest
 from fastapi.testclient import TestClient
@@ -247,3 +249,97 @@ def test_shared_user_cannot_delete_but_administrator_can(
         headers={"Authorization": f"Bearer {administrator.token}"},
     )
     assert admin_deletion.status_code == 200, admin_deletion.text
+
+
+def _upload_response(
+    local_config,
+    token: str,
+    path: str,
+) -> None:
+    """Upload a PDF response into the `responses` bucket."""
+    upload = httpx.post(
+        f"{local_config.supabase_url}/storage/v1/object/responses/{path}",
+        headers={
+            "apikey": local_config.supabase_anon_key,
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/pdf",
+            "x-upsert": "false",
+        },
+        content=b"%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\n%%EOF",
+        timeout=30,
+    )
+    assert upload.status_code in (200, 201), upload.text
+
+
+def test_deletion_removes_the_pdf_responses_of_the_report(
+    client: TestClient,
+    test_user,
+    admin: SupabaseAdmin,
+    local_config,
+) -> None:
+    """Deleting a report deletes the PDF responses of its findings and of the pentest.
+
+    The objects of the `responses` bucket used to survive the deletion of the
+    report: the rows cascaded, the files stayed in Storage forever (gate 13.1
+    and 13.5 of `CHECKLIST.md`).
+    """
+    owner = test_user(role="admin")
+    data = _register(client, owner, "c" * 64)
+    _upload_and_confirm(client, owner, data, local_config)
+    document_id = data["document_id"]
+    risk = admin.insert(
+        "risks",
+        {
+            "document_id": document_id,
+            "key": "C.1",
+            "title": "Finding with a response",
+            "description": "Description",
+            "confidence": "high",
+            "data": {"code": "C.1"},
+            "detected_in_analysis": True,
+        },
+    )
+    headers = {"Authorization": f"Bearer {owner.token}"}
+
+    finding_path = f"{owner.id}/{risk['id']}/{uuid.uuid4()}.pdf"
+    _upload_response(local_config, owner.token, finding_path)
+    finding_registration = client.post(
+        f"/api/v1/risks/{risk['id']}/responses",
+        headers=headers,
+        json={
+            "file_path": finding_path,
+            "file_name": "finding-response.pdf",
+            "size_bytes": 48,
+        },
+    )
+    assert finding_registration.status_code == 200, finding_registration.text
+
+    pentest_path = f"{owner.id}/pentest/{document_id}/{uuid.uuid4()}.pdf"
+    _upload_response(local_config, owner.token, pentest_path)
+    pentest_registration = client.post(
+        f"/api/v1/risks/pentest/{document_id}/response-files",
+        headers=headers,
+        json={
+            "file_path": pentest_path,
+            "file_name": "pentest-response.pdf",
+            "size_bytes": 48,
+        },
+    )
+    assert pentest_registration.status_code == 200, pentest_registration.text
+
+    deletion = client.delete(f"/api/v1/documents/{document_id}", headers=headers)
+    assert deletion.status_code == 200, deletion.text
+
+    assert admin.rows("risk_responses", {"risk_id": f"eq.{risk['id']}"}) == []
+    assert admin.rows("pentest_responses", {"document_id": f"eq.{document_id}"}) == []
+    for path in (finding_path, pentest_path):
+        info = httpx.get(
+            f"{local_config.supabase_url}/storage/v1/object/info/responses/{path}",
+            headers={
+                "apikey": local_config.supabase_service_role_key,
+                "Authorization": f"Bearer {local_config.supabase_service_role_key}",
+            },
+            timeout=30,
+        )
+        assert info.status_code == 400, info.text
+        assert info.json().get("statusCode") == "404"
