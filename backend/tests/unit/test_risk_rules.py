@@ -1,12 +1,18 @@
 from datetime import date
 
+import pytest
+
+from app.domain.errors import InvalidOperationError
 from app.domain.services.risk_rules import (
+    RISK_DECISIONS,
     has_follow_up_this_month,
     is_acceptance_current,
     is_overdue,
     needs_follow_up,
     validate_risk_management,
 )
+
+pytestmark = pytest.mark.unit
 
 
 def test_open_risk_with_yesterdays_due_date_is_overdue() -> None:
@@ -33,6 +39,18 @@ def test_current_acceptance_requires_type_and_due_date_today_or_later() -> None:
     assert not is_acceptance_current(
         {"status": "accepted", "decision": "acceptance", "decision_at": "2026-11-28"}, today
     )
+
+
+def test_the_domain_vocabulary_is_acceptance_and_remediation() -> None:
+    assert RISK_DECISIONS == ("acceptance", "remediation")
+
+
+def test_management_refuses_a_decision_outside_the_vocabulary_for_any_status() -> None:
+    for status in ("open", "in_remediation", "pending_retest", "pending_validation"):
+        with pytest.raises(InvalidOperationError):
+            validate_risk_management(
+                status=status, decision="exception", decision_date=None, closure_note=None
+            )
 
 
 def test_follow_up_in_current_month_covers_month_but_other_types_do_not() -> None:

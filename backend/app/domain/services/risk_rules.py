@@ -90,6 +90,8 @@ def validate_risk_management(
 
     if status not in RISK_STATUSES:
         raise InvalidOperationError("The vulnerability status is invalid")
+    if decision is not None and decision not in RISK_DECISIONS:
+        raise InvalidOperationError("The decision type is invalid")
     if status == "closed" and not (closure_note or "").strip():
         raise InvalidOperationError("Enter a closure validation note")
     if status == "accepted" and (decision not in RISK_DECISIONS or decision_date is None):

@@ -67,6 +67,9 @@ begin
      and nullif(btrim(coalesce(p_history_note, p_notes)), '') is null then
     raise exception 'closure_without_validation' using errcode = 'P0901';
   end if;
+  if p_decision is not null and p_decision not in ('acceptance', 'remediation') then
+    raise exception 'invalid_risk_decision' using errcode = 'P0904';
+  end if;
   if p_status = 'accepted'
      and (p_decision is null or p_decision not in ('acceptance', 'remediation') or p_decision_at is null) then
     raise exception 'incomplete_acceptance' using errcode = 'P0902';

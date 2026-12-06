@@ -25,6 +25,8 @@ USER_ID = UUID("00000000-0000-0000-0000-000000000001")
 ORGANIZATION_ID = UUID("00000000-0000-0000-0000-000000000002")
 RISK_ID = UUID("00000000-0000-0000-0000-000000000003")
 
+pytestmark = pytest.mark.unit
+
 
 def audit_context(*permissions: str) -> AuditContext:
     return AuditContext(
@@ -310,6 +312,16 @@ async def test_general_report_groups_by_document_and_detailed_report_hides_inter
     assert detailed[1]["vulnerability"] == ""
     assert detailed[1]["title"] == "Test finding"
     assert all("id" not in row and "document_id" not in row for row in detailed)
+
+
+@pytest.mark.asyncio
+async def test_detailed_report_names_the_remediation_decision() -> None:
+    finding = risk(data={"code": "C.1", "severity": "High"}, decision="remediation")
+    repo = FakeRiskRepository([finding])
+
+    detailed = await GenerateRiskReport(repo).execute("detailed", audit_context("documents.view"))
+
+    assert detailed[0]["decision"] == "Remediation"
 
 
 @pytest.mark.asyncio
