@@ -138,9 +138,12 @@ def _storage_status(response: httpx.Response) -> int:
     in `statusCode`.
     """
     body = _body(response)
+    # The parentheses are kept with a formatter skip: the project targets
+    # Python 3.14, where PEP 758 allows dropping them, but keeping them lets
+    # the file parse on the older interpreters some tooling still uses.
     try:
         return int(body["statusCode"])
-    except (KeyError, TypeError, ValueError):
+    except (KeyError, TypeError, ValueError):  # fmt: skip
         return response.status_code
 
 
