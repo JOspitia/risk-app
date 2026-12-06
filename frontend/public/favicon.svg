@@ -1,0 +1,19 @@
+<!--
+  Application icon.
+
+  The mark is the context of the product: a security report (the sheet) with a
+  finding on it (the amber badge). The colors are the design tokens of the
+  application, so the icon does not introduce a color outside the palette:
+  the primary blue is the identity, the sheet uses the text color, and the
+  badge uses the warning color.
+
+  The tile carries its own color, so the icon reads the same in the light and
+  the dark mode and against any browser chrome.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-label="Vulnerabilities">
+  <title>Vulnerabilities</title>
+  <rect width="32" height="32" rx="7" fill="#2a6fd4" />
+  <path d="M8.5 5h8L21 9.5v16a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 7 25.5V6.5A1.5 1.5 0 0 1 8.5 5Z" fill="#f4f8fd" />
+  <path d="M16.5 5v4.5H21L16.5 5Z" fill="#c2d0e2" />
+  <path d="M23 15.5 28.5 25.5h-11L23 15.5Z" fill="#e3bc63" stroke="#2a6fd4" stroke-width="2" stroke-linejoin="round" paint-order="stroke" />
+</svg>
