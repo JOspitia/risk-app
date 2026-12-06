@@ -590,9 +590,12 @@ status      Open | In remediation | Pending retest |
             Pending validation | Accepted | Closed
 owner       owner's email
 due         target date / acceptance expiration
-decision    (empty) | Risk acceptance | Exception
+decision    (empty) | Risk acceptance | Remediation
 notes       comments and closure validation
 ```
+
+The prototype calls the second decision `Exception`; this project calls it
+**Remediation** (ADR-85), and the stored value was renamed with it.
 
 **What this does NOT resolve.** The prototype extracts from a **pentest**: a report where a
 human has already identified the findings. An arbitrary PDF does not come with "`F-001`,

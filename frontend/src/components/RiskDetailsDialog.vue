@@ -111,7 +111,7 @@ watch(historyFilter, () => {
 
 const decisionOptions = [
   { value: 'acceptance', text: 'Acceptance' },
-  { value: 'exception', text: 'Exception' },
+  { value: 'remediation', text: 'Remediation' },
 ]
 
 watch(

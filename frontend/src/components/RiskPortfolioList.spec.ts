@@ -130,6 +130,21 @@ describe('RiskPortfolioList', () => {
     expect(wrapper.text()).not.toContain('12345678-1234-1234-1234-123456789012')
   })
 
+  it('names the remediation decision in the acceptances queue', async () => {
+    api.listAcceptedRisks.mockResolvedValue([
+      {
+        ...risk,
+        status: 'accepted',
+        decision: 'remediation',
+        decision_at: '2027-06-30',
+      },
+    ])
+    const wrapper = mount(RiskPortfolioList, { props: { mode: 'acceptances' } })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Remediation · 2027-06-30')
+  })
+
   it('shows the acceptance PDF and offers uploading evidence without opening the detail', async () => {
     api.listAcceptedRisks.mockResolvedValue([
       {

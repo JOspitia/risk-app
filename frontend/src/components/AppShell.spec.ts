@@ -80,7 +80,7 @@ describe('AppShell', () => {
 
   it('renders the top bar with the user name and role', async () => {
     const { wrapper } = await mountShell()
-    expect(wrapper.text()).toContain('Risk-app')
+    expect(wrapper.text()).toContain('Vulnerabilities')
     expect(wrapper.text()).toContain('Carlos Gomez')
     expect(wrapper.text()).toContain('Administrator')
     expect(wrapper.find('#test-content').exists()).toBe(true)

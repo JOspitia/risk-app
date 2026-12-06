@@ -83,6 +83,21 @@ function followUpButton(wrapper: VueWrapper): DOMWrapper<Element> {
   return button
 }
 
+/**
+ * The decision control, found through its label.
+ *
+ * The field id is generated, so the association between the label and the
+ * control is what identifies it.
+ */
+function decisionField(wrapper: VueWrapper): DOMWrapper<Element> {
+  const label = wrapper.findAll('label').find((item) => item.text() === 'Decision')
+  if (!label) throw new Error('The decision field is missing from the dialog')
+  const fieldId = label.attributes('for')
+  const field = wrapper.findAll('select').find((item) => item.attributes('id') === fieldId)
+  if (!field) throw new Error('The decision label has no control')
+  return field
+}
+
 describe('RiskDetailsDialog', () => {
   it('emits management changes using the API field names', async () => {
     const wrapper = mount(RiskDetailsDialog, {
@@ -127,6 +142,32 @@ describe('RiskDetailsDialog', () => {
 
     expect(wrapper.text()).toContain('An acceptance requires a decision type and an expiry date.')
     expect(wrapper.emitted('save')).toBeUndefined()
+  })
+
+  it('offers the acceptance and remediation decisions, and sends the chosen one', async () => {
+    const wrapper = mount(RiskDetailsDialog, {
+      props: {
+        open: true,
+        detail: details,
+        editable: true,
+      },
+    })
+
+    const decision = decisionField(wrapper)
+    expect(decision.findAll('option').map((option) => option.text())).toEqual([
+      'No decision',
+      'Acceptance',
+      'Remediation',
+    ])
+
+    await decision.setValue('remediation')
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'Save management changes')!
+      .trigger('click')
+    await flushPromises()
+
+    expect(wrapper.emitted('save')?.[0]?.[0]).toMatchObject({ decision: 'remediation' })
   })
 
   it('shows status history as a read-only transition timeline with the actor name', () => {

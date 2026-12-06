@@ -670,7 +670,7 @@ change does not change use-case code.**
       machine is invented
 - [x] Assignee is free-form human data; they need not be a system user — `text` column, HU-13 §5
 - [x] Target date is optional — nullable column and tests for risks without a date
-- [x] `acceptance`/`exception` decisions require a date — use-case and RPC validation plus
+- [x] `acceptance`/`remediation` decisions require a date — use-case and RPC validation plus
       unit and integration tests
 - [x] History is append-only — RLS denies direct writes; RPCs only insert, and no edit/delete
       endpoint exists
