@@ -19,6 +19,7 @@ request path; it is used only by the user-administration adapter (`SKILL.md` 9.2
 
 from __future__ import annotations
 
+from collections.abc import Awaitable
 from dataclasses import dataclass
 from typing import Any
 
@@ -33,6 +34,7 @@ from app.domain.errors import (
     InvalidConfigurationError,
     InvalidOperationError,
     NotFoundError,
+    ServiceUnavailableError,
     SessionNotRevocableError,
     SystemRoleError,
     UnauthenticatedError,
@@ -97,6 +99,23 @@ def create_http_client(supabase_url: str, anon_key: str) -> httpx.AsyncClient:
     )
 
 
+async def _await_response(request: Awaitable[httpx.Response]) -> httpx.Response:
+    """Await a request and translate a transport failure into a domain error.
+
+    A timeout or a refused connection means that the database did not answer:
+    the process itself did not fail, so the answer must be 503
+    (`ServiceUnavailableError`) and not 500. The load measurement of the
+    deployment gate returned one 500 under the expected load because the
+    transport error escaped as an unexpected exception.
+    """
+    try:
+        return await request
+    except httpx.TimeoutException as error:
+        raise ServiceUnavailableError("The database did not answer in time") from error
+    except httpx.TransportError as error:
+        raise ServiceUnavailableError("The database is unreachable") from error
+
+
 @dataclass(frozen=True)
 class DataClient:
     """Access data with the user's credentials propagated.
@@ -142,19 +161,23 @@ class DataClient:
             params["limit"] = str(limit)
 
         if timeout is None:
-            response = await self.http.get(
-                table,
-                params=params,
-                headers=self._request_headers(),
+            response = await _await_response(
+                self.http.get(
+                    table,
+                    params=params,
+                    headers=self._request_headers(),
+                )
             )
         else:
             # In `httpx`, `timeout=None` means "no timeout," not "use the
             # default," so the no-timeout case has its own branch.
-            response = await self.http.get(
-                table,
-                params=params,
-                headers=self._request_headers(),
-                timeout=timeout,
+            response = await _await_response(
+                self.http.get(
+                    table,
+                    params=params,
+                    headers=self._request_headers(),
+                    timeout=timeout,
+                )
             )
         _raise_for_error_response(response)
         body = response.json()
@@ -185,10 +208,12 @@ class DataClient:
         params["limit"] = str(size)
         params["offset"] = str((page - 1) * size)
 
-        response = await self.http.get(
-            table,
-            params=params,
-            headers={**self._request_headers(), "Prefer": "count=exact"},
+        response = await _await_response(
+            self.http.get(
+                table,
+                params=params,
+                headers={**self._request_headers(), "Prefer": "count=exact"},
+            )
         )
         if response.status_code == 416:
             # PostgREST returns 416 when the offset exceeds the total. The query
@@ -218,30 +243,36 @@ class DataClient:
         just like one that updates rows, and the use case cannot distinguish
         "written" from "not written".
         """
-        response = await self.http.patch(
-            table,
-            params=filters,
-            json=changes,
-            headers={**self._request_headers(), "Prefer": "count=exact"},
+        response = await _await_response(
+            self.http.patch(
+                table,
+                params=filters,
+                json=changes,
+                headers={**self._request_headers(), "Prefer": "count=exact"},
+            )
         )
         _raise_for_error_response(response)
         return _affected_row_count(response)
 
     async def insert(self, table: str, row: dict[str, Any]) -> None:
         """Perform a write. Return an error if the policy rejects it."""
-        response = await self.http.post(
-            table,
-            json=row,
-            headers={**self._request_headers(), "Prefer": "return=minimal"},
+        response = await _await_response(
+            self.http.post(
+                table,
+                json=row,
+                headers={**self._request_headers(), "Prefer": "return=minimal"},
+            )
         )
         _raise_for_error_response(response)
 
     async def call_rpc(self, function: str, body: dict[str, Any]) -> Any:
         """Request an atomic operation from Postgres (ADR-04, `SKILL.md` 6.1)."""
-        response = await self.http.post(
-            f"rpc/{function}",
-            json=body,
-            headers=self._request_headers(),
+        response = await _await_response(
+            self.http.post(
+                f"rpc/{function}",
+                json=body,
+                headers=self._request_headers(),
+            )
         )
         _raise_for_error_response(response)
         if response.status_code == 204 or not response.content:
