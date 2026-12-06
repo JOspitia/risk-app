@@ -26,6 +26,21 @@ const ROLE_LABELS: Record<string, string> = {
 }
 
 /**
+ * The status of an analysis attempt.
+ *
+ * The values are the ones the job tracker stores (`backend/app/adapters/http/schemas/jobs.py`).
+ * They are read by people who do not know the pipeline, so the labels are
+ * plain words: a failed attempt is "Failed", not "Error".
+ */
+const JOB_STATUS_LABELS: Record<string, string> = {
+  queued: 'Waiting',
+  in_progress: 'Analyzing',
+  completed: 'Completed',
+  error: 'Failed',
+  interrupted: 'Stopped',
+}
+
+/**
  * Turns a stored key into a readable label.
  *
  * `in_remediation` becomes `In remediation`. An empty key becomes an em dash,
@@ -45,6 +60,11 @@ export function statusLabel(value: string): string {
 /** The readable label of a role. */
 export function roleLabel(value: string): string {
   return ROLE_LABELS[value] ?? humanizeKey(value)
+}
+
+/** The readable label of an analysis attempt. */
+export function jobStatusLabel(value: string): string {
+  return JOB_STATUS_LABELS[value] ?? humanizeKey(value)
 }
 
 /**
