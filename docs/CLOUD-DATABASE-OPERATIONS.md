@@ -120,6 +120,22 @@ scripts write through PostgREST with the `service_role` key.
 If the request depends on row values, stop and ask for the credential described
 in section 5 instead of guessing.
 
+### 4.2 Storage usage audit (read-only)
+
+The storage quota of a project is 1 GB, and the demo fills it with archived
+PDFs. The audit command lists the buckets, their objects, and their total
+size, and it **fails** when the usage reaches the quota, so it can run before a
+demo:
+
+```powershell
+uv --directory backend run python -m scripts.audit_storage_usage
+```
+
+It is read-only: it lists and reads, and it never writes, moves, or deletes an
+object. The credentials come from the environment or from the authenticated CLI
+session (section 5.1), and they are never printed. Pass `--url` to audit
+another project and `--quota-bytes` to change the threshold.
+
 ---
 
 ## 5. Phase 2: credentials
