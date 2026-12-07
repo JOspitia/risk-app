@@ -12,7 +12,11 @@
  *
  * **The content scrolls sideways when it does not fit** (ADR-81): a table keeps
  * its columns and the panel keeps its title, instead of pushing the page.
+ *
+ * The heading is `PanelTitle`: the panel does not draw its own.
  */
+import PanelTitle from '@/components/PanelTitle.vue'
+
 withDefaults(
   defineProps<{
     /** Panel title. Without one, the panel contains only its content. */
@@ -26,19 +30,16 @@ withDefaults(
 
 <template>
   <section class="border border-border bg-surface">
-    <header
-      v-if="title !== ''"
-      class="flex items-center justify-between gap-4 border-b border-border px-4 py-2"
-    >
-      <h2 class="text-lg font-semibold text-text">
-        {{ title }}
-      </h2>
-      <slot name="actions" />
-    </header>
+    <PanelTitle v-if="title !== ''">
+      {{ title }}
+      <template #actions>
+        <slot name="actions" />
+      </template>
+    </PanelTitle>
 
     <!--
-      The content scrolls sideways when it does not fit, instead of pushing the
-      page: a table keeps its columns and the panel keeps its title (ADR-81).
+      The content scrolls sideways when it does not fit, instead of pushing
+      the page: a table keeps its columns and the panel keeps its title (ADR-81).
     -->
     <div class="overflow-x-auto p-4">
       <slot />
