@@ -227,6 +227,8 @@ def test_layout_starts_with_the_default_and_keeps_the_choice_of_the_user(
         "overdue",
         "pending_follow_up",
         "acceptance",
+        "open",
+        "open",
     ]
 
     saved = client.put(
@@ -253,7 +255,7 @@ def test_layout_starts_with_the_default_and_keeps_the_choice_of_the_user(
     restored = client.post("/api/v1/dashboard/layout/reset", headers=headers)
     assert restored.status_code == 200, restored.text
     assert restored.json()["data"]["is_default"] is True
-    assert len(restored.json()["data"]["widgets"]) == 4
+    assert len(restored.json()["data"]["widgets"]) == 6
 
 
 def test_layout_is_not_shared_between_users(

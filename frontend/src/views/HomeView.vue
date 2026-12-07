@@ -24,6 +24,7 @@ import InlineNotice from '@/components/InlineNotice.vue'
 import Loading from '@/components/Loading.vue'
 import MetricsConfigureDialog from '@/components/MetricsConfigureDialog.vue'
 import MetricsWorkspace from '@/components/MetricsWorkspace.vue'
+import MetricCard from '@/components/MetricCard.vue'
 import Panel from '@/components/Panel.vue'
 import { getRiskSummary } from '@/services/risks'
 import type { RiskSummary } from '@/services/risks'
@@ -39,6 +40,15 @@ const error = ref('')
 const configuring = ref(false)
 
 const canViewPortfolio = computed(() => permissions.has('documents.view'))
+
+/**
+ * Whether the home shows its default indicators.
+ *
+ * The workspace is an addition to the home, never a requirement: when the
+ * workspace cannot be loaded, the four indicators of ADR-79 are read from the
+ * summary, and the attention list stays. The screen is never blank.
+ */
+const showDefaultIndicators = computed(() => workspace.failed)
 
 async function loadSummary(): Promise<void> {
   if (!canViewPortfolio.value) {
@@ -103,10 +113,38 @@ onMounted(async () => {
     <Loading v-if="loading" />
     <template v-else-if="canViewPortfolio && summary">
       <MetricsWorkspace
+        v-if="!showDefaultIndicators"
         :results="workspace.results"
         :configurable="canViewPortfolio"
         @configure="configuring = true"
       />
+
+      <section
+        v-else
+        class="grid grid-cols-2 gap-3 xl:grid-cols-4"
+        aria-label="Current status indicators"
+      >
+        <MetricCard
+          label="Open vulnerabilities"
+          :value="summary.open"
+          description="Current status"
+        />
+        <MetricCard
+          label="Overdue"
+          :value="summary.overdue"
+          description="Target date has passed"
+        />
+        <MetricCard
+          label="Pending follow-ups"
+          :value="summary.pending_follow_ups"
+          description="No follow-up recorded this month"
+        />
+        <MetricCard
+          label="Active acceptances"
+          :value="summary.current_acceptances"
+          description="Decision is still valid"
+        />
+      </section>
 
       <Panel title="Needs attention">
         <AttentionList :items="summary.requiring_attention" />

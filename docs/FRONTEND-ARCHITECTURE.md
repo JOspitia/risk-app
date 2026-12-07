@@ -668,7 +668,12 @@ used in the current router and is not changing.
 
 1. **The indicators**, which are the metrics workspace (ADR-88): the default layout is
    the four indicators of ADR-79 — open vulnerabilities, overdue, pending follow-ups, and
-   active acceptances — and the user may arrange them (`MetricsWorkspace`). The values
+   active acceptances — plus two generic groupings, the open findings by status and the open
+   findings by service. Every widget of the default is generic: it answers something that
+   matters to anybody who uses the platform, the way the generic system template does. The
+   user may arrange them (`MetricsWorkspace`). **When the workspace cannot be loaded, the home
+   shows the four indicators of ADR-79 read from the summary:** the workspace is an addition
+   to the home, never a requirement, and the screen is never blank. The values
    come from `POST /api/v1/dashboard/metrics`, and the attention list below comes from
    `GET /api/v1/risks/summary`. The two calls implement the same rule (a finding is
    overdue when its target date passed, an acceptance is current while it did not expire,

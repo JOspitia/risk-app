@@ -170,7 +170,10 @@ async def test_get_layout_returns_the_default_when_nothing_is_stored() -> None:
         "overdue",
         "pending_follow_up",
         "acceptance",
+        "open",
+        "open",
     ]
+    assert [widget.dimension for widget in layout.widgets[4:]] == ["status", "service"]
 
 
 @pytest.mark.asyncio
@@ -181,7 +184,7 @@ async def test_get_layout_falls_back_to_the_default_when_the_layout_is_invalid()
     layout = await use_case.execute(_context())
 
     assert layout.is_default is True
-    assert len(layout.widgets) == 4
+    assert len(layout.widgets) == 6
 
 
 @pytest.mark.asyncio
@@ -213,4 +216,6 @@ async def test_reset_layout_stores_the_default() -> None:
         "overdue",
         "pending_follow_up",
         "acceptance",
+        "open",
+        "open",
     ]

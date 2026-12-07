@@ -28,6 +28,13 @@ export const useMetricsWorkspaceStore = defineStore('metricsWorkspace', () => {
   const isDefault = ref(true)
   const loading = ref(false)
   const saving = ref(false)
+  /**
+   * Whether the workspace could not be loaded.
+   *
+   * The home then keeps its default indicators, so the screen is never blank
+   * and the attention list is always there.
+   */
+  const failed = ref(false)
   /** Error message, displayed by the page. */
   const error = ref<string | null>(null)
 
@@ -49,6 +56,7 @@ export const useMetricsWorkspaceStore = defineStore('metricsWorkspace', () => {
   async function load(): Promise<void> {
     loading.value = true
     error.value = null
+    failed.value = false
     try {
       const layout = await getDashboardLayout()
       if (layout !== null) {
@@ -57,6 +65,7 @@ export const useMetricsWorkspaceStore = defineStore('metricsWorkspace', () => {
       }
       await refresh()
     } catch (failure) {
+      failed.value = true
       error.value = message(failure, 'Could not load the metrics workspace.')
     } finally {
       loading.value = false
@@ -109,6 +118,7 @@ export const useMetricsWorkspaceStore = defineStore('metricsWorkspace', () => {
     isDefault,
     loading,
     saving,
+    failed,
     error,
     load,
     refresh,

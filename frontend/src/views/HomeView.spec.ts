@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   has: vi.fn((permission: string) => permission === 'documents.view'),
   getSummary: vi.fn(),
   workspaceLoad: vi.fn(async () => {}),
+  workspaceFailed: false,
   workspaceSave: vi.fn(async () => true),
   workspaceReset: vi.fn(async () => true),
   workspaceResults: [] as Array<{
@@ -38,6 +39,7 @@ vi.mock('@/stores/metricsWorkspace', () => ({
     results: mocks.workspaceResults,
     isDefault: true,
     loading: false,
+    failed: mocks.workspaceFailed,
     saving: false,
     error: null,
     load: mocks.workspaceLoad,
@@ -113,6 +115,14 @@ describe('HomeView', () => {
     mocks.load.mockClear()
     mocks.has.mockImplementation((permission: string) => permission === 'documents.view')
     mocks.getSummary.mockReset().mockResolvedValue(summary)
+    mocks.workspaceFailed = false
+    mocks.workspaceResults.length = 0
+    mocks.workspaceResults.push(
+      indicator('open', 2),
+      indicator('overdue', 1),
+      indicator('pending_follow_up', 3),
+      indicator('acceptance', 4),
+    )
   })
 
   it('answers what requires a decision now: the four indicators and the attention list', async () => {
@@ -180,6 +190,20 @@ describe('HomeView', () => {
     const { wrapper } = await mountHome()
 
     expect(wrapper.text()).toContain('No vulnerabilities need attention.')
+  })
+
+  it('keeps its default indicators when the workspace cannot be loaded', async () => {
+    mocks.workspaceFailed = true
+    mocks.workspaceResults.length = 0
+    const { wrapper } = await mountHome()
+
+    // The workspace is an addition to the home, never a requirement: the
+    // screen shows the four indicators of ADR-79 and is never blank.
+    expect(wrapper.find('section[aria-label="Current status indicators"]').exists()).toBe(true)
+    expect(wrapper.find('section[aria-label="Metrics workspace"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Open vulnerabilities')
+    expect(wrapper.text()).toContain('Pending follow-ups')
+    expect(wrapper.text()).toContain('R-01 \u00b7 Review exposed service')
   })
 
   it('says the summary is unavailable when the API returns nothing', async () => {

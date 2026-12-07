@@ -56,8 +56,9 @@ dynamically — which metrics are on screen, what each one is counted over, and 
 scope of the count — according to what they need to see.
 
 The proposal is therefore not "add charts to the home". It is: **the home's indicator
-block becomes a configurable workspace**, whose default layout is today's four
-indicators, and whose user layout is that person's own.
+block becomes a configurable workspace**, whose default layout is the four generic
+indicators of ADR-79 plus two generic groupings, and whose user layout is that person's
+own.
 
 ---
 
@@ -74,8 +75,11 @@ around silently.
 
 **Proposed resolution (needs an ADR that amends ADR-79):**
 
-1. The **default layout is unchanged**: the four indicators and the attention list, in
-   that order, for every user who does not configure anything.
+1. The **default layout is generic**: the four indicators of ADR-79, the open findings
+   by status, and the open findings by service, followed by the attention list, in that
+   order, for every user who does not configure anything. Every widget of it answers
+   something that matters to anybody who uses the platform, the way the generic system
+   template does: it works for an organization that never configured anything.
 2. The **attention list is never replaced**. It remains the answer to *what requires a
    decision now*, in every layout. A workspace adds lenses; it does not remove the
    decision queue.
@@ -311,7 +315,8 @@ The workspace is a reading surface with controls, and the rules of Gate 23 apply
 
 Each unit stays under about 400 authored lines, and the tests and the documentation
 travel with the behavior they cover. The work is **not** a rewrite of the home: the
-default layout keeps the four indicators and the attention list exactly as they are.
+default layout keeps the four indicators, adds two generic groupings, and never replaces
+the attention list.
 
 > **Status of the units:** S1 to S7 are implemented in the branch
 > `feat/interactive-metrics-workspace`. The decisions of Annex A are registered as
@@ -330,8 +335,11 @@ default layout keeps the four indicators and the attention list exactly as they 
 
 ### Acceptance criteria (in the style of the user stories)
 
-- A user with `documents.view` sees the four indicators and the attention list on the
-  home, unchanged, when they have configured nothing.
+- A user with `documents.view` sees the four indicators, the two generic groupings, and
+  the attention list on the home, when they have configured nothing.
+- A user whose backend cannot answer the workspace endpoints sees the four indicators of
+  ADR-79 read from the summary: the home is never blank, and the attention list is never
+  replaced.
 - A user who adds a widget sees the count for the chosen metric, dimension, scope and
   period, and it matches the same count in `/risks` with the equivalent filters.
 - A user who configures a scope of "my responsibility" sees only the findings assigned
