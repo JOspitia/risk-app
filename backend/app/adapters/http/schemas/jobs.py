@@ -10,6 +10,7 @@ from uuid import UUID
 from pydantic import ConfigDict, Field, field_validator
 
 from app.adapters.http.schemas.base import ApiModel
+from app.application.dto.jobs import JobDTO
 
 
 class ActivityRequest(ApiModel):
@@ -115,5 +116,43 @@ class JobResource(ApiModel):
     retry_count: int = 0
 
     @classmethod
-    def from_row(cls, row: dict[str, object]) -> JobResource:
-        return cls.model_validate(row)
+    def from_dto(cls, dto: JobDTO) -> JobResource:
+        """Build the resource from the output DTO.
+
+        The DTO is the only source: the row read from the database never
+        reaches the response, so a column that the API does not declare cannot
+        leak into it.
+        """
+        return cls(
+            id=dto.id,
+            document_id=dto.document_id,
+            file_name=dto.file_name,
+            service=dto.service,
+            service_version=dto.service_version,
+            evaluation_name=dto.evaluation_name,
+            default_owner_name=dto.default_owner_name,
+            report_date=dto.report_date,
+            due_date=dto.due_date,
+            status=dto.status,
+            progress=dto.progress,
+            current_step=dto.current_step,
+            mode=dto.mode,
+            started_at=dto.started_at,
+            finished_at=dto.finished_at,
+            duration_ms=dto.duration_ms,
+            error_message=dto.error_message,
+            created_at=dto.created_at,
+            activities=[
+                ActivityResource(
+                    report_id=activity.report_id,
+                    type=activity.type,
+                    message=activity.message,
+                    start_page=activity.start_page,
+                    end_page=activity.end_page,
+                    duration_ms=activity.duration_ms,
+                    created_at=activity.created_at,
+                )
+                for activity in dto.activities
+            ],
+            retry_count=dto.retry_count,
+        )

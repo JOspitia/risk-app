@@ -40,7 +40,7 @@ async def list_jobs(
     """List the user's recent jobs for the progress view."""
     rows = await case.execute(ctx, limit)
     return ApiResponse.ok(
-        [JobResource.from_row(row) for row in rows],
+        [JobResource.from_dto(job) for job in rows],
         message="Jobs retrieved",
     )
 
@@ -53,7 +53,7 @@ async def open_job(
     cases: tuple[OpenJob, GetJob, ReportJob] = Depends(job_use_cases),
 ) -> ApiResponse[JobResource]:
     row = await cases[0].execute(cmd.document_id, ctx)
-    return ApiResponse.ok(JobResource.from_row(row), message="Job started")
+    return ApiResponse.ok(JobResource.from_dto(row), message="Job started")
 
 
 @router.get("/{job_id}", response_model=ApiResponse[JobResource])
@@ -64,7 +64,7 @@ async def get_job(
     cases: tuple[OpenJob, GetJob, ReportJob] = Depends(job_use_cases),
 ) -> ApiResponse[JobResource]:
     row = await cases[1].execute(job_id, ctx)
-    return ApiResponse.ok(JobResource.from_row(row), message="Job retrieved")
+    return ApiResponse.ok(JobResource.from_dto(row), message="Job retrieved")
 
 
 @router.post("/{job_id}/progress", response_model=ApiResponse[JobResource])
@@ -76,4 +76,4 @@ async def report_progress(
     cases: tuple[OpenJob, GetJob, ReportJob] = Depends(job_use_cases),
 ) -> ApiResponse[JobResource]:
     row = await cases[2].execute(job_id, cmd.to_dict(), ctx)
-    return ApiResponse.ok(JobResource.from_row(row), message="Progress recorded")
+    return ApiResponse.ok(JobResource.from_dto(row), message="Progress recorded")
