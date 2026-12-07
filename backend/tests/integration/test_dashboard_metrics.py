@@ -223,13 +223,12 @@ def test_layout_starts_with_the_default_and_keeps_the_choice_of_the_user(
     assert default_layout.status_code == 200, default_layout.text
     assert default_layout.json()["data"]["is_default"] is True
     widgets = default_layout.json()["data"]["widgets"]
-    assert [widget["metric"] for widget in widgets[:4]] == [
-        "open",
-        "overdue",
-        "pending_follow_up",
-        "acceptance",
-    ]
-    # The default board shows every chart type of the catalog (ADR-91).
+    # The board opens with one chart over the whole width, and two at half (ADR-92).
+    assert widgets[0]["visual"]["type"] == "area"
+    assert widgets[0]["width"] == 4
+    assert [widget["visual"]["type"] for widget in widgets[1:3]] == ["bar", "bar_horizontal"]
+    assert all(widget["width"] == 2 for widget in widgets[1:3])
+    # The default board shows every chart type of the catalog (ADR-91, ADR-92).
     assert {widget["visual"]["type"] for widget in widgets} == {
         "kpi",
         "bar",
@@ -237,6 +236,7 @@ def test_layout_starts_with_the_default_and_keeps_the_choice_of_the_user(
         "bar_stacked",
         "donut",
         "line",
+        "area",
         "heatmap",
         "table",
     }
@@ -265,7 +265,7 @@ def test_layout_starts_with_the_default_and_keeps_the_choice_of_the_user(
     restored = client.post("/api/v1/dashboard/layout/reset", headers=headers)
     assert restored.status_code == 200, restored.text
     assert restored.json()["data"]["is_default"] is True
-    assert len(restored.json()["data"]["widgets"]) == 11
+    assert len(restored.json()["data"]["widgets"]) == 12
 
 
 def test_layout_is_not_shared_between_users(

@@ -239,7 +239,7 @@ async def test_a_layout_without_widgets_falls_back_to_the_default() -> None:
 async def test_the_default_board_shows_every_chart_type() -> None:
     widgets = default_layout()
 
-    assert len(widgets) == 11
+    assert len(widgets) == 12
     assert all(widget.filters == {} for widget in widgets)
     assert {widget.visual.type for widget in widgets} == {
         "kpi",
@@ -248,24 +248,31 @@ async def test_the_default_board_shows_every_chart_type() -> None:
         "bar_stacked",
         "donut",
         "line",
+        "area",
         "heatmap",
         "table",
     }
-    # The four indicators of the home stay the first row of the board.
-    assert [widget.metric for widget in widgets[:4]] == [
+    # The board opens with one chart over the whole width of the canvas, and
+    # two charts at half the width below it (ADR-92).
+    assert widgets[0].visual.type == "area"
+    assert (widgets[0].width, widgets[0].height) == (4, 2)
+    assert [widget.visual.type for widget in widgets[1:3]] == ["bar", "bar_horizontal"]
+    assert all(widget.width == 2 for widget in widgets[1:3])
+    # The four indicators of the home stay on the board, as numbers.
+    assert [widget.metric for widget in widgets[3:7]] == [
         "open",
         "overdue",
         "pending_follow_up",
         "acceptance",
     ]
-    assert all(widget.visual.type == "kpi" for widget in widgets[:4])
+    assert all(widget.visual.type == "kpi" for widget in widgets[3:7])
 
 
 async def test_the_default_board_orders_the_ages_from_the_youngest() -> None:
-    ages = next(widget for widget in default_layout() if widget.dimension == "age")
+    ages = [widget for widget in default_layout() if widget.dimension == "age"]
 
-    assert ages.visual.type == "line"
-    assert ages.sort == "label_asc"
+    assert [widget.visual.type for widget in ages] == ["area", "line"]
+    assert all(widget.sort == "label_asc" for widget in ages)
 
 
 async def test_the_buckets_of_age_are_ordered_by_age_and_not_by_name() -> None:

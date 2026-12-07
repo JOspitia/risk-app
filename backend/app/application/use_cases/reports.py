@@ -248,8 +248,14 @@ def _board_widget(
     chart_type: str,
     palette: str,
     sort: str = "value_desc",
+    width: int | None = None,
+    height: int | None = None,
 ) -> ReportWidgetDTO:
-    """One widget of the default board: a number, or a chart of two cells."""
+    """One widget of the default board: a number, or a chart of two cells.
+
+    The size can be given explicitly, so a widget of the board can take the
+    whole width of the canvas or half of it (ADR-92).
+    """
     grouped = dimension != "none"
     visual = report_rules.default_visual()
     return ReportWidgetDTO(
@@ -275,48 +281,56 @@ def _board_widget(
         ),
         filters={},
         sort=sort,
-        width=2 if grouped else 1,
-        height=2 if grouped else 1,
+        width=width if width is not None else (2 if grouped else 1),
+        height=height if height is not None else (2 if grouped else 1),
     )
 
 
 def default_layout() -> list[ReportWidgetDTO]:
-    """Return the default board of the report (ADR-91).
+    """Return the default board of the report (ADR-91, amended by ADR-92).
 
     The board a user sees before configuring anything is **generic and
-    complete**: the four indicators of ADR-79 as numbers, and one widget of
-    every other chart type, each answering a question that matters to anybody
-    who uses the platform.
+    complete**, and it opens with the shape a reader expects from an analytics
+    home: **one chart that takes the whole width of the canvas, and two charts
+    at half the width below it**. The rest of the board keeps the four
+    indicators of ADR-79 as numbers, and one widget of every other chart type,
+    each answering a question that matters to anybody who uses the platform.
 
-    | Widget | Type | What it answers |
-    |---|---|---|
-    | Open vulnerabilities | number | How much work is open |
-    | Overdue | number | What passed its target date |
-    | Pending follow-ups | number | What needs a follow-up this month |
-    | Active acceptances | number | What is accepted and still valid |
-    | Open by status | column | How the open work is distributed by state |
-    | Open by service | horizontal bar | Where the open work is concentrated |
-    | Overdue by service | stacked column | How the overdue total is made of its services |
-    | Pending follow-ups by owner | donut | Who carries the follow-ups |
-    | Open by age | line | How old the open backlog is |
-    | Open by version | heatmap | Which versions concentrate the open work |
-    | Closed by service | table | What was closed, with its exact numbers |
+    | Widget | Type | Size | What it answers |
+    |---|---|---|---|
+    | Open by age | area | full width | How old the open backlog is |
+    | Open by status | column | half | How the open work is distributed by state |
+    | Open by service | horizontal bar | half | Where the open work is concentrated |
+    | Open vulnerabilities | number | quarter | How much work is open |
+    | Overdue | number | quarter | What passed its target date |
+    | Pending follow-ups | number | quarter | What needs a follow-up this month |
+    | Active acceptances | number | quarter | What is accepted and still valid |
+    | Overdue by service | stacked column | half | How the overdue total is made of its services |
+    | Pending follow-ups by owner | donut | half | Who carries the follow-ups |
+    | Closed by age | line | half | How old the closed work is |
+    | Open by version | heatmap | half | Which versions concentrate the open work |
+    | Closed by service | table | half | What was closed, with its exact numbers |
 
     Every widget can be changed, resized, reordered, or removed in the studio,
     and the user keeps their own board.
     """
     return [
+        # The first thing the reader sees: the profile of the open backlog,
+        # over the whole width of the canvas.
+        _board_widget("open", "age", "area", "single", sort="label_asc", width=4, height=2),
+        # Two charts at half the width, right below it.
+        _board_widget("open", "status", "bar", "single", width=2, height=2),
+        _board_widget("open", "service", "bar_horizontal", "single", width=2, height=2),
+        # The four indicators of the home, as numbers.
         _board_widget("open", "none", "kpi", "single"),
         _board_widget("overdue", "none", "kpi", "single"),
         _board_widget("pending_follow_up", "none", "kpi", "single"),
         _board_widget("acceptance", "none", "kpi", "single"),
-        _board_widget("open", "status", "bar", "single"),
-        _board_widget("open", "service", "bar_horizontal", "single"),
         _board_widget("overdue", "service", "bar_stacked", "category"),
         _board_widget("pending_follow_up", "assignee", "donut", "category"),
         # The ages are a sequence: the label sort of the `age` dimension orders
         # them from the youngest to the oldest, so the line reads as a profile.
-        _board_widget("open", "age", "line", "single", sort="label_asc"),
+        _board_widget("closed", "age", "line", "single", sort="label_asc"),
         _board_widget("open", "service_version", "heatmap", "sequential"),
         _board_widget("closed", "service", "table", "single"),
     ]
