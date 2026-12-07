@@ -1,0 +1,355 @@
+# Interactive metrics workspace — implementation proposal
+
+> **Status:** `[PROPOSED]`. Nothing here is implemented. This document states how the
+> capability would be built, what it would change, and which decisions are still open.
+>
+> **Reference:** the dashboard model of **Freshservice** (the ITSM service desk of
+> Freshworks). Section 1 says what that model is and, more importantly, what of it
+> transfers to this platform and what does not.
+>
+> **Written:** 2026-12-07.
+
+---
+
+## 1. The reference: Freshservice, and what of it transfers
+
+Freshservice is a service-desk product: agents work a queue of **incidents** and
+**service requests**, each with an **SLA** and an escalation path; a **catalog** of
+requestable services; a **CMDB** of assets; a **change and release** process; and a
+**dashboard** whose widgets can be scoped, filtered and saved per agent.
+
+The transferable idea is **not** the ticketing domain. It is the dashboard model:
+
+| Freshservice | The transferable idea |
+|---|---|
+| A dashboard of widgets | A home made of **widgets**, each with its own metric and scope, instead of a fixed row of counters |
+| A widget with a scope | A widget answers a question **about a chosen slice**: "open in *my* services, *this* quarter" |
+| Per-agent saved views | A layout **the user configures and keeps**, per user, not a layout the product imposes on everyone |
+| Agent-specific filters (team, group, priority) | Filters over the dimensions the domain actually has: service, version, status, assignee, target-date window |
+| The requester portal | *(not transferable)* — this platform has no requester role |
+
+What does **not** transfer, and must not be copied: tickets, SLA policies, escalation
+ladders, the CMDB, the change and release process, the agent workspace. This platform
+analyses documents and manages the findings that come out of them; it is not a service
+desk, and a metric built on ITSM vocabulary would answer questions nobody asks here.
+
+---
+
+## 2. The need
+
+Today the home (`/`, `HomeView.vue`) is the **attention inbox**: four fixed indicators
+(open, overdue, pending follow-ups, active acceptances) and the list of items that need
+a decision. Those four are the same for everybody, and they answer a single question:
+*what requires a decision now*.
+
+That is the right default, and it stays. But a lead with twelve services needs a
+different lens: only their services, only the findings that are theirs, only the last
+quarter, only the ones already past the target date by more than thirty days. Today
+that answer requires leaving the home and opening `/risks` with filters by hand.
+
+**The request:** the home shows **interactive metrics**, and the user adjusts them
+dynamically — which metrics are on screen, what each one is counted over, and the
+scope of the count — according to what they need to see.
+
+The proposal is therefore not "add charts to the home". It is: **the home's indicator
+block becomes a configurable workspace**, whose default layout is today's four
+indicators, and whose user layout is that person's own.
+
+---
+
+## 3. The conflict with a decided principle, stated up front
+
+`docs/FRONTEND-ARCHITECTURE.md` section 11.1 and **ADR-79** decide that the home is
+not a welcome screen but an attention inbox, and that it shows **no per-status
+counters**, because they answer *"how many are in each state"*, not *"what do I have
+to do"*.
+
+The request asks, in effect, for per-status and per-dimension counters. Ignoring ADR-79
+would be a defect; the contradiction has to be resolved on the record, not worked
+around silently.
+
+**Proposed resolution (needs an ADR that amends ADR-79):**
+
+1. The **default layout is unchanged**: the four indicators and the attention list, in
+   that order, for every user who does not configure anything.
+2. The **attention list is never replaced**. It remains the answer to *what requires a
+   decision now*, in every layout. A workspace adds lenses; it does not remove the
+   decision queue.
+3. A **configured counter always answers a decision question**. The default scope of a
+   widget is *the user's own responsibility* — the services and versions they own, and
+   the findings assigned to them — not the whole organization. A counter scoped to "my
+   services, pending retest, older than 30 days" answers *what do I have to do*; a
+   counter scoped to "every finding in the organization, grouped by status" answers the
+   census question ADR-79 rejects, and the interface does not offer it by default.
+4. The **organization-wide census stays where it belongs**: `/reports` (the
+   indicators and attention inbox of HU-13), which already exists for it.
+
+With those four points, the feature is an extension of ADR-79 rather than a reversal
+of it. Without them it is a reversal, and it should not be built.
+
+---
+
+## 4. The model
+
+### 4.1 Widget
+
+A widget is the unit a user arranges. It has five parts:
+
+| Part | Meaning | Example |
+|---|---|---|
+| **metric** | what is counted | open findings · overdue findings · pending follow-ups · active acceptances · findings in a status · findings pending a retest · findings without an assignee |
+| **dimension** | how the count is grouped | none (a single number) · status · service · service version · assignee · age bucket · target-date window |
+| **scope** | which slice of the data | organization (default for the census) · **the user's own responsibility** (default for a configured widget) · a chosen service · a chosen version |
+| **period** | the time window | all time · last 30 days · last quarter · last 12 months · custom |
+| **threshold** | the line that turns the number into a signal | "overdue by more than 30 days" · "more than 5 open" · "none" |
+
+### 4.2 Layout
+
+A layout is an ordered list of widgets plus the chosen scope and period. It is **per
+user**: the product ships one default layout; each user can configure their own, and
+their layout is what the home shows when they sign in.
+
+The home shows the configured layout **above** the attention list, never instead of it.
+A user who configures nothing sees exactly what they see today.
+
+### 4.3 The configure mode
+
+One **Customize** action on the home opens the editor (`Dialog`, `SelectField`,
+`Slider`, `Button` — all in the design system). The editor lists the metric catalog,
+the dimension catalog, the scope, the period, and the threshold; it adds a widget,
+removes one, reorders them, and offers **Reset to default**. The change is applied to
+the home immediately, before it is saved, so the effect of a choice is visible while
+the choice is made.
+
+---
+
+## 5. Data and API
+
+### 5.1 What exists today
+
+| Resource | What it gives |
+|---|---|
+| `GET /api/v1/risks/summary` | `RiskSummaryDTO`: `open`, `overdue_count`, `pending_follow_ups`, `current_acceptances`, `requiring_attention`, **`by_status: dict[str,int]`**, **`by_pentest: list[PentestSummaryResource]`** |
+| `GET /api/v1/risks` | the paginated list, filterable by `search`, `status`, `service`, `service_version`, `page`, `size` |
+| `public.risks` | `status` (6 values), `assignee`, `target_date`, `decision`, `created_at`, `updated_at`, plus the finding fields in `data` (JSONB) |
+
+So the two dimensions that matter most — **by status** and **by pentest** — are already
+aggregated by the summary. The missing pieces are the other dimensions (service,
+version, assignee, age), the **scope** (the user's own responsibility), and the
+**period**.
+
+### 5.2 The proposal
+
+**One aggregate endpoint, bounded:**
+
+```
+GET /api/v1/risks/metrics
+    ?metric=open|overdue|pending_follow_up|acceptance|by_status|by_service|by_version|by_assignee|by_age
+    &dimension=status|service|service_version|assignee|age|none
+    &scope=mine|organization|service:<name>|version:<name>
+    &period=all|30d|90d|365d|custom&from=&to=
+    &threshold_days=30
+```
+
+Rules the endpoint must obey, from the contracts of the project:
+
+- **The use case checks the permission** (`documents.view`), not only the router, and it
+  returns a **DTO**, never the row (`backend/app/application/dto/`).
+- The response is a **bounded** aggregate: at most **20 buckets** per widget, and a
+  `truncated` flag with the count of the rest. No unbounded collection is ever
+  returned (Gate 5, Gate 20).
+- The aggregation happens **in the database**, through a PostgREST **RPC** in the
+  `public` schema (the project speaks HTTP to Postgres; there is no TCP connection to
+  the database in the runtime path). The RPC is `security definer` with an explicit
+  `search_path`, and it relies on the same RLS the rest of the data uses, so the
+  organization isolation is not re-implemented in the query.
+- Every filter value is **parameterized**; the filter set is a fixed enumeration, never
+  an interpolated fragment.
+- The response carries the **standard envelope** and the standard machine-readable
+  error codes (`Gate 5`).
+- The metrics carry **counts and metadata only**: no finding title, no description, no
+  evidence, no document text. A metric is a number with a label.
+
+### 5.3 Where the layout is stored
+
+A layout is per user, so it needs a place. Proposal: a new table, with a migration
+and policies like every other table:
+
+```
+public.dashboard_layouts
+    id            uuid primary key default gen_random_uuid()
+    user_id       uuid not null references auth.users(id) on delete cascade
+    organization_id uuid not null references public.organizations(id) on delete cascade
+    name          text not null
+    layout        jsonb not null          -- the ordered list of widgets
+    is_default    boolean not null default false
+    created_at    timestamptz timestamptz not null default now()
+    updated_at    timestamptz not null default now()
+    unique (user_id, name)
+```
+
+- **RLS**: a user reads and writes their own layouts; an administrator of the
+  organization reads the organization's; nobody reads across organizations.
+- The JSON payload is **validated against a schema before it is persisted** (the same
+  rule the LLM output follows): a layout that does not validate is rejected with the
+  standard envelope, not stored.
+- A user without the `documents.view` permission has **no** layout: the workspace is
+  not rendered at all, and the home keeps its current empty state.
+- The layout is **not** a document, an analysis, or a finding: it is not part of the
+  deletion flow, and it is not part of the export.
+
+---
+
+## 6. Frontend
+
+### 6.1 The design system is enough — with one addition
+
+The workspace is assembled from components that already exist: `Panel` and `PanelTitle`
+for the frame, `MetricCard` for a number, `SelectField` for the filters, `Slider` for
+a threshold, `Toolbar` for the configure action, `DataTable` and `TableColumn` for the
+buckets, `StatusBadge` for a status, `EmptyState` for "nothing in this scope", and
+`InlineNotice` for the error. **No new visual vocabulary is needed**, except for the
+grouped form of a metric.
+
+**The grouped form.** A widget with a dimension is not a number but a small set of
+numbers. Two options, and this is an open decision:
+
+- **(a) No chart library.** The buckets are drawn with the design tokens: a row per
+  bucket with a proportional bar (`ProgressBar` already exists) and the count as
+  text. Zero new dependencies, fully accessible by construction, and consistent with a
+  design system that has no chart rule today. It is a table with bars, not a chart.
+- **(b) A chart library** (a sparkline, a stacked bar). It brings a dependency, a
+  bundle cost, a second design language to keep consistent, and a set of
+  accessibility obligations that have to be met from scratch.
+
+The recommendation is **(a)**, and it requires one addition to section 10 of
+`docs/FRONTEND-ARCHITECTURE.md`: the rule of the grouped metric (bar height from the
+token scale, the count always as text next to the bar, the bar is never the only
+carrier of the value). Section 10.3 already states the principle for the slider — *the
+value is always visible: a slider without its number is unusable* — and the same rule
+has to hold for a metric.
+
+### 6.2 The wiring
+
+- A Pinia store, `useMetricsWorkspace`, holds the layout, the resolved widgets, and
+  the fetched values. It caches the values per widget so a re-ordering of the layout
+  does not re-fetch.
+- The **configure mode** is a dialog on the home. It edits a copy of the layout; the
+  home applies it live; **Save** persists it (`PUT /api/v1/dashboard-layouts/{id}`),
+  **Reset** restores the default.
+- The default layout is **not stored**: it is the product's, and it applies to every
+  user who has no saved layout. That keeps the "no configuration, no difference"
+  promise exact.
+- The requests are **debounced** and the widget values are requested in **one** call
+  for the whole layout (a batch of widgets in the body of one request), not one
+  request per widget.
+
+### 6.3 Accessibility (WCAG 2.2 AA)
+
+The workspace is a reading surface with controls, and the rules of Gate 23 apply:
+
+- Every grouped metric has a **textual alternative**: the same numbers are available
+  in a `DataTable` (a "as a table" action, or the table under the bars on wide
+  screens). A bar is never the only carrier of a value.
+- The configure dialog is fully **keyboard operable**, the focus moves into it, is
+  trapped while it is open, and returns to the trigger when it closes.
+- The metric values are **announced** when they change (an `aria-live="polite"` region
+  that announces the new value, not the whole layout).
+- The bars are never the only indication of a state: the color is accompanied by the
+  text, and the status is named.
+- Both modes are verified for contrast, and the reduced-motion preference is honored
+  (the bars do not animate).
+
+---
+
+## 7. Security, isolation and limits
+
+| Concern | Rule |
+|---|---|
+| Permission | `documents.view`, checked in the use case. A user without it has no workspace |
+| Isolation | The organization is never a parameter the client can widen: the scope is resolved against the caller's organization inside the use case |
+| Leak between users | A layout is read by its owner only; the metrics of one user never appear in another |
+| Data exposure | Counts and metadata only; no title, no description, no evidence, no document text |
+| Payload | Bounded: at most 20 buckets per widget, at most 8 widgets per layout, a widget definition is a fixed enumeration of metrics and dimensions |
+| Cost | The aggregation runs in the database over indexed columns (`status`, `target_date`, `assignee`, `document_id`); the advisor is the recurring check, as in Gate 20 |
+| Audit | Changing a personal layout is not a privileged operation and is not audited; the **privileged** operations of the platform stay as they are (`Gate 3.3`) |
+
+---
+
+## 8. The work, in reviewable units
+
+| ID | Work | Route | Risk |
+|---|---|---|---|
+| S1 | ADR that amends ADR-79 with the four points of section 3, and the pending decisions of Annex A registered in `docs/PENDING-DECISIONS.md` | parent | none |
+| S2 | The aggregate endpoint: the RPC, the use case, the DTO, the route, the error codes | parent | item 2 (RLS on the new RPC) |
+| S3 | The layout table: the migration, the RLS policies, the validation of the JSON payload | parent | item 2 |
+| S4 | The frontend workspace: the store, the widgets, the default layout, the loading and empty states | parent | item 3 (the home changes for every user) |
+| S5 | The configure mode: the dialog, the metric and dimension catalogs, the save and reset | parent | item 3 |
+| S6 | The design-system rule of the grouped metric, added to section 10, and the verifier updated | parent | none |
+| S7 | The tests: the endpoint, the isolation, the layout persistence, the component, the keyboard flow | parent | none |
+
+Each unit stays under about 400 authored lines, and the tests and the documentation
+travel with the behavior they cover. The work is **not** a rewrite of the home: the
+default layout keeps the four indicators and the attention list exactly as they are.
+
+### Acceptance criteria (in the style of the user stories)
+
+- A user with `documents.view` sees the four indicators and the attention list on the
+  home, unchanged, when they have configured nothing.
+- A user who adds a widget sees the count for the chosen metric, dimension, scope and
+  period, and it matches the same count in `/risks` with the equivalent filters.
+- A user who configures a scope of "my responsibility" sees only the findings assigned
+  to them and the ones of the services they own.
+- A user in another organization sees a count of zero for a scope that names a service
+  that is not theirs, and never a count that would reveal its existence.
+- A user without `documents.view` sees no workspace and no error.
+- The layout survives a reload and a new session.
+- The workspace is fully operable with the keyboard, and every value is available as
+  text.
+
+---
+
+## Annex A — Decisions that only the customer can make
+
+| Decision | Value | Where it applies |
+|---|---|---|
+| The default metrics of a configured widget | `[PENDING]` | section 4.1, the metric catalog |
+| Whether the workspace is per user or per role | `[PENDING]` | section 4.2, section 5.3 |
+| Whether severity and score may be used as a dimension | `[PENDING]` | section 4.1; the design system says score and severity are not used as a priority before an approved rubric exists |
+| The retention of a saved layout after it is abandoned | `[PENDING]` | section 5.3 |
+| Whether the grouped metric uses a chart library | `[PENDING]` | section 6.1, option (a) or (b) |
+| Whether the metrics may be exported, and in which format | `[PENDING]` | section 9; ADR-72 keeps the exports in their own route |
+| Whether a layout may be shared with the organization | `[PENDING]` | section 5.3, the RLS of the table |
+| The period options offered | `[PENDING]` | section 4.1 |
+
+## Annex B — Out of scope
+
+- The ITSM part of the reference: tickets, SLA, escalation, CMDB, changes, releases.
+- Replacing the attention list, or moving it below the workspace.
+- The organization-wide census: it stays in `/reports`.
+- A chart library (until the decision of Annex A).
+- The visual regression pipeline and the multi-organization quota (they belong to
+  Gate 23 and Gate 27, not to this proposal).
+- Any change to the **response contract** of `/api/v1/risks/summary`: the new
+  endpoint is separate, and the existing one keeps its shape.
+
+---
+
+## Annex C — What this proposal depends on
+
+Two facts of the repository that this proposal found while it was written, and that
+have to be settled before S4:
+
+1. **The component inventory of section 10 is behind.** The inventory names 21
+   components (plus the slider of 10.3), and the project has **31** components in
+   `frontend/src/components/`. Nine of them — `MetricCard`, `AttentionList`,
+   `RiskPortfolioList`, `UserForm`, `VulnerabilityNavigation`, `RiskDetailsDialog`
+   among them — are not in the inventory, and the verifier
+   (`frontend/scripts/verify-components.mjs`) does not notice, because it checks one
+   direction only: that every inventory item has a file, not that every file is
+   inventoried. The workspace adds more components, so the inventory has to be
+   completed and the verifier has to check both directions.
+2. **The severity and the score are not typed fields.** They live inside the `data`
+   JSONB of the finding and are surfaced only *when available*. A dimension over
+   severity therefore needs a confirmed key set and a decision on the rubric (Annex
+   A) before it can be built.
