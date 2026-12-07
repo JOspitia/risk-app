@@ -1,11 +1,33 @@
 # Interactive metrics workspace — implementation proposal
 
-> **Status:** `[DECIDED]` and **implemented** (ADR-88, 2026-12-07). The workspace exists:
-> the aggregate is `public.risk_metrics` (migration 045), the layout lives in
+> **Status:** `[DECIDED]` and **implemented** (ADR-88, 2026-12-07; **amended by
+> ADR-90**, 2026-12-07). The workspace exists: the aggregate is `public.risk_metrics`
+> (migration 045, amended by migration 046 with the filters of the widget), the rows
+> behind a number are `public.risk_metric_rows` (migration 046), the layout lives in
 > `public.dashboard_layouts`, and the endpoints are `POST /api/v1/dashboard/metrics`,
-> `GET` and `PUT /api/v1/dashboard/layout`, and `POST /api/v1/dashboard/layout/reset`.
+> `POST /api/v1/dashboard/widgets/data`, `GET` and `PUT /api/v1/dashboard/layout`, and
+> `POST /api/v1/dashboard/layout/reset`.
+> **The units of ADR-90 (S8 to S14) are implemented as well:** the rules of the widget
+> (`backend/app/domain/services/report_rules.py`), the filters and the underlying data
+> (migration 046), the catalog of the eight chart types and the three palettes
+> (`frontend/src/shared/charts.ts` and `MetricChart.vue`), the WYSIWYG canvas
+> (`AnalyticsTemplate.vue` with `MetricWidget.vue`), the inspector and the toolbar
+> (`ReportInspector.vue`, `ReportToolbar.vue`) with the table of the underlying data
+> (`ReportDataTable.vue`), and the home that consumes the template
+> (`frontend/src/views/HomeView.vue`).
 > This document keeps the proposal as it was written, with the places where the
 > implementation differs from it marked, so the reason of every decision stays readable.
+>
+> **What ADR-91 changed (2026-12-07):** the default layout of the proposal is no longer the
+> four indicators and two generic groupings. The board a user sees before configuring
+> anything is the four indicators plus **one widget of every chart type**, and a layout
+> accepts **twelve widgets** instead of eight. The attention list stays below it.
+>
+> **What ADR-90 changed:** the configure mode is no longer the dialog of section 4.3.
+> The customer asked for the studio of Freshservice Analytics, so the template became a
+> **WYSIWYG canvas** (section 4.3), the widget carries a **visual** and **filters**
+> (section 4.1), and the interaction is analytic: the drill-down and the underlying
+> data (section 5.2).
 >
 > **Reference:** the dashboard model of **Freshservice** (the ITSM service desk of
 > Freshworks). Section 1 says what that model is and, more importantly, what of it
@@ -101,7 +123,10 @@ of it. Without them it is a reversal, and it should not be built.
 
 ### 4.1 Widget
 
-A widget is the unit a user arranges. It has five parts:
+A widget is the unit a user arranges. **ADR-90 splits it in three parts: the data, the
+visual and the interaction.**
+
+**The data** — what is counted, and over which slice:
 
 | Part | Meaning | Example |
 |---|---|---|
@@ -110,6 +135,27 @@ A widget is the unit a user arranges. It has five parts:
 | **scope** | which slice of the data | organization (default for the census) · **the user's own responsibility** (default for a configured widget) · a chosen service · a chosen version |
 | **period** | the time window | all time · last 30 days · last quarter · last 12 months · custom |
 | **threshold** | the line that turns the number into a signal | "overdue by more than 30 days" · "more than 5 open" · "none" |
+
+**The visual** — how it is drawn: the **chart type** (one of eight: the KPI card, the
+vertical bar, the horizontal bar, the stacked bar, the donut, the line, the heatmap and
+the summary table), the **palette** (one color, one color per category, or a sequential
+scale), and the **style overrides** (the background, the opacity, the border with its
+color, its width and its visible sides, the title with its text, its color and its
+visibility, and the radius of the **plot area** — the card frame keeps the square
+corners of the design system). The overrides are a customization of the design system,
+not a second one: a value the widget does not override keeps its token.
+
+**The interaction** — the **filters** (a fixed enumeration of fields: status, owner,
+service and version), the **sort** of the buckets, the **drill-down** (a click on a mark
+filters the widget that was clicked, not the whole report), and the **size** of the
+widget in the grid.
+
+> **What changed from the proposal:** the widget of section 4.1 had only the five data
+> parts. ADR-90 adds the visual and the interaction, because the customer asked for
+> interchangeable chart types, for the customization of the look, and for filters and
+> drill-down. The rules of these two parts live in
+> `backend/app/domain/services/report_rules.py`, and the API validates them before the
+> layout is persisted.
 
 ### 4.2 Layout
 
@@ -122,12 +168,36 @@ A user who configures nothing sees exactly what they see today.
 
 ### 4.3 The configure mode
 
-One **Customize** action on the home opens the editor (`Dialog`, `SelectField`,
-`Slider`, `Button` — all in the design system). The editor lists the metric catalog,
-the dimension catalog, the scope, the period, and the threshold; it adds a widget,
-removes one, reorders them, and offers **Reset to default**. The change is applied to
-the home immediately, before it is saved, so the effect of a choice is visible while
-the choice is made.
+> **What changed from the proposal (ADR-90):** the dialog of stacked forms is
+> **replaced**. The customer asked for the studio of Freshservice Analytics, so the
+> home enters a **studio mode** and the editing happens on the canvas itself.
+
+One **Customize** action on the home enters the studio mode of the template:
+
+- The **canvas shows the grid** behind the widgets, and every widget can be selected
+  with a click, dragged to be reordered, and resized. The drag is a gesture, so every
+  action it offers also has a **keyboard equivalent**: the corner menu of the widget
+  offers move up, move down, duplicate and delete, and the size of the widget is also
+  changed with two controls. The empty cells of the studio are **cells of the same
+  grid**, never a layer over it, so the guide can never be taller than the canvas and
+  can never cover the block that follows it.
+- The **inspector** shows the widget that is selected, in three tabs:
+  **Visualizations** (the grid of the eight chart types), **Data** (the metric, the
+  group by, the scope, the period, the threshold, the service, the order and the
+  filters) and **Format** (the title, the background and the opacity, the border and
+  the radius, the palette and the data labels). It is a **panel the user opens and
+  closes**: the studio opens with the canvas at its full width, the panel opens when a
+  widget is selected or from the toolbar, and its header carries a visible **Close**
+  button. On a wide screen it is a fixed column of 340 px beside a canvas that takes
+  the rest of the width; under the large breakpoint it is a full-width panel under the
+  canvas, and it scrolls into view when it opens.
+- The **toolbar** on top offers add a chart, add a KPI, the theme of the report, show
+  or hide the inspector, reset the design, undo, exit without saving, and the primary
+  **Done**, which is what persists the layout.
+- Every change is applied **live**, on the canvas, while the choice is made.
+- The **canvas follows the viewport**: four columns on a wide screen, two on a tablet,
+  and one on a phone. A widget wider than the columns of the viewport takes the whole
+  row, so no chart is squeezed and the screen never scrolls sideways.
 
 ---
 
@@ -158,9 +228,31 @@ POST /api/v1/dashboard/metrics
           "scope": "organization|mine",
           "period_days": 0|30|90|365,
           "threshold_days": 0,
-          "service": null }
+          "service": null,
+          "visual": { "type": "kpi|bar|bar_horizontal|bar_stacked|donut|line|heatmap|table",
+                      "palette": "single|category|sequential",
+                      "title": null, "show_title": true,
+                      "background": null, "opacity": null,
+                      "border_color": null, "border_width": null, "border_sides": [],
+                      "border_radius": null, "title_color": null, "show_labels": false },
+          "filters": { "status|assignee|service|service_version": ["value"] },
+          "sort": "value_desc|value_asc|label_asc|label_desc",
+          "width": 1..4, "height": 1..3 }
     ] }
 ```
+
+```
+POST /api/v1/dashboard/widgets/data
+    body: { "widget": { ...the same widget... }, "limit": 1..100 }
+```
+
+> **What changed from the proposal (ADR-90):** the widget carries the visual, the
+> filters, the sort and the size, and a **second endpoint** returns the rows behind a
+> number. The rows come from a second database function, `public.risk_metric_rows`
+> (migration 046), which applies the same isolation and the same filters as the
+> aggregate, and which is **bounded**: at most one hundred rows, and the answer says
+> when it was cut. The function takes the filters as a `jsonb` parameter with a **fixed
+> enumeration of fields**; the values are never interpolated into the query.
 
 > **What changed from the proposal:** the endpoint takes the **whole layout in one
 > call** and answers every widget of it, instead of one call per widget. The home
@@ -189,6 +281,11 @@ Rules the endpoint must obey, from the contracts of the project:
   error codes (`Gate 5`).
 - The metrics carry **counts and metadata only**: no finding title, no description, no
   evidence, no document text. A metric is a number with a label.
+- The **underlying data** is the one answer that carries the rows behind a number, and
+  it carries only what the user needs to recognise them: the key, the title, the
+  status, the owner, the target date, the service, the version, the severity and the
+  score. The description, the evidence and the text of the document never leave the
+  database (ADR-89, and the privacy rule of `AGENTS.md`).
 
 ### 5.3 Where the layout is stored
 
@@ -266,12 +363,16 @@ What the choice costs, and how it is paid:
 
 ### 6.2 The wiring
 
-- A Pinia store, `useMetricsWorkspace`, holds the layout, the resolved widgets, and
-  the fetched values. It caches the values per widget so a re-ordering of the layout
-  does not re-fetch.
-- The **configure mode** is a dialog on the home. It edits a copy of the layout; the
-  home applies it live; **Save** persists it (`PUT /api/v1/dashboard-layouts/{id}`),
-  **Reset** restores the default.
+- A Pinia store, `useMetricsWorkspace`, holds the layout, the resolved widgets, the
+  fetched values, and the rows behind the number the user drilled into. It caches the
+  values per widget so a re-ordering of the layout does not re-fetch.
+- The **studio mode** is a mode of the template, not a dialog (ADR-90). It edits a copy
+  of the layout; the canvas applies it live; **Done** persists it
+  (`PUT /api/v1/dashboard/layout`), **Reset** restores the default.
+- The **template is generic**: `AnalyticsTemplate` receives the widget configuration and
+  the data by props, and knows nothing about findings. The risks metrics are one
+  consumer of it (ADR-90, and the delivery clause of the customer: "wrap the template
+  in a component that receives `widgetsConfig` and `dataSource` by props").
 - The default layout is **not stored**: it is the product's, and it applies to every
   user who has no saved layout. That keeps the "no configuration, no difference"
   promise exact.
@@ -305,7 +406,7 @@ The workspace is a reading surface with controls, and the rules of Gate 23 apply
 | Isolation | The organization is never a parameter the client can widen: the scope is resolved against the caller's organization inside the use case |
 | Leak between users | A layout is read by its owner only; the metrics of one user never appear in another |
 | Data exposure | Counts and metadata only; no title, no description, no evidence, no document text |
-| Payload | Bounded: at most 20 buckets per widget, at most 8 widgets per layout, a widget definition is a fixed enumeration of metrics and dimensions |
+| Payload | Bounded: at most 20 buckets per widget, at most 12 widgets per layout (ADR-91 raised the bound of 8), a widget definition is a fixed enumeration of metrics and dimensions |
 | Cost | The aggregation runs in the database over indexed columns (`status`, `target_date`, `assignee`, `document_id`); the advisor is the recurring check, as in Gate 20 |
 | Audit | Changing a personal layout is not a privileged operation and is not audited; the **privileged** operations of the platform stay as they are (`Gate 3.3`) |
 
@@ -322,6 +423,18 @@ The workspace is a reading surface with controls, and the rules of Gate 23 apply
 | S5 | The configure mode: the dialog, the metric and dimension catalogs, the save and reset | parent | item 3 |
 | S6 | The design-system rule of the grouped metric, added to section 10, and the verifier updated | parent | none |
 | S7 | The tests: the endpoint, the isolation, the layout persistence, the component, the keyboard flow | parent | none |
+
+**The units of ADR-90** (the template became generic and interactive):
+
+| ID | Work | Route | Risk |
+|---|---|---|---|
+| S8 | ADR-90, the pending decisions PP-38 to PP-42, and the model of the widget | parent | none |
+| S9 | The domain rules of the widget: the chart types, the palettes, the style, the filters | parent | none |
+| S10 | The filters of the aggregate and the endpoint of the underlying data (migration 046) | parent | item 2 (the RLS of the new function) |
+| S11 | The catalog of the chart types and the palettes over Chart.js | parent | none |
+| S12 | The WYSIWYG canvas: the grid, the selection, the drag, the resize, the corner menu | parent | none |
+| S13 | The inspector, the toolbar and the table of the underlying data | parent | none |
+| S14 | The home consumes the template; the documentation and the tests | parent | item 3 (the home changes for every user) |
 
 Each unit stays under about 400 authored lines, and the tests and the documentation
 travel with the behavior they cover. The work is **not** a rewrite of the home: the

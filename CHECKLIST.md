@@ -199,13 +199,17 @@ gate closes when **no items remain unchecked**.
         (HaveIBeenPwned), not a schema setting
 
 ---
-- [x] The metrics workspace adds a migration with a bounded aggregate and a per-user layout —
+- [x] The report template adds a migration with a bounded aggregate, the filters of the widget,
+      the rows behind a number, and a per-user layout —
       `supabase/migrations/045_metrics_workspace.sql` declares `public.risk_metrics`, a
       `security definer` function with an explicit `search_path`, the organization filter
       applied by hand, and twenty buckets at most; and `public.dashboard_layouts`, with the
-      row level security enabled. Verified on 2026-12-07: `supabase migration up` applied it
-      to the local stack, and `uv run pytest -q tests/integration/test_dashboard_metrics.py`
-      → 8 passed
+      row level security enabled. `supabase/migrations/046_report_widget_filters.sql` amends the
+      aggregate with the filters of the widget and declares `public.risk_metric_rows`, which
+      answers at most one hundred rows with the same isolation and the same filters, and takes
+      them as a `jsonb` parameter with a fixed enumeration of fields. Verified on 2026-12-07:
+      both migrations are applied to the local stack, `uv run pytest -q tests/integration/test_dashboard_metrics.py`
+      → 8 passed, and `uv run pytest -q tests/integration/test_report_template.py` → 8 passed
 
 ## Gate 2 — Security
 
@@ -730,19 +734,26 @@ gate closes when **no items remain unchecked**.
       only the documented ones — `frontend/scripts/verify-components.mjs` checks both
       directions: every component of the document has its file, and every file of
       `src/components/` is described by the document. Verified on 2026-12-07:
-      `npm run verify:components` → "Components checked: 34", no violations
+      `npm run verify:components` → "Components checked: 37", no violations
 - [x] A grouped widget shows the **count of every group as text**, never the bar alone —
-      ADR-89: `frontend/src/components/MetricChart.vue` draws the chart and publishes every
-      group with its count in a table that only a screen reader sees, and the tooltip carries
-      the exact count; the canvas is never the only carrier of the value. Verified by
-      `frontend/src/components/MetricsWorkspace.spec.ts`
-      (`publishes every count as text for the screen readers`) and `npm run verify:design` →
-      no violations
+      ADR-89, amended by ADR-90: `frontend/src/components/MetricChart.vue` draws every type of
+      the catalog and publishes every group with its count in a table that only a screen reader
+      sees, and the tooltip carries the exact count; the canvas is never the only carrier of the
+      value. Verified by `frontend/src/components/MetricChart.spec.ts` and
+      `frontend/src/components/MetricWidget.spec.ts`, and `npm run verify:design` → no violations
 - [x] The chart of the workspace obeys the design system — square corners, **no animation**,
-      the palette of the current mode read from the CSS variables, and a 1 px grid line;
-      the rule is section 10.4 of `docs/FRONTEND-ARCHITECTURE.md` and the decision is ADR-89.
+      the palette of the current mode, and a 1 px grid line; the rule is section 10.4 of
+      `docs/FRONTEND-ARCHITECTURE.md` and the decisions are ADR-89 and ADR-90.
       Verified on 2026-12-07: `npm run build` → built, `npm run verify:design` → no
       violations, `npm run verify:components` → the component is in the inventory
+- [x] The canvas of the studio stays inside its own block and follows the viewport —
+      the empty cells of the studio are cells of the same grid as the widgets, so the guide
+      cannot be taller than the canvas: measured in the running application on 2026-12-07 at
+      1440 px, the guide ends at the bottom of the canvas (2095 px) and the block
+      "Needs attention" starts below it (2136 px); at 390 px the canvas is one column of
+      350 px, the document does not overflow horizontally, and the inspector is a full-width
+      panel under the canvas with a visible way out. Verified by
+      `frontend/src/components/AnalyticsTemplate.spec.ts` and `frontend/src/shared/grid.spec.ts`
 
 ## Gate 8 — Tests
 
@@ -786,13 +797,15 @@ gate closes when **no items remain unchecked**.
       `npm ci`, and all suites passing
 
 ---
-- [x] The metrics workspace is covered by unit, integration, and component tests —
-      `backend/tests/unit/test_metrics_workspace.py` covers the permission, the validation of
-      the widget, the fallback to the default layout, and the persistence; the integration
-      test covers the count, the grouping, the isolation, the layout of each user, and the
-      agreement between the home and the summary screen; the component test covers the
-      workspace, the widget, and the labels. Verified on 2026-12-07: `uv run pytest -q` →
-      671 passed, and `npm run test` → 533 passed
+- [x] The report template is covered by unit, integration, and component tests —
+      `backend/tests/unit/test_report_rules.py` and `backend/tests/unit/test_report_template.py`
+      cover the rules of the widget, the chart types, the palettes, the style overrides, the
+      filters, and the validation of the layout; `backend/tests/integration/test_report_template.py`
+      covers the count with the filters, the underlying data, the isolation between
+      organizations, and the persistence of the layout; the component tests cover the canvas,
+      the widget, the chart catalog, the inspector, the toolbar, and the table of the underlying
+      data. Verified on 2026-12-07: `uv run pytest -q` → 704 passed (with the local stack), and
+      `npm run test` → 636 passed
 
 ## Gate 9 — Ready for the frontend
 
