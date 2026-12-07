@@ -125,3 +125,41 @@ class PentestSummaryDTO:
 @dataclass(frozen=True)
 class FollowUpCommand:
     note: str
+
+
+@dataclass(frozen=True)
+class MetricWidgetDTO:
+    """One widget of the metrics workspace (ADR-88)."""
+
+    metric: str
+    dimension: str
+    scope: str
+    period_days: int
+    threshold_days: int
+    service: str | None
+
+
+@dataclass(frozen=True)
+class MetricBucketDTO:
+    """One bucket of a grouped metric."""
+
+    bucket: str
+    count: int
+
+
+@dataclass(frozen=True)
+class MetricResultDTO:
+    """The value of one widget: the total, the buckets and the truncation flag."""
+
+    widget: MetricWidgetDTO
+    total: int
+    truncated: bool
+    buckets: list[MetricBucketDTO]
+
+
+@dataclass(frozen=True)
+class DashboardLayoutDTO:
+    """The layout of the home of a user, and whether it is the default one."""
+
+    widgets: list[MetricWidgetDTO]
+    is_default: bool
