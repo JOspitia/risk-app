@@ -8,6 +8,9 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from app.adapters.storage.supabase import SupabasePrivateFile
+from app.domain.errors import ServiceUnavailableError
+
 from .conftest import IntegrationUser, SupabaseAdmin
 
 pytestmark = pytest.mark.integration
@@ -343,3 +346,174 @@ def test_deletion_removes_the_pdf_responses_of_the_report(
         )
         assert info.status_code == 400, info.text
         assert info.json().get("statusCode") == "404"
+
+
+def test_a_failing_response_file_keeps_the_report_and_is_audited(
+    client: TestClient,
+    test_user,
+    admin: SupabaseAdmin,
+    local_config,
+    monkeypatch,
+) -> None:
+    """A storage outage during the deletion keeps the report, and is audited.
+
+    The answer is 503, not 500: the process has not failed and the caller
+    can repeat the deletion (`SKILL.md` 12.6). The report is still there, the
+    response is still there, and the failed attempt is in the audit log.
+
+    The second attempt completes the deletion: the deletion of an object is
+    idempotent, so a failure does not leave the report in a state from which
+    it can never be deleted.
+    """
+    owner = test_user(role="admin")
+    data = _register(client, owner, "d" * 64)
+    _upload_and_confirm(client, owner, data, local_config)
+    document_id = data["document_id"]
+    risk = admin.insert(
+        "risks",
+        {
+            "document_id": document_id,
+            "key": "D.1",
+            "title": "Finding with a response that cannot be deleted",
+            "description": "Description",
+            "confidence": "high",
+            "data": {"code": "D.1"},
+            "detected_in_analysis": True,
+        },
+    )
+    headers = {"Authorization": f"Bearer {owner.token}"}
+
+    path = f"{owner.id}/{risk['id']}/{uuid.uuid4()}.pdf"
+    _upload_response(local_config, owner.token, path)
+    registration = client.post(
+        f"/api/v1/risks/{risk['id']}/responses",
+        headers=headers,
+        json={
+            "file_path": path,
+            "file_name": "finding-response.pdf",
+            "size_bytes": 48,
+        },
+    )
+    assert registration.status_code == 200, registration.text
+
+    original_request = SupabasePrivateFile._request
+
+    async def failing_request(self, method, route, body=None, no_file="The file does not exist"):
+        """The storage of the `responses` bucket does not answer."""
+        if self._bucket == "responses":
+            raise ServiceUnavailableError("Storage did not respond")
+        return await original_request(self, method, route, body, no_file)
+
+    monkeypatch.setattr(SupabasePrivateFile, "_request", failing_request)
+
+    deletion = client.delete(f"/api/v1/documents/{document_id}", headers=headers)
+    assert deletion.status_code == 503, deletion.text
+    assert deletion.json()["errors"][0]["code"] == "service_unavailable"
+
+    # The report is not deleted, and its response is still there.
+    row = admin.rows(
+        "documents",
+        {"id": f"eq.{document_id}", "select": "deleted_at"},
+    )[0]
+    assert row["deleted_at"] is None
+    assert admin.rows("risk_responses", {"risk_id": f"eq.{risk['id']}"}) != []
+    info = httpx.get(
+        f"{local_config.supabase_url}/storage/v1/object/info/responses/{path}",
+        headers={
+            "apikey": local_config.supabase_service_role_key,
+            "Authorization": f"Bearer {local_config.supabase_service_role_key}",
+        },
+        timeout=30,
+    )
+    assert info.status_code == 200, info.text
+
+    # The failed attempt is in the audit log.
+    events = admin.rows(
+        "audit_log",
+        {"action": "eq.document.delete_failed", "entity_id": f"eq.{document_id}"},
+    )
+    assert events, "the failed attempt was not recorded"
+
+    # The second attempt completes the deletion.
+    monkeypatch.undo()
+    retry = client.delete(f"/api/v1/documents/{document_id}", headers=headers)
+    assert retry.status_code == 200, retry.text
+    assert admin.rows("risk_responses", {"risk_id": f"eq.{risk['id']}"}) == []
+    deleted = httpx.get(
+        f"{local_config.supabase_url}/storage/v1/object/info/responses/{path}",
+        headers={
+            "apikey": local_config.supabase_service_role_key,
+            "Authorization": f"Bearer {local_config.supabase_service_role_key}",
+        },
+        timeout=30,
+    )
+    assert deleted.status_code == 400, deleted.text
+
+
+def test_another_organization_cannot_delete_or_reach_the_response_objects(
+    client: TestClient,
+    test_user,
+    admin: SupabaseAdmin,
+    local_config,
+) -> None:
+    """The response objects of a report are isolated, like the report itself."""
+    owner = test_user(role="admin")
+    data = _register(client, owner, "e" * 64)
+    _upload_and_confirm(client, owner, data, local_config)
+    document_id = data["document_id"]
+    risk = admin.insert(
+        "risks",
+        {
+            "document_id": document_id,
+            "key": "E.1",
+            "title": "Finding with a response of another organization",
+            "description": "Description",
+            "confidence": "high",
+            "data": {"code": "E.1"},
+            "detected_in_analysis": True,
+        },
+    )
+    headers = {"Authorization": f"Bearer {owner.token}"}
+    path = f"{owner.id}/{risk['id']}/{uuid.uuid4()}.pdf"
+    _upload_response(local_config, owner.token, path)
+    registration = client.post(
+        f"/api/v1/risks/{risk['id']}/responses",
+        headers=headers,
+        json={
+            "file_path": path,
+            "file_name": "finding-response.pdf",
+            "size_bytes": 48,
+        },
+    )
+    assert registration.status_code == 200, registration.text
+
+    # A user of another organization does not see the report at all.
+    stranger = test_user(role="admin")
+    rejection = client.delete(
+        f"/api/v1/documents/{document_id}",
+        headers={"Authorization": f"Bearer {stranger.token}"},
+    )
+    assert rejection.status_code == 404, rejection.text
+
+    # And it cannot remove the object directly: the policy of the bucket
+    # belongs to the document and to its organization.
+    direct = httpx.request(
+        "DELETE",
+        f"{local_config.supabase_url}/storage/v1/object/responses",
+        headers={
+            "apikey": local_config.supabase_anon_key,
+            "Authorization": f"Bearer {stranger.token}",
+        },
+        json={"prefixes": [path]},
+        timeout=30,
+    )
+    assert direct.status_code == 200, direct.text
+    info = httpx.get(
+        f"{local_config.supabase_url}/storage/v1/object/info/responses/{path}",
+        headers={
+            "apikey": local_config.supabase_service_role_key,
+            "Authorization": f"Bearer {local_config.supabase_service_role_key}",
+        },
+        timeout=30,
+    )
+    assert info.status_code == 200, info.text
