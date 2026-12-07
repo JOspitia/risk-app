@@ -754,6 +754,15 @@ gate closes when **no items remain unchecked**.
       350 px, the document does not overflow horizontally, and the inspector is a full-width
       panel under the canvas with a visible way out. Verified by
       `frontend/src/components/AnalyticsTemplate.spec.ts` and `frontend/src/shared/grid.spec.ts`
+- [x] The default board opens with **one chart over the whole width of the canvas and two
+      charts at half the width** — ADR-92: `default_layout()` of
+      `backend/app/application/use_cases/reports.py` returns the open findings by age as an
+      area of four columns, the open findings by status and by service at two columns each,
+      and then the four indicators of ADR-79 and one widget of every other chart type. The
+      catalog holds nine chart types, and the surface of the area is a solid token of the ramp
+      of the mode. Verified by `backend/tests/unit/test_report_template.py`,
+      `backend/tests/integration/test_dashboard_metrics.py`,
+      `frontend/src/shared/charts.spec.ts` and `frontend/src/components/MetricChart.spec.ts`
 
 ## Gate 8 — Tests
 

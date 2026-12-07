@@ -9,7 +9,7 @@
 > `POST /api/v1/dashboard/layout/reset`.
 > **The units of ADR-90 (S8 to S14) are implemented as well:** the rules of the widget
 > (`backend/app/domain/services/report_rules.py`), the filters and the underlying data
-> (migration 046), the catalog of the eight chart types and the three palettes
+> (migration 046), the catalog of the nine chart types and the three palettes
 > (`frontend/src/shared/charts.ts` and `MetricChart.vue`), the WYSIWYG canvas
 > (`AnalyticsTemplate.vue` with `MetricWidget.vue`), the inspector and the toolbar
 > (`ReportInspector.vue`, `ReportToolbar.vue`) with the table of the underlying data
@@ -17,6 +17,12 @@
 > (`frontend/src/views/HomeView.vue`).
 > This document keeps the proposal as it was written, with the places where the
 > implementation differs from it marked, so the reason of every decision stays readable.
+>
+> **What ADR-92 changed (2026-12-07):** the board no longer opens with the four
+> indicators. It opens with **one chart over the whole width of the canvas** — the open
+> findings by age, drawn as an **area** — and **two charts at half the width** below it,
+> the open findings by status and by service; the four indicators and the other chart
+> types follow. The catalog gained the **area** type, so it holds nine chart types.
 >
 > **What ADR-91 changed (2026-12-07):** the default layout of the proposal is no longer the
 > four indicators and two generic groupings. The board a user sees before configuring
@@ -136,10 +142,10 @@ visual and the interaction.**
 | **period** | the time window | all time · last 30 days · last quarter · last 12 months · custom |
 | **threshold** | the line that turns the number into a signal | "overdue by more than 30 days" · "more than 5 open" · "none" |
 
-**The visual** — how it is drawn: the **chart type** (one of eight: the KPI card, the
-vertical bar, the horizontal bar, the stacked bar, the donut, the line, the heatmap and
-the summary table), the **palette** (one color, one color per category, or a sequential
-scale), and the **style overrides** (the background, the opacity, the border with its
+**The visual** — how it is drawn: the **chart type** (one of nine: the KPI card, the
+vertical bar, the horizontal bar, the stacked bar, the donut, the line, the area, the
+heatmap and the summary table), the **palette** (one color, one color per category, or a
+sequential scale), and the **style overrides** (the background, the opacity, the border with its
 color, its width and its visible sides, the title with its text, its color and its
 visibility, and the radius of the **plot area** — the card frame keeps the square
 corners of the design system). The overrides are a customization of the design system,
@@ -182,7 +188,7 @@ One **Customize** action on the home enters the studio mode of the template:
   grid**, never a layer over it, so the guide can never be taller than the canvas and
   can never cover the block that follows it.
 - The **inspector** shows the widget that is selected, in three tabs:
-  **Visualizations** (the grid of the eight chart types), **Data** (the metric, the
+  **Visualizations** (the grid of the nine chart types), **Data** (the metric, the
   group by, the scope, the period, the threshold, the service, the order and the
   filters) and **Format** (the title, the background and the opacity, the border and
   the radius, the palette and the data labels). It is a **panel the user opens and

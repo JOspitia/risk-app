@@ -523,7 +523,7 @@ twice; at three uses, it becomes part of the system.
 | `AttentionList` | The findings that need a decision, ordered by due date | Two columns: the finding with its context, and the deadline with the next action (ADR-71) |
 | `MetricCard` | One indicator: a label, a number, and a description | The four indicators of the home and the single-value widget of the workspace |
 | `MetricWidget` | One widget of the report template | The frame of the card, the title and its overrides, the corner menu of the studio, and the size controls (ADR-90) |
-| `MetricChart` | The catalog of chart types of a widget | Canvas or shape of our own: number, column, bar, stacked column, donut, line, heatmap, and summary table. Square corners, no animation, and every value published as text (ADR-89, ADR-90) |
+| `MetricChart` | The catalog of chart types of a widget | Canvas or shape of our own: number, column, bar, stacked column, donut, line, area, heatmap, and summary table. Square corners, no animation, and every value published as text. The surface of the area is a solid token of the ramp of the mode, never a translucent color (ADR-89, ADR-90, ADR-92) |
 | `AnalyticsTemplate` | The generic canvas of a report | The grid of widgets, the studio guide drawn with the cells of the same grid, the selection, the drag-and-drop, and the rows opened by a drill-down. It knows nothing about the data source, and its columns follow the viewport: four, two, or one (ADR-90) |
 | `ReportInspector` | The contextual panel of the selected widget | Three tabs: the chart types, the data wells, and the format accordions. It emits a copy of the widget; it never mutates the one it receives. A fixed column of 340 px beside the canvas on a wide screen, a full-width panel under the canvas on a narrow one, with a visible way out (ADR-90) |
 | `ReportToolbar` | The toolbar of the studio | Add a chart, add a KPI, the theme of the report, show or hide the inspector, restore the design, undo, exit, and the primary action that stores the view (ADR-90) |
@@ -657,7 +657,7 @@ be a change of that decision that the customer still owns.
 |---|---|---|---|---|
 | `/login` | Sign-in | HU-01 | -- | Complete |
 | `/change-password` | Credential change | HU-01 | -- | Complete |
-| `/` | Attention inbox (home) | -- | Authenticated | Complete: the report template of ADR-90, whose default board (ADR-91) is the four indicators of ADR-79 and one widget of every chart type, with the studio that arranges them; and the attention list with the date, the countdown, the status, the owner, and the next action per item. The template never replaces the inbox, and the home keeps the four indicators of ADR-79 when the template cannot be loaded |
+| `/` | Attention inbox (home) | -- | Authenticated | Complete: the report template of ADR-90, whose default board (ADR-91, amended by ADR-92) opens with an area chart over the whole width and two charts at half the width, followed by the four indicators of ADR-79 and one widget of every other chart type, with the studio that arranges them; and the attention list with the date, the countdown, the status, the owner, and the next action per item. The template never replaces the inbox, and the home keeps the four indicators of ADR-79 when the template cannot be loaded |
 | `/documents` | History grouped by service, version, and report | HU-09 / HU-13 | `documents.view` | Complete: groups reports by service/version and provides details, findings, reanalysis, and cloning; `View PDF` opens a preview in a dialog without starting the download |
 | `/documents/:id` | Analysis details and results | HU-09 | `documents.view` | Complete: states what was analysed (template and version, date, number of findings, sections reviewed) and then presents the findings and the sections as readable lists with labelled fields; download, preview, deletion, and reanalysis are available |
 | `/documents/new` | Pentest/report modal, PDF upload, and local extraction | HU-06 / HU-13 | `documents.analyze` | Complete: captures metadata/owner and clones to a new version without copying findings |
@@ -709,11 +709,14 @@ used in the current router and is not changing.
 **what requires a decision now.** Two blocks, in this order:
 
 1. **The indicators**, which are the report template (ADR-88, ADR-90): the default board
-   (ADR-91) is the four indicators of ADR-79 — open vulnerabilities, overdue, pending
-   follow-ups, and active acceptances — plus one widget of every other chart type, each with
-   the grouping that fits it: the open findings by status, by service, by age and by version,
-   the overdue findings by service, the pending follow-ups by owner, and the closed findings
-   by service. Every widget of the default is generic: it answers something that
+   (ADR-91, amended by ADR-92) opens with **one chart over the whole width of the canvas** —
+   the open findings by age, drawn as an area — and **two charts at half the width** below it,
+   the open findings by status and by service. The four indicators of ADR-79 — open
+   vulnerabilities, overdue, pending follow-ups, and active acceptances — follow as numbers,
+   and then one widget of every other chart type, each with the grouping that fits it: the
+   overdue findings by service, the pending follow-ups by owner, the closed findings by age,
+   the open findings by version, and the closed findings by service. Every widget of the
+   default is generic: it answers something that
    matters to anybody who uses the platform, the way the generic system template does. The
    user may arrange them in the studio (`AnalyticsTemplate`, with
    `ReportInspector` and `ReportToolbar`); the canvas follows the viewport — four

@@ -51,7 +51,7 @@ When a question is closed, record the answer here, add it as an ADR in
 | PP-39 | **The drill-down**: a click on a segment filters the widget that was clicked, or it filters the whole report | ADR-90 | Medium — **Open**. The delivery filters the widget that was clicked, because a cross-filter of the report changes the numbers of the other widgets without the reader asking for it |
 | PP-40 | **The style overrides**: per user, or shared with the organization | ADR-90 | Medium — **Open**. The delivery keeps them in the layout of the user, like the layout itself |
 | PP-41 | **The export of the report canvas**: the image of the canvas, the data behind it, or both | ADR-90 | Low — **Open**. No export is implemented; ADR-72 keeps the exports in their own route |
-| PP-42 | **The limits of a canvas**: the number of widgets, the size of a widget, and the number of filters | ADR-90, amended by ADR-91 | Low — **Open**. The delivery allows twelve widgets (ADR-91 raised the bound of eight so the default board fits), a filter set of four fields, and one drill-down filter per widget |
+| PP-42 | **The limits of a canvas**: the number of widgets, the size of a widget, and the number of filters | ADR-90, amended by ADR-91 and ADR-92 | Low — **Open**. The delivery allows twelve widgets (ADR-91 raised the bound of eight so the default board fits, and ADR-92 uses all twelve), a filter set of four fields, and one drill-down filter per widget |
 
 ---
 
