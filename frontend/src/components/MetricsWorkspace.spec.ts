@@ -1,5 +1,22 @@
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+
+// The chart is a canvas: the environment of the test has none. The stub keeps
+// the component tree, and the values are asserted through the table that the
+// chart publishes for the screen readers.
+vi.mock('vue-chartjs', () => ({
+  Bar: {
+    name: 'Bar',
+    props: ['data', 'options'],
+    render() {
+      return null
+    },
+  },
+}))
+
+vi.mock('@/stores/theme', () => ({
+  useThemeStore: () => ({ isDark: true }),
+}))
 
 import MetricWidget from '@/components/MetricWidget.vue'
 import MetricsWorkspace from '@/components/MetricsWorkspace.vue'
@@ -96,7 +113,29 @@ describe('MetricWidget', () => {
     expect(wrapper.text()).toContain('API')
     expect(wrapper.text()).toContain('Web')
     expect(wrapper.text()).toContain('by service')
-    expect(wrapper.findAll('[role="progressbar"]')).toHaveLength(2)
+    expect(wrapper.findComponent({ name: 'Bar' }).exists()).toBe(true)
+  })
+
+  it('publishes every count as text for the screen readers', () => {
+    const wrapper = mount(MetricWidget, {
+      props: {
+        result: result({
+          widget: widget({ metric: 'open', dimension: 'service' }),
+          total: 5,
+          buckets: [
+            { bucket: 'API', count: 3 },
+            { bucket: 'Web', count: 2 },
+          ],
+        }),
+      },
+    })
+
+    const rows = wrapper.findAll('table tbody tr')
+    expect(rows).toHaveLength(2)
+    expect(rows[0]?.text()).toContain('API')
+    expect(rows[0]?.text()).toContain('3')
+    expect(rows[1]?.text()).toContain('Web')
+    expect(rows[1]?.text()).toContain('2')
   })
 
   it('says when the answer was cut', () => {

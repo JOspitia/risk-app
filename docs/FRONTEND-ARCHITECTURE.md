@@ -522,7 +522,8 @@ twice; at three uses, it becomes part of the system.
 | `TableColumn` | Table column | Alignment, width, format (text, number, date, badge) |
 | `AttentionList` | The findings that need a decision, ordered by due date | Two columns: the finding with its context, and the deadline with the next action (ADR-71) |
 | `MetricCard` | One indicator: a label, a number, and a description | The four indicators of the home and the single-value widget of the workspace |
-| `MetricWidget` | One widget of the metrics workspace | A total, or a breakdown with a bar and the count of every group (ADR-88) |
+| `MetricWidget` | One widget of the metrics workspace | A total, or a breakdown with the chart of the groups (ADR-88) |
+| `MetricChart` | The chart of a grouped metric | Canvas, horizontal bars, square corners, no animation, and every value published as text (ADR-89) |
 | `MetricsWorkspace` | The grid of widgets of the home, and the action that arranges it | Replaces the indicator block; the attention list stays below it (ADR-88) |
 | `MetricsConfigureDialog` | The editor of the layout of the workspace | One block per widget: metric, grouping, scope, period, threshold, and service (ADR-88) |
 | `TextField` | Form field with label, help, and error | See 10.1 |
@@ -605,6 +606,30 @@ cannot be styled with the tokens, and the design system is the standard.
 - The use case defines the range, not the component: the component does not know what a
   temperature or context window is.
 
+### 10.4 Charts
+
+`[DECIDED]` (ADR-89) The grouped widget of the metrics workspace is drawn by **Chart.js**
+(`chart.js` 4.6.3 with the Vue binding `vue-chartjs` 5.3.7). It is the only chart in the
+product, and it is the only place where a dependency of that kind is allowed.
+
+| Element | Value |
+|---|---|
+| Shape | One horizontal bar per group. The group names are long (a service, an owner, a version), so the bars are horizontal |
+| Bar | `--color-primary`, **square corners** (`borderRadius: 0`), no border |
+| Grid line | `--color-border`, 1 px |
+| Axis text | `--color-text-2` for the groups, `--color-text-3` for the counts |
+| Tooltip | The exact count, without a color box: the color carries no information |
+
+- **No animation.** A bar that grows is decoration, not information: the chart is drawn as
+  it is (`animation: false`).
+- **The palette follows the mode.** The colors are read from the CSS variables, and the
+  chart is drawn again when the mode changes.
+- **Every value is published as text.** The canvas is not read by a screen reader: the
+  exact count of every group is in the tooltip, and a table that only a screen reader sees
+  carries every group with its count. **The number is never carried by the bar alone.**
+- The chart **does not decide what is measured**: it receives the groups and their counts,
+  and draws them. The widget decides, and the backend counts.
+
 ---
 
 ## 11. Screen map
@@ -671,7 +696,9 @@ used in the current router and is not changing.
    active acceptances — plus two generic groupings, the open findings by status and the open
    findings by service. Every widget of the default is generic: it answers something that
    matters to anybody who uses the platform, the way the generic system template does. The
-   user may arrange them (`MetricsWorkspace`). **When the workspace cannot be loaded, the home
+   user may arrange them (`MetricsWorkspace`). A grouped widget draws its groups as a
+   chart (`MetricChart`, section 10.4): the shape is what the reader came for, and the
+   exact count of every group stays available as text. **When the workspace cannot be loaded, the home
    shows the four indicators of ADR-79 read from the summary:** the workspace is an addition
    to the home, never a requirement, and the screen is never blank. The values
    come from `POST /api/v1/dashboard/metrics`, and the attention list below comes from

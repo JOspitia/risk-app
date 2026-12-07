@@ -95,6 +95,7 @@ const IMPLEMENTATION = {
   AttentionList: 'AttentionList.vue',
   MetricCard: 'MetricCard.vue',
   MetricWidget: 'MetricWidget.vue',
+  MetricChart: 'MetricChart.vue',
   MetricsWorkspace: 'MetricsWorkspace.vue',
   MetricsConfigureDialog: 'MetricsConfigureDialog.vue',
   TextField: 'TextField.vue',
