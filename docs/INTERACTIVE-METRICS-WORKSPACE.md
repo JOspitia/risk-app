@@ -237,7 +237,7 @@ buckets, `StatusBadge` for a status, `EmptyState` for "nothing in this scope", a
 grouped form of a metric.
 
 **The grouped form.** A widget with a dimension is not a number but a small set of
-numbers. Two options, and this is an open decision:
+numbers. Two options were considered:
 
 - **(a) No chart library.** The buckets are drawn with the design tokens: a row per
   bucket with a proportional bar (`ProgressBar` already exists) and the count as
@@ -247,12 +247,22 @@ numbers. Two options, and this is an open decision:
   bundle cost, a second design language to keep consistent, and a set of
   accessibility obligations that have to be met from scratch.
 
-The recommendation is **(a)**, and it requires one addition to section 10 of
-`docs/FRONTEND-ARCHITECTURE.md`: the rule of the grouped metric (bar height from the
-token scale, the count always as text next to the bar, the bar is never the only
-carrier of the value). Section 10.3 already states the principle for the slider — *the
-value is always visible: a slider without its number is unusable* — and the same rule
-has to hold for a metric.
+**The decision is (b): `chart.js` 4.6.3 with the Vue binding `vue-chartjs` 5.3.7**
+(ADR-89). The proposal recommended (a), and the customer answered differently on
+2026-12-07: a dashboard that only informs is not a dashboard, and the reader had to
+compare the lengths of the bars by eye to see which group carries the risk.
+
+What the choice costs, and how it is paid:
+
+- **The dependency** is pinned in the lock file and recorded in section 1.0 of
+  `docs/ARCHITECTURE.md`, with the ADR that explains it.
+- **The second design language** is kept consistent by one rule, added to section 10.4
+  of `docs/FRONTEND-ARCHITECTURE.md`: square corners, no animation, the palette of the
+  current mode, and every value published as text.
+- **The accessibility obligations** are met from the start: a canvas is not read by a
+  screen reader, so the exact count of every group is in the tooltip and in a table
+  that only a screen reader sees. The number is never carried by the bar alone — the
+  same rule that section 10.3 states for the slider.
 
 ### 6.2 The wiring
 
@@ -361,7 +371,7 @@ the attention list.
 | Whether the workspace is per user or per role | `[PENDING]` | section 4.2, section 5.3 |
 | Whether severity and score may be used as a dimension | `[PENDING]` | section 4.1; the design system says score and severity are not used as a priority before an approved rubric exists |
 | The retention of a saved layout after it is abandoned | `[PENDING]` | section 5.3 |
-| Whether the grouped metric uses a chart library | `[PENDING]` | section 6.1, option (a) or (b) |
+| Whether the grouped metric uses a chart library | **`[DECIDED]` — Chart.js 4.6.3** (ADR-89), closed by the customer on 2026-12-07 | section 6.1, option (a) |
 | Whether the metrics may be exported, and in which format | `[PENDING]` | section 9; ADR-72 keeps the exports in their own route |
 | Whether a layout may be shared with the organization | `[PENDING]` | section 5.3, the RLS of the table |
 | The period options offered | `[PENDING]` | section 4.1 |

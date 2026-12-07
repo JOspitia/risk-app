@@ -731,11 +731,18 @@ gate closes when **no items remain unchecked**.
       directions: every component of the document has its file, and every file of
       `src/components/` is described by the document. Verified on 2026-12-07:
       `npm run verify:components` → "Components checked: 34", no violations
-- [x] A grouped widget shows the count of every group next to the bar, never the bar alone —
-      `frontend/src/components/MetricWidget.vue` renders the count of each bucket as text and
-      uses `ProgressBar` for the bar; the truncation is announced in text as well. Verified
-      by `frontend/src/components/MetricsWorkspace.spec.ts` and `npm run verify:design` →
+- [x] A grouped widget shows the **count of every group as text**, never the bar alone —
+      ADR-89: `frontend/src/components/MetricChart.vue` draws the chart and publishes every
+      group with its count in a table that only a screen reader sees, and the tooltip carries
+      the exact count; the canvas is never the only carrier of the value. Verified by
+      `frontend/src/components/MetricsWorkspace.spec.ts`
+      (`publishes every count as text for the screen readers`) and `npm run verify:design` →
       no violations
+- [x] The chart of the workspace obeys the design system — square corners, **no animation**,
+      the palette of the current mode read from the CSS variables, and a 1 px grid line;
+      the rule is section 10.4 of `docs/FRONTEND-ARCHITECTURE.md` and the decision is ADR-89.
+      Verified on 2026-12-07: `npm run build` → built, `npm run verify:design` → no
+      violations, `npm run verify:components` → the component is in the inventory
 
 ## Gate 8 — Tests
 
@@ -896,7 +903,10 @@ gate closes when **no items remain unchecked**.
       `docs/STARTUP.md` 7.8.1 and 7.8.2: the variables are set in the provider and no `.env`
       is versioned (`git check-ignore` covers the local ones)
 - [x] **Dependencies are exactly pinned** and match installed versions — ADR-27: a stack
-      that moves on its own silently breaks. Verified against `node_modules` and `.venv`
+      that moves on its own silently breaks. Verified against `node_modules` and `.venv`.
+      The chart library of the metrics workspace is pinned the same way (`chart.js`
+      4.6.3, `vue-chartjs` 5.3.7) and recorded in section 1.0 of
+      `docs/ARCHITECTURE.md` with ADR-89
 
 **Free-demo profile** (only when deployment uses free plans):
 
