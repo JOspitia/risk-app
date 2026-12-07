@@ -14,7 +14,6 @@ from app.domain.errors import (
     ForbiddenError,
     NotFoundError,
     ServiceUnavailableError,
-    UnexpectedError,
 )
 from app.domain.services.permissions import Permissions
 
@@ -80,16 +79,32 @@ class InMemoryStorage:
     def __init__(self, delete_error: Exception | None = None) -> None:
         self.delete_error = delete_error
         self.deletions: list[str] = []
+        self.attempts: list[str] = []
         self.verifications: list[str] = []
 
     async def delete(self, path: str) -> None:
-        self.deletions.append(path)
+        # The attempt is recorded apart from the deletion: a test can tell
+        # "the object was removed" from "the storage refused".
+        self.attempts.append(path)
         if self.delete_error is not None:
             raise self.delete_error
+        self.deletions.append(path)
 
     async def metadata(self, path: str) -> tuple[int, str]:
         self.verifications.append(path)
         raise NotFoundError("Object missing")
+
+
+class InMemoryRisks:
+    """The PDF responses of the report and of its findings."""
+
+    def __init__(self, paths: list[str]) -> None:
+        self.paths = paths
+        self.reads = 0
+
+    async def list_response_file_paths(self, document_id: UUID) -> list[str]:
+        self.reads += 1
+        return list(self.paths)
 
 
 class InMemoryAudit:
@@ -107,7 +122,16 @@ def _use_case(
     repo = InMemoryRepository(document if document is not None else _document())
     storage = InMemoryStorage(error_storage)
     audit = InMemoryAudit()
-    return DeleteDocument(repo, storage, audit), repo, storage, audit
+    # The response adapters are required: a deletion that cannot reach the
+    # response files must fail, not skip them silently.
+    use_case = DeleteDocument(
+        repo,
+        storage,
+        audit,
+        risks=InMemoryRisks([]),
+        response_files=InMemoryStorage(),
+    )
+    return use_case, repo, storage, audit
 
 
 async def test_deletes_and_verifies_file_before_marking_document() -> None:
@@ -141,17 +165,22 @@ async def test_missing_file_is_considered_deleted() -> None:
 
 
 async def test_storage_failure_does_not_mark_document_and_is_audited() -> None:
+    """A storage outage answers 503, and nothing is deleted (SKILL.md 12.6)."""
     use_case, repo, storage, audit = _use_case(
-        error_storage=ServiceUnavailableError("Unavailable"),
+        error_storage=ServiceUnavailableError("Storage did not respond"),
     )
 
-    with pytest.raises(UnexpectedError) as error:
+    with pytest.raises(ServiceUnavailableError) as error:
         await use_case.execute(DOCUMENT_ID, _context())
 
-    assert error.value.http_status == 500
-    assert len(storage.deletions) == 3
+    assert error.value.http_status == 503
+    assert error.value.code == "service_unavailable"
+    assert storage.attempts == [PATH, PATH, PATH]
+    # Nothing was removed: the failure happened before the object was deleted.
+    assert storage.deletions == []
     assert repo.deletions == []
     assert [event.action for event in audit.events] == ["document.delete_failed"]
+    assert audit.events[0].details == {"reason": "Storage did not respond"}
 
 
 async def test_permission_is_checked_before_querying_document() -> None:
@@ -182,18 +211,6 @@ async def test_administrator_can_delete_a_document_in_their_organization() -> No
 
     assert storage.deletions == [PATH]
     assert len(repo.deletions) == 1
-
-
-class InMemoryRisks:
-    """The PDF responses of the report and of its findings."""
-
-    def __init__(self, paths: list[str]) -> None:
-        self.paths = paths
-        self.reads = 0
-
-    async def list_response_file_paths(self, document_id: UUID) -> list[str]:
-        self.reads += 1
-        return list(self.paths)
 
 
 def _use_case_with_responses(
@@ -230,13 +247,57 @@ async def test_response_files_are_deleted_before_the_document_is_removed() -> No
 
 
 async def test_a_failing_response_file_stops_the_deletion_and_is_audited() -> None:
-    use_case, repo, _storage, audit, _responses = _use_case_with_responses(
+    """A storage outage on a response file answers 503 and keeps the report."""
+    use_case, repo, _storage, audit, responses = _use_case_with_responses(
         [f"{OWNER_ID}/pentest/{DOCUMENT_ID}/a.pdf"],
         response_error=ServiceUnavailableError("Storage did not respond"),
     )
 
-    with pytest.raises(UnexpectedError):
+    with pytest.raises(ServiceUnavailableError) as error:
         await use_case.execute(DOCUMENT_ID, _context())
 
+    assert error.value.http_status == 503
+    assert error.value.code == "service_unavailable"
     assert repo.deletions == []
+    # The object was never removed, and the report is still there.
+    assert responses.deletions == []
+    assert responses.attempts == [
+        f"{OWNER_ID}/pentest/{DOCUMENT_ID}/a.pdf",
+        f"{OWNER_ID}/pentest/{DOCUMENT_ID}/a.pdf",
+        f"{OWNER_ID}/pentest/{DOCUMENT_ID}/a.pdf",
+    ]
     assert any(event.action == "document.delete_failed" for event in audit.events)
+    assert audit.events[0].details == {"reason": "Storage did not respond"}
+
+
+async def test_a_failed_deletion_can_be_repeated_and_it_completes() -> None:
+    """A partial failure is recoverable: the second attempt finishes the deletion.
+
+    The deletion of an object is idempotent — an object that is already gone
+    counts as deleted — so a failure of the storage does not leave the
+    document in a state from which it can never be deleted.
+    """
+    repo = InMemoryRepository(_document())
+    storage = InMemoryStorage()
+    audit = InMemoryAudit()
+    responses = InMemoryStorage()
+    use_case = DeleteDocument(
+        repo,
+        storage,
+        audit,
+        risks=InMemoryRisks([f"{OWNER_ID}/pentest/{DOCUMENT_ID}/a.pdf"]),
+        response_files=responses,
+    )
+
+    # The first attempt fails: the storage refuses the response file.
+    responses.delete_error = ServiceUnavailableError("Storage did not respond")
+    with pytest.raises(ServiceUnavailableError):
+        await use_case.execute(DOCUMENT_ID, _context())
+    assert repo.deletions == []
+
+    # The second attempt succeeds, and the document is deleted.
+    responses.delete_error = None
+    await use_case.execute(DOCUMENT_ID, _context())
+
+    assert responses.deletions == [f"{OWNER_ID}/pentest/{DOCUMENT_ID}/a.pdf"]
+    assert len(repo.deletions) == 1
