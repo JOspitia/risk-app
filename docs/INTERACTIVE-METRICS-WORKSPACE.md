@@ -1,7 +1,11 @@
 # Interactive metrics workspace — implementation proposal
 
-> **Status:** `[PROPOSED]`. Nothing here is implemented. This document states how the
-> capability would be built, what it would change, and which decisions are still open.
+> **Status:** `[DECIDED]` and **implemented** (ADR-88, 2026-12-07). The workspace exists:
+> the aggregate is `public.risk_metrics` (migration 045), the layout lives in
+> `public.dashboard_layouts`, and the endpoints are `POST /api/v1/dashboard/metrics`,
+> `GET` and `PUT /api/v1/dashboard/layout`, and `POST /api/v1/dashboard/layout/reset`.
+> This document keeps the proposal as it was written, with the places where the
+> implementation differs from it marked, so the reason of every decision stays readable.
 >
 > **Reference:** the dashboard model of **Freshservice** (the ITSM service desk of
 > Freshworks). Section 1 says what that model is and, more importantly, what of it
@@ -143,13 +147,25 @@ version, assignee, age), the **scope** (the user's own responsibility), and the
 **One aggregate endpoint, bounded:**
 
 ```
-GET /api/v1/risks/metrics
-    ?metric=open|overdue|pending_follow_up|acceptance|by_status|by_service|by_version|by_assignee|by_age
-    &dimension=status|service|service_version|assignee|age|none
-    &scope=mine|organization|service:<name>|version:<name>
-    &period=all|30d|90d|365d|custom&from=&to=
-    &threshold_days=30
+POST /api/v1/dashboard/metrics
+    body: { "widgets": [
+        { "metric": "open|overdue|pending_follow_up|acceptance|closed|unassigned",
+          "dimension": "none|status|service|service_version|assignee|age",
+          "scope": "organization|mine",
+          "period_days": 0|30|90|365,
+          "threshold_days": 0,
+          "service": null }
+    ] }
 ```
+
+> **What changed from the proposal:** the endpoint takes the **whole layout in one
+> call** and answers every widget of it, instead of one call per widget. The home
+> needs the value of every widget at once, and a request per widget would make the
+> home wait for eight round trips. The method is `POST` because the request carries
+> the batch of widgets, not a query string. The scope `service:<name>` of the
+> proposal became the `service` field of the widget, and the period is a number of
+> days instead of a string, so the value that reaches the database is already the
+> value the count uses.
 
 Rules the endpoint must obey, from the contracts of the project:
 
@@ -180,13 +196,18 @@ public.dashboard_layouts
     id            uuid primary key default gen_random_uuid()
     user_id       uuid not null references auth.users(id) on delete cascade
     organization_id uuid not null references public.organizations(id) on delete cascade
-    name          text not null
-    layout        jsonb not null          -- the ordered list of widgets
-    is_default    boolean not null default false
-    created_at    timestamptz timestamptz not null default now()
+    name          text not null default 'default'
+    layout        jsonb not null default '[]'::jsonb
+    created_at    timestamptz not null default now()
     updated_at    timestamptz not null default now()
     unique (user_id, name)
 ```
+
+> **What changed from the proposal:** the column `is_default` is not stored. The
+> default layout is the content, not a flag: the API answers `is_default` when the
+> stored widgets are the four indicators of ADR-79, and it answers the default
+> layout when the user has no row at all. One layout per user is kept, under the
+> name `default`.
 
 - **RLS**: a user reads and writes their own layouts; an administrator of the
   organization reads the organization's; nobody reads across organizations.
@@ -291,6 +312,21 @@ The workspace is a reading surface with controls, and the rules of Gate 23 apply
 Each unit stays under about 400 authored lines, and the tests and the documentation
 travel with the behavior they cover. The work is **not** a rewrite of the home: the
 default layout keeps the four indicators and the attention list exactly as they are.
+
+> **Status of the units:** S1 to S7 are implemented in the branch
+> `feat/interactive-metrics-workspace`. The decisions of Annex A are registered as
+> PP-31 to PP-37 in `docs/PENDING-DECISIONS.md`, and they are **open**: the customer
+> has not answered them, so the workspace ships the conservative reading of each one
+> (the scope `organization` and the scope `mine`, the five dimensions, the four
+> periods, no export, no sharing, and one layout per user).
+>
+> **The units of the branch:** six commits, one per behavior: the decision
+> (`abe2616`), the aggregate and the layout (`c0dca20`), the HTTP layer
+> (`384ff53`), the home and the workspace (`e6d8a85`), the design system
+> (`320fcda`), and the evidence (the last commit of the branch). The first two are larger than the
+> usual slice, because the aggregate, its rules, its migration and its tests
+> are one behavior: splitting them would leave the tree with a function that
+> nothing exercises.
 
 ### Acceptance criteria (in the style of the user stories)
 

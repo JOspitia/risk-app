@@ -199,6 +199,13 @@ gate closes when **no items remain unchecked**.
         (HaveIBeenPwned), not a schema setting
 
 ---
+- [x] The metrics workspace adds a migration with a bounded aggregate and a per-user layout —
+      `supabase/migrations/045_metrics_workspace.sql` declares `public.risk_metrics`, a
+      `security definer` function with an explicit `search_path`, the organization filter
+      applied by hand, and twenty buckets at most; and `public.dashboard_layouts`, with the
+      row level security enabled. Verified on 2026-12-07: `supabase migration up` applied it
+      to the local stack, and `uv run pytest -q tests/integration/test_dashboard_metrics.py`
+      → 8 passed
 
 ## Gate 2 — Security
 
@@ -264,6 +271,14 @@ gate closes when **no items remain unchecked**.
       with an explicit reason
 
 ---
+- [x] The layout of the workspace is isolated per user and per organization —
+      `supabase/migrations/045_metrics_workspace.sql` enables the row level security on
+      `public.dashboard_layouts`; the policies let a user read and write only their own
+      layout, and an administrator read the layouts of their organization. The aggregate
+      filters by the active organization inside the function. Verified on 2026-12-07:
+      `backend/tests/integration/test_dashboard_metrics.py`
+      `test_layout_is_not_shared_between_users` and
+      `test_metrics_do_not_count_the_findings_of_another_organization` → passed
 
 ## Gate 3 — Architecture (dependencies)
 
@@ -527,6 +542,13 @@ gate closes when **no items remain unchecked**.
       than rejected — the use case clamps the size
 
 ---
+- [x] The aggregate of the workspace is bounded and carries the standard envelope —
+      `public.risk_metrics` answers at most twenty buckets with the total and the flag
+      `truncated`; the use case checks the permission (`documents.view`) before any query and
+      returns a DTO, never the rows it counted. Verified on 2026-12-07:
+      `backend/tests/unit/test_metrics_workspace.py` → 12 passed, and
+      `backend/tests/integration/test_dashboard_metrics.py`
+      `test_metrics_reject_an_unknown_metric` → 400 with the standard error code
 
 ## Gate 6 — ETL and LLM
 
@@ -704,6 +726,16 @@ gate closes when **no items remain unchecked**.
       `npm run verify:components` → 22 components checked, 19 views reviewed, no violations
 
 ---
+- [x] The inventory of section 10 describes **every** component of `src/components/`, and not
+      only the documented ones — `frontend/scripts/verify-components.mjs` checks both
+      directions: every component of the document has its file, and every file of
+      `src/components/` is described by the document. Verified on 2026-12-07:
+      `npm run verify:components` → "Components checked: 34", no violations
+- [x] A grouped widget shows the count of every group next to the bar, never the bar alone —
+      `frontend/src/components/MetricWidget.vue` renders the count of each bucket as text and
+      uses `ProgressBar` for the bar; the truncation is announced in text as well. Verified
+      by `frontend/src/components/MetricsWorkspace.spec.ts` and `npm run verify:design` →
+      no violations
 
 ## Gate 8 — Tests
 
@@ -747,6 +779,13 @@ gate closes when **no items remain unchecked**.
       `npm ci`, and all suites passing
 
 ---
+- [x] The metrics workspace is covered by unit, integration, and component tests —
+      `backend/tests/unit/test_metrics_workspace.py` covers the permission, the validation of
+      the widget, the fallback to the default layout, and the persistence; the integration
+      test covers the count, the grouping, the isolation, the layout of each user, and the
+      agreement between the home and the summary screen; the component test covers the
+      workspace, the widget, and the labels. Verified on 2026-12-07: `uv run pytest -q` →
+      671 passed, and `npm run test` → 533 passed
 
 ## Gate 9 — Ready for the frontend
 
