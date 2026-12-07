@@ -534,6 +534,53 @@
         "title": "ApiResponse[ConfirmedFileResource]",
         "type": "object"
       },
+      "ApiResponse_DashboardLayoutResource_": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DashboardLayoutResource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "timestamp"
+        ],
+        "title": "ApiResponse[DashboardLayoutResource]",
+        "type": "object"
+      },
       "ApiResponse_DocumentDetailResource_": {
         "properties": {
           "data": {
@@ -720,6 +767,53 @@
           "timestamp"
         ],
         "title": "ApiResponse[JobResource]",
+        "type": "object"
+      },
+      "ApiResponse_MetricsResource_": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MetricsResource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "timestamp"
+        ],
+        "title": "ApiResponse[MetricsResource]",
         "type": "object"
       },
       "ApiResponse_NoneType_": {
@@ -2731,6 +2825,48 @@
         "title": "CreateUserRequest",
         "type": "object"
       },
+      "DashboardLayoutRequest": {
+        "additionalProperties": false,
+        "description": "The layout the user wants to keep.",
+        "properties": {
+          "widgets": {
+            "items": {
+              "$ref": "#/components/schemas/MetricWidgetRequest"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Widgets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "widgets"
+        ],
+        "title": "DashboardLayoutRequest",
+        "type": "object"
+      },
+      "DashboardLayoutResource": {
+        "description": "The layout of the home of the user.",
+        "properties": {
+          "is_default": {
+            "title": "Is Default",
+            "type": "boolean"
+          },
+          "widgets": {
+            "items": {
+              "$ref": "#/components/schemas/MetricWidgetResource"
+            },
+            "title": "Widgets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "widgets",
+          "is_default"
+        ],
+        "title": "DashboardLayoutResource",
+        "type": "object"
+      },
       "DocumentBlocksResource": {
         "description": "Blocks on the page. Metadata is included in the envelope.",
         "properties": {
@@ -3530,6 +3666,194 @@
           "status"
         ],
         "title": "ManageRiskRequest",
+        "type": "object"
+      },
+      "MetricBucketResource": {
+        "description": "One bucket of a grouped metric.",
+        "properties": {
+          "bucket": {
+            "title": "Bucket",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "bucket",
+          "count"
+        ],
+        "title": "MetricBucketResource",
+        "type": "object"
+      },
+      "MetricResultResource": {
+        "description": "The value of one widget.",
+        "properties": {
+          "buckets": {
+            "items": {
+              "$ref": "#/components/schemas/MetricBucketResource"
+            },
+            "title": "Buckets",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          },
+          "widget": {
+            "$ref": "#/components/schemas/MetricWidgetResource"
+          }
+        },
+        "required": [
+          "widget",
+          "total",
+          "truncated",
+          "buckets"
+        ],
+        "title": "MetricResultResource",
+        "type": "object"
+      },
+      "MetricWidgetRequest": {
+        "additionalProperties": false,
+        "description": "One widget requested by the user of the workspace.",
+        "properties": {
+          "dimension": {
+            "default": "none",
+            "maxLength": 40,
+            "title": "Dimension",
+            "type": "string"
+          },
+          "metric": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Metric",
+            "type": "string"
+          },
+          "period_days": {
+            "default": 0,
+            "maximum": 365.0,
+            "minimum": 0.0,
+            "title": "Period Days",
+            "type": "integer"
+          },
+          "scope": {
+            "default": "organization",
+            "maxLength": 40,
+            "title": "Scope",
+            "type": "string"
+          },
+          "service": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service"
+          },
+          "threshold_days": {
+            "default": 0,
+            "maximum": 365.0,
+            "minimum": 0.0,
+            "title": "Threshold Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "metric"
+        ],
+        "title": "MetricWidgetRequest",
+        "type": "object"
+      },
+      "MetricWidgetResource": {
+        "description": "One widget of the workspace, as the client receives it.",
+        "properties": {
+          "dimension": {
+            "title": "Dimension",
+            "type": "string"
+          },
+          "metric": {
+            "title": "Metric",
+            "type": "string"
+          },
+          "period_days": {
+            "title": "Period Days",
+            "type": "integer"
+          },
+          "scope": {
+            "title": "Scope",
+            "type": "string"
+          },
+          "service": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service"
+          },
+          "threshold_days": {
+            "title": "Threshold Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "metric",
+          "dimension",
+          "scope",
+          "period_days",
+          "threshold_days",
+          "service"
+        ],
+        "title": "MetricWidgetResource",
+        "type": "object"
+      },
+      "MetricsRequest": {
+        "additionalProperties": false,
+        "description": "The batch of widgets whose value the home needs.",
+        "properties": {
+          "widgets": {
+            "items": {
+              "$ref": "#/components/schemas/MetricWidgetRequest"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Widgets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "widgets"
+        ],
+        "title": "MetricsRequest",
+        "type": "object"
+      },
+      "MetricsResource": {
+        "description": "The values of the requested widgets.",
+        "properties": {
+          "widgets": {
+            "items": {
+              "$ref": "#/components/schemas/MetricResultResource"
+            },
+            "title": "Widgets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "widgets"
+        ],
+        "title": "MetricsResource",
         "type": "object"
       },
       "OpenJobRequest": {
@@ -6322,6 +6646,132 @@
         "summary": "Query Models",
         "tags": [
           "configuration"
+        ]
+      }
+    },
+    "/api/v1/dashboard/layout": {
+      "get": {
+        "description": "Return the layout of the home of the user, or the default one.",
+        "operationId": "get_api_v1_dashboard_layout",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_DashboardLayoutResource_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Dashboard Layout",
+        "tags": [
+          "dashboard"
+        ]
+      },
+      "put": {
+        "description": "Store the layout of the home of the user.",
+        "operationId": "put_api_v1_dashboard_layout",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DashboardLayoutRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_DashboardLayoutResource_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Dashboard Layout",
+        "tags": [
+          "dashboard"
+        ]
+      }
+    },
+    "/api/v1/dashboard/layout/reset": {
+      "post": {
+        "description": "Restore the default layout of the home of the user.",
+        "operationId": "post_api_v1_dashboard_layout_reset",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_DashboardLayoutResource_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Reset Dashboard Layout",
+        "tags": [
+          "dashboard"
+        ]
+      }
+    },
+    "/api/v1/dashboard/metrics": {
+      "post": {
+        "description": "Return the value of every requested widget.",
+        "operationId": "post_api_v1_dashboard_metrics",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MetricsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_MetricsResource_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Query Metrics",
+        "tags": [
+          "dashboard"
         ]
       }
     },
