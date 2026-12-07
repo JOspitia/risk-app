@@ -44,6 +44,7 @@ import StatusBadge from '@/components/StatusBadge.vue'
 import Panel from '@/components/Panel.vue'
 import { confidenceLabel } from '@/shared/confidence'
 import { createWebLLMAnalysisEngine } from '@/services/webllmAnalysisEngine'
+import WebGpuNotice from '@/components/WebGpuNotice.vue'
 import { createDeepSeekAnalysisEngine } from '@/services/deepseekAnalysisEngine'
 import { modelSizeInBytes, isModelCached } from '@/services/browserAnalysisEngine'
 import {
@@ -214,7 +215,10 @@ const modelPagesPerChunk = computed(() =>
 const canAnalyze = computed(
   () => phase.value === 'ready' && template.value !== null
     && (documentHasArchivedFile.value || offlinePackage.value !== null)
-    && (usesExternalProvider.value || modelReady.value === true),
+    && (usesExternalProvider.value || modelReady.value === true)
+    // A local model needs WebGPU: without it the analysis cannot start
+    // (SP-01). The screen says so instead of failing later (Gate 7).
+    && (usesExternalProvider.value || capabilities.compatible === true),
 )
 
 /** What the pipeline is doing right now. */
@@ -290,6 +294,10 @@ async function prepare(): Promise<void> {
         errorTone.value = 'warning'
         error.value = 'This document has no archived PDF. Return to Documents and retry the upload before analyzing it.'
         return
+    // The device is inspected before anything else: a local analysis needs
+    // WebGPU, and the screen has to say so before the analysis starts
+    // (SP-01, Gate 7). The detection runs once and is not repeated.
+    await capabilities.detect()
       }
       documentHasArchivedFile.value = true
     }
@@ -532,6 +540,16 @@ async function analyze(): Promise<void> {
   logConsoleEvent(
     isReanalysis.value ? 'Reanalysis started on this device.' : 'Analysis started on this device.',
   )
+  // The requirement is stated before the analysis starts: a device without
+  // WebGPU cannot run the local model (SP-01, Gate 7).
+  if (!usesExternalProvider.value && capabilities.compatible !== true) {
+    errorTone.value = 'error'
+    error.value =
+      'Local analysis runs in this browser and needs WebGPU, which this device does not provide. The analysis cannot start here.'
+    phase.value = 'ready'
+    return
+  }
+
   phase.value = 'analyzing'
 
 // Local engines must be downloaded. A remote provider uses no device storage
@@ -1070,6 +1088,8 @@ const comparisonWarning = computed(
           :message="error"
           :tone="errorTone"
         />
+        <WebGpuNotice v-if="!usesExternalProvider" />
+
 
         <InlineNotice
           v-if="successMessage !== null"

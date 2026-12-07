@@ -51,6 +51,19 @@ const testSession = vi.hoisted(() => ({
   profile: null,
 }))
 
+/**
+ * The device capabilities are mocked: this tests the decisions of the view,
+ * not the detection of the browser. The device is compatible by default, and
+ * one test turns WebGPU off.
+ */
+const capabilitiesStore = vi.hoisted(() => ({
+  hasChecked: true,
+  compatible: true,
+  reason: null as string | null,
+  space: null,
+  detect: vi.fn(async () => {}),
+}))
+
 vi.mock('@/api/supabase', () => ({
   supabase: { auth: { getSession: vi.fn(async () => ({ data: { session: null } })) } },
 }))
@@ -83,6 +96,9 @@ vi.mock('@/stores/model', () => ({
 }))
 vi.mock('@/stores/session', () => ({
   useSessionStore: () => testSession,
+}))
+vi.mock('@/stores/capabilities', () => ({
+  useCapabilitiesStore: () => capabilitiesStore,
 }))
 
 import type {
@@ -343,6 +359,11 @@ describe('DocumentAnalysisView', () => {
     modelStore.configuration = CONFIGURATION
     modelStore.models = [...MODELS]
     modelStore.load.mockClear()
+
+    capabilitiesStore.compatible = true
+    capabilitiesStore.hasChecked = true
+    capabilitiesStore.reason = null
+    capabilitiesStore.detect.mockClear()
 
     // The API returns the visible options; the analyst picks one.
     doubles.get.mockImplementation(async (path: string) => {
@@ -814,6 +835,27 @@ describe('DocumentAnalysisView', () => {
     expect(
       doubles.post.mock.calls.some(([path]) => path === '/api/v1/documents/{document_id}/analysis'),
     ).toBe(false)
+  })
+
+  it('states the WebGPU requirement and does not start the analysis without it', async () => {
+    // SP-01 and Gate 7: the device cannot run the local model. The screen
+    // says so before the analysis starts, and nothing is started.
+    capabilitiesStore.compatible = false
+    capabilitiesStore.reason = 'This browser has no WebGPU.'
+
+    const wrapper = await mountView()
+
+    expect(wrapper.text()).toContain('WebGPU')
+    expect(wrapper.text()).toContain('cannot start here')
+    expect(wrapper.find('#analyze-document').attributes('disabled')).toBeDefined()
+
+    await wrapper.find('#analyze-document').trigger('click')
+    await flushPromises()
+
+    // Nothing was started: no job, no PDF, no pipeline.
+    expect(doubles.post).not.toHaveBeenCalled()
+    expect(doubles.analyzePages).not.toHaveBeenCalled()
+    expect(downloadedUrls).toEqual([])
   })
 
   it('opens reanalysis through its dedicated endpoint instead of the jobs endpoint', async () => {
