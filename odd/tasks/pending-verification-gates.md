@@ -130,3 +130,33 @@ inside the single pull request.
   request is still read commit by commit. The consequence for the native review is that the
   branch cannot be one review transaction (L12): the review runs over the smaller
   candidates, one per commit, inside the same pull request.
+- **L14** (2026-12-07, independent verification of T4): the independent verifier finished
+  the slice `71dd02d` with probes against the local stack. The verdict: the objects are
+  really deleted (verified), the isolation holds (verified in the code and in the policy,
+  but without a committed test), and **the transaction boundary is not sound**: the
+  objects are deleted one by one outside the database, so a failure in the middle leaves
+  a row pointing at an object that is already gone. It also found that the deletion
+  answered 500 for a storage outage — a re-wrapped domain error, which `SKILL.md` 12.6
+  forbids — and that no committed test covered the failure path or the isolation of the
+  response objects.
+- **L15** (2026-12-07, the fixes of L14): the human asked for every necessary fix before
+  the pull request is merged. Four things changed:
+  1. **The error keeps its semantics.** A storage outage answers 503
+     (`service_unavailable`) and a denied policy answers 403, like the timeout of the
+     database of the same branch. The domain error is no longer re-wrapped as a generic
+     500.
+  2. **The deletion is idempotent and repeatable.** An object that is already gone counts
+     as deleted, so a failed attempt leaves the report alive and the second attempt
+     completes it. The unit and the integration tests prove it.
+  3. **The failure path and the isolation have committed tests**: the report survives a
+     storage outage, the failed attempt is in the audit log, the retry completes the
+     deletion, and another organization reaches neither the report nor the objects.
+  4. **The objects that no row points at any more** — the leak of the reports deleted
+     before the flow existed, which no user could remove — are found and removed by
+     `backend/scripts/cleanup_orphan_responses.py`, read-only by default.
+
+  The limitation that remains, and it is inherent to deleting objects outside the
+  database: between a failed attempt and its retry, a row can point at an object that is
+  already gone, and the download of that file answers 404. Nothing is lost silently — the
+  report survives, the failure is audited, and the retry completes the deletion. The
+  objects that a deletion removes are hard-deleted: they are not recoverable.

@@ -151,6 +151,11 @@ other: they are the same component now.
    stop the storage container (`supabase stop`) and try to delete a report with a
    response file: the report must survive.
 
+   The exact answer of a storage outage is **503** (`service_unavailable`): the process
+   has not failed, so the caller can repeat the deletion. The deletion is idempotent,
+   so the second attempt completes it. Check it in the network panel: the first answer
+   is 503 and the second one is 200, and after it the object is gone from the bucket.
+
 ### G. The API did not change
 
 1. `GET /api/v1/jobs?limit=5` (with a session token).
@@ -161,6 +166,10 @@ other: they are the same component now.
 2. `GET /api/v1/risks/summary`.
    **Expected:** `open`, `overdue`, `pending_follow_ups`, `current_acceptances`,
    `requiring_attention`, `by_status`, `by_pentest` — unchanged.
+3. `DELETE /api/v1/documents/{id}` against a storage that does not answer.
+   **Expected:** 503 with the code `service_unavailable` in the standard envelope. It
+   used to be 500; the change is that the storage outage is a temporary failure of a
+   dependency, like the database timeout, and the caller can repeat the deletion.
 
 ### H. The build gates the design system
 
@@ -188,6 +197,11 @@ node scripts/make-large-pdf.mjs --pages 100 --size-mb 30 --out ../tmp/report.pdf
 node scripts/verify-large-upload.mjs --pdf ../tmp/report.pdf \
   --supabase-url http://127.0.0.1:54321 --anon-key <key> --service-role-key <key>
 # Expected: "pages: 100", "uploaded: yes", "confirmed: yes", "result: pass"
+
+# The objects that no row points at any more (the leak of the reports deleted
+# before the deletion flow existed). It only reports them; --apply removes them.
+uv run python -m scripts.cleanup_orphan_responses --url http://127.0.0.1:54321
+# Expected: "orphans in the `responses` bucket: 0" and "result: nothing to clean"
 ```
 
 > The service key has to be the `sb_secret_…` value that `supabase start` prints. The

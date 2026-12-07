@@ -955,9 +955,18 @@ change does not change use-case code.**
       which ran in the integration suite of 2026-12-07: `uv run pytest -q tests/integration`
       → 169 passed
 - [x] Deleting a report also deletes its associated PDF response objects — implemented in
-      ADR-57 and verified by `backend/tests/integration/test_delete_document.py` and by
-      `backend/tests/unit/test_delete_document.py`, in the integration suite of 2026-12-07
-      with 169 passed
+      ADR-57. The objects of the `responses` bucket are removed with the actor's JWT,
+      before the rows of the report, and the deletion is idempotent: an object that is
+      already gone counts as deleted, so a failed attempt can be repeated and it
+      completes. A storage outage answers 503 (`service_unavailable`), the report survives,
+      the failed attempt is recorded in the audit log, and the objects of the reports
+      deleted before this flow existed are removed by
+      `backend/scripts/cleanup_orphan_responses.py`. Verified on 2026-12-07 by
+      `backend/tests/integration/test_delete_document.py` (the objects are gone, the
+      failure path keeps the report, the retry completes it, and another organization
+      reaches neither the report nor the objects), by
+      `backend/tests/unit/test_delete_document.py`, and by
+      `backend/scripts/cleanup_orphan_responses.py` against the local stack
 
 ### 13.2 Business rules
 
@@ -1032,9 +1041,10 @@ change does not change use-case code.**
 - [x] Multiple private PDF responses can be uploaded per vulnerability and viewed from
       `/follow-ups` — `responses` bucket, RLS, migration 035, and HU-13 view
 - [x] Deleting a report removes its PDF responses from the bucket — the same proof as the
-      13.1 item, in ADR-57: `backend/tests/integration/test_delete_document.py` and
-      `backend/tests/unit/test_delete_document.py`, in the integration suite of 2026-12-07
-      with 169 passed
+      13.1 item, in ADR-57: the objects are removed with the actor's JWT, a storage
+      outage answers 503 and the report survives, the retry completes the deletion, and
+      `backend/scripts/cleanup_orphan_responses.py` removes the objects that no row
+      points at any more
 - [x] The primary owner is entered as report data — `NewDocumentView.vue` form, contract,
       and registration validation
 - [x] Penetration tests are grouped by service/version and can be selected to view findings
