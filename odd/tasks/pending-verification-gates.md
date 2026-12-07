@@ -53,11 +53,12 @@ deferred by ADR-62; it is a decision, not pending work.
 Commit slices stay under about 400 authored changed lines. T4 is its own commit because it
 carries the high-risk line. T12 is the closing slice.
 
-**The slice boundary of the branch.** The branch carries 6,294 authored changed lines in 16
-commits, so it is far above the ~400-line reviewable slice. The delivery shape is not
-decided here: the branch publishes as a chained pull request, split at the commits of the
-table above, and the last slice closes the feature. That decision belongs to the human when
-the branch is published.
+**The slice boundary of the branch.** The branch carries 6,546 authored changed lines in 17
+commits, so it is far above the ~400-line reviewable slice. The delivery shape is **one pull
+request and one merge request for the whole branch**: several pull requests over the same
+branch trigger a Vercel preview deployment on every push, and the environment is updated
+again and again. The commits stay as they are, so the branch is still read commit by commit
+inside the single pull request.
 
 ## Log
 
@@ -104,3 +105,28 @@ the branch is published.
   this document is committed, every gate of `CHECKLIST.md` carries its evidence, and the
   items that no local check can close are closed by the cloud and by the real-file
   verifications above. Nothing of the branch is left uncommitted.
+- **L12** (2026-12-07, native review): receipt-driven development is on, so the branch was
+  offered to the native review. Two facts, both provider-owned:
+  1. The **whole-branch candidate** (`ef45eb0..b1b006b`, 17 commits, 6,546 lines, 57 paths)
+     cannot be reviewed as one transaction: the native preflight stops it with
+     `lens_context_budget_exceeded`, because the complete reviewer evidence of the range
+     exceeds its context budget. No authority was created, and the same candidate cannot
+     succeed on a retry. The branch therefore has to be reviewed as a chained sequence of
+     smaller candidates, one per slice, which is the same delivery shape the branch already
+     has.
+  2. The **high-risk slice** `71dd02d` (the deletion of the PDF response objects, risk item
+     1) was started as its own candidate — the native preflight accepted it and reached the
+     consent stage — and the host resolved the consent as **declined** for that candidate.
+     No lineage was created and no authority was burned.
+
+  The native review never replaces the verification the tier requires, and the escalation
+  of item 1 keeps it: an independent verifier runs over the same slice. The delivery of the
+  branch stays under ordinary repository policy, and publishing it is the human's decision.
+- **L13** (2026-12-07, delivery shape): the human decided the delivery: **one pull request
+  and one merge request for the whole branch**. Several pull requests over the same branch
+  make Vercel rebuild a preview deployment on every push, so the environment is updated
+  again and again. This replaces the chained pull requests that the size of the branch
+  suggested. The commits are not squashed: the seventeen commits stay, so the single pull
+  request is still read commit by commit. The consequence for the native review is that the
+  branch cannot be one review transaction (L12): the review runs over the smaller
+  candidates, one per commit, inside the same pull request.
