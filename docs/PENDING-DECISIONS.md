@@ -40,6 +40,13 @@ When a question is closed, record the answer here, add it as an ADR in
 | PP-28 | The name of the active organization in the profile contract | Low | **Open** — the top bar draws nothing until the contract provides it |
 | PP-29 | Whether `/documents` and `/documents/:id` declare `documents.view` in the router | Medium | **Open** — the screen map assigns the permission and the router does not declare it |
 | PP-30 | ADR-76, cited by HU-06, does not exist in the ADR table | Low | **Open** — documentation gap; the decision must be identified, not reconstructed |
+| PP-31 | **The scope of a widget**: only the findings of the organization, of the responsibility of the user, or of one service | ADR-88, `docs/INTERACTIVE-METRICS-WORKSPACE.md` | Medium — **Open**. The workspace ships the scope `organization` and the scope `mine`; the customer has to say whether a third scope is needed and what "my responsibility" covers for a user who owns documents and is assigned findings |
+| PP-32 | **The dimensions of the grouping**: status, service, version, owner, and age | ADR-88 | Medium — **Open**. The five dimensions are implemented; the customer has to say which ones answer a real question of the management and whether the severity or the score of the extracted data can be a dimension |
+| PP-33 | **The periods a widget can count** | ADR-88 | Low — **Open**. The workspace offers the whole history, 30, 90, and 365 days; the customer has to say which periods the management asks for |
+| PP-34 | **The threshold of the overdue widget** | ADR-88 | Low — **Open**. The threshold decides how late a target date has to be to count as overdue; the default is any passed date |
+| PP-35 | **The export of the workspace** | ADR-88 | Low — **Open**. No export is implemented; the customer has to say whether the numbers of the home are exported and in which format |
+| PP-36 | **The sharing of a layout**: a user may keep a layout for the organization | ADR-88 | Medium — **Open**. The layout is per user; the customer has to say whether a layout can be published to the organization |
+| PP-37 | **The retention of the layouts** and the number of layouts per user | ADR-88 | Low — **Open**. One layout per user is kept; the customer has to say whether a user may keep several and how old ones are removed |
 
 ---
 
