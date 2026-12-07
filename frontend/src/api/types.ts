@@ -145,6 +145,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboard/layout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Dashboard Layout
+         * @description Return the layout of the home of the user, or the default one.
+         */
+        get: operations["get_api_v1_dashboard_layout"];
+        /**
+         * Save Dashboard Layout
+         * @description Store the layout of the home of the user.
+         */
+        put: operations["put_api_v1_dashboard_layout"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dashboard/layout/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset Dashboard Layout
+         * @description Restore the default layout of the home of the user.
+         */
+        post: operations["post_api_v1_dashboard_layout_reset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dashboard/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Query Metrics
+         * @description Return the value of every requested widget.
+         */
+        post: operations["post_api_v1_dashboard_metrics"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents": {
         parameters: {
             query?: never;
@@ -1212,6 +1276,18 @@ export interface components {
             /** Timestamp */
             timestamp: string;
         };
+        /** ApiResponse[DashboardLayoutResource] */
+        ApiResponse_DashboardLayoutResource_: {
+            data?: components["schemas"]["DashboardLayoutResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
         /** ApiResponse[DocumentDetailResource] */
         ApiResponse_DocumentDetailResource_: {
             data?: components["schemas"]["DocumentDetailResource"] | null;
@@ -1251,6 +1327,18 @@ export interface components {
         /** ApiResponse[JobResource] */
         ApiResponse_JobResource_: {
             data?: components["schemas"]["app__adapters__http__schemas__jobs__JobResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[MetricsResource] */
+        ApiResponse_MetricsResource_: {
+            data?: components["schemas"]["MetricsResource"] | null;
             /** Errors */
             errors?: components["schemas"]["ErrorDetail"][] | null;
             /** Message */
@@ -1878,6 +1966,24 @@ export interface components {
             second_last_name?: string | null;
         };
         /**
+         * DashboardLayoutRequest
+         * @description The layout the user wants to keep.
+         */
+        DashboardLayoutRequest: {
+            /** Widgets */
+            widgets: components["schemas"]["MetricWidgetRequest"][];
+        };
+        /**
+         * DashboardLayoutResource
+         * @description The layout of the home of the user.
+         */
+        DashboardLayoutResource: {
+            /** Is Default */
+            is_default: boolean;
+            /** Widgets */
+            widgets: components["schemas"]["MetricWidgetResource"][];
+        };
+        /**
          * DocumentBlocksResource
          * @description Blocks on the page. Metadata is included in the envelope.
          */
@@ -2219,6 +2325,93 @@ export interface components {
             status: string;
             /** Target Date */
             target_date?: string | null;
+        };
+        /**
+         * MetricBucketResource
+         * @description One bucket of a grouped metric.
+         */
+        MetricBucketResource: {
+            /** Bucket */
+            bucket: string;
+            /** Count */
+            count: number;
+        };
+        /**
+         * MetricResultResource
+         * @description The value of one widget.
+         */
+        MetricResultResource: {
+            /** Buckets */
+            buckets: components["schemas"]["MetricBucketResource"][];
+            /** Total */
+            total: number;
+            /** Truncated */
+            truncated: boolean;
+            widget: components["schemas"]["MetricWidgetResource"];
+        };
+        /**
+         * MetricWidgetRequest
+         * @description One widget requested by the user of the workspace.
+         */
+        MetricWidgetRequest: {
+            /**
+             * Dimension
+             * @default none
+             */
+            dimension: string;
+            /** Metric */
+            metric: string;
+            /**
+             * Period Days
+             * @default 0
+             */
+            period_days: number;
+            /**
+             * Scope
+             * @default organization
+             */
+            scope: string;
+            /** Service */
+            service?: string | null;
+            /**
+             * Threshold Days
+             * @default 0
+             */
+            threshold_days: number;
+        };
+        /**
+         * MetricWidgetResource
+         * @description One widget of the workspace, as the client receives it.
+         */
+        MetricWidgetResource: {
+            /** Dimension */
+            dimension: string;
+            /** Metric */
+            metric: string;
+            /** Period Days */
+            period_days: number;
+            /** Scope */
+            scope: string;
+            /** Service */
+            service: string | null;
+            /** Threshold Days */
+            threshold_days: number;
+        };
+        /**
+         * MetricsRequest
+         * @description The batch of widgets whose value the home needs.
+         */
+        MetricsRequest: {
+            /** Widgets */
+            widgets: components["schemas"]["MetricWidgetRequest"][];
+        };
+        /**
+         * MetricsResource
+         * @description The values of the requested widgets.
+         */
+        MetricsResource: {
+            /** Widgets */
+            widgets: components["schemas"]["MetricResultResource"][];
         };
         /** OpenJobRequest */
         OpenJobRequest: {
@@ -3420,6 +3613,112 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponse_list_EngineModelResource__"];
+                };
+            };
+        };
+    };
+    get_api_v1_dashboard_layout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_DashboardLayoutResource_"];
+                };
+            };
+        };
+    };
+    put_api_v1_dashboard_layout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DashboardLayoutRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_DashboardLayoutResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_api_v1_dashboard_layout_reset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_DashboardLayoutResource_"];
+                };
+            };
+        };
+    };
+    post_api_v1_dashboard_metrics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MetricsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_MetricsResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -3,8 +3,12 @@
  * Attention inbox (home).
  *
  * It answers one question: what requires a decision now (section 11.1 of
- * `docs/FRONTEND-ARCHITECTURE.md`). Two blocks, in this order: the four
- * indicators and the attention list.
+ * `docs/FRONTEND-ARCHITECTURE.md`). Two blocks, in this order: the indicators
+ * and the attention list.
+ *
+ * The indicators are the metrics workspace (ADR-88): the default layout is
+ * the four indicators of ADR-79, and the user may arrange them. The attention
+ * list is never replaced: it is the inbox.
  *
  * What it deliberately does not show, and why: no per-status counters (they
  * answer "how many are in each state", not "what do I have to do"), no panel
@@ -18,16 +22,21 @@ import Button from '@/components/Button.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import InlineNotice from '@/components/InlineNotice.vue'
 import Loading from '@/components/Loading.vue'
-import MetricCard from '@/components/MetricCard.vue'
+import MetricsConfigureDialog from '@/components/MetricsConfigureDialog.vue'
+import MetricsWorkspace from '@/components/MetricsWorkspace.vue'
 import Panel from '@/components/Panel.vue'
 import { getRiskSummary } from '@/services/risks'
 import type { RiskSummary } from '@/services/risks'
+import type { MetricWidgetInput } from '@/services/metrics'
+import { useMetricsWorkspaceStore } from '@/stores/metricsWorkspace'
 import { usePermissionsStore } from '@/stores/permissions'
 
 const permissions = usePermissionsStore()
+const workspace = useMetricsWorkspaceStore()
 const summary = ref<RiskSummary | null>(null)
 const loading = ref(true)
 const error = ref('')
+const configuring = ref(false)
 
 const canViewPortfolio = computed(() => permissions.has('documents.view'))
 
@@ -47,9 +56,24 @@ async function loadSummary(): Promise<void> {
   }
 }
 
+async function saveLayout(widgets: MetricWidgetInput[]): Promise<void> {
+  if (await workspace.save(widgets)) {
+    configuring.value = false
+  }
+}
+
+async function resetLayout(): Promise<void> {
+  if (await workspace.reset()) {
+    configuring.value = false
+  }
+}
+
 onMounted(async () => {
   await permissions.load()
   await loadSummary()
+  if (canViewPortfolio.value) {
+    await workspace.load()
+  }
 })
 </script>
 
@@ -78,31 +102,11 @@ onMounted(async () => {
     </Button>
     <Loading v-if="loading" />
     <template v-else-if="canViewPortfolio && summary">
-      <section
-        class="grid grid-cols-2 gap-3 xl:grid-cols-4"
-        aria-label="Current status indicators"
-      >
-        <MetricCard
-          label="Open vulnerabilities"
-          :value="summary.open"
-          description="Current status"
-        />
-        <MetricCard
-          label="Overdue"
-          :value="summary.overdue"
-          description="Target date has passed"
-        />
-        <MetricCard
-          label="Pending follow-ups"
-          :value="summary.pending_follow_ups"
-          description="No follow-up recorded this month"
-        />
-        <MetricCard
-          label="Active acceptances"
-          :value="summary.current_acceptances"
-          description="Decision is still valid"
-        />
-      </section>
+      <MetricsWorkspace
+        :results="workspace.results"
+        :configurable="canViewPortfolio"
+        @configure="configuring = true"
+      />
 
       <Panel title="Needs attention">
         <AttentionList :items="summary.requiring_attention" />
@@ -115,6 +119,16 @@ onMounted(async () => {
     <EmptyState
       v-else
       title="No portfolio summary available"
+    />
+
+    <MetricsConfigureDialog
+      :open="configuring"
+      :widgets="workspace.widgets"
+      :saving="workspace.saving"
+      :error="workspace.error"
+      @close="configuring = false"
+      @save="saveLayout"
+      @reset="resetLayout"
     />
   </div>
 </template>

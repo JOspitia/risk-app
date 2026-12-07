@@ -6,6 +6,22 @@ const mocks = vi.hoisted(() => ({
   load: vi.fn(async () => {}),
   has: vi.fn((permission: string) => permission === 'documents.view'),
   getSummary: vi.fn(),
+  workspaceLoad: vi.fn(async () => {}),
+  workspaceSave: vi.fn(async () => true),
+  workspaceReset: vi.fn(async () => true),
+  workspaceResults: [] as Array<{
+    widget: {
+      metric: string
+      dimension: string
+      scope: string
+      period_days: number
+      threshold_days: number
+      service: string | null
+    }
+    total: number
+    truncated: boolean
+    buckets: Array<{ bucket: string; count: number }>
+  }>,
 }))
 
 vi.mock('@/stores/permissions', () => ({
@@ -16,7 +32,45 @@ vi.mock('@/services/risks', () => ({
   getRiskSummary: mocks.getSummary,
 }))
 
+vi.mock('@/stores/metricsWorkspace', () => ({
+  useMetricsWorkspaceStore: () => ({
+    widgets: mocks.workspaceResults.map((result) => result.widget),
+    results: mocks.workspaceResults,
+    isDefault: true,
+    loading: false,
+    saving: false,
+    error: null,
+    load: mocks.workspaceLoad,
+    refresh: vi.fn(async () => {}),
+    save: mocks.workspaceSave,
+    reset: mocks.workspaceReset,
+  }),
+}))
+
 import HomeView from '@/views/HomeView.vue'
+
+/** The value of the four indicators, as the workspace answers it (ADR-88). */
+function indicator(metric: string, total: number) {
+  return {
+    widget: {
+      metric,
+      dimension: 'none',
+      scope: 'organization',
+      period_days: 0,
+      threshold_days: 0,
+      service: null,
+    },
+    total,
+    truncated: false,
+    buckets: [],
+  }
+}
+mocks.workspaceResults = [
+  indicator('open', 2),
+  indicator('overdue', 1),
+  indicator('pending_follow_up', 3),
+  indicator('acceptance', 4),
+]
 
 const summary = {
   open: 2,
@@ -64,7 +118,7 @@ describe('HomeView', () => {
   it('answers what requires a decision now: the four indicators and the attention list', async () => {
     const { wrapper } = await mountHome()
 
-    expect(wrapper.find('section[aria-label="Current status indicators"]').exists()).toBe(true)
+    expect(wrapper.find('section[aria-label="Metrics workspace"]').exists()).toBe(true)
     for (const label of ['Open vulnerabilities', 'Overdue', 'Pending follow-ups', 'Active acceptances']) {
       expect(wrapper.text()).toContain(label)
     }
@@ -100,6 +154,7 @@ describe('HomeView', () => {
     const { wrapper } = await mountHome()
 
     expect(mocks.getSummary).not.toHaveBeenCalled()
+    expect(mocks.workspaceLoad).not.toHaveBeenCalled()
     expect(wrapper.text()).toContain('Portfolio access is unavailable')
     expect(wrapper.text()).not.toContain('Assessment.pdf')
     expect(wrapper.text()).not.toContain('documents.view')
