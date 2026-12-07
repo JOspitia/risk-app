@@ -22,6 +22,7 @@ CHART_TYPES: tuple[str, ...] = (
     "bar_stacked",
     "donut",
     "line",
+    "area",
     "heatmap",
     "table",
 )
@@ -29,8 +30,9 @@ PALETTES: tuple[str, ...] = ("single", "category", "sequential")
 FILTER_FIELDS: tuple[str, ...] = ("status", "assignee", "service", "service_version")
 SORTS: tuple[str, ...] = ("value_desc", "value_asc", "label_asc", "label_desc")
 BORDER_SIDES: tuple[str, ...] = ("top", "right", "bottom", "left")
-# The board a user sees before configuring anything holds the four indicators
-# and one widget of every chart type (ADR-91).
+# The board a user sees before configuring anything opens with a chart that
+# takes the whole width, and holds one widget of every chart type (ADR-91,
+# amended by ADR-92).
 MAX_WIDGETS = 12
 MAX_FILTER_VALUES = 20
 MAX_VALUE_LENGTH = 120

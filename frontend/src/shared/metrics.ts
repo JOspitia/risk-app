@@ -72,6 +72,7 @@ export const CHART_TYPES = [
   'bar_stacked',
   'donut',
   'line',
+  'area',
   'heatmap',
   'table',
 ] as const
@@ -134,6 +135,7 @@ export const CHART_TYPE_LABELS: Record<string, string> = {
   bar_stacked: 'Stacked column',
   donut: 'Donut',
   line: 'Line',
+  area: 'Area',
   heatmap: 'Heatmap',
   table: 'Table',
 }

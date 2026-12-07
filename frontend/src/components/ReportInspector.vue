@@ -478,6 +478,7 @@ const CHART_ICONS: Record<string, string[]> = {
   bar_stacked: ['M4 20h16', 'M7 20V9', 'M7 14h5', 'M12 20V5', 'M12 12h5', 'M17 20V9'],
   donut: ['M21 12a9 9 0 1 1-18 0a9 9 0 0 1 18 0', 'M15 12a3 3 0 1 1-6 0a3 3 0 0 1 6 0'],
   line: ['M4 20h16', 'M4 16l5-6 4 3 7-8'],
+  area: ['M4 20h16', 'M4 16l5-6 4 3 7-8v11H4z'],
   heatmap: [
     'M4 4h5v5H4z',
     'M10 4h5v5h-5z',

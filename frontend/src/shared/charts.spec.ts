@@ -94,18 +94,21 @@ describe('chartConfig', () => {
       type: 'bar',
       horizontal: false,
       stacked: false,
+      fill: false,
     })
     expect(chartConfig(visual({ type: 'bar_horizontal' }))).toEqual({
       kind: 'chart',
       type: 'bar',
       horizontal: true,
       stacked: false,
+      fill: false,
     })
     expect(chartConfig(visual({ type: 'bar_stacked' }))).toEqual({
       kind: 'chart',
       type: 'bar',
       horizontal: false,
       stacked: true,
+      fill: false,
     })
   })
 
@@ -114,18 +117,30 @@ describe('chartConfig', () => {
     expect(chartConfig(visual({ type: 'line' })).type).toBe('line')
   })
 
+  it('draws the area as a line whose surface is filled', () => {
+    expect(chartConfig(visual({ type: 'area' }))).toEqual({
+      kind: 'chart',
+      type: 'line',
+      horizontal: false,
+      stacked: false,
+      fill: true,
+    })
+  })
+
   it('answers that the heatmap and the table are not Chart.js charts', () => {
     expect(chartConfig(visual({ type: 'heatmap' }))).toEqual({
       kind: 'heatmap',
       type: null,
       horizontal: false,
       stacked: false,
+      fill: false,
     })
     expect(chartConfig(visual({ type: 'table' }))).toEqual({
       kind: 'table',
       type: null,
       horizontal: false,
       stacked: false,
+      fill: false,
     })
   })
 

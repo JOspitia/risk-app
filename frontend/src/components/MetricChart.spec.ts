@@ -128,6 +128,16 @@ describe('MetricChart', () => {
     expect(line.findComponent({ name: 'Bar' }).exists()).toBe(false)
   })
 
+  it('fills the surface under the line for the area type', () => {
+    const line = chart({ type: 'line' }).findComponent({ name: 'Line' })
+    const area = chart({ type: 'area' }).findComponent({ name: 'Line' })
+
+    expect(line.props('data').datasets[0].fill).toBe(false)
+    expect(area.props('data').datasets[0].fill).toBe(true)
+    // The surface is a solid token of the ramp of the mode, never a translucent color.
+    expect(area.props('data').datasets[0].backgroundColor).toBe('#16294a')
+  })
+
   it('draws without animation and with a thin grid', () => {
     const bar = chart({ type: 'bar' }).findComponent({ name: 'Bar' })
 

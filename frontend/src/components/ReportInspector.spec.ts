@@ -95,7 +95,7 @@ describe('ReportInspector', () => {
     const wrapper = mountInspector()
 
     const buttons = wrapper.findAll('[role="group"] button')
-    expect(buttons).toHaveLength(8)
+    expect(buttons).toHaveLength(9)
     expect(buttons.map((candidate) => candidate.attributes('aria-label'))).toEqual([
       'Number',
       'Column',
@@ -103,6 +103,7 @@ describe('ReportInspector', () => {
       'Stacked column',
       'Donut',
       'Line',
+      'Area',
       'Heatmap',
       'Table',
     ])

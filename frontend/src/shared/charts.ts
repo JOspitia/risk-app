@@ -71,6 +71,8 @@ export type ChartConfig = {
   horizontal: boolean
   /** Whether the marks stack on one another instead of standing side by side. */
   stacked: boolean
+  /** Whether the surface under the line is filled: the area type. */
+  fill: boolean
 }
 
 /** The text colors and the grid of a mode, for the axes and the labels. */
@@ -197,21 +199,25 @@ export function chartColors(palette: string, mode: ChartMode, count: number): st
 export function chartConfig(visual: WidgetVisual): ChartConfig {
   switch (visual.type) {
     case 'bar':
-      return { kind: 'chart', type: 'bar', horizontal: false, stacked: false }
+      return { kind: 'chart', type: 'bar', horizontal: false, stacked: false, fill: false }
     case 'bar_horizontal':
-      return { kind: 'chart', type: 'bar', horizontal: true, stacked: false }
+      return { kind: 'chart', type: 'bar', horizontal: true, stacked: false, fill: false }
     case 'bar_stacked':
-      return { kind: 'chart', type: 'bar', horizontal: false, stacked: true }
+      return { kind: 'chart', type: 'bar', horizontal: false, stacked: true, fill: false }
     case 'donut':
-      return { kind: 'chart', type: 'doughnut', horizontal: false, stacked: false }
+      return { kind: 'chart', type: 'doughnut', horizontal: false, stacked: false, fill: false }
     case 'line':
-      return { kind: 'chart', type: 'line', horizontal: false, stacked: false }
+      return { kind: 'chart', type: 'line', horizontal: false, stacked: false, fill: false }
+    case 'area':
+      // An area is a line whose surface is filled: the same marks, and the
+      // profile of the series reads as a surface instead of a thread.
+      return { kind: 'chart', type: 'line', horizontal: false, stacked: false, fill: true }
     case 'heatmap':
-      return { kind: 'heatmap', type: null, horizontal: false, stacked: false }
+      return { kind: 'heatmap', type: null, horizontal: false, stacked: false, fill: false }
     case 'table':
-      return { kind: 'table', type: null, horizontal: false, stacked: false }
+      return { kind: 'table', type: null, horizontal: false, stacked: false, fill: false }
     default:
-      return { kind: 'kpi', type: null, horizontal: false, stacked: false }
+      return { kind: 'kpi', type: null, horizontal: false, stacked: false, fill: false }
   }
 }
 

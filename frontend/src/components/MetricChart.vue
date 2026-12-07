@@ -3,9 +3,9 @@
  * The catalog of chart types of the report template (ADR-90).
  *
  * One component draws the value of a widget with the type its visual asks for:
- * a number, a column, a horizontal bar, a stacked column, a donut, a line, a
- * heatmap, or a summary table. The component decides nothing about the data:
- * it receives the groups with their counts and draws them.
+ * a number, a column, a horizontal bar, a stacked column, a donut, a line, an
+ * area, a heatmap, or a summary table. The component decides nothing about the
+ * data: it receives the groups with their counts and draws them.
  *
  * It obeys the design system (section 10.4 of `docs/FRONTEND-ARCHITECTURE.md`):
  * **square corners** on the marks unless the visual asks for at most 2 px,
@@ -28,6 +28,7 @@ import {
   BarElement,
   CategoryScale,
   Chart as ChartJS,
+  Filler,
   Legend,
   LinearScale,
   LineElement,
@@ -56,8 +57,8 @@ import {
   type ChartMode,
 } from '@/shared/charts'
 
-// Only what the catalog draws: a bar, a line, a doughnut, and the scales,
-// the legend and the tooltip they need.
+// Only what the catalog draws: a bar, a line, an area, a doughnut, and the
+// scales, the legend, the tooltip and the filler they need.
 ChartJS.register(
   BarElement,
   LineElement,
@@ -65,6 +66,7 @@ ChartJS.register(
   ArcElement,
   CategoryScale,
   LinearScale,
+  Filler,
   Tooltip,
   Legend,
 )
@@ -252,19 +254,27 @@ const barOptions = computed<ChartOptions<'bar'>>(() => {
   }
 })
 
+/**
+ * The surface under the line of an area: the subtle blue of the mode.
+ *
+ * It is a solid token of the ramp, never a translucent color: the design
+ * system draws depth with 1 px lines, not with transparency.
+ */
+const areaFill = computed(() => rampColor(mode.value, 0))
+
 const lineData = computed<ChartData<'line'>>(() => ({
   labels: labels.value,
   datasets: [
     {
       data: props.buckets.map((bucket) => bucket.count),
       borderColor: colors.value[0] ?? '',
-      backgroundColor: colors.value[0] ?? '',
+      backgroundColor: config.value.fill ? areaFill.value : (colors.value[0] ?? ''),
       borderWidth: 2,
       pointRadius: 3,
       pointHoverRadius: 3,
       pointBackgroundColor: colors.value[0] ?? '',
       tension: 0,
-      fill: false,
+      fill: config.value.fill,
     },
   ],
 }))
@@ -340,10 +350,15 @@ const donutPlugins = computed<Plugin<'doughnut'>[]>(() =>
   visual.value.show_labels ? [valueLabels<'doughnut'>(ink.value.surface)] : [],
 )
 
-/** The height follows the number of bars, so no bar is thinner than a line. */
-const height = computed(() =>
-  config.value.horizontal ? Math.max(96, props.buckets.length * 30) : 220,
-)
+/**
+ * The height follows the number of bars, so no bar is thinner than a line. An
+ * area is drawn taller: it is the chart that takes the whole width of a board,
+ * and a wide chart needs height to read as a profile.
+ */
+const height = computed(() => {
+  if (config.value.horizontal) return Math.max(96, props.buckets.length * 30)
+  return config.value.fill ? 300 : 220
+})
 
 /** The context of the number of a KPI: how many groups, and the largest one. */
 const kpiContext = computed(() => {
