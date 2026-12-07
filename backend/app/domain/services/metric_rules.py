@@ -34,7 +34,7 @@ DIMENSIONS = (
 )
 SCOPES = ("organization", "mine")
 PERIODS = (0, 30, 90, 365)
-MAX_WIDGETS = 8
+MAX_WIDGETS = 12
 MAX_THRESHOLD_DAYS = 365
 
 

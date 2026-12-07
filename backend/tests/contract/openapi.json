@@ -4853,7 +4853,7 @@
             "items": {
               "$ref": "#/components/schemas/ReportWidgetRequest"
             },
-            "maxItems": 8,
+            "maxItems": 12,
             "minItems": 1,
             "title": "Widgets",
             "type": "array"
@@ -4895,7 +4895,7 @@
             "items": {
               "$ref": "#/components/schemas/ReportWidgetRequest"
             },
-            "maxItems": 8,
+            "maxItems": 12,
             "minItems": 1,
             "title": "Widgets",
             "type": "array"
@@ -4973,7 +4973,7 @@
           "service": {
             "anyOf": [
               {
-                "maxLength": 80,
+                "maxLength": 120,
                 "type": "string"
               },
               {

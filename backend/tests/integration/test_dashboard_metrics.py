@@ -222,14 +222,24 @@ def test_layout_starts_with_the_default_and_keeps_the_choice_of_the_user(
     default_layout = client.get("/api/v1/dashboard/layout", headers=headers)
     assert default_layout.status_code == 200, default_layout.text
     assert default_layout.json()["data"]["is_default"] is True
-    assert [widget["metric"] for widget in default_layout.json()["data"]["widgets"]] == [
+    widgets = default_layout.json()["data"]["widgets"]
+    assert [widget["metric"] for widget in widgets[:4]] == [
         "open",
         "overdue",
         "pending_follow_up",
         "acceptance",
-        "open",
-        "open",
     ]
+    # The default board shows every chart type of the catalog (ADR-91).
+    assert {widget["visual"]["type"] for widget in widgets} == {
+        "kpi",
+        "bar",
+        "bar_horizontal",
+        "bar_stacked",
+        "donut",
+        "line",
+        "heatmap",
+        "table",
+    }
 
     saved = client.put(
         "/api/v1/dashboard/layout",
@@ -255,7 +265,7 @@ def test_layout_starts_with_the_default_and_keeps_the_choice_of_the_user(
     restored = client.post("/api/v1/dashboard/layout/reset", headers=headers)
     assert restored.status_code == 200, restored.text
     assert restored.json()["data"]["is_default"] is True
-    assert len(restored.json()["data"]["widgets"]) == 6
+    assert len(restored.json()["data"]["widgets"]) == 11
 
 
 def test_layout_is_not_shared_between_users(
@@ -280,7 +290,7 @@ def test_layout_is_not_shared_between_users(
     assert response.json()["data"]["is_default"] is True
 
 
-def test_layout_rejects_more_than_eight_widgets(
+def test_layout_rejects_more_widgets_than_the_limit(
     client: TestClient,
     test_user,
 ) -> None:
@@ -290,7 +300,7 @@ def test_layout_rejects_more_than_eight_widgets(
     response = client.put(
         "/api/v1/dashboard/layout",
         headers=headers,
-        json={"widgets": [{"metric": "open"} for _ in range(9)]},
+        json={"widgets": [{"metric": "open"} for _ in range(13)]},
     )
 
     assert response.status_code == 422, response.text

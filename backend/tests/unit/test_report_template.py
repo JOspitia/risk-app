@@ -234,3 +234,61 @@ async def test_a_layout_without_widgets_falls_back_to_the_default() -> None:
     assert [widget.metric for widget in layout.widgets] == [
         widget.metric for widget in default_layout()
     ]
+
+
+async def test_the_default_board_shows_every_chart_type() -> None:
+    widgets = default_layout()
+
+    assert len(widgets) == 11
+    assert all(widget.filters == {} for widget in widgets)
+    assert {widget.visual.type for widget in widgets} == {
+        "kpi",
+        "bar",
+        "bar_horizontal",
+        "bar_stacked",
+        "donut",
+        "line",
+        "heatmap",
+        "table",
+    }
+    # The four indicators of the home stay the first row of the board.
+    assert [widget.metric for widget in widgets[:4]] == [
+        "open",
+        "overdue",
+        "pending_follow_up",
+        "acceptance",
+    ]
+    assert all(widget.visual.type == "kpi" for widget in widgets[:4])
+
+
+async def test_the_default_board_orders_the_ages_from_the_youngest() -> None:
+    ages = next(widget for widget in default_layout() if widget.dimension == "age")
+
+    assert ages.visual.type == "line"
+    assert ages.sort == "label_asc"
+
+
+async def test_the_buckets_of_age_are_ordered_by_age_and_not_by_name() -> None:
+    repository = FakeMetricsRepository(
+        {
+            "total": 6,
+            "truncated": False,
+            "buckets": [
+                {"bucket": "more than 90 days", "count": 1},
+                {"bucket": "31-90 days", "count": 2},
+                {"bucket": "0-7 days", "count": 2},
+                {"bucket": "8-30 days", "count": 1},
+            ],
+        }
+    )
+    use_case = QueryReportMetrics(repository)
+    widget = _widget(dimension="age", sort="label_asc")
+
+    results = await use_case.execute(_context(), [widget])
+
+    assert [bucket.bucket for bucket in results[0].buckets] == [
+        "0-7 days",
+        "8-30 days",
+        "31-90 days",
+        "more than 90 days",
+    ]

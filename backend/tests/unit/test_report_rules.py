@@ -187,8 +187,12 @@ def test_empty_layout_is_rejected() -> None:
 def test_layout_with_more_widgets_than_the_limit_is_rejected() -> None:
     widgets = [report_rules.default_widget() for _ in range(report_rules.MAX_WIDGETS + 1)]
 
-    with pytest.raises(DomainValidationError, match="at most 8 widgets"):
+    with pytest.raises(DomainValidationError, match="at most 12 widgets"):
         report_rules.validate_layout(widgets)
+
+
+def test_the_default_board_fits_in_the_limit() -> None:
+    assert report_rules.MAX_WIDGETS == 12
 
 
 def test_unknown_metric_is_rejected_by_the_metric_rules() -> None:

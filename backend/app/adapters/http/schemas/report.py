@@ -63,7 +63,7 @@ class ReportWidgetRequest(ApiModel):
     scope: str = Field(default="organization", max_length=40)
     period_days: int = Field(default=0, ge=0, le=365)
     threshold_days: int = Field(default=0, ge=0, le=365)
-    service: str | None = Field(default=None, max_length=80)
+    service: str | None = Field(default=None, max_length=120)
     visual: WidgetVisualRequest = Field(default_factory=WidgetVisualRequest)
     filters: dict[str, list[str]] = Field(default_factory=dict)
     sort: str = Field(default="value_desc", max_length=40)
@@ -92,7 +92,7 @@ class ReportMetricsRequest(ApiModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    widgets: list[ReportWidgetRequest] = Field(min_length=1, max_length=8)
+    widgets: list[ReportWidgetRequest] = Field(min_length=1, max_length=12)
 
     def to_dtos(self) -> list[ReportWidgetDTO]:
         return [widget.to_dto() for widget in self.widgets]
@@ -103,7 +103,7 @@ class ReportLayoutRequest(ApiModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    widgets: list[ReportWidgetRequest] = Field(min_length=1, max_length=8)
+    widgets: list[ReportWidgetRequest] = Field(min_length=1, max_length=12)
 
     def to_dtos(self) -> list[ReportWidgetDTO]:
         return [widget.to_dto() for widget in self.widgets]

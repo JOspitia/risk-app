@@ -202,7 +202,19 @@ def _row_arguments(widget: ReportWidgetDTO) -> dict[str, Any]:
 def _sorted_buckets(
     buckets: list[MetricBucketDTO], sort: str, dimension: str
 ) -> list[MetricBucketDTO]:
-    """Order the buckets of a widget the way the widget asks for."""
+    """Order the buckets of a widget the way the widget asks for.
+
+    The buckets of `age` are a fixed sequence, and the alphabet is not that
+    sequence: `31-90 days` sorts before `8-30 days` by name. A label sort of
+    that dimension therefore orders by the age of the bucket, so a line over
+    the ages reads from the youngest to the oldest.
+    """
+    if dimension == "age" and sort in {"label_asc", "label_desc"}:
+        return sorted(
+            buckets,
+            key=lambda bucket: (report_rules.age_position(bucket.bucket), bucket.bucket),
+            reverse=sort == "label_desc",
+        )
     if sort == "value_asc":
         return sorted(buckets, key=lambda bucket: (bucket.count, bucket.bucket))
     if sort == "label_asc":
@@ -230,9 +242,16 @@ def _row_from_payload(row: dict[str, Any]) -> WidgetRowDTO:
     )
 
 
-def _default_widget(metric: str, dimension: str = "none") -> ReportWidgetDTO:
-    """One widget of the default layout: a number, or a column chart of two cells."""
+def _board_widget(
+    metric: str,
+    dimension: str,
+    chart_type: str,
+    palette: str,
+    sort: str = "value_desc",
+) -> ReportWidgetDTO:
+    """One widget of the default board: a number, or a chart of two cells."""
     grouped = dimension != "none"
+    visual = report_rules.default_visual()
     return ReportWidgetDTO(
         metric=metric,
         dimension=dimension,
@@ -241,44 +260,65 @@ def _default_widget(metric: str, dimension: str = "none") -> ReportWidgetDTO:
         threshold_days=0,
         service=None,
         visual=WidgetVisualDTO(
-            type="bar" if grouped else "kpi",
-            palette="single",
-            title=None,
-            show_title=True,
-            background=None,
-            opacity=None,
-            border_color=None,
-            border_width=None,
-            border_sides=(),
-            border_radius=None,
-            title_color=None,
-            show_labels=False,
+            type=chart_type,
+            palette=palette,
+            title=visual.title,
+            show_title=visual.show_title,
+            background=visual.background,
+            opacity=visual.opacity,
+            border_color=visual.border_color,
+            border_width=visual.border_width,
+            border_sides=visual.border_sides,
+            border_radius=visual.border_radius,
+            title_color=visual.title_color,
+            show_labels=visual.show_labels,
         ),
         filters={},
-        sort="value_desc",
+        sort=sort,
         width=2 if grouped else 1,
         height=2 if grouped else 1,
     )
 
 
 def default_layout() -> list[ReportWidgetDTO]:
-    """Return the default layout of the report: the generic metrics of the platform.
+    """Return the default board of the report (ADR-91).
 
-    The first four widgets are the indicators of ADR-79: open vulnerabilities,
-    overdue, pending follow-ups, and active acceptances. Two grouped widgets
-    follow: the state of the work, and where the risk is concentrated.
+    The board a user sees before configuring anything is **generic and
+    complete**: the four indicators of ADR-79 as numbers, and one widget of
+    every other chart type, each answering a question that matters to anybody
+    who uses the platform.
 
-    Every widget of this layout is **generic**: it answers something that
-    matters to anybody who uses the platform, and none of them needs a
-    configuration to be understood.
+    | Widget | Type | What it answers |
+    |---|---|---|
+    | Open vulnerabilities | number | How much work is open |
+    | Overdue | number | What passed its target date |
+    | Pending follow-ups | number | What needs a follow-up this month |
+    | Active acceptances | number | What is accepted and still valid |
+    | Open by status | column | How the open work is distributed by state |
+    | Open by service | horizontal bar | Where the open work is concentrated |
+    | Overdue by service | stacked column | How the overdue total is made of its services |
+    | Pending follow-ups by owner | donut | Who carries the follow-ups |
+    | Open by age | line | How old the open backlog is |
+    | Open by version | heatmap | Which versions concentrate the open work |
+    | Closed by service | table | What was closed, with its exact numbers |
+
+    Every widget can be changed, resized, reordered, or removed in the studio,
+    and the user keeps their own board.
     """
     return [
-        _default_widget("open"),
-        _default_widget("overdue"),
-        _default_widget("pending_follow_up"),
-        _default_widget("acceptance"),
-        _default_widget("open", "status"),
-        _default_widget("open", "service"),
+        _board_widget("open", "none", "kpi", "single"),
+        _board_widget("overdue", "none", "kpi", "single"),
+        _board_widget("pending_follow_up", "none", "kpi", "single"),
+        _board_widget("acceptance", "none", "kpi", "single"),
+        _board_widget("open", "status", "bar", "single"),
+        _board_widget("open", "service", "bar_horizontal", "single"),
+        _board_widget("overdue", "service", "bar_stacked", "category"),
+        _board_widget("pending_follow_up", "assignee", "donut", "category"),
+        # The ages are a sequence: the label sort of the `age` dimension orders
+        # them from the youngest to the oldest, so the line reads as a profile.
+        _board_widget("open", "age", "line", "single", sort="label_asc"),
+        _board_widget("open", "service_version", "heatmap", "sequential"),
+        _board_widget("closed", "service", "table", "single"),
     ]
 
 

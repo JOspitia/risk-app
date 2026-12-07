@@ -29,7 +29,9 @@ PALETTES: tuple[str, ...] = ("single", "category", "sequential")
 FILTER_FIELDS: tuple[str, ...] = ("status", "assignee", "service", "service_version")
 SORTS: tuple[str, ...] = ("value_desc", "value_asc", "label_asc", "label_desc")
 BORDER_SIDES: tuple[str, ...] = ("top", "right", "bottom", "left")
-MAX_WIDGETS = 8
+# The board a user sees before configuring anything holds the four indicators
+# and one widget of every chart type (ADR-91).
+MAX_WIDGETS = 12
 MAX_FILTER_VALUES = 20
 MAX_VALUE_LENGTH = 120
 MAX_TITLE_LENGTH = 80
@@ -40,6 +42,24 @@ MAX_HEIGHT = 3
 MAX_OPACITY = 100
 MAX_BORDER_WIDTH = 4
 MAX_BORDER_RADIUS = 2
+
+# The buckets of the `age` dimension, from the youngest to the oldest. They
+# mirror the cases of `public.risk_metrics` (migration 046): the name of a
+# bucket is a label, and the order of the labels is not the order of the ages.
+AGE_BUCKETS: tuple[str, ...] = (
+    "0-7 days",
+    "8-30 days",
+    "31-90 days",
+    "more than 90 days",
+)
+
+
+def age_position(bucket: str) -> int:
+    """Return the position of an age bucket, and the last position when it is unknown."""
+    try:
+        return AGE_BUCKETS.index(bucket)
+    except ValueError:
+        return len(AGE_BUCKETS)
 
 _HEX_COLOR = re.compile(r"#[0-9a-f]{3}(?:[0-9a-f]{3}(?:[0-9a-f]{2})?)?", re.IGNORECASE)
 _RGB_COLOR = re.compile(

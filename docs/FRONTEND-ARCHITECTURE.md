@@ -657,7 +657,7 @@ be a change of that decision that the customer still owns.
 |---|---|---|---|---|
 | `/login` | Sign-in | HU-01 | -- | Complete |
 | `/change-password` | Credential change | HU-01 | -- | Complete |
-| `/` | Attention inbox (home) | -- | Authenticated | Complete: the report template of ADR-90, whose default layout is the four indicators of ADR-79 and two generic groupings, with the studio that arranges them; and the attention list with the date, the countdown, the status, the owner, and the next action per item. The template never replaces the inbox, and the home keeps the four indicators of ADR-79 when the template cannot be loaded |
+| `/` | Attention inbox (home) | -- | Authenticated | Complete: the report template of ADR-90, whose default board (ADR-91) is the four indicators of ADR-79 and one widget of every chart type, with the studio that arranges them; and the attention list with the date, the countdown, the status, the owner, and the next action per item. The template never replaces the inbox, and the home keeps the four indicators of ADR-79 when the template cannot be loaded |
 | `/documents` | History grouped by service, version, and report | HU-09 / HU-13 | `documents.view` | Complete: groups reports by service/version and provides details, findings, reanalysis, and cloning; `View PDF` opens a preview in a dialog without starting the download |
 | `/documents/:id` | Analysis details and results | HU-09 | `documents.view` | Complete: states what was analysed (template and version, date, number of findings, sections reviewed) and then presents the findings and the sections as readable lists with labelled fields; download, preview, deletion, and reanalysis are available |
 | `/documents/new` | Pentest/report modal, PDF upload, and local extraction | HU-06 / HU-13 | `documents.analyze` | Complete: captures metadata/owner and clones to a new version without copying findings |
@@ -708,12 +708,13 @@ used in the current router and is not changing.
 `[DECIDED]` (ADR-79) This is not a welcome screen with a "Hello." It answers one question:
 **what requires a decision now.** Two blocks, in this order:
 
-1. **The indicators**, which are the report template (ADR-88, ADR-90): the default layout
-   is the four indicators of ADR-79 — open vulnerabilities, overdue, pending follow-ups,
-   and active acceptances — plus two generic groupings, the open findings by status and
-   the open findings by service. Every widget of the default is generic: it answers
-   something that matters to anybody who uses the platform, the way the generic system
-   template does. The
+1. **The indicators**, which are the report template (ADR-88, ADR-90): the default board
+   (ADR-91) is the four indicators of ADR-79 — open vulnerabilities, overdue, pending
+   follow-ups, and active acceptances — plus one widget of every other chart type, each with
+   the grouping that fits it: the open findings by status, by service, by age and by version,
+   the overdue findings by service, the pending follow-ups by owner, and the closed findings
+   by service. Every widget of the default is generic: it answers something that
+   matters to anybody who uses the platform, the way the generic system template does. The
    user may arrange them in the studio (`AnalyticsTemplate`, with
    `ReportInspector` and `ReportToolbar`); the canvas follows the viewport — four
    columns on a wide screen, two on a tablet, one on a phone — and the inspector is a

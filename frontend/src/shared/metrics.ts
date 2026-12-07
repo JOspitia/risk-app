@@ -86,7 +86,7 @@ export const SORTS = ['value_desc', 'value_asc', 'label_asc', 'label_desc'] as c
 export const FILTER_FIELDS = ['status', 'assignee', 'service', 'service_version'] as const
 
 /** The maximum number of widgets of a layout. */
-export const MAX_WIDGETS = 8
+export const MAX_WIDGETS = 12
 
 /** The maximum number of values a single filter accepts. */
 export const MAX_FILTER_VALUES = 20
