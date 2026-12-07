@@ -10,6 +10,8 @@ import EmptyState from '@/components/EmptyState.vue'
 import UserForm from '@/components/UserForm.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import Panel from '@/components/Panel.vue'
+import DataTable from '@/components/DataTable.vue'
+import TableColumn from '@/components/TableColumn.vue'
 import { useRoleCatalogStore } from '@/stores/roleCatalog'
 import { useSessionStore } from '@/stores/session'
 import { useUsersStore } from '@/stores/users'
@@ -136,75 +138,39 @@ async function resendCredentials(user: User): Promise<void> {
         text="Use the 'New user' button to create the first account."
       />
 
-      <table
+      <DataTable
         v-else
-        class="w-full border-collapse text-sm"
+        bare
+        accessible-title="Organization members, roles, and account status"
       >
-        <caption class="sr-only">
-          Organization members, roles, and account status
-        </caption>
         <thead>
           <tr>
-            <th
-              scope="col"
-              class="border-b border-border bg-surface-2 px-2 py-1.5 text-left"
-            >
-              <span class="text-xs uppercase tracking-wide text-text-3">
-                Name
-              </span>
-            </th>
-            <th
-              scope="col"
-              class="border-b border-border bg-surface-2 px-2 py-1.5 text-left"
-            >
-              <span class="text-xs uppercase tracking-wide text-text-3">
-                Email
-              </span>
-            </th>
-            <th
-              scope="col"
-              class="border-b border-border bg-surface-2 px-2 py-1.5 text-left"
-            >
-              <span class="text-xs uppercase tracking-wide text-text-3">
-                Role
-              </span>
-            </th>
-            <th
-              scope="col"
-              class="border-b border-border bg-surface-2 px-2 py-1.5 text-left"
-            >
-              <span class="text-xs uppercase tracking-wide text-text-3">
-                Status
-              </span>
-            </th>
-            <th
-              scope="col"
-              class="border-b border-border bg-surface-2 px-2 py-1.5 text-left"
-            >
-              <span class="text-xs uppercase tracking-wide text-text-3">
-                Credential
-              </span>
-            </th>
-            <th
-              scope="col"
-              class="border-b border-border bg-surface-2 px-2 py-1.5 text-left"
-            >
-              <span class="text-xs uppercase tracking-wide text-text-3">
-                Actions
-              </span>
-            </th>
+            <TableColumn header>
+              Name
+            </TableColumn>
+            <TableColumn header>
+              Email
+            </TableColumn>
+            <TableColumn header>
+              Role
+            </TableColumn>
+            <TableColumn header>
+              Status
+            </TableColumn>
+            <TableColumn header>
+              Credential
+            </TableColumn>
+            <TableColumn header>
+              Actions
+            </TableColumn>
           </tr>
         </thead>
         <tbody>
           <tr
             v-for="user in users.users"
             :key="user.id"
-            class="border-b border-border"
           >
-            <th
-              scope="row"
-              class="px-2 py-1.5 text-left font-normal"
-            >
+            <TableColumn scope="row">
               <span class="block font-semibold text-text-2">
                 {{ displayName(user) }}
               </span>
@@ -214,13 +180,13 @@ async function resendCredentials(user: User): Promise<void> {
               >
                 (you)
               </span>
-            </th>
+            </TableColumn>
 
-            <td class="px-2 py-1.5 text-text-2">
+            <TableColumn>
               {{ user.email }}
-            </td>
+            </TableColumn>
 
-            <td class="px-2 py-0">
+            <TableColumn>
               <SelectField
                 :id="`role-${user.id}`"
                 :model-value="proposedRoles[user.id] ?? user.role"
@@ -230,16 +196,16 @@ async function resendCredentials(user: User): Promise<void> {
                 :disabled="busyUserId === user.id"
                 @update:model-value="changeRole(user, $event)"
               />
-            </td>
+            </TableColumn>
 
-            <td class="px-2 py-1.5">
+            <TableColumn>
               <StatusBadge
                 :text="user.active ? 'Active' : 'Inactive'"
                 :tone="user.active ? 'success' : 'neutral'"
               />
-            </td>
+            </TableColumn>
 
-            <td class="px-2 py-1.5">
+            <TableColumn>
               <StatusBadge
                 v-if="user.must_change_password"
                 text="Change required"
@@ -251,9 +217,9 @@ async function resendCredentials(user: User): Promise<void> {
               >
                 —
               </span>
-            </td>
+            </TableColumn>
 
-            <td class="px-2 py-1.5">
+            <TableColumn>
               <!-- An action label is never broken in two lines: "Resend
                    credential" wrapped in a narrow column reads as two actions. -->
               <div class="flex items-center gap-1 whitespace-nowrap">
@@ -274,10 +240,10 @@ async function resendCredentials(user: User): Promise<void> {
                   {{ user.active ? 'Deactivate' : 'Reactivate' }}
                 </Button>
               </div>
-            </td>
+            </TableColumn>
           </tr>
         </tbody>
-      </table>
+      </DataTable>
     </Panel>
 
     <Dialog

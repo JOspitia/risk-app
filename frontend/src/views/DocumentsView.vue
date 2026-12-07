@@ -36,6 +36,8 @@ import EmptyState from '@/components/EmptyState.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import Panel from '@/components/Panel.vue'
 import Dialog from '@/components/Dialog.vue'
+import DataTable from '@/components/DataTable.vue'
+import TableColumn from '@/components/TableColumn.vue'
 import { listTemplateFilterOptions, type TemplateFilterOption } from '@/services/templates'
 import { usePermissionsStore } from '@/stores/permissions'
 import type { components } from '@/api/types'
@@ -552,57 +554,36 @@ function closePdfPreview(): void {
         :text="emptyStateText"
       />
 
-      <table
+      <DataTable
         v-else
-        class="w-full border-collapse text-sm"
+        bare
+        accessible-title="Visible documents, their status, size, and upload date"
       >
-        <caption class="sr-only">
-          Visible documents, their status, size, and upload date
-        </caption>
         <thead>
           <tr>
-            <th
-              scope="col"
-              class="border-b border-border bg-surface-2 px-2 py-1.5 text-left"
-            >
-              <span class="text-xs uppercase tracking-wide text-text-3">
-                Version / report
-              </span>
-            </th>
-            <th
-              scope="col"
-              class="border-b border-border bg-surface-2 px-2 py-1.5 text-left"
-            >
-              <span class="text-xs uppercase tracking-wide text-text-3">
-                Status
-              </span>
-            </th>
-            <th
-              scope="col"
-              class="border-b border-border bg-surface-2 px-2 py-1.5 text-left"
-            >
-              <span class="text-xs uppercase tracking-wide text-text-3">
-                Pages
-              </span>
-            </th>
-            <th
-              scope="col"
-              class="border-b border-border bg-surface-2 px-2 py-1.5 text-left"
-            >
-              <span class="text-xs uppercase tracking-wide text-text-3">
-                Uploaded
-              </span>
-            </th>
+            <TableColumn header>
+              Version / report
+            </TableColumn>
+            <TableColumn header>
+              Status
+            </TableColumn>
+            <TableColumn header>
+              Pages
+            </TableColumn>
+            <TableColumn header>
+              Uploaded
+            </TableColumn>
             <!--
               The row has five cells and the header has to have five too: without
               this one the header band stops before the actions column.
             -->
-            <th
-              scope="col"
-              class="border-b border-border bg-surface-2 px-2 py-1.5 text-left"
+            <TableColumn
+              header
+              plain
+              class="sr-only"
             >
-              <span class="sr-only">Actions</span>
-            </th>
+              Actions
+            </TableColumn>
           </tr>
         </thead>
         <tbody>
@@ -610,35 +591,31 @@ function closePdfPreview(): void {
             v-for="group in groupedDocuments"
             :key="group.service"
           >
-            <tr class="border-b border-border bg-surface-2">
-              <th
-                colspan="5"
-                class="px-2 py-2 text-left font-semibold"
+            <tr>
+              <TableColumn
+                variant="group"
+                :colspan="5"
               >
                 {{ group.service }}
-              </th>
+              </TableColumn>
             </tr>
             <template
               v-for="groupVersion in group.versions"
               :key="`${group.service}-${groupVersion.version}`"
             >
-              <tr class="border-b border-border">
-                <th
-                  colspan="5"
-                  class="px-4 py-1.5 text-left font-medium text-text-2"
+              <tr>
+                <TableColumn
+                  variant="section"
+                  :colspan="5"
                 >
                   Version {{ groupVersion.version }}
-                </th>
+                </TableColumn>
               </tr>
               <tr
                 v-for="document in groupVersion.documents"
                 :key="document.document_id"
-                class="border-b border-border"
               >
-                <th
-                  scope="row"
-                  class="px-2 py-1.5 text-left font-normal"
-                >
+                <TableColumn scope="row">
                   <RouterLink
                     :to="`/documents/${document.document_id}`"
                     class="font-semibold text-text-2 hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
@@ -646,23 +623,24 @@ function closePdfPreview(): void {
                     {{ document.service_version ? `Version ${document.service_version} · ` : '' }}{{ document.evaluation_name || document.file_name }}
                     <span class="mt-1 block text-xs text-text-3">{{ document.report_date || '—' }} · {{ document.file_name }} · {{ document.default_owner_name || 'Unassigned' }}{{ document.due_date ? ` · Due ${document.due_date}` : '' }}</span>
                   </RouterLink>
-                </th>
+                </TableColumn>
 
-                <td class="px-2 py-1.5">
+                <TableColumn>
                   <StatusBadge
                     :text="statusLabel(document.status)"
                     :tone="statusTone(document.status)"
                   />
-                </td>
+                </TableColumn>
 
-                <td class="px-2 py-1.5 text-text-2">
+                <TableColumn>
                   {{ document.total_pages ?? '—' }}
-                </td>
+                </TableColumn>
 
-                <td class="px-2 py-1.5 text-text-2">
+                <TableColumn>
                   {{ formatDate(document.created_at ?? null) }}
-                </td>
-                <td class="px-2 py-1.5">
+                </TableColumn>
+
+                <TableColumn>
                   <div class="flex flex-wrap justify-end gap-2">
                     <Button
                       variant="ghost"
@@ -695,12 +673,12 @@ function closePdfPreview(): void {
                       Clone as next version
                     </LinkButton>
                   </div>
-                </td>
+                </TableColumn>
               </tr>
             </template>
           </template>
         </tbody>
-      </table>
+      </DataTable>
 
       <!--
         The pagination is drawn with the metadata the API returns: the

@@ -19,6 +19,8 @@ import InlineNotice from '@/components/InlineNotice.vue'
 import Loading from '@/components/Loading.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import Panel from '@/components/Panel.vue'
+import DataTable from '@/components/DataTable.vue'
+import TableColumn from '@/components/TableColumn.vue'
 import { roleLabel } from '@/shared/labels'
 import { useRoleCatalogStore } from '@/stores/roleCatalog'
 import { useSessionStore } from '@/stores/session'
@@ -140,28 +142,21 @@ function permissionLabel(permissionKey: string): string {
           text="There are no roles in this organization yet."
         />
 
-        <table
+        <DataTable
           v-else
-          class="w-full border-collapse text-sm"
+          bare
+          accessible-title="Permissions for each catalog role"
         >
-          <caption class="sr-only">
-            Permissions for each catalog role
-          </caption>
           <thead>
             <tr>
-              <th
-                scope="col"
-                class="border-b border-border bg-surface-2 px-2 py-1.5 text-left"
-              >
-                <span class="text-xs uppercase tracking-wide text-text-3">
-                  Permission
-                </span>
-              </th>
-              <th
+              <TableColumn header>
+                Permission
+              </TableColumn>
+              <TableColumn
                 v-for="role in catalog.roles"
                 :key="role.key"
-                scope="col"
-                class="border-b border-border bg-surface-2 px-2 py-1.5 text-left"
+                header
+                plain
               >
                 <span class="block font-semibold text-text-2">
                   {{ role.name }}
@@ -172,7 +167,7 @@ function permissionLabel(permissionKey: string): string {
                 >
                   (current role)
                 </span>
-              </th>
+              </TableColumn>
             </tr>
           </thead>
           <tbody>
@@ -180,16 +175,13 @@ function permissionLabel(permissionKey: string): string {
               v-for="permission in catalogPermissions"
               :key="permission"
             >
-              <th
-                scope="row"
-                class="border-b border-border px-2 py-1.5 text-left text-sm font-normal text-text-2"
-              >
+              <TableColumn scope="row">
                 {{ permissionLabel(permission) }}
-              </th>
-              <td
+              </TableColumn>
+              <TableColumn
                 v-for="role in catalog.roles"
                 :key="role.key"
-                class="border-b border-border px-2 py-1.5 text-center"
+                alignment="center"
                 :class="role.key === currentRole ? 'bg-primary-subtle' : ''"
               >
                 <!--
@@ -219,10 +211,10 @@ function permissionLabel(permissionKey: string): string {
                   >—</span>
                   <span class="sr-only">Not granted</span>
                 </template>
-              </td>
+              </TableColumn>
             </tr>
           </tbody>
-        </table>
+        </DataTable>
       </Panel>
     </template>
   </div>

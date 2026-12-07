@@ -12,7 +12,7 @@ import TextAreaField from '@/components/TextAreaField.vue'
 import TextField from '@/components/TextField.vue'
 import SelectField from '@/components/SelectField.vue'
 import { updatePentest, listRisks, addPentestFollowUp } from '@/services/risks'
-import type { PentestData, Risk } from '@/services/risks'
+import type { Risk } from '@/services/risks'
 import {
   openRiskResponse,
   listPentestResponseFiles,
@@ -36,6 +36,23 @@ type Pentest = {
 type PentestGroup = {
   service: string
   versions: { version: string; reports: Pentest[] }[]
+}
+
+/**
+ * Editable state of the pentest form.
+ *
+ * The dates are plain strings: an empty string means "not set", because a
+ * form field cannot hold `null`. The payload converts them back to `null`
+ * before it reaches the API, so the request keeps its previous shape.
+ */
+type PentestFormState = {
+  service: string
+  serviceVersion: string
+  evaluationName: string
+  defaultOwnerName: string
+  defaultOwnerEmail: string
+  reportDate: string
+  dueDate: string
 }
 
 const route = useRoute()
@@ -67,7 +84,7 @@ const message = ref('')
 const messageTone = ref<'error' | 'success'>('success')
 const editingPentest = ref(false)
 const savingPentest = ref(false)
-const pentestForm = ref<PentestData | null>(null)
+const pentestForm = ref<PentestFormState | null>(null)
 const followUpDraft = ref<{
   documentId: string
   riskIds: string[]
@@ -211,8 +228,8 @@ function startPentestEdit(): void {
     evaluationName: pentest.evaluationName ?? '',
     defaultOwnerName: pentest.defaultOwnerName ?? '',
     defaultOwnerEmail: pentest.defaultOwnerEmail ?? '',
-    reportDate: pentest.reportDate ?? null,
-    dueDate: pentest.dueDate ?? null,
+    reportDate: pentest.reportDate ?? '',
+    dueDate: pentest.dueDate ?? '',
   }
   editingPentest.value = true
   error.value = ''
@@ -226,7 +243,11 @@ async function savePentest(): Promise<void> {
   error.value = ''
   message.value = ''
   try {
-    const updatedPentest = await updatePentest(pentest.documentId, form)
+    const updatedPentest = await updatePentest(pentest.documentId, {
+      ...form,
+      reportDate: form.reportDate === '' ? null : form.reportDate,
+      dueDate: form.dueDate === '' ? null : form.dueDate,
+    })
     if (updatedPentest) {
       pentests.value = pentests.value.map((row) => row.documentId === updatedPentest.documentId
         ? { ...row, ...updatedPentest }
@@ -439,22 +460,16 @@ async function saveFollowUp(sendEmail: boolean): Promise<void> {
             type="email"
             required
           />
-          <label class="flex flex-col gap-1 text-sm font-semibold text-text-2">
-            Report date
-            <input
-              v-model="pentestForm.reportDate"
-              type="date"
-              class="h-8 border border-control-border bg-background px-2 font-normal text-text"
-            >
-          </label>
-          <label class="flex flex-col gap-1 text-sm font-semibold text-text-2">
-            Expiration date
-            <input
-              v-model="pentestForm.dueDate"
-              type="date"
-              class="h-8 border border-control-border bg-background px-2 font-normal text-text"
-            >
-          </label>
+          <TextField
+            v-model="pentestForm.reportDate"
+            label="Report date"
+            type="date"
+          />
+          <TextField
+            v-model="pentestForm.dueDate"
+            label="Expiration date"
+            type="date"
+          />
         </div>
         <p class="text-xs text-text-3">
           Changing the pentest owner does not reassign owners already set on individual vulnerabilities.
@@ -495,13 +510,12 @@ async function saveFollowUp(sendEmail: boolean): Promise<void> {
             v-for="response in responsesPentest"
             :key="response.id"
           >
-            <button
-              class="text-link underline"
-              type="button"
+            <Button
+              variant="ghost"
               @click="openResponsePdf(response.file_path)"
             >
               {{ response.file_name }} · {{ new Date(response.created_at).toLocaleDateString() }}
-            </button>
+            </Button>
           </li>
         </ul>
         <p
@@ -576,13 +590,12 @@ async function saveFollowUp(sendEmail: boolean): Promise<void> {
                 v-for="response in responses[risk.id]"
                 :key="response.id"
               >
-                <button
-                  class="text-link underline"
-                  type="button"
+                <Button
+                  variant="ghost"
                   @click="openResponsePdf(response.file_path)"
                 >
                   {{ response.file_name }} · {{ new Date(response.created_at).toLocaleDateString() }}
-                </button>
+                </Button>
               </li>
             </ul>
             <div class="ml-6 flex flex-wrap items-center gap-2 text-xs">

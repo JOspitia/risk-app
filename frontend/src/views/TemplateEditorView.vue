@@ -45,6 +45,8 @@ import Loading from '@/components/Loading.vue'
 import Dialog from '@/components/Dialog.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import Panel from '@/components/Panel.vue'
+import DataTable from '@/components/DataTable.vue'
+import TableColumn from '@/components/TableColumn.vue'
 import { humanizeKey } from '@/shared/labels'
 import {
   MAX_TEMPLATE_FIELDS,
@@ -760,71 +762,56 @@ async function confirmDeactivation(): Promise<void> {
         class="mt-4"
         title="Version history"
       >
-        <table class="w-full border-collapse text-sm">
-          <caption class="sr-only">
-            Template versions, their status, and how many analyses used each one
-          </caption>
+        <DataTable
+          bare
+          accessible-title="Template versions, their status, and how many analyses used each one"
+        >
           <thead>
             <tr>
-              <th
-                scope="col"
-                class="border-b border-border bg-surface-2 px-2 py-1.5 text-left"
+              <TableColumn header>
+                Version
+              </TableColumn>
+              <TableColumn header>
+                Status
+              </TableColumn>
+              <TableColumn
+                header
+                alignment="right"
               >
-                <span class="text-xs uppercase tracking-wide text-text-3">
-                  Version
-                </span>
-              </th>
-              <th
-                scope="col"
-                class="border-b border-border bg-surface-2 px-2 py-1.5 text-left"
+                Analyses
+              </TableColumn>
+              <TableColumn
+                header
+                alignment="right"
               >
-                <span class="text-xs uppercase tracking-wide text-text-3">
-                  Status
-                </span>
-              </th>
-              <th
-                scope="col"
-                class="border-b border-border bg-surface-2 px-2 py-1.5 text-right"
-              >
-                <span class="text-xs uppercase tracking-wide text-text-3">
-                  Analyses
-                </span>
-              </th>
-              <th
-                scope="col"
-                class="border-b border-border bg-surface-2 px-2 py-1.5 text-right"
-              >
-                <span class="text-xs uppercase tracking-wide text-text-3">
-                  Actions
-                </span>
-              </th>
+                Actions
+              </TableColumn>
             </tr>
           </thead>
           <tbody>
             <tr
               v-for="version in template.versions"
               :key="version.version"
-              class="border-b border-border"
             >
-              <th
+              <TableColumn
                 scope="row"
-                class="px-2 py-1.5 text-left font-mono font-normal text-text"
+                class="font-mono text-text"
               >
                 Version {{ version.version }}
-              </th>
+              </TableColumn>
 
-              <td class="px-2 py-1.5">
+              <TableColumn>
                 <StatusBadge
                   :text="version.active ? 'Active' : 'Inactive'"
                   :tone="version.active ? 'success' : 'neutral'"
                 />
-              </td>
+              </TableColumn>
 
-              <td class="px-2 py-1.5 text-right tabular-nums text-text-2">
+              <TableColumn alignment="right">
                 {{ version.analyses }} analyses
-              </td>
+              </TableColumn>
 
-              <td class="px-2 py-1.5 text-right">
+              <TableColumn alignment="right">
                 <Button
                   v-if="!version.active"
                   :id="`activate-version-${version.version}`"
@@ -843,10 +830,10 @@ async function confirmDeactivation(): Promise<void> {
                 >
                   Deactivate
                 </Button>
-              </td>
+              </TableColumn>
             </tr>
           </tbody>
-        </table>
+        </DataTable>
       </Panel>
     </template>
 
