@@ -35,13 +35,16 @@ import { useRouter } from 'vue-router'
 
 import { apiClient, errorFromResponse } from '@/api/client'
 import InlineNotice from '@/components/InlineNotice.vue'
-import ProgressBar from '@/components/ProgressBar.vue'
+import AnalysisProgress from '@/components/AnalysisProgress.vue'
+import DataTable from '@/components/DataTable.vue'
+import TableColumn from '@/components/TableColumn.vue'
 import Button from '@/components/Button.vue'
 import SelectField from '@/components/SelectField.vue'
 import ModelDownloadDialog from '@/components/ModelDownloadDialog.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import Panel from '@/components/Panel.vue'
+import WebGpuNotice from '@/components/WebGpuNotice.vue'
 import { confidenceLabel } from '@/shared/confidence'
 import { createWebLLMAnalysisEngine } from '@/services/webllmAnalysisEngine'
 import { createDeepSeekAnalysisEngine } from '@/services/deepseekAnalysisEngine'
@@ -52,7 +55,7 @@ import {
   countInferenceBlocks,
   type AnalysisEngine,
   type AnalysisTemplate,
-  type AnalysisProgress,
+  type AnalysisProgress as AnalysisProgressEvent,
   type Risk,
   type AnalysisResult,
 } from '@/services/analysisPipeline'
@@ -111,7 +114,7 @@ const successMessage = ref<string | null>(null)
 /** Notice tone: a submission failure is a warning, not an error. */
 const errorTone = ref<'error' | 'warning'>('error')
 /** Latest progress event reported by the pipeline. */
-const progress = ref<AnalysisProgress | null>(null)
+const progress = ref<AnalysisProgressEvent | null>(null)
 /** Displayed percentage; it never decreases (CA-09). */
 const percentage = ref(0)
 const jobId = ref<string | null>(null)
@@ -214,7 +217,10 @@ const modelPagesPerChunk = computed(() =>
 const canAnalyze = computed(
   () => phase.value === 'ready' && template.value !== null
     && (documentHasArchivedFile.value || offlinePackage.value !== null)
-    && (usesExternalProvider.value || modelReady.value === true),
+    && (usesExternalProvider.value || modelReady.value === true)
+    // A local model needs WebGPU: without it the analysis cannot start
+    // (SP-01). The screen says so instead of failing later (Gate 7).
+    && (usesExternalProvider.value || capabilities.compatible === true),
 )
 
 /** What the pipeline is doing right now. */
@@ -233,6 +239,15 @@ const progressDescription = computed(() => {
       return ''
   }
 })
+
+/** The activities of the attempt, in the shape the progress view uses. */
+const activityList = computed(() =>
+  jobActivities.value.map((activity) => ({
+    message: activity.message ?? '',
+    startPage: activity.start_page,
+    endPage: activity.end_page,
+  })),
+)
 
 /** The text of any error. */
 function messageOf(failure: unknown, fallback: string): string {
@@ -279,6 +294,10 @@ async function prepare(): Promise<void> {
   try {
     const userId = session.session?.user.id
     if (userId === undefined) throw new Error('The authenticated user could not be identified.')
+    // The device is inspected before anything else: a local analysis needs
+    // WebGPU, and the screen has to say so before the analysis starts
+    // (SP-01, Gate 7). The detection runs once and is not repeated.
+    await capabilities.detect()
     if (navigator.onLine) {
       const documentResponse = await apiClient.GET('/api/v1/documents/{document_id}', {
         params: { path: { document_id: documentId.value } },
@@ -521,6 +540,16 @@ async function analyze(): Promise<void> {
   const activeTemplate = template.value
   if (config === null || activeTemplate === null) return
 
+  // The requirement is stated before the analysis starts: a device without
+  // WebGPU cannot run the local model (SP-01, Gate 7).
+  if (!usesExternalProvider.value && capabilities.compatible !== true) {
+    errorTone.value = 'error'
+    error.value =
+      'Local analysis runs in this browser and needs WebGPU, which this device does not provide. The analysis cannot start here.'
+    phase.value = 'ready'
+    return
+  }
+
   error.value = null
   result.value = null
   comparison.value = null
@@ -702,7 +731,7 @@ function stopInferenceTimer(): void {
 }
 
 /** Records the progress of the pipeline. The percentage never goes down. */
-function recordProgress(event: AnalysisProgress): void {
+function recordProgress(event: AnalysisProgressEvent): void {
   progress.value = event
   if (event.stage === 'block') {
     logConsoleEvent(
@@ -1059,6 +1088,8 @@ const comparisonWarning = computed(
           tone="warning"
         />
 
+        <WebGpuNotice v-if="!usesExternalProvider" />
+
         <InlineNotice
           v-if="!isReanalysis && !usesExternalProvider"
           message="Offline preparation stores this PDF, template, settings, and pending results in this browser on this device until the result is sent. Use only a trusted, private device."
@@ -1205,40 +1236,14 @@ const comparisonWarning = computed(
       v-if="progress !== null || jobId !== null"
       title="Progress"
     >
-      <p
-        class="mb-2 text-sm text-text-2"
-        role="status"
-      >
-        Status: {{ visibleJobStatus }} · Elapsed time: {{ elapsedTime }}
-      </p>
-      <ProgressBar
+      <AnalysisProgress
+        :status="visibleJobStatus"
+        :elapsed-time="elapsedTime"
         :percentage="percentage"
-        label="Analysis progress"
+        :description="progressDescription"
+        :activities="activityList"
+        :total-chunks="totalChunks"
       />
-      <p
-        class="mt-2 text-sm text-text-2"
-        role="status"
-      >
-        {{ progressDescription }}
-      </p>
-      <ol
-        v-if="jobActivities.length > 0"
-        class="mt-3 space-y-1 border-t border-border pt-3 text-xs text-text-3"
-        aria-label="Job activity"
-      >
-        <li
-          v-for="activity in jobActivities"
-          :key="activity.report_id"
-        >
-          {{ activity.message }}<span v-if="activity.start_page !== null"> · pages {{ activity.start_page }}-{{ activity.end_page }}</span>
-        </li>
-      </ol>
-      <p
-        v-if="totalChunks > 0"
-        class="mt-1 text-xs text-text-3"
-      >
-        Analysis requires {{ totalChunks }} inference requests.
-      </p>
     </Panel>
 
     <Panel
@@ -1262,67 +1267,51 @@ const comparisonWarning = computed(
         text="The model found no vulnerabilities in this document. This does not mean that none exist."
       />
 
-      <table
+      <DataTable
         v-else
-        class="w-full border-collapse text-sm"
+        bare
+        accessible-title="Vulnerabilities found, with confidence and evidence pages"
       >
-        <caption class="sr-only">
-          Vulnerabilities found, with confidence and evidence pages
-        </caption>
         <thead>
           <tr>
-            <th
-              scope="col"
-              class="border-b border-border bg-surface-2 px-2 py-1.5 text-left"
-            >
-              <span class="text-xs uppercase tracking-wide text-text-3">
-                Vulnerability
-              </span>
-            </th>
-            <th
-              scope="col"
-              class="border-b border-border bg-surface-2 px-2 py-1.5 text-left"
-            >
-              <span class="text-xs uppercase tracking-wide text-text-3">
-                Confidence
-              </span>
-            </th>
-            <th
-              scope="col"
-              class="border-b border-border bg-surface-2 px-2 py-1.5 text-left"
-            >
-              <span class="text-xs uppercase tracking-wide text-text-3">
-                Evidence
-              </span>
-            </th>
+            <TableColumn header>
+              Vulnerability
+            </TableColumn>
+            <TableColumn header>
+              Confidence
+            </TableColumn>
+            <TableColumn header>
+              Evidence
+            </TableColumn>
           </tr>
         </thead>
         <tbody>
           <tr
             v-for="risk in result.risks"
             :key="risk.key"
-            class="border-b border-border"
           >
-            <td class="px-2 py-1.5 align-top">
+            <TableColumn>
               <p class="font-medium text-text">
                 {{ risk.title }}
               </p>
               <p class="text-text-2">
                 {{ risk.description }}
               </p>
-            </td>
-            <td class="px-2 py-1.5 align-top">
+            </TableColumn>
+
+            <TableColumn>
               <StatusBadge
                 :text="confidenceLabel(risk.confidence)"
                 :tone="confidenceTone(risk.confidence)"
               />
-            </td>
-            <td class="px-2 py-1.5 align-top text-text-2">
+            </TableColumn>
+
+            <TableColumn>
               Pages {{ risk.evidence.pages.join(', ') }}
-            </td>
+            </TableColumn>
           </tr>
         </tbody>
-      </table>
+      </DataTable>
 
       <div
         v-if="pendingSubmission"

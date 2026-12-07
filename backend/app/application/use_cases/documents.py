@@ -46,6 +46,7 @@ from app.domain.ports.documents import (
 )
 from app.domain.ports.model_configuration import EngineConfigurationRepository
 from app.domain.ports.reanalysis import AnalysisQuery, CurrentAnalysis
+from app.domain.ports.risks import RiskRepository
 from app.domain.ports.templates import ExtractionTemplate, TemplateRepository
 from app.domain.services.analysis_comparison import ComparableAnalysis, compare_analyses
 from app.domain.services.analysis_validation import validate_analysis_result
@@ -405,6 +406,8 @@ class DeleteDocument:
     documents: DocumentRepository
     files: PrivateFile
     audit: AuditRepository
+    risks: RiskRepository
+    response_files: PrivateFile
 
     async def execute(self, document_id: UUID, ctx: AuditContext) -> None:
         ctx.require(DELETE_PERMISSION)
@@ -425,10 +428,12 @@ class DeleteDocument:
             except DomainError as error:
                 message = getattr(error, "detail", None) or str(error)
                 await self._record_failure(ctx, document_id, message)
-                raise UnexpectedError(
+                raise _deletion_failure(
+                    error,
                     "Could not delete the document and its file",
-                    detail=message,
                 ) from error
+
+        await self._delete_response_files(document_id, ctx)
 
         try:
             await self.documents.delete(document_id, ctx.ip, ctx.user_agent)
@@ -439,6 +444,29 @@ class DeleteDocument:
                 getattr(error, "detail", None) or str(error),
             )
             raise
+
+    async def _delete_response_files(self, document_id: UUID, ctx: AuditContext) -> None:
+        """Delete the PDF responses of the report and of its findings.
+
+        The objects live in the `responses` bucket (HU-13). The rows are
+        removed by the deletion function, so the paths are read first. A
+        failure stops the deletion: the report must not be deleted while its
+        response files stay in Storage.
+
+        The deletion of an object is idempotent: an object that is already
+        gone counts as deleted, so a failed attempt can be repeated and it
+        completes. That is what keeps a partial failure recoverable.
+        """
+        for path in await self.risks.list_response_file_paths(document_id):
+            try:
+                await _delete_file_verified(self.response_files, path)
+            except DomainError as error:
+                message = getattr(error, "detail", None) or str(error)
+                await self._record_failure(ctx, document_id, message)
+                raise _deletion_failure(
+                    error,
+                    "Could not delete the document and its response files",
+                ) from error
 
     async def _record_failure(
         self,
@@ -466,20 +494,37 @@ class DeleteDocument:
             return
 
 
+def _deletion_failure(error: DomainError, message: str) -> DomainError:
+    """Return the failure of a deletion with the message of the product.
+
+    The status and the machine-readable code of the original are preserved:
+    a storage outage stays a 503, because the process has not failed and the
+    caller can repeat the deletion, and a denied policy stays a 403. A
+    domain error is never re-wrapped as a generic error (`SKILL.md` 12.6).
+    """
+    if isinstance(error, ServiceUnavailableError):
+        return ServiceUnavailableError(message)
+    if isinstance(error, ForbiddenError):
+        return ForbiddenError(message)
+    return UnexpectedError(message, detail=getattr(error, "detail", None) or str(error))
+
+
 async def _delete_file_verified(files: PrivateFile, path: str) -> None:
-    """Retry transient failures and confirm that Storage no longer has the object."""
+    """Retry transient failures and confirm that Storage no longer has the object.
+
+    The failure keeps its semantics: a storage outage stays a
+    `ServiceUnavailableError` (503), because the process has not failed and
+    the caller can repeat the deletion (`SKILL.md` 12.6).
+    """
     for attempt in range(DELETE_RETRIES):
         try:
             await files.delete(path)
             break
         except NotFoundError:
             return
-        except ServiceUnavailableError as error:
+        except ServiceUnavailableError:
             if attempt == DELETE_RETRIES - 1:
-                raise UnexpectedError(
-                    "Could not delete the file from storage",
-                    detail=str(error),
-                ) from error
+                raise
         except DomainError as error:
             raise UnexpectedError(
                 "Could not delete the file from storage",
@@ -490,9 +535,9 @@ async def _delete_file_verified(files: PrivateFile, path: str) -> None:
     except NotFoundError:
         return
     except DomainError as error:
-        raise UnexpectedError(
-            "Could not verify file deletion",
-            detail=str(error),
+        raise _deletion_failure(
+            error,
+            "Could not verify the deletion of the file",
         ) from error
     raise UnexpectedError("Storage reports that the file still exists")
 

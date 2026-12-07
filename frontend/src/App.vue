@@ -9,6 +9,7 @@ import { computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import AppShell from '@/components/AppShell.vue'
+import WebGpuNotice from '@/components/WebGpuNotice.vue'
 import { useCapabilitiesStore } from '@/stores/capabilities'
 import { syncPendingResults } from '@/services/analysisOutbox'
 import { useSessionStore } from '@/stores/session'
@@ -43,11 +44,28 @@ const mostrarShell = computed(() => {
     route.name !== 'change-password'
   )
 })
+
+/**
+ * The routes that state the WebGPU requirement themselves.
+ *
+ * The analysis screen explains the requirement in the context of the
+ * analysis, so the global notice does not repeat it there.
+ */
+const rutasDeAnalisis = ['document-analysis', 'document-reanalysis']
+
+/** The global capability surface: the requirement is stated on every screen. */
+const mostrarAvisoGlobal = computed(() => !rutasDeAnalisis.includes(String(route.name)))
 </script>
 
 <template>
   <AppShell v-if="mostrarShell">
-    <RouterView />
+    <div>
+      <WebGpuNotice
+        v-if="mostrarAvisoGlobal"
+        class="mb-4"
+      />
+      <RouterView />
+    </div>
   </AppShell>
   <RouterView v-else />
 </template>

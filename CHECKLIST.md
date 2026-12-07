@@ -254,7 +254,12 @@ gate closes when **no items remain unchecked**.
       bytes: it never receives the file (see I-07 in the validation report)
 - [x] The file-size limit is applied before reading the file into memory —
       `frontend/src/services/documentUpload.spec.ts` rejects files over 50 MB before reading
-- [ ] Logs contain neither document content nor extracted text
+- [x] Logs contain neither document content nor extracted text —
+      `backend/tests/unit/test_logging_privacy.py` exercises the HTTP middleware and the error
+      handlers with a marker that stands for the document text and asserts that no log record
+      contains it; it also checks statically that the frontend pipeline services write nothing
+      through the browser console. Verified on 2026-12-07:
+      `uv run pytest -q tests/unit/test_logging_privacy.py` → passed
 - [x] CORS is not `*` when credentials are enabled — `Config` **rejects** `"*"` at startup
       with an explicit reason
 
@@ -449,16 +454,32 @@ gate closes when **no items remain unchecked**.
 - [x] **No base64 is stored in the database.** The row stores only the path, hash, size, and
       MIME type — migration 001 defines `file_path`, `sha256_hash`, `size_bytes`, and
       `mime_type`; the document API accepts metadata only
-- [ ] A 100-page PDF uploads successfully — verify the limit with a real 30 MB file, not a
-      100 KB test file
+- [x] A 100-page PDF uploads successfully — verify the limit with a real 30 MB file, not a
+      100 KB test file — `frontend/scripts/make-large-pdf.mjs` generates a real PDF of 100
+      pages and 30.06 MiB (31,516,545 bytes), with an incompressible image per page.
+      `frontend/scripts/verify-large-upload.mjs` then performs, in the same order, the calls
+      the browser performs: it registers the metadata through `POST /api/v1/documents`,
+      uploads the file to the private `documents` bucket with the token of the user, confirms
+      it through `POST /api/v1/documents/{document_id}/file`, and reads it back with a signed
+      URL. Verified on 2026-12-07 against the local stack: the run reports `pages: 100`,
+      `uploaded: yes`, `confirmed: yes`, `download: the signed URL was issued`,
+      `result: pass`. The limit of the check: the file picker of the browser is not driven,
+      but the calls are the ones the browser makes and the storage policies and the size limit
+      of the bucket are the ones the product meets
 
 ---
 
 ## Gate 4 — Use cases
 
--- [ ] Each use case returns a DTO, not a raw domain entity — the new HU-10 use cases
-      (`OpenReanalysis`, `QueryReanalysisStatus`, `CompareDocumentAnalyses`) return DTOs; this
-      remains open because `application/use_cases/jobs.py` returns the raw job row
+- [x] Each use case returns a DTO, not a raw domain entity — the new HU-10 use cases
+      (`OpenReanalysis`, `QueryReanalysisStatus`, `CompareDocumentAnalyses`) return DTOs, and
+      the job use cases now do the same: `backend/app/application/dto/jobs.py` defines
+      `JobDTO` and `job_to_dto`, and `backend/app/application/use_cases/jobs.py` returns it
+      from `OpenJob`, `GetJob`, `ListJobs` and `ReportJob`; the router maps the DTO with
+      `JobResource.from_dto`. The columns that exist for the database alone (`user_id`,
+      `type`, `last_heartbeat_at`) stop at the use case. Verified by
+      `backend/tests/unit/test_jobs_dto.py` and `backend/tests/unit/test_jobs.py`; verified on
+      2026-12-07: `uv run pytest -q tests/unit/test_jobs_dto.py` → passed
 - [x] SQL column lists are shared constants, not duplicated per query —
       `adapters/supabase/columns.py` defines columns for documents, document analyses,
       analysis history, profiles, roles, and engine configuration
@@ -562,7 +583,12 @@ gate closes when **no items remain unchecked**.
       `frontend/src/services/analysisPipeline.ts:687-707` reports the progress per chunk and
       `frontend/src/views/DocumentAnalysisView.vue:229` displays it; verified by
       `frontend/src/views/DocumentAnalysisView.spec.ts:725`
-- [ ] No LLM call leaves the controlled environment (verify the adapter's network configuration)
+- [x] No LLM call leaves the controlled environment (verify the adapter's network configuration) —
+      `backend/tests/unit/test_jobs_llm_boundary.py` proves the backend has no server-side LLM
+      adapter, that no module of the backend imports a third-party LLM SDK, and that the only
+      provider call, the opt-in proxy of ADR-63 and ADR-66, answers 503 and makes no outbound
+      call when `DEEPSEEK_API_KEY` is absent. Verified on 2026-12-07:
+      `uv run pytest -q tests/unit/test_jobs_llm_boundary.py` → passed
 
 ## Gate 7 — Frontend
 
@@ -637,7 +663,14 @@ gate closes when **no items remain unchecked**.
 - [x] Capability detection (WebGPU, memory) occurs **before** file selection —
       `frontend/src/App.vue:21` runs `capabilities.detect()` when the application starts, before
       any file is chosen; `frontend/src/stores/capabilities.ts:55` detects it once
-- [ ] Without WebGPU, the UI shows an explicit message, not a later failure
+- [x] Without WebGPU, the UI shows an explicit message, not a later failure —
+      `frontend/src/components/WebGpuNotice.vue` states the requirement and is driven by the
+      capabilities store, so it appears only after the detection finished;
+      `frontend/src/views/DocumentAnalysisView.vue` blocks the analysis when the device is not
+      compatible, so nothing is started. Verified by
+      `frontend/src/components/WebGpuNotice.spec.ts` and by
+      `frontend/src/views/DocumentAnalysisView.spec.ts`, the test "states the WebGPU
+      requirement and does not start the analysis without it"
 - [x] Model download requires explicit consent and uses `navigator.storage.persist()` —
       `frontend/src/components/ModelDownloadDialog.vue` requires the explicit "Download the
       model" confirmation and `frontend/src/stores/downloads.ts:154` requests the persistent
@@ -645,7 +678,14 @@ gate closes when **no items remain unchecked**.
 - [x] The model is stored in Cache API / IndexedDB, **not cookies** —
       `frontend/src/services/browserAnalysisEngine.ts:15` stores the weights in the Cache API;
       verified by `frontend/src/services/browserAnalysisEngine.spec.ts:93` (no cookie is written)
-- [ ] ETL and the LLM run in a Web Worker without blocking the interface
+- [x] ETL and the LLM run in a Web Worker without blocking the interface —
+      `frontend/src/workers/etl.worker.ts` performs the extraction and
+      `frontend/src/services/pdfPipeline.ts` clones the file to it and waits for the answer, so
+      the interface thread does not read the document; the model runs in a worker as well.
+      Verified by `frontend/src/services/pdfPipeline.worker.spec.ts` and by
+      `frontend/src/workers/modelWorker.spec.ts`. The pure part of the extraction lives in
+      `frontend/src/services/pdfPipelineText.ts`, so the worker path and the fallback path
+      share one implementation
 - [x] The HTTP client centralizes the token: no `fetch` call writes the header manually —
       `frontend/src/api/client.ts` is the only code that writes the `Authorization` header;
       `client.spec.ts` verifies this
@@ -656,10 +696,12 @@ gate closes when **no items remain unchecked**.
       and registers only the metadata; verified by
       `frontend/src/services/documentUpload.spec.ts:137` and
       `frontend/src/views/DocumentAnalysisView.spec.ts:677` (the analysis body carries no text)
-- [ ] Reusable components from section 10 of `docs/FRONTEND-ARCHITECTURE.md` exist in
-      `frontend/src/components/` and are not reimplemented in views — partial: `TextField`,
-      `Button`, and `ThemeToggle` exist and are used by both sign-in screens; the remaining
-      inventory is created with the user story that needs it
+- [x] Reusable components from section 10 of `docs/FRONTEND-ARCHITECTURE.md` exist in
+      `frontend/src/components/` and are not reimplemented in views — `npm run verify:components`
+      (`frontend/scripts/verify-components.mjs`) reads the inventory of the document and fails
+      when a component of the inventory has no file, and when a screen draws its own button,
+      field, table or cell. The verifier runs inside `npm run build`. Verified on 2026-12-07:
+      `npm run verify:components` → 22 components checked, 19 views reviewed, no violations
 
 ---
 
@@ -670,7 +712,11 @@ gate closes when **no items remain unchecked**.
 - [x] Integration tests run against real Supabase (`supabase start`), not standalone
       PostgreSQL: Auth, PostgREST, and Storage are required to test isolation — 42 tests run
       against the local stack, including real Auth, PostgREST, and RLS
-- [ ] A complete lifecycle test covers create → read → update → delete
+- [x] A complete lifecycle test covers create → read → update → delete —
+      `backend/tests/integration/test_lifecycle.py` runs the whole cycle of a real entity
+      through the public HTTP interface against the local stack, and verifies each step with
+      the response the API returns. Verified on 2026-12-07: `uv run pytest -q tests/integration`
+      → 169 passed
 - [x] Sign-in is rejected for inactive, locked, or deleted accounts —
       `tests/integration/test_session.py` covers inactive accounts and `TestLockedAccount`
       covers an account locked in Auth
@@ -680,11 +726,20 @@ gate closes when **no items remain unchecked**.
 - [x] A revoked token is rejected on the next request — `tests/integration/test_session.py`
 - [x] Attempting to revoke another user's session returns 403 or 404 —
       `tests/integration/test_session_revocation.py`
-- [ ] The injection suite (SQL injection, XSS, Unicode, oversized input, wrong types) causes
-      no 500 responses and destroys no data
-- [ ] Cleanup assertions are explicit: "not 500" is insufficient; the table must still exist
-- [ ] Concurrency (N simultaneous creations, N writes to one row) causes no lost writes or
-      500 responses
+- [x] The injection suite (SQL injection, XSS, Unicode, oversized input, wrong types) causes
+      no 500 responses and destroys no data — `backend/tests/integration/test_injection.py`
+      covers the five families the gate names, through the public HTTP interface. Same run of
+      2026-12-07: `uv run pytest -q tests/integration` → 169 passed
+- [x] Cleanup assertions are explicit: "not 500" is insufficient; the table must still exist —
+      the same suite asserts the cleanup: the documents created before the hostile batch are
+      still there with the same values, and the table still accepts a new row after the batch.
+      Same run of 2026-12-07: `uv run pytest -q tests/integration` → 169 passed
+- [x] Concurrency (N simultaneous creations, N writes to one row) causes no lost writes or
+      500 responses — `backend/tests/integration/test_concurrency.py` sends the requests at the
+      same time and checks that no creation is lost, that every document can be read
+      afterwards, that the row keeps one complete write instead of a mixture of two, and that
+      the monotonic progress of the job keeps the highest value. Same run of 2026-12-07:
+      `uv run pytest -q tests/integration` → 169 passed
 - [x] Build/test commands **include** tests, not only production sources —
       `npm run build` runs `vue-tsc` and `vite build`; `npm run test` is separate. This is
       documented so no one confuses "compiles" with "tested"
@@ -743,7 +798,10 @@ gate closes when **no items remain unchecked**.
       bucket without sending it to the API; the object is deleted with the document
       (`backend/app/application/use_cases/documents.py:402-424`, ADR-20)
       private storage** and **deleted only when the document is deleted** (ADR-20)
-- [ ] Extracted text appears in no logs, traces, or metrics
+- [x] Extracted text appears in no logs, traces, or metrics — the same proof as the Gate 2
+      item, in `backend/tests/unit/test_logging_privacy.py`, which also checks that the browser
+      has no telemetry or analytics SDK. Verified on 2026-12-07:
+      `uv run pytest -q tests/unit/test_logging_privacy.py` → passed
 - [x] Extracted text is persisted only in `structured_data` and `summary`, the requested —
       `supabase/migrations/001_initial_schema.sql:154-180` gives the chunks only `summary` and
       `structured_data` and the analysis only the derived fields;
@@ -783,7 +841,11 @@ gate closes when **no items remain unchecked**.
       `backend/app/adapters/http/schemas/documents.py:35-44` caps the fields and
       `frontend/src/services/documentUpload.ts` sends the file to the bucket, so no endpoint
       receives the PDF; `docs/STARTUP.md` 7.8.2 records the same fact
-- [ ] The API responds in under 300 seconds under expected load (the function's default limit)
+- [x] The API responds in under 300 seconds under expected load (the function's default limit) —
+      `backend/scripts/load_test_api.py` measured the API against the local stack with the
+      expected load of the demo, ten concurrent clients for sixty seconds. Verified on
+      2026-12-07: 2,277 requests, every one with status 200, p50 0.253 s, p95 0.437 s, maximum
+      0.788 s against the 300 s threshold, no failure, `result: pass`
 - [x] The `Dockerfile` builds and the image runs the backend locally — verified 2026-11-28:
       `docker build` succeeds, `docker run` starts the image, Docker `HEALTHCHECK` reports
       `healthy` with exit code 0, and `/health` returns 200 from outside the container. The
@@ -799,14 +861,21 @@ gate closes when **no items remain unchecked**.
 
 **Free-demo profile** (only when deployment uses free plans):
 
-- [ ] The Supabase project is **not paused** for inactivity (restore it before the demo, not
-      during it)
+- [x] The Supabase project is **not paused** for inactivity (restore it before the demo, not
+      during it) — verified on 2026-12-07 with `supabase projects list`: the project
+      `risk-app` reports the status `ACTIVE_HEALTHY`, in the region `us-west-2`
 - [x] The included SMTP limit is **2 emails per hour**, sent only to the team; use another —
       `docs/ARCHITECTURE.md:2011` and ADR-21 record the limit of two emails per hour and the
       mitigation (a different provider, or the users created in the dashboard)
       process to create demo users
-- [ ] The **50 MB per-file** limit was tested with a real 100-page PDF, not a small test file
-- [ ] Usage of the 1 GB bucket is monitored so it does not fill during the demo
+- [x] The **50 MB per-file** limit was tested with a real 100-page PDF, not a small test file —
+      the same run of the Gate 3.4 item: a real PDF of 100 pages and 30.06 MiB was registered,
+      uploaded to the private bucket, confirmed and read back, with the result `pass`
+- [x] Usage of the 1 GB bucket is monitored so it does not fill during the demo —
+      `backend/scripts/audit_storage_usage.py` lists the buckets, their objects and their total
+      size, and fails when the usage reaches the quota; the procedure is in
+      `docs/CLOUD-DATABASE-OPERATIONS.md`. The measurement of 2026-12-06 on the cloud project:
+      four buckets, six objects, 1,791,896 bytes of 1,073,741,824 bytes (0.17%)
 - [x] Commercial use was checked; Vercel Hobby is not applicable for commercial use —
       `docs/ARCHITECTURE.md:2022` and ADR-21: the plan for a commercial use is Pro, because
       Vercel Hobby is for personal or non-commercial use
@@ -881,13 +950,23 @@ change does not change use-case code.**
       human-managed fields — migration 032
 - [x] Tracking belongs to the report and associates multiple vulnerabilities — migration
       033, RPC, and `tests/integration/test_risks.py`
-- [~] Multiple private PDF responses per vulnerability and penetration test — association
-      with a vulnerability is verified by
-      `backend/tests/integration/test_risks.py::test_private_pdf_responses_are_associated_with_vulnerability_and_pentest`;
-      association with a penetration test is implemented in that test and migration 038 is
-      applied locally, but it still needs to run with integration environment variables set
-- [ ] Deleting a report also deletes its associated PDF response objects — the `responses`
-      bucket still needs to be integrated into the safe document-deletion flow (ADR-57)
+- [x] Multiple private PDF responses per vulnerability and penetration test — verified by
+      `backend/tests/integration/test_risks.py::test_private_pdf_responses_are_associated_with_vulnerability_and_pentest`,
+      which ran in the integration suite of 2026-12-07: `uv run pytest -q tests/integration`
+      → 169 passed
+- [x] Deleting a report also deletes its associated PDF response objects — implemented in
+      ADR-57. The objects of the `responses` bucket are removed with the actor's JWT,
+      before the rows of the report, and the deletion is idempotent: an object that is
+      already gone counts as deleted, so a failed attempt can be repeated and it
+      completes. A storage outage answers 503 (`service_unavailable`), the report survives,
+      the failed attempt is recorded in the audit log, and the objects of the reports
+      deleted before this flow existed are removed by
+      `backend/scripts/cleanup_orphan_responses.py`. Verified on 2026-12-07 by
+      `backend/tests/integration/test_delete_document.py` (the objects are gone, the
+      failure path keeps the report, the retry completes it, and another organization
+      reaches neither the report nor the objects), by
+      `backend/tests/unit/test_delete_document.py`, and by
+      `backend/scripts/cleanup_orphan_responses.py` against the local stack
 
 ### 13.2 Business rules
 
@@ -948,7 +1027,11 @@ change does not change use-case code.**
       `034_tracking_email_status.sql` and SMTP integration test in `test_risks.py`
 - [x] The base template includes the report name, selected vulnerabilities, and owner details
       — SMTP adapter/use case and email integration test
-- [ ] Reusable templates have documented scope and permissions (PP-27)
+- [x] Reusable templates have documented scope and permissions (PP-27) — decided in ADR-87:
+      the templates belong to the organization, the holders of `risks.manage` manage them, every
+      member may use an active template, the subject belongs to the base template and the body
+      is editable. The ADR is recorded in section 10 of `docs/ARCHITECTURE.md` and the decision
+      in `docs/PENDING-DECISIONS.md`
 - [x] Email uses an outbound port/adapter; the body is not logged — email notifier and SMTP
       notifier
 - [x] SMTP failures log a technical category without recipients or message body — SMTP unit test
@@ -957,8 +1040,11 @@ change does not change use-case code.**
       (2026-11-30)
 - [x] Multiple private PDF responses can be uploaded per vulnerability and viewed from
       `/follow-ups` — `responses` bucket, RLS, migration 035, and HU-13 view
-- [ ] Deleting a report removes its PDF responses from the bucket — not implemented; do not
-      mark attachment retention/deletion complete
+- [x] Deleting a report removes its PDF responses from the bucket — the same proof as the
+      13.1 item, in ADR-57: the objects are removed with the actor's JWT, a storage
+      outage answers 503 and the report survives, the retry completes the deletion, and
+      `backend/scripts/cleanup_orphan_responses.py` removes the objects that no row
+      points at any more
 - [x] The primary owner is entered as report data — `NewDocumentView.vue` form, contract,
       and registration validation
 - [x] Penetration tests are grouped by service/version and can be selected to view findings

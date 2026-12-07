@@ -1,50 +1,63 @@
-import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist'
-import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+/**
+ * The ETL of the analysis, from the point of view of the interface thread.
+ *
+ * **The extraction runs in a Web Worker** (Gate 7 of `CHECKLIST.md`): the
+ * file is cloned to `workers/etl.worker.ts`, which reads the pages and
+ * answers with their text. The interface thread only waits for the answer,
+ * so the screen keeps responding while the document is read.
+ *
+ * The public behavior does not change: `extractPdfPages()` returns the pages
+ * of the document and fails with the same message it always failed with
+ * (SP-01, CA-01).
+ *
+ * When the browser does not support Web Workers, the extraction runs here.
+ * That path exists for the test environment and for old browsers; it is not
+ * the one the product uses.
+ */
 
-import { removeRepeatedHeadersAndFooters } from './textPipeline'
+import type { EtlRequest, EtlResponse } from '@/workers/etl.worker'
 
-GlobalWorkerOptions.workerSrc = pdfWorker
+/** The message when the worker cannot be used at all. */
+const WORKER_UNAVAILABLE =
+  'The document could not be read in this browser.'
 
 /**
- * Page text, including its original line breaks.
+ * Reads the pages of the document in the ETL worker.
  *
- * `pdf.js` returns text items from a line and marks its end with `hasEOL`.
- * Without that break, a word split by the page layout ("Ries-" + "go") is
- * joined with a space and the text cleanup cannot resolve it (D7).
+ * The worker is created for one document and terminated afterwards: a
+ * worker that stays alive holds the memory of the document for nothing.
  */
-function getPageText(content: { items: readonly unknown[] }): string {
-  let text = ''
-  for (const element of content.items) {
-    if (typeof element !== 'object' || element === null) continue
-    const item = element as { str?: unknown; hasEOL?: unknown }
-    const part = typeof item.str === 'string' ? item.str : ''
-    if (part !== '') {
-      text += text === '' ? part : ` ${part}`
-    }
-    if (item.hasEOL === true) {
-      text += '\n'
-    }
+async function extractInWorker(file: File): Promise<string[]> {
+  const worker = new Worker(new URL('../workers/etl.worker.ts', import.meta.url), {
+    type: 'module',
+  })
+  try {
+    return await new Promise<string[]>((resolve, reject) => {
+      worker.onmessage = (event: MessageEvent<EtlResponse>) => {
+        const response = event.data
+        if (response.error !== undefined) {
+          reject(new Error(response.error))
+          return
+        }
+        resolve(response.pages ?? [])
+      }
+      worker.onerror = () => {
+        reject(new Error(WORKER_UNAVAILABLE))
+      }
+      const request: EtlRequest = { id: 1, file }
+      worker.postMessage(request)
+    })
+  } finally {
+    worker.terminate()
   }
-  return text
 }
 
 /** Extracts text page by page in the browser; PDF bytes are never sent to the API. */
 export async function extractPdfPages(file: File): Promise<string[]> {
-  const task = getDocument({ data: new Uint8Array(await file.arrayBuffer()) })
-  const pdf = await task.promise
-  try {
-    const pages: string[] = []
-    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
-      const page = await pdf.getPage(pageNumber)
-      const content = await page.getTextContent()
-      pages.push(getPageText(content))
-    }
-    if (!pages.some((page) => page.trim())) {
-      throw new Error('This document has no selectable text. It needs an OCR that is not available yet.')
-    }
-    // Repeated headers and footers are not document content.
-    return removeRepeatedHeadersAndFooters(pages)
-  } finally {
-    await task.destroy()
+  if (typeof Worker === 'undefined') {
+    // The browser does not support workers: the extraction runs here.
+    const { extractPagesFromDocument } = await import('./pdfPipelineText')
+    return extractPagesFromDocument(file)
   }
+  return extractInWorker(file)
 }

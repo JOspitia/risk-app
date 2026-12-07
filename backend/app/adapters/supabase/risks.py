@@ -179,6 +179,25 @@ class RiskRepositorySupabase(RiskRepository):
         )
         return [_map_response_file(row) for row in (result or [])]
 
+    async def list_response_file_paths(self, document_id: UUID) -> list[str]:
+        """Return the Storage paths of the PDF responses of a document.
+
+        The report and its findings may carry private PDF responses. The paths
+        are read before the rows are removed, because deleting the report
+        removes the rows (HU-13).
+        """
+        paths = [
+            str(row.get("file_path"))
+            for row in await self.list_pentest_responses(document_id)
+            if row.get("file_path")
+        ]
+        paths.extend(
+            str(row.get("file_path"))
+            for row in await self.list_pentest_response_files(document_id)
+            if row.get("file_path")
+        )
+        return paths
+
     async def list_risks(
         self, filters: dict[str, str], page: int, size: int
     ) -> tuple[list[dict[str, Any]], int]:

@@ -27,6 +27,8 @@ import Loading from '@/components/Loading.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import Panel from '@/components/Panel.vue'
+import DataTable from '@/components/DataTable.vue'
+import TableColumn from '@/components/TableColumn.vue'
 import {
   NEW_TEMPLATE_ID,
   listTemplates,
@@ -136,59 +138,36 @@ function isEditable(template: Template): boolean {
         text="There are no extraction templates in this organization. With edit permission, you can create the first one."
       />
 
-      <table
+      <DataTable
         v-else
-        class="w-full border-collapse text-sm"
+        bare
+        accessible-title="Available templates, their source, version, and status"
       >
-        <caption class="sr-only">
-          Available templates, their source, version, and status
-        </caption>
         <thead>
           <tr>
-            <th
-              scope="col"
-              class="border-b border-border bg-surface-2 px-2 py-1.5 text-left"
+            <TableColumn header>
+              Template
+            </TableColumn>
+            <TableColumn header>
+              Version
+            </TableColumn>
+            <TableColumn header>
+              Status
+            </TableColumn>
+            <TableColumn
+              header
+              alignment="right"
             >
-              <span class="text-xs uppercase tracking-wide text-text-3">
-                Template
-              </span>
-            </th>
-            <th
-              scope="col"
-              class="border-b border-border bg-surface-2 px-2 py-1.5 text-left"
-            >
-              <span class="text-xs uppercase tracking-wide text-text-3">
-                Version
-              </span>
-            </th>
-            <th
-              scope="col"
-              class="border-b border-border bg-surface-2 px-2 py-1.5 text-left"
-            >
-              <span class="text-xs uppercase tracking-wide text-text-3">
-                Status
-              </span>
-            </th>
-            <th
-              scope="col"
-              class="border-b border-border bg-surface-2 px-2 py-1.5 text-right"
-            >
-              <span class="text-xs uppercase tracking-wide text-text-3">
-                Actions
-              </span>
-            </th>
+              Actions
+            </TableColumn>
           </tr>
         </thead>
         <tbody>
           <tr
             v-for="template in templates"
             :key="template.template_id"
-            class="border-b border-border"
           >
-            <th
-              scope="row"
-              class="px-2 py-1.5 text-left font-normal"
-            >
+            <TableColumn scope="row">
               <span class="font-semibold text-text-2">
                 {{ template.name }}
               </span>
@@ -202,20 +181,20 @@ function isEditable(template: Template): boolean {
                 text="System"
                 tone="neutral"
               />
-            </th>
+            </TableColumn>
 
-            <td class="px-2 py-1.5 font-mono text-text-2">
+            <TableColumn class="font-mono">
               {{ template.version }}
-            </td>
+            </TableColumn>
 
-            <td class="px-2 py-1.5">
+            <TableColumn>
               <StatusBadge
                 :text="template.active ? 'Active' : 'Inactive'"
                 :tone="template.active ? 'success' : 'neutral'"
               />
-            </td>
+            </TableColumn>
 
-            <td class="px-2 py-1.5 text-right">
+            <TableColumn alignment="right">
               <RouterLink
                 v-if="isEditable(template)"
                 :to="`/templates/${template.template_id}`"
@@ -223,10 +202,10 @@ function isEditable(template: Template): boolean {
               >
                 Edit
               </RouterLink>
-            </td>
+            </TableColumn>
           </tr>
         </tbody>
-      </table>
+      </DataTable>
     </Panel>
   </div>
 </template>

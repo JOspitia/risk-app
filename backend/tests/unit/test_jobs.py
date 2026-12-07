@@ -32,19 +32,47 @@ class InMemoryJobs:
 
     async def create(self, document_id: UUID, user_id: UUID) -> dict[str, Any]:
         self.creations.append((document_id, user_id))
-        return {"id": str(JOB), "status": "queued", "progress": 0}
+        return {
+            "id": str(JOB),
+            "document_id": str(document_id),
+            "user_id": str(user_id),
+            "status": "queued",
+            "progress": 0,
+            "current_step": None,
+            "mode": "browser_local",
+            "created_at": "2026-12-06T10:00:00+00:00",
+        }
 
     async def get(self, job_id: UUID) -> dict[str, Any] | None:
         if job_id != JOB:
             return None
-        return {"id": str(JOB), "user_id": str(self.owner)}
+        return {
+            "id": str(JOB),
+            "document_id": str(DOCUMENT),
+            "user_id": str(self.owner),
+            "status": "queued",
+            "progress": 0,
+            "current_step": None,
+            "mode": "browser_local",
+            "created_at": "2026-12-06T10:00:00+00:00",
+        }
 
     async def list_jobs(self, user_id: UUID, limit: int) -> list[dict[str, Any]]:
         return self.listing[:limit]
 
     async def report_progress(self, job_id: UUID, report: dict[str, Any]) -> dict[str, Any]:
         self.reports.append((job_id, report))
-        return {"id": str(JOB), **report}
+        return {
+            "id": str(JOB),
+            "document_id": str(DOCUMENT),
+            "user_id": str(self.owner),
+            "status": "queued",
+            "progress": 0,
+            "current_step": None,
+            "mode": "browser_local",
+            "created_at": "2026-12-06T10:00:00+00:00",
+            **report,
+        }
 
 
 def context(permissions: set[str]) -> AuditContext:
@@ -71,7 +99,7 @@ async def test_open_job_associates_authenticated_user() -> None:
     repository = InMemoryJobs()
     result = await OpenJob(repository).execute(DOCUMENT, context({"documents.analyze"}))
 
-    assert result["status"] == "queued"
+    assert result.status == "queued"
     assert repository.creations == [(DOCUMENT, USER)]
 
 

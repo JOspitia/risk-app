@@ -29,7 +29,9 @@ const props = withDefaults(
     /** Label text. Always visible. */
     label: string
     /** Input type. */
-    type?: 'text' | 'email' | 'password' | 'search' | 'url'
+    type?: 'text' | 'email' | 'password' | 'search' | 'url' | 'date'
+    /** The maximum number of characters the field accepts. */
+    maxlength?: number | undefined
     /** Help text displayed below the field. */
     help?: string
     /** Error message. When present, the field is marked and the message is shown. */
@@ -46,6 +48,7 @@ const props = withDefaults(
   {
     id: undefined,
     type: 'text',
+    maxlength: undefined,
     help: '',
     error: null,
     placeholder: undefined,
@@ -85,6 +88,7 @@ const describedBy = computed(() => {
       :type="type"
       :name="id"
       :placeholder="placeholder"
+      :maxlength="maxlength"
       :autocomplete="autocomplete"
       :required="required"
       :disabled="disabled"

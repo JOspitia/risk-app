@@ -120,6 +120,50 @@ scripts write through PostgREST with the `service_role` key.
 If the request depends on row values, stop and ask for the credential described
 in section 5 instead of guessing.
 
+### 4.2 Storage usage audit (read-only)
+
+The storage quota of a project is 1 GB, and the demo fills it with archived
+PDFs. The audit command lists the buckets, their objects, and their total
+size, and it **fails** when the usage reaches the quota, so it can run before a
+demo:
+
+```powershell
+uv --directory backend run python -m scripts.audit_storage_usage
+```
+
+It is read-only: it lists and reads, and it never writes, moves, or deletes an
+object. The credentials come from the environment or from the authenticated CLI
+session (section 5.1), and they are never printed. Pass `--url` to audit
+another project and `--quota-bytes` to change the threshold.
+
+### 4.3 Orphaned response objects (read-only by default)
+
+A report carries PDF responses in the `responses` bucket. The deletion of a
+report removes its objects and its rows (ADR-57), but the objects that were
+left behind **before** that flow existed are still there: the rows cascaded
+and the files stayed. No user can remove them, because the policy of the
+bucket asks for a document that is not deleted, and their document is a
+tombstone.
+
+The command finds them and, only with `--apply`, removes them:
+
+```powershell
+# Report only. It exits with 1 when there are orphans.
+uv --directory backend run python -m scripts.cleanup_orphan_responses
+
+# Remove them. The service role is the only credential that can delete an
+# object of a deleted document.
+uv --directory backend run python -m scripts.cleanup_orphan_responses --apply
+```
+
+An object is an orphan when no row of `risk_responses` or `pentest_responses`
+points at it, or when its document is already deleted. Run the report first
+and read the list before applying it: `--apply` removes stored objects, and
+that is not reversible (the files are hard-deleted, with no version and no
+trash). The credentials come from the environment or from the authenticated
+CLI session (section 5.1), and they are never printed. Pass `--url` to inspect
+another project.
+
 ---
 
 ## 5. Phase 2: credentials

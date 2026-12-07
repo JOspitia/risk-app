@@ -23,6 +23,7 @@ from app.domain.errors import (
     ConflictError,
     ForbiddenError,
     NotFoundError,
+    ServiceUnavailableError,
     SessionNotRevocableError,
     UnauthenticatedError,
     UnexpectedError,
@@ -242,3 +243,37 @@ class TestRevocation:
         body = requests[0].content.decode("utf-8")
         assert "p_session_id" in body
         assert "user_id" not in body
+
+
+class TestTransportFailures:
+    """A database that does not answer is unavailable, not broken.
+
+    The load measurement of the deployment gate returned one 500 under the
+    expected load: the PostgREST connection timed out and the transport error
+    escaped as an unexpected exception. The process did not fail, so the
+    answer must be 503 (`ServiceUnavailableError`) and not 500.
+    """
+
+    async def test_timeout_becomes_service_unavailable(self) -> None:
+        def _timeout(_: httpx.Request) -> httpx.Response:
+            raise httpx.ConnectTimeout("the connection timed out")
+
+        client, _ = _client(_timeout, token="the-jwt")
+        with pytest.raises(ServiceUnavailableError):
+            await client.select("documents", "id", {})
+
+    async def test_refused_connection_becomes_service_unavailable(self) -> None:
+        def _refused(_: httpx.Request) -> httpx.Response:
+            raise httpx.ConnectError("the connection was refused")
+
+        client, _ = _client(_refused, token="the-jwt")
+        with pytest.raises(ServiceUnavailableError):
+            await client.call_rpc("delete_document", {"p_document_id": "x"})
+
+    async def test_read_timeout_becomes_service_unavailable(self) -> None:
+        def _timeout(_: httpx.Request) -> httpx.Response:
+            raise httpx.ReadTimeout("the answer did not arrive")
+
+        client, _ = _client(_timeout, token="the-jwt")
+        with pytest.raises(ServiceUnavailableError):
+            await client.select_paginated("documents", "id", {})

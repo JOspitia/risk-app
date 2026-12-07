@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import InlineNotice from '@/components/InlineNotice.vue'
 import { apiClient, errorFromResponse } from '@/api/client'
 import Button from '@/components/Button.vue'
+import TextField from '@/components/TextField.vue'
 import Dialog from '@/components/Dialog.vue'
 import {
   createDocument,
@@ -302,52 +303,52 @@ async function continueWithExistingDocument(): Promise<void> {
       </p>
       <div class="space-y-4">
         <div class="grid gap-4 sm:grid-cols-2">
-          <label class="space-y-1 text-sm text-text"><span>Service *</span><input
+          <TextField
             v-model="report.service"
-            class="w-full border border-control-border bg-surface-2 p-2"
+            label="Service"
             placeholder="E.g. 360 Risk Control"
-            maxlength="255"
+            :maxlength="255"
             required
-          ></label>
-          <label class="space-y-1 text-sm text-text"><span>Service version *</span><input
+          />
+          <TextField
             v-model="report.serviceVersion"
-            class="w-full border border-control-border bg-surface-2 p-2"
+            label="Service version"
             placeholder="E.g. 1.1 or 2.0"
-            maxlength="100"
+            :maxlength="100"
             required
-          ></label>
-          <label class="space-y-1 text-sm text-text"><span>Pentest / report name *</span><input
+          />
+          <TextField
             v-model="report.reportName"
-            class="w-full border border-control-border bg-surface-2 p-2"
+            label="Pentest / report name"
             placeholder="E.g. Pentest September 2026"
-            maxlength="255"
+            :maxlength="255"
             required
-          ></label>
-          <label class="space-y-1 text-sm text-text"><span>Primary vulnerability owner *</span><input
+          />
+          <TextField
             v-model="report.defaultOwnerName"
-            class="w-full border border-control-border bg-surface-2 p-2"
+            label="Primary vulnerability owner"
             placeholder="Owner name"
-            maxlength="255"
+            :maxlength="255"
             required
-          ></label>
-          <label class="space-y-1 text-sm text-text"><span>Owner email *</span><input
+          />
+          <TextField
             v-model="report.defaultOwnerEmail"
-            class="w-full border border-control-border bg-surface-2 p-2"
+            label="Owner email"
             type="email"
             placeholder="name@example.com"
-            maxlength="255"
+            :maxlength="255"
             required
-          ></label>
-          <label class="space-y-1 text-sm text-text"><span>Report date</span><input
+          />
+          <TextField
             v-model="report.reportDate"
-            class="w-full border border-control-border bg-surface-2 p-2"
+            label="Report date"
             type="date"
-          ></label>
-          <label class="space-y-1 text-sm text-text"><span>Expiration date</span><input
+          />
+          <TextField
             v-model="report.expirationDate"
-            class="w-full border border-control-border bg-surface-2 p-2"
+            label="Expiration date"
             type="date"
-          ></label>
+          />
         </div>
         <div
           class="border border-border bg-surface-2 p-3 text-sm text-text-2"
