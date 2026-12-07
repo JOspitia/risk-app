@@ -92,6 +92,11 @@ const IMPLEMENTATION = {
   PanelTitle: 'PanelTitle.vue',
   DataTable: 'DataTable.vue',
   TableColumn: 'TableColumn.vue',
+  AttentionList: 'AttentionList.vue',
+  MetricCard: 'MetricCard.vue',
+  MetricWidget: 'MetricWidget.vue',
+  MetricsWorkspace: 'MetricsWorkspace.vue',
+  MetricsConfigureDialog: 'MetricsConfigureDialog.vue',
   TextField: 'TextField.vue',
   SelectField: 'SelectField.vue',
   TextAreaField: 'TextAreaField.vue',
@@ -106,6 +111,13 @@ const IMPLEMENTATION = {
   Dialog: 'Dialog.vue',
   ThemeToggle: 'ThemeToggle.vue',
   Loading: 'Loading.vue',
+  ModelDownloadDialog: 'ModelDownloadDialog.vue',
+  ModelOnDevice: 'ModelOnDevice.vue',
+  WebGpuNotice: 'WebGpuNotice.vue',
+  RiskDetailsDialog: 'RiskDetailsDialog.vue',
+  RiskPortfolioList: 'RiskPortfolioList.vue',
+  UserForm: 'UserForm.vue',
+  VulnerabilityNavigation: 'VulnerabilityNavigation.vue',
   'the analysis progress view': 'AnalysisProgress.vue',
   SignInPanel: 'SignInPanel.vue',
 }
@@ -223,7 +235,35 @@ for (const file of VIEW_FILES) {
 }
 
 // ---------------------------------------------------------------------------
-// 3. Report
+// 3. The inventory describes every component
+// ---------------------------------------------------------------------------
+
+/**
+ * Every component of `src/components/` is in the inventory.
+ *
+ * The inventory of section 10 is a contract with the people who read the
+ * screens: it says what the system has. A component that the document does
+ * not describe is a component nobody knows about, and the next reader cannot
+ * tell whether it is part of the design system or an accident.
+ */
+const IMPLEMENTED_FILES = new Set([
+  ...Object.values(IMPLEMENTATION),
+  ...ALSO_IN_THE_INVENTORY,
+])
+
+for (const file of readdirSync(COMPONENTS).sort()) {
+  if (!file.endsWith('.vue')) continue
+  if (!IMPLEMENTED_FILES.has(file)) {
+    problem(
+      'The component inventory (10)',
+      `src/components/${file}`,
+      `The component \`${file}\` is not in the inventory of section 10: the document does not describe it.`,
+    )
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 4. Report
 // ---------------------------------------------------------------------------
 
 console.log(`Components checked: ${INVENTORY.length + ALSO_IN_THE_INVENTORY.length}`)

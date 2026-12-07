@@ -520,6 +520,11 @@ twice; at three uses, it becomes part of the system.
 | `PanelTitle` | Panel heading | `--text-lg` 600, bottom border, actions on the right |
 | `DataTable` | Table with header, rows, sorting, and empty state | Sticky header, selectable rows |
 | `TableColumn` | Table column | Alignment, width, format (text, number, date, badge) |
+| `AttentionList` | The findings that need a decision, ordered by due date | Two columns: the finding with its context, and the deadline with the next action (ADR-71) |
+| `MetricCard` | One indicator: a label, a number, and a description | The four indicators of the home and the single-value widget of the workspace |
+| `MetricWidget` | One widget of the metrics workspace | A total, or a breakdown with a bar and the count of every group (ADR-88) |
+| `MetricsWorkspace` | The grid of widgets of the home, and the action that arranges it | Replaces the indicator block; the attention list stays below it (ADR-88) |
+| `MetricsConfigureDialog` | The editor of the layout of the workspace | One block per widget: metric, grouping, scope, period, threshold, and service (ADR-88) |
 | `TextField` | Form field with label, help, and error | See 10.1 |
 | `SelectField` | Dropdown list | Same structure as `TextField` |
 | `TextAreaField` | Multiline field | For a template instruction and for the advanced JSON mode of the template editor |
@@ -534,6 +539,13 @@ twice; at three uses, it becomes part of the system.
 | `Dialog` | Modal window | `--color-surface` background, `--color-control-border` border, opaque overlay |
 | `ThemeToggle` | Dark/light mode switch | 36x20 track, circular knob, "Light" and "Dark" labels on either side |
 | `Loading` | Loading state for a block | "Loading..." text in `--color-text-3` + 2.5 px bar. **No animated skeleton** |
+| `ModelDownloadDialog` | The download of the model that runs in the browser (HU-05) | Dialog with the progress of the download |
+| `ModelOnDevice` | The state of the model in this browser (HU-05) | Progress bar and the actions of the engine |
+| `WebGpuNotice` | The notice that the browser does not offer WebGPU (Gate 7) | `InlineNotice` with the requirement, not a generic error |
+| `RiskDetailsDialog` | The detail of a finding, with its management actions | Dialog with the data of the finding and the follow-up action (ADR-79) |
+| `RiskPortfolioList` | The list of the findings of a report, with its filters | `Toolbar`, `Pagination`, and the detail dialog |
+| `UserForm` | The form of the user administration | Fields of the user and the role of the membership |
+| `VulnerabilityNavigation` | The navigation between the sections of the vulnerability module | Links with the same appearance as `LinkButton` |
 | the analysis progress view | Live analysis progress | Activity list, progress bar, timestamps (HU-08) |
 | `SignInPanel` | Informational panel on the sign-in screen | `--color-surface` background, 1 px right border, square corners. See 11.2 |
 
@@ -654,9 +666,15 @@ used in the current router and is not changing.
 `[DECIDED]` (ADR-79) This is not a welcome screen with a "Hello." It answers one question:
 **what requires a decision now.** Two blocks, in this order:
 
-1. **Four indicators**, reusing `MetricCard`: open vulnerabilities, overdue, pending
-   follow-ups, and active acceptances. They come from `GET /api/v1/risks/summary`, the same
-   call the summary screen uses, so the two screens can never disagree.
+1. **The indicators**, which are the metrics workspace (ADR-88): the default layout is
+   the four indicators of ADR-79 — open vulnerabilities, overdue, pending follow-ups, and
+   active acceptances — and the user may arrange them (`MetricsWorkspace`). The values
+   come from `POST /api/v1/dashboard/metrics`, and the attention list below comes from
+   `GET /api/v1/risks/summary`. The two calls implement the same rule (a finding is
+   overdue when its target date passed, an acceptance is current while it did not expire,
+   a follow-up of the current month covers the month), and the integration test of
+   `backend/tests/integration/test_dashboard_metrics.py` pins that the home and the
+   summary screen never disagree.
 2. **The attention list**, ordered by due date exactly as the summary orders it (ADR-71).
    Each row shows the finding, its report, the status, the owner, the date with its countdown,
    and **the next action**. The row has two columns: the finding with its context on the left,
