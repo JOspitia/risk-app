@@ -230,7 +230,7 @@ async def test_response_files_are_deleted_before_the_document_is_removed() -> No
 
 
 async def test_a_failing_response_file_stops_the_deletion_and_is_audited() -> None:
-    use_case, repo, _storage, audit, responses = _use_case_with_responses(
+    use_case, repo, _storage, audit, _responses = _use_case_with_responses(
         [f"{OWNER_ID}/pentest/{DOCUMENT_ID}/a.pdf"],
         response_error=ServiceUnavailableError("Storage did not respond"),
     )
