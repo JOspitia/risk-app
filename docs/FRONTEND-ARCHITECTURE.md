@@ -522,16 +522,18 @@ twice; at three uses, it becomes part of the system.
 | `TableColumn` | Table column | Alignment, width, format (text, number, date, badge) |
 | `AttentionList` | The findings that need a decision, ordered by due date | Two columns: the finding with its context, and the deadline with the next action (ADR-71) |
 | `MetricCard` | One indicator: a label, a number, and a description | The four indicators of the home and the single-value widget of the workspace |
-| `MetricWidget` | One widget of the metrics workspace | A total, or a breakdown with the chart of the groups (ADR-88) |
-| `MetricChart` | The chart of a grouped metric | Canvas, horizontal bars, square corners, no animation, and every value published as text (ADR-89) |
-| `MetricsWorkspace` | The grid of widgets of the home, and the action that arranges it | Replaces the indicator block; the attention list stays below it (ADR-88) |
-| `MetricsConfigureDialog` | The editor of the layout of the workspace | One block per widget: metric, grouping, scope, period, threshold, and service (ADR-88) |
+| `MetricWidget` | One widget of the report template | The frame of the card, the title and its overrides, the corner menu of the studio, and the size controls (ADR-90) |
+| `MetricChart` | The catalog of chart types of a widget | Canvas or shape of our own: number, column, bar, stacked column, donut, line, heatmap, and summary table. Square corners, no animation, and every value published as text (ADR-89, ADR-90) |
+| `AnalyticsTemplate` | The generic canvas of a report | The grid of widgets, the studio guide drawn with the cells of the same grid, the selection, the drag-and-drop, and the rows opened by a drill-down. It knows nothing about the data source, and its columns follow the viewport: four, two, or one (ADR-90) |
+| `ReportInspector` | The contextual panel of the selected widget | Three tabs: the chart types, the data wells, and the format accordions. It emits a copy of the widget; it never mutates the one it receives. A fixed column of 340 px beside the canvas on a wide screen, a full-width panel under the canvas on a narrow one, with a visible way out (ADR-90) |
+| `ReportToolbar` | The toolbar of the studio | Add a chart, add a KPI, the theme of the report, show or hide the inspector, restore the design, undo, exit, and the primary action that stores the view (ADR-90) |
+| `ReportDataTable` | The rows behind the number of a widget | `DataTable`, `TableColumn`, and `StatusBadge`; it says when the answer was cut (ADR-90) |
 | `TextField` | Form field with label, help, and error | See 10.1 |
 | `SelectField` | Dropdown list | Same structure as `TextField` |
 | `TextAreaField` | Multiline field | For a template instruction and for the advanced JSON mode of the template editor |
 | `Button` | Button with variants | See 10.2 |
 | `LinkButton` | Navigation link with a button appearance; keeps link semantics | Shares visual variants with `Button` |
-| `Toolbar` | Row of filters and actions for a table | Table header or toolbar above the table |
+| `Toolbar` | Row of filters and actions for a table | Table header or toolbar above the table; it wraps, and its dense variant tightens the gap for a toolbar with many actions |
 | `Pagination` | Previous/next controls and total page count | Square 40 px controls |
 | `StatusBadge` | Status label with a dot | **2 px radius.** The only element with a small radius |
 | `ProgressBar` | Progress bar | 7.5 px high, 2 px radius at the ends |
@@ -608,27 +610,42 @@ cannot be styled with the tokens, and the design system is the standard.
 
 ### 10.4 Charts
 
-`[DECIDED]` (ADR-89) The grouped widget of the metrics workspace is drawn by **Chart.js**
-(`chart.js` 4.6.3 with the Vue binding `vue-chartjs` 5.3.7). It is the only chart in the
-product, and it is the only place where a dependency of that kind is allowed.
+`[DECIDED]` (ADR-89, amended by ADR-90) The charts of the report template are drawn by **Chart.js**
+(`chart.js` 4.6.3 with the Vue binding `vue-chartjs` 5.3.7). It is the only chart library in the
+product, and `MetricChart` is the only place where a dependency of that kind is allowed.
+
+The component is a **catalog of eight types**: the number (KPI), the vertical column, the
+horizontal bar, the stacked column, the donut, the line, the heatmap, and the summary table. The
+type is a property of the widget, and the data behind it does not change when the type does.
 
 | Element | Value |
 |---|---|
-| Shape | One horizontal bar per group. The group names are long (a service, an owner, a version), so the bars are horizontal |
-| Bar | `--color-primary`, **square corners** (`borderRadius: 0`), no border |
+| Marks | The palette of the widget: one color, one color per category, or a sequential ramp for the heatmap |
+| Corners of the marks | **Square** (`borderRadius: 0`) unless the visual asks for at most 2 px, which is the radius of the **plot area**, never of the frame of the card |
 | Grid line | `--color-border`, 1 px |
 | Axis text | `--color-text-2` for the groups, `--color-text-3` for the counts |
 | Tooltip | The exact count, without a color box: the color carries no information |
+| Data labels | Off by default; the widget may ask for them, and then every mark carries its count |
 
 - **No animation.** A bar that grows is decoration, not information: the chart is drawn as
   it is (`animation: false`).
-- **The palette follows the mode.** The colors are read from the CSS variables, and the
-  chart is drawn again when the mode changes.
+- **The palette follows the mode.** The colors are the tokens of section 4.3, and the chart is
+  drawn again when the mode changes.
 - **Every value is published as text.** The canvas is not read by a screen reader: the
   exact count of every group is in the tooltip, and a table that only a screen reader sees
-  carries every group with its count. **The number is never carried by the bar alone.**
+  carries every group with its count. **The number is never carried by the bar alone.** The
+  heatmap and the summary table publish their numbers on the screen.
+- **Every action has a keyboard equivalent.** A click on a mark opens the rows behind it; the
+  same group is reachable with a button.
 - The chart **does not decide what is measured**: it receives the groups and their counts,
   and draws them. The widget decides, and the backend counts.
+
+**The style overrides of a widget are an override, not a second design system.** The background,
+the opacity, the border (its color, its width, and its sides) and the title (its text, its color,
+and its visibility) are applied as inline styles on the frame of the card, and a value the widget
+does not override keeps its token. The frame keeps the square corners of section 3.2 in every
+case: a card that contains information has square corners there, and a radius on the frame would
+be a change of that decision that the customer still owns.
 
 ---
 
@@ -640,7 +657,7 @@ product, and it is the only place where a dependency of that kind is allowed.
 |---|---|---|---|---|
 | `/login` | Sign-in | HU-01 | -- | Complete |
 | `/change-password` | Credential change | HU-01 | -- | Complete |
-| `/` | Attention inbox (home) | -- | Authenticated | Complete: the four indicators and the attention list with the date, the countdown, the status, the owner, and the next action per item. No per-status counters and no panel that repeats its own button (ADR-79) |
+| `/` | Attention inbox (home) | -- | Authenticated | Complete: the report template of ADR-90, whose default layout is the four indicators of ADR-79 and two generic groupings, with the studio that arranges them; and the attention list with the date, the countdown, the status, the owner, and the next action per item. The template never replaces the inbox, and the home keeps the four indicators of ADR-79 when the template cannot be loaded |
 | `/documents` | History grouped by service, version, and report | HU-09 / HU-13 | `documents.view` | Complete: groups reports by service/version and provides details, findings, reanalysis, and cloning; `View PDF` opens a preview in a dialog without starting the download |
 | `/documents/:id` | Analysis details and results | HU-09 | `documents.view` | Complete: states what was analysed (template and version, date, number of findings, sections reviewed) and then presents the findings and the sections as readable lists with labelled fields; download, preview, deletion, and reanalysis are available |
 | `/documents/new` | Pentest/report modal, PDF upload, and local extraction | HU-06 / HU-13 | `documents.analyze` | Complete: captures metadata/owner and clones to a new version without copying findings |
@@ -691,12 +708,17 @@ used in the current router and is not changing.
 `[DECIDED]` (ADR-79) This is not a welcome screen with a "Hello." It answers one question:
 **what requires a decision now.** Two blocks, in this order:
 
-1. **The indicators**, which are the metrics workspace (ADR-88): the default layout is
-   the four indicators of ADR-79 — open vulnerabilities, overdue, pending follow-ups, and
-   active acceptances — plus two generic groupings, the open findings by status and the open
-   findings by service. Every widget of the default is generic: it answers something that
-   matters to anybody who uses the platform, the way the generic system template does. The
-   user may arrange them (`MetricsWorkspace`). A grouped widget draws its groups as a
+1. **The indicators**, which are the report template (ADR-88, ADR-90): the default layout
+   is the four indicators of ADR-79 — open vulnerabilities, overdue, pending follow-ups,
+   and active acceptances — plus two generic groupings, the open findings by status and
+   the open findings by service. Every widget of the default is generic: it answers
+   something that matters to anybody who uses the platform, the way the generic system
+   template does. The
+   user may arrange them in the studio (`AnalyticsTemplate`, with
+   `ReportInspector` and `ReportToolbar`); the canvas follows the viewport — four
+   columns on a wide screen, two on a tablet, one on a phone — and the inspector is a
+   panel the user opens and closes, so the canvas keeps its full width until it is
+   needed. A grouped widget draws its groups as a
    chart (`MetricChart`, section 10.4): the shape is what the reader came for, and the
    exact count of every group stays available as text. **When the workspace cannot be loaded, the home
    shows the four indicators of ADR-79 read from the summary:** the workspace is an addition

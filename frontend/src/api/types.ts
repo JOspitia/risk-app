@@ -153,13 +153,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Dashboard Layout
-         * @description Return the layout of the home of the user, or the default one.
+         * Get Report Layout
+         * @description Return the layout of the report of the user, or the default one.
          */
         get: operations["get_api_v1_dashboard_layout"];
         /**
-         * Save Dashboard Layout
-         * @description Store the layout of the home of the user.
+         * Save Report Layout
+         * @description Store the layout of the report of the user.
          */
         put: operations["put_api_v1_dashboard_layout"];
         post?: never;
@@ -179,8 +179,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Reset Dashboard Layout
-         * @description Restore the default layout of the home of the user.
+         * Reset Report Layout
+         * @description Restore the default layout of the report of the user.
          */
         post: operations["post_api_v1_dashboard_layout_reset"];
         delete?: never;
@@ -203,6 +203,26 @@ export interface paths {
          * @description Return the value of every requested widget.
          */
         post: operations["post_api_v1_dashboard_metrics"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dashboard/widgets/data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Query Widget Rows
+         * @description Return the rows behind the number of a widget.
+         */
+        post: operations["post_api_v1_dashboard_widgets_data"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1276,18 +1296,6 @@ export interface components {
             /** Timestamp */
             timestamp: string;
         };
-        /** ApiResponse[DashboardLayoutResource] */
-        ApiResponse_DashboardLayoutResource_: {
-            data?: components["schemas"]["DashboardLayoutResource"] | null;
-            /** Errors */
-            errors?: components["schemas"]["ErrorDetail"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
         /** ApiResponse[DocumentDetailResource] */
         ApiResponse_DocumentDetailResource_: {
             data?: components["schemas"]["DocumentDetailResource"] | null;
@@ -1327,18 +1335,6 @@ export interface components {
         /** ApiResponse[JobResource] */
         ApiResponse_JobResource_: {
             data?: components["schemas"]["app__adapters__http__schemas__jobs__JobResource"] | null;
-            /** Errors */
-            errors?: components["schemas"]["ErrorDetail"][] | null;
-            /** Message */
-            message: string;
-            /** Success */
-            success: boolean;
-            /** Timestamp */
-            timestamp: string;
-        };
-        /** ApiResponse[MetricsResource] */
-        ApiResponse_MetricsResource_: {
-            data?: components["schemas"]["MetricsResource"] | null;
             /** Errors */
             errors?: components["schemas"]["ErrorDetail"][] | null;
             /** Message */
@@ -1460,6 +1456,30 @@ export interface components {
         /** ApiResponse[RegisteredDocumentResource] */
         ApiResponse_RegisteredDocumentResource_: {
             data?: components["schemas"]["RegisteredDocumentResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[ReportLayoutResource] */
+        ApiResponse_ReportLayoutResource_: {
+            data?: components["schemas"]["ReportLayoutResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[ReportMetricsResource] */
+        ApiResponse_ReportMetricsResource_: {
+            data?: components["schemas"]["ReportMetricsResource"] | null;
             /** Errors */
             errors?: components["schemas"]["ErrorDetail"][] | null;
             /** Message */
@@ -1592,6 +1612,18 @@ export interface components {
         /** ApiResponse[VerifyRetryResource] */
         ApiResponse_VerifyRetryResource_: {
             data?: components["schemas"]["VerifyRetryResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
+        /** ApiResponse[WidgetRowsResource] */
+        ApiResponse_WidgetRowsResource_: {
+            data?: components["schemas"]["WidgetRowsResource"] | null;
             /** Errors */
             errors?: components["schemas"]["ErrorDetail"][] | null;
             /** Message */
@@ -1966,24 +1998,6 @@ export interface components {
             second_last_name?: string | null;
         };
         /**
-         * DashboardLayoutRequest
-         * @description The layout the user wants to keep.
-         */
-        DashboardLayoutRequest: {
-            /** Widgets */
-            widgets: components["schemas"]["MetricWidgetRequest"][];
-        };
-        /**
-         * DashboardLayoutResource
-         * @description The layout of the home of the user.
-         */
-        DashboardLayoutResource: {
-            /** Is Default */
-            is_default: boolean;
-            /** Widgets */
-            widgets: components["schemas"]["MetricWidgetResource"][];
-        };
-        /**
          * DocumentBlocksResource
          * @description Blocks on the page. Metadata is included in the envelope.
          */
@@ -2335,83 +2349,6 @@ export interface components {
             bucket: string;
             /** Count */
             count: number;
-        };
-        /**
-         * MetricResultResource
-         * @description The value of one widget.
-         */
-        MetricResultResource: {
-            /** Buckets */
-            buckets: components["schemas"]["MetricBucketResource"][];
-            /** Total */
-            total: number;
-            /** Truncated */
-            truncated: boolean;
-            widget: components["schemas"]["MetricWidgetResource"];
-        };
-        /**
-         * MetricWidgetRequest
-         * @description One widget requested by the user of the workspace.
-         */
-        MetricWidgetRequest: {
-            /**
-             * Dimension
-             * @default none
-             */
-            dimension: string;
-            /** Metric */
-            metric: string;
-            /**
-             * Period Days
-             * @default 0
-             */
-            period_days: number;
-            /**
-             * Scope
-             * @default organization
-             */
-            scope: string;
-            /** Service */
-            service?: string | null;
-            /**
-             * Threshold Days
-             * @default 0
-             */
-            threshold_days: number;
-        };
-        /**
-         * MetricWidgetResource
-         * @description One widget of the workspace, as the client receives it.
-         */
-        MetricWidgetResource: {
-            /** Dimension */
-            dimension: string;
-            /** Metric */
-            metric: string;
-            /** Period Days */
-            period_days: number;
-            /** Scope */
-            scope: string;
-            /** Service */
-            service: string | null;
-            /** Threshold Days */
-            threshold_days: number;
-        };
-        /**
-         * MetricsRequest
-         * @description The batch of widgets whose value the home needs.
-         */
-        MetricsRequest: {
-            /** Widgets */
-            widgets: components["schemas"]["MetricWidgetRequest"][];
-        };
-        /**
-         * MetricsResource
-         * @description The values of the requested widgets.
-         */
-        MetricsResource: {
-            /** Widgets */
-            widgets: components["schemas"]["MetricResultResource"][];
         };
         /** OpenJobRequest */
         OpenJobRequest: {
@@ -2868,6 +2805,119 @@ export interface components {
              * @enum {string}
              */
             status: "in_progress" | "error" | "canceled";
+        };
+        /**
+         * ReportLayoutRequest
+         * @description The layout the user wants to keep.
+         */
+        ReportLayoutRequest: {
+            /** Widgets */
+            widgets: components["schemas"]["ReportWidgetRequest"][];
+        };
+        /**
+         * ReportLayoutResource
+         * @description The layout of the report of the user.
+         */
+        ReportLayoutResource: {
+            /** Is Default */
+            is_default: boolean;
+            /** Widgets */
+            widgets: components["schemas"]["ReportWidgetResource"][];
+        };
+        /**
+         * ReportMetricsRequest
+         * @description The batch of widgets whose value the report needs.
+         */
+        ReportMetricsRequest: {
+            /** Widgets */
+            widgets: components["schemas"]["ReportWidgetRequest"][];
+        };
+        /**
+         * ReportMetricsResource
+         * @description The values of the requested widgets.
+         */
+        ReportMetricsResource: {
+            /** Widgets */
+            widgets: components["schemas"]["WidgetResultResource"][];
+        };
+        /**
+         * ReportWidgetRequest
+         * @description One widget of the report, as the client asks for it.
+         */
+        ReportWidgetRequest: {
+            /**
+             * Dimension
+             * @default none
+             */
+            dimension: string;
+            /** Filters */
+            filters?: {
+                [key: string]: string[];
+            };
+            /**
+             * Height
+             * @default 2
+             */
+            height: number;
+            /** Metric */
+            metric: string;
+            /**
+             * Period Days
+             * @default 0
+             */
+            period_days: number;
+            /**
+             * Scope
+             * @default organization
+             */
+            scope: string;
+            /** Service */
+            service?: string | null;
+            /**
+             * Sort
+             * @default value_desc
+             */
+            sort: string;
+            /**
+             * Threshold Days
+             * @default 0
+             */
+            threshold_days: number;
+            visual?: components["schemas"]["WidgetVisualRequest"];
+            /**
+             * Width
+             * @default 2
+             */
+            width: number;
+        };
+        /**
+         * ReportWidgetResource
+         * @description One widget of the report, as the client receives it.
+         */
+        ReportWidgetResource: {
+            /** Dimension */
+            dimension: string;
+            /** Filters */
+            filters: {
+                [key: string]: string[];
+            };
+            /** Height */
+            height: number;
+            /** Metric */
+            metric: string;
+            /** Period Days */
+            period_days: number;
+            /** Scope */
+            scope: string;
+            /** Service */
+            service: string | null;
+            /** Sort */
+            sort: string;
+            /** Threshold Days */
+            threshold_days: number;
+            visual: components["schemas"]["WidgetVisualResource"];
+            /** Width */
+            width: number;
         };
         /** RiskDetailResource */
         RiskDetailResource: {
@@ -3374,6 +3424,142 @@ export interface components {
             updated: boolean;
         };
         /**
+         * WidgetDataRequest
+         * @description The widget whose underlying data the user asks for.
+         */
+        WidgetDataRequest: {
+            /**
+             * Limit
+             * @default 50
+             */
+            limit: number;
+            widget: components["schemas"]["ReportWidgetRequest"];
+        };
+        /**
+         * WidgetResultResource
+         * @description The value of one widget.
+         */
+        WidgetResultResource: {
+            /** Buckets */
+            buckets: components["schemas"]["MetricBucketResource"][];
+            /** Total */
+            total: number;
+            /** Truncated */
+            truncated: boolean;
+            widget: components["schemas"]["ReportWidgetResource"];
+        };
+        /**
+         * WidgetRowResource
+         * @description One row behind a number.
+         */
+        WidgetRowResource: {
+            /** Assignee */
+            assignee: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Key */
+            key: string;
+            /** Score */
+            score: number | null;
+            /** Service */
+            service: string | null;
+            /** Service Version */
+            service_version: string | null;
+            /** Severity */
+            severity: string | null;
+            /** Status */
+            status: string;
+            /** Target Date */
+            target_date: string | null;
+            /** Title */
+            title: string;
+        };
+        /**
+         * WidgetRowsResource
+         * @description The rows behind a number, and whether the answer was cut.
+         */
+        WidgetRowsResource: {
+            /** Rows */
+            rows: components["schemas"]["WidgetRowResource"][];
+            /** Truncated */
+            truncated: boolean;
+        };
+        /**
+         * WidgetVisualRequest
+         * @description How a widget is drawn, as the client asks for it.
+         */
+        WidgetVisualRequest: {
+            /** Background */
+            background?: string | null;
+            /** Border Color */
+            border_color?: string | null;
+            /** Border Radius */
+            border_radius?: number | null;
+            /** Border Sides */
+            border_sides?: string[];
+            /** Border Width */
+            border_width?: number | null;
+            /** Opacity */
+            opacity?: number | null;
+            /**
+             * Palette
+             * @default single
+             */
+            palette: string;
+            /**
+             * Show Labels
+             * @default false
+             */
+            show_labels: boolean;
+            /**
+             * Show Title
+             * @default true
+             */
+            show_title: boolean;
+            /** Title */
+            title?: string | null;
+            /** Title Color */
+            title_color?: string | null;
+            /**
+             * Type
+             * @default kpi
+             */
+            type: string;
+        };
+        /**
+         * WidgetVisualResource
+         * @description How a widget is drawn, as the client receives it.
+         */
+        WidgetVisualResource: {
+            /** Background */
+            background: string | null;
+            /** Border Color */
+            border_color: string | null;
+            /** Border Radius */
+            border_radius: number | null;
+            /** Border Sides */
+            border_sides: string[];
+            /** Border Width */
+            border_width: number | null;
+            /** Opacity */
+            opacity: number | null;
+            /** Palette */
+            palette: string;
+            /** Show Labels */
+            show_labels: boolean;
+            /** Show Title */
+            show_title: boolean;
+            /** Title */
+            title: string | null;
+            /** Title Color */
+            title_color: string | null;
+            /** Type */
+            type: string;
+        };
+        /**
          * JobResource
          * @description The document's latest job and its progress.
          */
@@ -3632,7 +3818,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiResponse_DashboardLayoutResource_"];
+                    "application/json": components["schemas"]["ApiResponse_ReportLayoutResource_"];
                 };
             };
         };
@@ -3646,7 +3832,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DashboardLayoutRequest"];
+                "application/json": components["schemas"]["ReportLayoutRequest"];
             };
         };
         responses: {
@@ -3656,7 +3842,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiResponse_DashboardLayoutResource_"];
+                    "application/json": components["schemas"]["ApiResponse_ReportLayoutResource_"];
                 };
             };
             /** @description Validation Error */
@@ -3685,7 +3871,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiResponse_DashboardLayoutResource_"];
+                    "application/json": components["schemas"]["ApiResponse_ReportLayoutResource_"];
                 };
             };
         };
@@ -3699,7 +3885,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["MetricsRequest"];
+                "application/json": components["schemas"]["ReportMetricsRequest"];
             };
         };
         responses: {
@@ -3709,7 +3895,40 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiResponse_MetricsResource_"];
+                    "application/json": components["schemas"]["ApiResponse_ReportMetricsResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_api_v1_dashboard_widgets_data: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WidgetDataRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_WidgetRowsResource_"];
                 };
             };
             /** @description Validation Error */

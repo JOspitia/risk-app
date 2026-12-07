@@ -1,16 +1,18 @@
 import { apiClient, errorFromResponse } from '@/api/client'
 import type { components } from '@/api/types'
-import type { MetricWidget } from '@/shared/metrics'
+import type { ReportWidget } from '@/shared/metrics'
 
-export type { MetricWidget }
+export type { ReportWidget }
 
-export type MetricBucket = components['schemas']['MetricBucketResource']
-export type MetricResult = components['schemas']['MetricResultResource']
-export type DashboardLayout = components['schemas']['DashboardLayoutResource']
-export type MetricWidgetInput = components['schemas']['MetricWidgetRequest']
+export type WidgetVisual = components['schemas']['WidgetVisualResource']
+export type WidgetResult = components['schemas']['WidgetResultResource']
+export type ReportLayout = components['schemas']['ReportLayoutResource']
+export type ReportWidgetInput = components['schemas']['ReportWidgetRequest']
+export type WidgetRows = components['schemas']['WidgetRowsResource']
+export type WidgetRow = components['schemas']['WidgetRowResource']
 
-/** Ask the backend for the value of every widget of the workspace. */
-export async function queryMetrics(widgets: MetricWidgetInput[]): Promise<MetricResult[]> {
+/** Ask the backend for the value of every widget of the report. */
+export async function queryMetrics(widgets: ReportWidgetInput[]): Promise<WidgetResult[]> {
   const result = await apiClient.POST('/api/v1/dashboard/metrics', {
     body: { widgets },
   })
@@ -18,17 +20,32 @@ export async function queryMetrics(widgets: MetricWidgetInput[]): Promise<Metric
   return result.data?.data?.widgets ?? []
 }
 
-/** Read the layout of the home of the user. */
-export async function getDashboardLayout(): Promise<DashboardLayout | null> {
+/** Ask the backend for the rows behind the number of a widget. */
+export async function queryWidgetRows(
+  widget: ReportWidgetInput,
+  limit = 50,
+): Promise<WidgetRows> {
+  const result = await apiClient.POST('/api/v1/dashboard/widgets/data', {
+    body: { widget, limit },
+  })
+  if (!result.response.ok) throw errorFromResponse(result.error, result.response.status)
+  return (
+    result.data?.data ?? {
+      rows: [],
+      truncated: false,
+    }
+  )
+}
+
+/** Read the layout of the report of the user. */
+export async function getReportLayout(): Promise<ReportLayout | null> {
   const result = await apiClient.GET('/api/v1/dashboard/layout')
   if (!result.response.ok) throw errorFromResponse(result.error, result.response.status)
   return result.data?.data ?? null
 }
 
-/** Store the layout of the home of the user. */
-export async function saveDashboardLayout(
-  widgets: MetricWidgetInput[],
-): Promise<DashboardLayout | null> {
+/** Store the layout of the report of the user. */
+export async function saveReportLayout(widgets: ReportWidgetInput[]): Promise<ReportLayout | null> {
   const result = await apiClient.PUT('/api/v1/dashboard/layout', {
     body: { widgets },
   })
@@ -36,8 +53,8 @@ export async function saveDashboardLayout(
   return result.data?.data ?? null
 }
 
-/** Restore the default layout of the home of the user. */
-export async function resetDashboardLayout(): Promise<DashboardLayout | null> {
+/** Restore the default layout of the report of the user. */
+export async function resetReportLayout(): Promise<ReportLayout | null> {
   const result = await apiClient.POST('/api/v1/dashboard/layout/reset')
   if (!result.response.ok) throw errorFromResponse(result.error, result.response.status)
   return result.data?.data ?? null
