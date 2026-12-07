@@ -10,11 +10,8 @@ from pydantic import ConfigDict, Field, field_serializer
 
 from app.adapters.http.schemas.base import ApiModel
 from app.application.dto.risks import (
-    DashboardLayoutDTO,
     FollowUpCommand,
     ManageRiskCommand,
-    MetricResultDTO,
-    MetricWidgetDTO,
     PentestCommand,
     PentestDTO,
     RiskDetailDTO,
@@ -273,116 +270,3 @@ _STATUS_FROM_HTTP = {
 _STATUS_TO_HTTP = {value: key for key, value in _STATUS_FROM_HTTP.items()}
 _DECISION_FROM_HTTP = {"acceptance": "acceptance", "remediation": "remediation"}
 _DECISION_TO_HTTP = {value: key for key, value in _DECISION_FROM_HTTP.items()}
-
-
-# =============================================================================
-# Interactive metrics workspace (ADR-88)
-# =============================================================================
-
-
-class MetricWidgetRequest(ApiModel):
-    """One widget requested by the user of the workspace."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    metric: str = Field(min_length=1, max_length=40, alias="metric")
-    dimension: str = Field(default="none", max_length=40, alias="dimension")
-    scope: str = Field(default="organization", max_length=40, alias="scope")
-    period_days: int = Field(default=0, ge=0, le=365, alias="period_days")
-    threshold_days: int = Field(default=0, ge=0, le=365, alias="threshold_days")
-    service: str | None = Field(default=None, max_length=120, alias="service")
-
-    def to_dto(self) -> MetricWidgetDTO:
-        return MetricWidgetDTO(**self.model_dump())
-
-
-class MetricsRequest(ApiModel):
-    """The batch of widgets whose value the home needs."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    widgets: list[MetricWidgetRequest] = Field(min_length=1, max_length=8, alias="widgets")
-
-    def to_dtos(self) -> list[MetricWidgetDTO]:
-        return [widget.to_dto() for widget in self.widgets]
-
-
-class MetricWidgetResource(ApiModel):
-    """One widget of the workspace, as the client receives it."""
-
-    metric: str
-    dimension: str
-    scope: str
-    period_days: int
-    threshold_days: int
-    service: str | None
-
-
-class MetricBucketResource(ApiModel):
-    """One bucket of a grouped metric."""
-
-    bucket: str
-    count: int
-
-
-class MetricResultResource(ApiModel):
-    """The value of one widget."""
-
-    widget: MetricWidgetResource
-    total: int
-    truncated: bool
-    buckets: list[MetricBucketResource]
-
-
-class MetricsResource(ApiModel):
-    """The values of the requested widgets."""
-
-    widgets: list[MetricResultResource]
-
-
-class DashboardLayoutRequest(ApiModel):
-    """The layout the user wants to keep."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    widgets: list[MetricWidgetRequest] = Field(min_length=1, max_length=8, alias="widgets")
-
-    def to_dtos(self) -> list[MetricWidgetDTO]:
-        return [widget.to_dto() for widget in self.widgets]
-
-
-class DashboardLayoutResource(ApiModel):
-    """The layout of the home of the user."""
-
-    widgets: list[MetricWidgetResource]
-    is_default: bool
-
-
-def widget_resource(widget: MetricWidgetDTO) -> MetricWidgetResource:
-    return MetricWidgetResource(
-        metric=widget.metric,
-        dimension=widget.dimension,
-        scope=widget.scope,
-        period_days=widget.period_days,
-        threshold_days=widget.threshold_days,
-        service=widget.service,
-    )
-
-
-def metric_result_resource(result: MetricResultDTO) -> MetricResultResource:
-    return MetricResultResource(
-        widget=widget_resource(result.widget),
-        total=result.total,
-        truncated=result.truncated,
-        buckets=[
-            MetricBucketResource(bucket=bucket.bucket, count=bucket.count)
-            for bucket in result.buckets
-        ],
-    )
-
-
-def layout_resource(layout: DashboardLayoutDTO) -> DashboardLayoutResource:
-    return DashboardLayoutResource(
-        widgets=[widget_resource(widget) for widget in layout.widgets],
-        is_default=layout.is_default,
-    )

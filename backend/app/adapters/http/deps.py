@@ -33,11 +33,11 @@ from app.adapters.supabase.memberships import MembershipRepositorySupabase
 from app.adapters.supabase.model_configuration import EngineConfigurationRepositorySupabase
 from app.adapters.supabase.profiles import ProfileRepositorySupabase
 from app.adapters.supabase.reanalysis import ReanalysisRepositorySupabase
-from app.adapters.supabase.risks import (
+from app.adapters.supabase.reports import (
     DashboardLayoutRepositorySupabase,
-    RiskMetricsRepositorySupabase,
-    RiskRepositorySupabase,
+    ReportMetricsRepositorySupabase,
 )
+from app.adapters.supabase.risks import RiskRepositorySupabase
 from app.adapters.supabase.role_catalog import RoleCatalogRepositorySupabase
 from app.adapters.supabase.sessions import RevokedSessionRepositorySupabase
 from app.adapters.supabase.templates import TemplateRepositorySupabase
@@ -89,13 +89,19 @@ from app.application.use_cases.reanalysis import (
     OpenReanalysis,
     QueryReanalysisStatus,
 )
+from app.application.use_cases.reports import (
+    GetReportLayout,
+    QueryReportMetrics,
+    QueryWidgetRows,
+    ResetReportLayout,
+    SaveReportLayout,
+)
 from app.application.use_cases.resend_credential import (
     CREDENTIAL_RESENT_ACTION,
     ResendCredential,
 )
 from app.application.use_cases.risks import (
     GenerateRiskReport,
-    GetDashboardLayout,
     GetRisk,
     GetRiskSummary,
     ListPentestFollowUps,
@@ -105,13 +111,10 @@ from app.application.use_cases.risks import (
     ListRiskFollowUps,
     ListRiskResponses,
     ListRisks,
-    QueryRiskMetrics,
     RecordPentestFollowUp,
     RecordPentestResponseFile,
     RecordRiskFollowUp,
     RecordRiskResponse,
-    ResetDashboardLayout,
-    SaveDashboardLayout,
     UpdatePentest,
     UpdateRisk,
 )
@@ -658,20 +661,24 @@ def case_get_risk_summary(request: Request) -> GetRiskSummary:
     return GetRiskSummary(RiskRepositorySupabase(data_client(request)))
 
 
-def case_query_risk_metrics(request: Request) -> QueryRiskMetrics:
-    return QueryRiskMetrics(RiskMetricsRepositorySupabase(data_client(request)))
+def case_query_report_metrics(request: Request) -> QueryReportMetrics:
+    return QueryReportMetrics(ReportMetricsRepositorySupabase(data_client(request)))
 
 
-def case_get_dashboard_layout(request: Request) -> GetDashboardLayout:
-    return GetDashboardLayout(DashboardLayoutRepositorySupabase(data_client(request)))
+def case_query_widget_rows(request: Request) -> QueryWidgetRows:
+    return QueryWidgetRows(ReportMetricsRepositorySupabase(data_client(request)))
 
 
-def case_save_dashboard_layout(request: Request) -> SaveDashboardLayout:
-    return SaveDashboardLayout(DashboardLayoutRepositorySupabase(data_client(request)))
+def case_get_report_layout(request: Request) -> GetReportLayout:
+    return GetReportLayout(DashboardLayoutRepositorySupabase(data_client(request)))
 
 
-def case_reset_dashboard_layout(request: Request) -> ResetDashboardLayout:
-    return ResetDashboardLayout(DashboardLayoutRepositorySupabase(data_client(request)))
+def case_save_report_layout(request: Request) -> SaveReportLayout:
+    return SaveReportLayout(DashboardLayoutRepositorySupabase(data_client(request)))
+
+
+def case_reset_report_layout(request: Request) -> ResetReportLayout:
+    return ResetReportLayout(DashboardLayoutRepositorySupabase(data_client(request)))
 
 
 def case_generate_risk_report(request: Request) -> GenerateRiskReport:

@@ -1,8 +1,8 @@
-"""HTTP routes for the interactive metrics workspace (ADR-88).
+"""HTTP routes for the report template (ADR-90).
 
 The home of the platform keeps its attention inbox (ADR-79). These routes add
-the part the inbox does not cover: the widgets the user arranges, their value,
-and the layout they keep per user.
+the part the inbox does not cover: the widgets of the report, their value,
+their filters, the rows behind a number, and the layout the user keeps.
 """
 
 from __future__ import annotations
@@ -11,77 +11,94 @@ from fastapi import APIRouter, Depends
 
 from app.adapters.http.deps import (
     audit_context,
-    case_get_dashboard_layout,
-    case_query_risk_metrics,
-    case_reset_dashboard_layout,
-    case_save_dashboard_layout,
+    case_get_report_layout,
+    case_query_report_metrics,
+    case_query_widget_rows,
+    case_reset_report_layout,
+    case_save_report_layout,
     require_profile,
 )
 from app.adapters.http.responses import ApiResponse
-from app.adapters.http.schemas.risks import (
-    DashboardLayoutRequest,
-    DashboardLayoutResource,
-    MetricsRequest,
-    MetricsResource,
+from app.adapters.http.schemas.report import (
+    ReportLayoutRequest,
+    ReportLayoutResource,
+    ReportMetricsRequest,
+    ReportMetricsResource,
+    WidgetDataRequest,
+    WidgetRowsResource,
     layout_resource,
-    metric_result_resource,
+    rows_resource,
+    widget_result_resource,
 )
 from app.application.audit.context import AuditContext
 from app.application.dto.profile import ProfileDTO
-from app.application.use_cases.risks import (
-    GetDashboardLayout,
-    QueryRiskMetrics,
-    ResetDashboardLayout,
-    SaveDashboardLayout,
+from app.application.use_cases.reports import (
+    GetReportLayout,
+    QueryReportMetrics,
+    QueryWidgetRows,
+    ResetReportLayout,
+    SaveReportLayout,
 )
 
 router = APIRouter(prefix="/api/v1/dashboard", tags=["dashboard"])
 
 
-@router.post("/metrics", response_model=ApiResponse[MetricsResource])
+@router.post("/metrics", response_model=ApiResponse[ReportMetricsResource])
 async def query_metrics(
-    body: MetricsRequest,
+    body: ReportMetricsRequest,
     profile: ProfileDTO = Depends(require_profile),
     ctx: AuditContext = Depends(audit_context),
-    use_case: QueryRiskMetrics = Depends(case_query_risk_metrics),
-) -> ApiResponse[MetricsResource]:
+    use_case: QueryReportMetrics = Depends(case_query_report_metrics),
+) -> ApiResponse[ReportMetricsResource]:
     """Return the value of every requested widget."""
     results = await use_case.execute(ctx, body.to_dtos())
     return ApiResponse.ok(
-        MetricsResource(widgets=[metric_result_resource(result) for result in results]),
+        ReportMetricsResource(widgets=[widget_result_resource(result) for result in results]),
         "Metrics calculated",
     )
 
 
-@router.get("/layout", response_model=ApiResponse[DashboardLayoutResource])
-async def get_dashboard_layout(
+@router.post("/widgets/data", response_model=ApiResponse[WidgetRowsResource])
+async def query_widget_rows(
+    body: WidgetDataRequest,
     profile: ProfileDTO = Depends(require_profile),
     ctx: AuditContext = Depends(audit_context),
-    use_case: GetDashboardLayout = Depends(case_get_dashboard_layout),
-) -> ApiResponse[DashboardLayoutResource]:
-    """Return the layout of the home of the user, or the default one."""
+    use_case: QueryWidgetRows = Depends(case_query_widget_rows),
+) -> ApiResponse[WidgetRowsResource]:
+    """Return the rows behind the number of a widget."""
+    rows = await use_case.execute(ctx, body.widget.to_dto(), body.limit)
+    return ApiResponse.ok(rows_resource(rows), "Underlying data listed")
+
+
+@router.get("/layout", response_model=ApiResponse[ReportLayoutResource])
+async def get_report_layout(
+    profile: ProfileDTO = Depends(require_profile),
+    ctx: AuditContext = Depends(audit_context),
+    use_case: GetReportLayout = Depends(case_get_report_layout),
+) -> ApiResponse[ReportLayoutResource]:
+    """Return the layout of the report of the user, or the default one."""
     layout = await use_case.execute(ctx)
-    return ApiResponse.ok(layout_resource(layout), "Dashboard layout loaded")
+    return ApiResponse.ok(layout_resource(layout), "Report layout loaded")
 
 
-@router.put("/layout", response_model=ApiResponse[DashboardLayoutResource])
-async def save_dashboard_layout(
-    body: DashboardLayoutRequest,
+@router.put("/layout", response_model=ApiResponse[ReportLayoutResource])
+async def save_report_layout(
+    body: ReportLayoutRequest,
     profile: ProfileDTO = Depends(require_profile),
     ctx: AuditContext = Depends(audit_context),
-    use_case: SaveDashboardLayout = Depends(case_save_dashboard_layout),
-) -> ApiResponse[DashboardLayoutResource]:
-    """Store the layout of the home of the user."""
+    use_case: SaveReportLayout = Depends(case_save_report_layout),
+) -> ApiResponse[ReportLayoutResource]:
+    """Store the layout of the report of the user."""
     layout = await use_case.execute(ctx, body.to_dtos())
-    return ApiResponse.ok(layout_resource(layout), "Dashboard layout saved")
+    return ApiResponse.ok(layout_resource(layout), "Report layout saved")
 
 
-@router.post("/layout/reset", response_model=ApiResponse[DashboardLayoutResource])
-async def reset_dashboard_layout(
+@router.post("/layout/reset", response_model=ApiResponse[ReportLayoutResource])
+async def reset_report_layout(
     profile: ProfileDTO = Depends(require_profile),
     ctx: AuditContext = Depends(audit_context),
-    use_case: ResetDashboardLayout = Depends(case_reset_dashboard_layout),
-) -> ApiResponse[DashboardLayoutResource]:
-    """Restore the default layout of the home of the user."""
+    use_case: ResetReportLayout = Depends(case_reset_report_layout),
+) -> ApiResponse[ReportLayoutResource]:
+    """Restore the default layout of the report of the user."""
     layout = await use_case.execute(ctx)
-    return ApiResponse.ok(layout_resource(layout), "Dashboard layout restored")
+    return ApiResponse.ok(layout_resource(layout), "Report layout restored")

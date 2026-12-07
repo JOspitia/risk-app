@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import re
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
@@ -11,12 +10,8 @@ from uuid import UUID
 
 from app.application.audit.context import AuditContext
 from app.application.dto.risks import (
-    DashboardLayoutDTO,
     FollowUpCommand,
     ManageRiskCommand,
-    MetricBucketDTO,
-    MetricResultDTO,
-    MetricWidgetDTO,
     PentestCommand,
     PentestDTO,
     PentestSummaryDTO,
@@ -26,24 +21,9 @@ from app.application.dto.risks import (
     RiskPageDTO,
     RiskSummaryDTO,
 )
-from app.domain.errors import (
-    DomainValidationError,
-    ForbiddenError,
-    InvalidOperationError,
-    NotFoundError,
-)
+from app.domain.errors import InvalidOperationError, NotFoundError
 from app.domain.ports.notifier import EmailNotifier
-from app.domain.ports.risks import (
-    DashboardLayoutRepository,
-    RiskMetricsRepository,
-    RiskRepository,
-)
-from app.domain.services.metric_rules import (
-    MetricWidget,
-    default_layout,
-    validate_layout,
-    validate_widget,
-)
+from app.domain.ports.risks import RiskRepository
 from app.domain.services.risk_rules import (
     RISK_STATUSES,
     date_from_value,
@@ -630,193 +610,3 @@ def _detailed_report(row: dict[str, Any], today: date) -> dict[str, Any]:
         "evidence_pages": (dto.evidence or {}).get("pages", []),
         "evidence_quote": (dto.evidence or {}).get("quote", ""),
     }
-
-
-# =============================================================================
-# Interactive metrics workspace (ADR-88)
-# =============================================================================
-
-
-def _widget_dtos(widgets: list[MetricWidget]) -> list[MetricWidgetDTO]:
-    """Translate the domain widgets into their public DTO."""
-    return [
-        MetricWidgetDTO(
-            metric=widget.metric,
-            dimension=widget.dimension,
-            scope=widget.scope,
-            period_days=widget.period_days,
-            threshold_days=widget.threshold_days,
-            service=widget.service,
-        )
-        for widget in widgets
-    ]
-
-
-def _widgets_from_payload(payload: Any) -> list[MetricWidget] | None:
-    """Read the widgets of a stored layout. Return None when it is not usable."""
-    if not isinstance(payload, list):
-        return None
-    widgets: list[MetricWidget] = []
-    for item in payload:
-        if not isinstance(item, dict):
-            return None
-        try:
-            widgets.append(
-                MetricWidget(
-                    metric=str(item.get("metric", "")),
-                    dimension=str(item.get("dimension", "none")),
-                    scope=str(item.get("scope", "organization")),
-                    period_days=int(item.get("period_days", 0)),
-                    threshold_days=int(item.get("threshold_days", 0)),
-                    service=(str(item["service"]) if item.get("service") is not None else None),
-                )
-            )
-        except TypeError, ValueError:
-            return None
-    return widgets
-
-
-def _require_user(ctx: AuditContext) -> UUID:
-    """Return the authenticated user of the request."""
-    if ctx.user_id is None:
-        raise ForbiddenError("The request has no authenticated user")
-    return ctx.user_id
-
-
-def _require_organization(ctx: AuditContext) -> UUID:
-    """Return the organization of the request."""
-    if ctx.organization_id is None:
-        raise ForbiddenError("The user does not belong to an organization")
-    return ctx.organization_id
-
-
-@dataclass(frozen=True)
-class QueryRiskMetrics:
-    """Count the findings of a batch of widgets (ADR-88).
-
-    The count happens in the database. The batch is bounded by the rules of
-    the domain, so one request cannot ask for an unbounded amount of work.
-    """
-
-    metrics: RiskMetricsRepository
-
-    async def execute(
-        self, ctx: AuditContext, widgets: list[MetricWidgetDTO]
-    ) -> list[MetricResultDTO]:
-        ctx.require(VIEW_DOCUMENTS_PERMISSION)
-        if not widgets:
-            return []
-        domain_widgets = [
-            MetricWidget(
-                metric=widget.metric,
-                dimension=widget.dimension,
-                scope=widget.scope,
-                period_days=widget.period_days,
-                threshold_days=widget.threshold_days,
-                service=widget.service,
-            )
-            for widget in widgets
-        ]
-        for widget in domain_widgets:
-            validate_widget(widget)
-        payloads = await asyncio.gather(
-            *(
-                self.metrics.count_metrics(
-                    metric=widget.metric,
-                    dimension=widget.dimension,
-                    scope=widget.scope,
-                    period_days=widget.period_days,
-                    threshold_days=widget.threshold_days,
-                    service=widget.service,
-                )
-                for widget in domain_widgets
-            )
-        )
-        results: list[MetricResultDTO] = []
-        for requested, payload in zip(widgets, payloads, strict=True):
-            data = payload if isinstance(payload, dict) else {}
-            buckets = data.get("buckets")
-            results.append(
-                MetricResultDTO(
-                    widget=requested,
-                    total=int(data.get("total") or 0),
-                    truncated=bool(data.get("truncated")),
-                    buckets=[
-                        MetricBucketDTO(
-                            bucket=str(bucket.get("bucket", "")),
-                            count=int(bucket.get("count") or 0),
-                        )
-                        for bucket in (buckets if isinstance(buckets, list) else [])
-                        if isinstance(bucket, dict)
-                    ],
-                )
-            )
-        return results
-
-
-@dataclass(frozen=True)
-class GetDashboardLayout:
-    """Return the layout of the home of the user, or the default one."""
-
-    layouts: DashboardLayoutRepository
-
-    async def execute(self, ctx: AuditContext) -> DashboardLayoutDTO:
-        ctx.require(VIEW_DOCUMENTS_PERMISSION)
-        row = await self.layouts.get_layout(_require_user(ctx))
-        widgets = _widgets_from_payload(row.get("layout")) if row else None
-        if widgets is None:
-            return DashboardLayoutDTO(widgets=_widget_dtos(default_layout()), is_default=True)
-        try:
-            validate_layout(widgets)
-        except DomainValidationError:
-            # A stored layout that no longer matches the contract is replaced by
-            # the default one instead of breaking the home of the user.
-            return DashboardLayoutDTO(widgets=_widget_dtos(default_layout()), is_default=True)
-        return DashboardLayoutDTO(widgets=_widget_dtos(widgets), is_default=False)
-
-
-@dataclass(frozen=True)
-class SaveDashboardLayout:
-    """Store the layout of the home of the user."""
-
-    layouts: DashboardLayoutRepository
-
-    async def execute(
-        self, ctx: AuditContext, widgets: list[MetricWidgetDTO]
-    ) -> DashboardLayoutDTO:
-        ctx.require(VIEW_DOCUMENTS_PERMISSION)
-        domain_widgets = [
-            MetricWidget(
-                metric=widget.metric,
-                dimension=widget.dimension,
-                scope=widget.scope,
-                period_days=widget.period_days,
-                threshold_days=widget.threshold_days,
-                service=widget.service,
-            )
-            for widget in widgets
-        ]
-        validate_layout(domain_widgets)
-        await self.layouts.save_layout(
-            _require_user(ctx),
-            _require_organization(ctx),
-            [widget.__dict__ for widget in domain_widgets],
-        )
-        return DashboardLayoutDTO(widgets=widgets, is_default=False)
-
-
-@dataclass(frozen=True)
-class ResetDashboardLayout:
-    """Restore the default layout of the home of the user."""
-
-    layouts: DashboardLayoutRepository
-
-    async def execute(self, ctx: AuditContext) -> DashboardLayoutDTO:
-        ctx.require(VIEW_DOCUMENTS_PERMISSION)
-        widgets = default_layout()
-        await self.layouts.save_layout(
-            _require_user(ctx),
-            _require_organization(ctx),
-            [widget.__dict__ for widget in widgets],
-        )
-        return DashboardLayoutDTO(widgets=_widget_dtos(widgets), is_default=True)

@@ -64,32 +64,3 @@ class RiskRepository(Protocol):
     async def list_pentest_response_files(self, document_id: UUID) -> list[dict[str, Any]]: ...
 
     async def list_response_file_paths(self, document_id: UUID) -> list[str]: ...
-
-
-class RiskMetricsRepository(Protocol):
-    """Port for the aggregate counts of the metrics workspace (ADR-88).
-
-    The count happens in the database: the adapter receives the aggregate, not
-    the rows it aggregates.
-    """
-
-    async def count_metrics(
-        self,
-        *,
-        metric: str,
-        dimension: str,
-        scope: str,
-        period_days: int,
-        threshold_days: int,
-        service: str | None,
-    ) -> dict[str, Any]: ...
-
-
-class DashboardLayoutRepository(Protocol):
-    """Port for the layout of the metrics workspace of each user (ADR-88)."""
-
-    async def get_layout(self, user_id: UUID) -> dict[str, Any] | None: ...
-
-    async def save_layout(
-        self, user_id: UUID, organization_id: UUID, layout: list[dict[str, Any]]
-    ) -> None: ...
