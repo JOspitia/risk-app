@@ -37,9 +37,9 @@ When a question is closed, record the answer here, add it as an ADR in
 | PP-25 | Report and pentest cardinality | High | **Closed** — one PDF per version/report; cloning creates the next report and links its source |
 | PP-26 | Manual expiration date and follow-up grouping | Medium | **Closed** — optional/manual expiration; repeatable follow-ups without calculated periodicity |
 | PP-27 | Reusable email templates | Medium | **Closed** — organization-scoped; managed with `risks.manage`; the body is editable and the subject belongs to the base template (ADR-87) |
-| PP-28 | The name of the active organization in the profile contract | Low | **Open** — the top bar draws nothing until the contract provides it |
+| PP-28 | The name of the active organization in the profile contract | Low | **Closed** — session profile returns the name when visible (ADR-96) |
 | PP-29 | Whether `/documents` and `/documents/:id` declare `documents.view` in the router | Medium | **Open** — the screen map assigns the permission and the router does not declare it |
-| PP-30 | ADR-76, cited by HU-06, does not exist in the ADR table | Low | **Open** — documentation gap; the decision must be identified, not reconstructed |
+| PP-30 | Restore the missing upload-retry decision cited by HU-06 | Low | **Closed** — original ADR-76 restored from repository history; no behavior change |
 | PP-31 | **The scope of a widget**: only the findings of the organization, of the responsibility of the user, or of one service | ADR-88, `docs/INTERACTIVE-METRICS-WORKSPACE.md` | Medium — **Open**. The workspace ships the scope `organization` and the scope `mine`; the customer has to say whether a third scope is needed and what "my responsibility" covers for a user who owns documents and is assigned findings |
 | PP-32 | **The dimensions of the grouping**: status, service, version, owner, and age | ADR-88 | Medium — **Open**. The five dimensions are implemented; the customer has to say which ones answer a real question of the management and whether the severity or the score of the extracted data can be a dimension |
 | PP-33 | **The periods a widget can count** | ADR-88 | Low — **Open**. The workspace offers the whole history, 30, 90, and 365 days; the customer has to say which periods the management asks for |
@@ -465,19 +465,10 @@ architecture. The configuration questions that need customer data are listed aft
 
 ### PP-28 — The Name of the Active Organization in the Profile Contract
 
-**What is being decided.** Whether `ProfileResource` exposes the **name** of the active
-organization, and not only its `organization_id`.
-
-**Assumption until closed.** The top bar draws no organization label. `ProfileResource`
-carries `organization_id` only, and a literal placeholder such as "Active organization" tells
-the reader nothing (ADR-79).
-
-**Why it matters.** A person who works in a single organization does not need the name; a
-person who belongs to several does, and PP-01 already leaves open how the active organization
-is chosen. The change is additive in the contract: one field in the schema, one regenerated
-`openapi.json`, and one regenerated `frontend/src/api/types.ts`.
-
-**What it blocks.** Nothing. The top bar simply says less until the field exists.
+**Resolution.** `GET /api/v1/auth/me` returns the nullable `organization_name`
+(ADR-96). The API looks up only the already selected organization using the
+actor's JWT and existing row-level security. The shell omits unavailable names.
+PP-01 remains open; organization selection and permissions are unchanged.
 
 ### PP-29 — Whether `/documents` and `/documents/:id` Declare `documents.view`
 
@@ -497,19 +488,12 @@ seeing anything.
 **What to ask the owner.** Should the router redirect to the home page, or should the screen
 say that the portfolio is unavailable?
 
-### PP-30 — ADR-76 Is Cited by HU-06 and Does Not Exist
+### PP-30 — Restore the Upload-Retry ADR Cited by HU-06
 
-**What is being decided.** Which decision ADR-76 recorded. The ADR table jumps from ADR-75 to
-ADR-77, and `docs/HU/HU-06-UPLOAD-AND-ARCHIVING.md` cites ADR-76.
-
-**Assumption until closed.** Nothing is reconstructed. The gap was reported as a known gap in
-the pull request that merged the English migration, and inventing a decision would be worse
-than leaving the citation dangling.
-
-**Why it matters.** Traceability: a reader who follows the citation from HU-06 finds nothing.
-
-**What to ask the owner.** What did ADR-76 decide? If the decision is still valid, it is
-recorded with its real date; if it was never made, the citation is removed from HU-06.
+**Resolution.** Restored the original accepted ADR-76 in `docs/ARCHITECTURE.md`
+from commit `c7e65cd`, retaining its decision date of 2026-12-01. Commit
+`196fce7` removed the row without changing HU-06's retry contract. The
+restored record resolves the citation without changing upload behavior.
 
 ---
 
@@ -538,51 +522,23 @@ working documents and not the source of truth.
 | PP-17 | **Can an organization's administrator write the profile of a user from another organization** | HU-02 (implementation, migration 015), HU-03 (implementation) | Medium. **Reading** is already isolated by organization (migration 015). For **writing**, HU-03 writes the profile and membership **using the actor's JWT**, and the use case checks membership before writing, so the API does not touch anyone from another organization. The **`profiles_update` policy** remains open: it still lets anyone with `users.manage` write any profile through PostgREST, and it must be decided whether that should return 404 or 403 (see PP-18) |
 | PP-18 | **403 or 404 for a user from another organization**: reading responds 404 (ADR-30) and writing responds 403 (HU-03 SP-11) | HU-03 (implementation, section 11.2) | Half. Today the two coexist: 403 says "it exists, but it is not yours" and 404 confirms nothing. **Question for the client:** Is it unified in 404 (the policy of not confirming existence) or is it unified in 403 (the distinction that the HU-03 wants)? |
 | PP-19 | **Pagination of the user list**: currently returns the full list | HU-03 (implementation, section 11.5) | Low. `SKILL.md` 8 requires `(page, size)` with metadata, and the envelope (`success`, `message`, `data`, `errors`, `timestamp`) has nowhere to put it. With ~200 users per organization, the full list fits. Once the paginated envelope format is decided, apply it here and to the other lists |
-| PP-20 | **The SMTP port of the local stack**: Supabase 3.4.0 CLI publishes Mailpit's HTTP port (8025) at 1025 on the host, and its SMTP is not published | HU-03 (implementation, section 4.1) | Low, but blocks local flow. The mailbox is at `http://127.0.0.1:1025`; To send via SMTP you must publish the SMTP port of the container (a relay in the Supabase network) and point `EMAIL_SMTP_PORT` there. The tests do not depend on that: they set up their own SMTP server |
+| PP-20 | **The SMTP port of the local stack** | HU-03 §4.1 | **Closed.** Supabase publishes Mailpit SMTP on `54325` and the inbox on `54324`. Verified a synthetic delivery from the API container via `host.docker.internal:54325`; integration tests continue to use a separate SMTP server |
 | PP-22 | **The timing of `jobs` creation and the `job_id` returned by upload** | HU-06 §7.2, HU-08 §7.1, ARCHITECTURE.md §7.0 | **Closed — ADR-47:** registration creates only the document; the job is created when starting an analysis |
 | PP-21 | **Who can change the organization's engine configuration**: under the SP-01 rule, `model_configuration.edit` grants organization scope, and migration 003 also grants it to the `analyst` role | HU-04 (implementation, section 11.2) | Medium. The `ARCHITECTURE.md` 5.5 matrix says "yes (own)" for the analyst, but under the SP-01 rule the analyst can change **the team's policy**. If only the administrator should be able to do so, change the **matrix** (stored in data): `delete from role_permissions where role = 'analyst' and permission = 'model_configuration.edit'` |
-| PP-14 | **How the chunking algorithm is shared** between Python and TypeScript | ARCHITECTURE.md 1.2 and the shared chunking golden fixture | Medium. The folder structure is already decided; the mechanism remains open |
+| PP-14 | **How Python and TypeScript share the page-range contract** | ARCHITECTURE.md §1.2 and `shared/chunking-cases.json` | **Closed** — separate implementations verified by shared golden cases (ADR-97) |
 | PP-15 | Whether the **analysis result has a lifecycle** (status, owner, date, decision) or is only a query | Reference analysis §6.2, `docs/ANALYSIS-RESULT-CONTRACT.md` | **Closed (2026-11-29).** The result **has a lifecycle**: the customer decided this and **HU-13** implements it. This changes the data model (the risk is no longer a `jsonb` and gets its own tables) and requires an ADR |
 
 ### PP-14 — How Chunking Is Shared Between the Two Sides
 
-**What is being decided.** The chunking algorithm exists on both sides: Python calculates
-the chunk size from the model window, and TypeScript chunks the PDF in the browser. Python
-and TypeScript cannot import the same file.
+**Resolution.** Keep the Python and TypeScript implementations independent and
+verify their inclusive, one-based page ranges against `shared/chunking-cases.json`
+(ADR-97). Add or update a shared case when valid range behavior changes. Input
+validation, error types, and browser text processing are local contracts, not
+outputs of the shared fixture.
 
-**Why it matters.** If the two sides diverge, the symptom is not "the chunk is different":
-a chunk the backend expects to contain 3 pages arrives with 4, Reduce mixes pages that do
-not belong to the same context, and the analysis produces contradictory data between
-chunks. This is very difficult to diagnose in the browser.
-
-**What is already decided** (`[DECIDED]`, not part of this question):
-
-- The algorithm runs on both sides, in each side's own code.
-- **Verification** is shared: the shared chunking golden fixture contains inputs and expected
-  outputs, tested by `pytest` in Python and `vitest` in TypeScript. If the two sides diverge,
-  one of them fails. That is exactly the error we want to detect.
-
-**What remains to be decided.** The **mechanism** for sharing the code, with three options:
-
-| Option | How it works | Pros | Cons |
-|---|---|---|---|
-| **A. Duplicated code + golden cases** | Each side has its own implementation; the shared chunking golden fixture requires them to behave identically | Simple, no dependencies, no build step | Two implementations to maintain; a golden case detects divergence only if someone **adds** the case |
-| B. Generate TypeScript from Python | A script generates `.ts` from `.py` | Single source of truth | A build step that can become stale; couples the frontend to Python |
-| C. Published shared package | An npm package and a PyPI package with the same source | Single source of truth, no build step | Two artifacts to publish and version; overkill for a pure function |
-
-**Assumption until closed:** **A**, because it is already documented in
-`ARCHITECTURE.md` 1.2 and `SKILL.md` 10.2, and because the function is pure and small: about
-60 lines. The risk of A is that golden cases do not explore on their own: the discipline of
-**adding a case for each change to the formula** mitigates it. If the function grows or the
-golden cases become numerous, reconsider option B.
-
-**What it blocks.** Nothing critical: option A works from day one. It only blocks a future
-move to B or C, which would be a small migration.
-
-**What to ask the customer when relevant.** Nothing: this is an internal technical
-decision. The only relevant question is whether the project will have multiple consumers
-of the algorithm (for example, a Node script for the worker), which is determined by the
-workload, not the customer.
+The function is small and pure, and using a code generator or publishing a
+package in each ecosystem would add build and release work. Revisit only if
+more consumers or a substantially larger shared algorithm justify it.
 
 **Assumption until these are closed:** implement only what the v1 user stories require.
 PP-01 is the only one that affects the data model, and the decision is already made in the

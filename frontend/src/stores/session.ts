@@ -7,7 +7,7 @@ import { supabase } from '@/api/supabase'
 import type { components } from '@/api/types'
 import { usePermissionsStore } from '@/stores/permissions'
 
-export type UserProfile = components['schemas']['ProfileResource']
+export type UserProfile = components['schemas']['SessionProfileResource']
 
 /**
  * Message shown for invalid credentials.

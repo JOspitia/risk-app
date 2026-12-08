@@ -450,10 +450,9 @@ Below `lg` the sidebar is a drawer over the content, and the top bar carries its
 
 - Background `--color-surface-2`, with a 1 px bottom border `--color-border`.
 - **Left:** the drawer toggle (below `lg`), then the brand (text, in `--color-text`, 600). The
-  active organization's name is drawn
-  in `--color-text-3` **only when the contract provides it**. `ProfileResource` carries
-  `organization_id` and no name, so nothing is drawn in its place: a literal placeholder such
-  as "Active organization" tells the reader nothing (ADR-79, PP-28).
+  active organization's name is shown in `--color-text-2` at `sm` and above when
+  the session profile provides `organization_name` (ADR-96). The label truncates
+  rather than widening the bar. There is no placeholder or second browser request.
 - **Right:** the mode switch (`ThemeToggle`), the user's name, their role in
   `--color-text-3`, and the sign-out button. The role is a **readable label** (`Administrator`,
   `Analyst`, `Auditor`), never the role key, and it is not set in monospace. Below `sm` the
