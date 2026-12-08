@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends
 
 from app.adapters.http.deps import (
     confirm_password_change_use_case,
+    get_active_organization_name_use_case,
     password_change_context,
     require_authenticated,
     require_profile,
@@ -25,22 +26,24 @@ from app.adapters.http.deps import (
 from app.adapters.http.responses import ApiResponse
 from app.adapters.http.schemas.auth import (
     PasswordChangeConfirmationResource,
-    ProfileResource,
+    SessionProfileResource,
     SessionSignOutResource,
 )
 from app.application.audit.context import AuditContext
 from app.application.dto.profile import ProfileDTO
 from app.application.use_cases.change_password import ConfirmPasswordChange
+from app.application.use_cases.get_active_organization_name import GetActiveOrganizationName
 from app.application.use_cases.sign_out import SignOut
 from app.domain.entities.credential import SessionCredential
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
 
-@router.get("/me", response_model=ApiResponse[ProfileResource])
+@router.get("/me", response_model=ApiResponse[SessionProfileResource])
 async def get_current_profile(
     profile: ProfileDTO = Depends(require_profile),
-) -> ApiResponse[ProfileResource]:
+    organization_name: GetActiveOrganizationName = Depends(get_active_organization_name_use_case),
+) -> ApiResponse[SessionProfileResource]:
     """Return the authenticated user's profile.
 
     Return 200 with the profile in the response envelope. Return 401 when no
@@ -48,7 +51,7 @@ async def get_current_profile(
     user is authenticated but has no profile.
     """
     return ApiResponse.ok(
-        data=ProfileResource.from_model(profile),
+        data=SessionProfileResource.from_profile(profile, await organization_name.execute(profile)),
         message="Profile retrieved",
     )
 

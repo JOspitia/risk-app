@@ -1573,6 +1573,18 @@ export interface components {
             /** Timestamp */
             timestamp: string;
         };
+        /** ApiResponse[SessionProfileResource] */
+        ApiResponse_SessionProfileResource_: {
+            data?: components["schemas"]["SessionProfileResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
         /** ApiResponse[SessionSignOutResource] */
         ApiResponse_SessionSignOutResource_: {
             data?: components["schemas"]["SessionSignOutResource"] | null;
@@ -3203,6 +3215,46 @@ export interface components {
             temperature: number;
         };
         /**
+         * SessionProfileResource
+         * @description Session-only profile fields; the user administration response is unchanged.
+         */
+        SessionProfileResource: {
+            /** Display Name */
+            display_name?: string | null;
+            /** First Name */
+            first_name: string;
+            /**
+             * Id
+             * Format: uuid
+             * @description User identifier
+             */
+            id: string;
+            /** Last Name */
+            last_name: string;
+            /**
+             * Must Change Password
+             * @default false
+             */
+            must_change_password: boolean;
+            /**
+             * Organization Id
+             * @description The user's effective organization, or null if they belong to none.
+             */
+            organization_id?: string | null;
+            /**
+             * Organization Name
+             * @description The effective organization's name when visible to the user.
+             */
+            organization_name?: string | null;
+            /**
+             * Role
+             * @description The user's effective role
+             */
+            role: string;
+            /** Second Last Name */
+            second_last_name?: string | null;
+        };
+        /**
          * SessionSignOutResource
          * @description Sign-out confirmation.
          */
@@ -3724,7 +3776,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiResponse_ProfileResource_"];
+                    "application/json": components["schemas"]["ApiResponse_SessionProfileResource_"];
                 };
             };
         };

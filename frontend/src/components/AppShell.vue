@@ -14,8 +14,7 @@
  *
  * ADR-79 reorders and relabels the sidebar for management: the order follows how
  * often a decision is taken, the home entry is labeled `Attention`, the role is a
- * readable label, and the organization name is not drawn, because
- * `ProfileResource` carries only `organization_id` (PP-28).
+ * readable label. The organization name comes from the session profile (PP-28).
  *
  * ADR-81 makes the sidebar a drawer below the `lg` breakpoint: a fixed 260 px
  * sidebar leaves 100 px of content at 360 px. The toggle lives in the top bar,
@@ -202,9 +201,12 @@ onBeforeUnmount(() => {
         >
           Vulnerabilities
         </RouterLink>
-        <!-- The active organization name is drawn only when the contract provides
-             it. `ProfileResource` carries `organization_id` and no name, so
-             nothing is drawn in its place (ADR-79, PP-28). -->
+        <span
+          v-if="session.profile?.organization_name"
+          class="hidden min-w-0 truncate text-sm text-text-2 sm:block"
+        >
+          {{ session.profile.organization_name }}
+        </span>
       </div>
 
       <div class="flex items-center gap-4">

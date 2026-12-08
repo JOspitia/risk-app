@@ -8,6 +8,7 @@ response unless explicitly added here (CA-07).
 
 from __future__ import annotations
 
+from typing import Self
 from uuid import UUID
 
 from pydantic import Field
@@ -37,7 +38,7 @@ class ProfileResource(ApiModel):
     must_change_password: bool = False
 
     @classmethod
-    def from_model(cls, profile: ProfileDTO) -> ProfileResource:
+    def from_model(cls, profile: ProfileDTO) -> Self:
         return cls(
             id=profile.id,
             first_name=profile.first_names,
@@ -48,6 +49,20 @@ class ProfileResource(ApiModel):
             organization_id=profile.organization_id,
             must_change_password=profile.must_change_password,
         )
+
+
+class SessionProfileResource(ProfileResource):
+    """Session-only profile fields; the user administration response is unchanged."""
+
+    organization_name: str | None = Field(
+        default=None,
+        description="The effective organization's name when visible to the user.",
+    )
+
+    @classmethod
+    def from_profile(cls, profile: ProfileDTO, name: str | None) -> SessionProfileResource:
+        result = cls.from_model(profile)
+        return result.model_copy(update={"organization_name": name})
 
 
 class SessionSignOutResource(ApiModel):
