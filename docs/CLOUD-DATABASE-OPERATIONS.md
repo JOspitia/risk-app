@@ -92,10 +92,15 @@ Always start here, even for a request that sounds trivial.
 supabase migration list --remote
 ```
 
-Compare the remote history with `supabase/migrations/*.sql`. As of 2026-12-03
-the remote history is synchronized through `041` and there is no migration
+Compare the remote history with `supabase/migrations/*.sql`. As of 2026-12-08
+the remote history is synchronized through `047` and there is no migration
 `028`. Do not continue if the histories differ from what the repository
 expects.
+
+`supabase db push` targets the **local** stack unless `--remote` is passed. A
+push without the flag prints `Target: local stack (127.0.0.1:54322)` and
+reports that the local database is up to date, so it changes nothing in the
+cloud. Read the `Target:` line the CLI prints before confirming any push.
 
 ### 4.1 Row counts without the `service_role` key
 
@@ -361,8 +366,19 @@ changed.
 
 ## 11. Known state as of 2026-12-03
 
-- Remote migrations are synchronized through `041`; there is no migration
-  `028`. Verified on 2026-12-03 with `supabase migration list --remote`.
+- Remote migrations are synchronized through `047`; there is no migration
+  `028`. Verified on 2026-12-08 with `supabase migration list --remote`.
+- Migrations `044`, `045`, `046` and `047` were applied to the cloud on
+  2026-12-08 with `supabase db push --remote`, after the target was verified
+  in the same session. They add the deletion policy of the `responses` bucket
+  and the three-parameter `public.delete_document`, the `dashboard_layouts`
+  table with its policies, and the `public.risk_metrics` and
+  `public.risk_metric_rows` functions (ADR-90, ADR-93). The push was additive:
+  no row was deleted and no backup was taken. The table statistics of section
+  4.1 were **not** re-inspected after the push.
+- After the push, `https://risk-app-beta.vercel.app/` returned `200` and
+  `/api/v1/templates` returned `401` without a session. The report board with
+  a signed-in session was not verified from the agent side.
 - The cloud is **not** empty. `supabase inspect db table-stats --remote` on
   2026-12-03 reported estimated row counts of `organizations` 1, `profiles` 6,
   `organization_members` 6, `documents` 3, `document_analyses` 1, `risks` 4,
@@ -401,6 +417,11 @@ supabase db dump --remote --file .scratch/backup-<date>/schema.sql
 
 # project keys for the scripts: capture into a variable, never print them
 supabase projects api-keys --reveal --output-format json
+
+# apply the pending migrations to the linked project (write; the password is
+# typed at the prompt and never passed with --password; without --remote the
+# command targets the local stack)
+supabase db push --remote
 
 # security review after a change
 supabase db advisors --remote --type all --level warn
