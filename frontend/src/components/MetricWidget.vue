@@ -293,6 +293,10 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
       Only the first groups are shown.
     </p>
 
+    <!-- What the canvas adds to the card, inside its frame: a line that sits
+         below the card overflows the row and the next card paints over it. -->
+    <slot />
+
     <div
       v-if="editable && selected"
       class="mt-3 flex items-center gap-2 border-t border-border pt-3"

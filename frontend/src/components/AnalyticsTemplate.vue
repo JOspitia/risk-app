@@ -310,16 +310,19 @@ function onDragEnd(): void {
           @menu="onMenu(item.index, $event)"
           @resize="resizeWidget(item.index, $event)"
           @drill="emit('drill', item.widget, $event)"
-        />
-        <p
-          v-if="drilledKey !== null && widgetKey(item.widget) === drilledKey"
-          class="mt-2 text-xs text-primary-text"
         >
-          Underlying data open
-          <template v-if="drilledBucket !== null && drilledBucket.trim() !== ''">
-            · {{ drilledBucket }}
-          </template>
-        </p>
+          <!-- Inside the card, so the row grows with it: a line below the card
+               overflows the cell and the card of the next row covers it. -->
+          <p
+            v-if="drilledKey !== null && widgetKey(item.widget) === drilledKey"
+            class="mt-2 text-xs text-primary-text"
+          >
+            Underlying data open
+            <template v-if="drilledBucket !== null && drilledBucket.trim() !== ''">
+              · {{ drilledBucket }}
+            </template>
+          </p>
+        </MetricWidget>
       </div>
     </div>
 
