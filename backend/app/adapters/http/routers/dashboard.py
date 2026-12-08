@@ -66,7 +66,7 @@ async def query_widget_rows(
     use_case: QueryWidgetRows = Depends(case_query_widget_rows),
 ) -> ApiResponse[WidgetRowsResource]:
     """Return the rows behind the number of a widget."""
-    rows = await use_case.execute(ctx, body.widget.to_dto(), body.limit)
+    rows = await use_case.execute(ctx, body.widget.to_dto(), body.limit, body.bucket)
     return ApiResponse.ok(rows_resource(rows), "Underlying data listed")
 
 

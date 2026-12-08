@@ -116,6 +116,9 @@ class WidgetDataRequest(ApiModel):
 
     widget: ReportWidgetRequest
     limit: int = Field(default=50, ge=1, le=100)
+    # The group of the chart the user pressed, when the widget is grouped
+    # (ADR-93). Without it the answer is every row the widget counts.
+    bucket: str | None = Field(default=None, max_length=120)
 
 
 class WidgetVisualResource(ApiModel):

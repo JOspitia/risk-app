@@ -6280,6 +6280,18 @@
         "additionalProperties": false,
         "description": "The widget whose underlying data the user asks for.",
         "properties": {
+          "bucket": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bucket"
+          },
           "limit": {
             "default": 50,
             "maximum": 100.0,

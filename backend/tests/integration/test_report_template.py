@@ -176,6 +176,62 @@ def test_the_underlying_data_honors_the_filters(
     assert [row["key"] for row in rows] == ["rows-open"]
 
 
+def test_the_underlying_data_of_a_group_lists_only_the_rows_of_that_group(
+    client: TestClient,
+    test_user,
+    admin: SupabaseAdmin,
+) -> None:
+    analyst = test_user(role="analyst")
+    _create_risk(admin, analyst, key="group-api", service="API")
+    _create_risk(admin, analyst, key="group-web", service="Web")
+    headers = {"Authorization": f"Bearer {analyst.token}"}
+
+    response = client.post(
+        "/api/v1/dashboard/widgets/data",
+        headers=headers,
+        json={
+            "widget": {"metric": "open", "dimension": "service"},
+            "limit": 10,
+            "bucket": "Web",
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    rows = response.json()["data"]["rows"]
+    # The drill-down of one group of the chart lists that group, and the group
+    # is computed by the database with the expression the chart uses (ADR-93).
+    assert [row["key"] for row in rows] == ["group-web"]
+
+    every_row = client.post(
+        "/api/v1/dashboard/widgets/data",
+        headers=headers,
+        json={"widget": {"metric": "open", "dimension": "service"}, "limit": 10},
+    )
+    assert every_row.status_code == 200, every_row.text
+    assert [row["key"] for row in every_row.json()["data"]["rows"]] == [
+        "group-api",
+        "group-web",
+    ]
+
+
+def test_the_underlying_data_rejects_a_group_the_widget_cannot_produce(
+    client: TestClient,
+    test_user,
+) -> None:
+    analyst = test_user(role="analyst")
+    headers = {"Authorization": f"Bearer {analyst.token}"}
+
+    response = client.post(
+        "/api/v1/dashboard/widgets/data",
+        headers=headers,
+        json={"widget": {"metric": "open"}, "limit": 10, "bucket": "Web"},
+    )
+
+    # A domain rule that the request breaks answers 400 with its own code.
+    assert response.status_code == 400, response.text
+    assert response.json()["errors"][0]["code"] == "validation_error"
+
+
 def test_the_layout_keeps_the_visual_and_the_filters(
     client: TestClient,
     test_user,

@@ -381,7 +381,11 @@ class QueryReportMetrics:
 
 @dataclass(frozen=True)
 class QueryWidgetRows:
-    """Return the rows behind the number of a widget (ADR-90)."""
+    """Return the rows behind the number of a widget (ADR-90).
+
+    A drill-down asks for the rows of **one group** of the chart, so the group
+    is optional: without it the answer is every row the widget counts (ADR-93).
+    """
 
     metrics: ReportMetricsRepository
 
@@ -390,11 +394,18 @@ class QueryWidgetRows:
         ctx: AuditContext,
         widget: ReportWidgetDTO,
         limit: int = DEFAULT_ROWS,
+        bucket: str | None = None,
     ) -> WidgetRowsDTO:
         ctx.require(VIEW_DOCUMENTS_PERMISSION)
         report_rules.validate_widget(_domain_widget(widget))
+        report_rules.validate_bucket(widget.dimension, bucket)
         bounded = min(max(limit, 1), MAX_ROWS)
-        rows = await self.metrics.metric_rows(**_row_arguments(widget), limit=bounded)
+        rows = await self.metrics.metric_rows(
+            **_row_arguments(widget),
+            dimension=widget.dimension,
+            bucket=bucket,
+            limit=bounded,
+        )
         return WidgetRowsDTO(
             rows=[_row_from_payload(row) for row in rows],
             truncated=len(rows) >= bounded,

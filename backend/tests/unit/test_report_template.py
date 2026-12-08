@@ -214,6 +214,42 @@ async def test_the_rows_are_bounded_by_the_limit_of_the_request() -> None:
     assert rows.rows[0].target_date is not None
 
 
+async def test_the_drill_down_asks_for_the_rows_of_the_group_that_was_pressed() -> None:
+    repository = FakeMetricsRepository()
+    use_case = QueryWidgetRows(repository)
+
+    await use_case.execute(_context(), _widget(dimension="service"), bucket="Web")
+
+    assert repository.row_calls[0]["dimension"] == "service"
+    assert repository.row_calls[0]["bucket"] == "Web"
+
+
+async def test_the_rows_of_a_widget_without_a_group_are_the_rows_of_the_whole_widget() -> None:
+    repository = FakeMetricsRepository()
+    use_case = QueryWidgetRows(repository)
+
+    await use_case.execute(_context(), _widget(dimension="status"))
+
+    assert repository.row_calls[0]["dimension"] == "status"
+    assert repository.row_calls[0]["bucket"] is None
+
+
+async def test_a_group_of_a_widget_that_does_not_group_is_rejected() -> None:
+    use_case = QueryWidgetRows(FakeMetricsRepository())
+
+    with pytest.raises(DomainValidationError):
+        await use_case.execute(_context(), _widget(), bucket="Web")
+
+
+async def test_a_group_the_dimension_cannot_produce_is_rejected() -> None:
+    use_case = QueryWidgetRows(FakeMetricsRepository())
+
+    with pytest.raises(DomainValidationError):
+        await use_case.execute(_context(), _widget(dimension="age"), bucket="0-3 days")
+    with pytest.raises(DomainValidationError):
+        await use_case.execute(_context(), _widget(dimension="service"), bucket="   ")
+
+
 async def test_a_layout_that_does_not_match_the_contract_falls_back_to_the_default() -> None:
     repository = FakeLayoutRepository([{"metric": "open", "visual": {"type": "spiral"}}])
     use_case = GetReportLayout(repository)

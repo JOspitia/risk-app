@@ -55,6 +55,8 @@ class ReportMetricsRepositorySupabase(ReportMetricsRepository):
         threshold_days: int,
         service: str | None,
         filters: dict[str, list[str]],
+        dimension: str,
+        bucket: str | None,
         limit: int,
     ) -> list[dict[str, Any]]:
         payload = await self._client.call_rpc(
@@ -67,6 +69,8 @@ class ReportMetricsRepositorySupabase(ReportMetricsRepository):
                 "p_service": service,
                 "p_filters": filters,
                 "p_limit": limit,
+                "p_dimension": dimension,
+                "p_bucket": bucket,
             },
         )
         if not isinstance(payload, list):

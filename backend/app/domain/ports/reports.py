@@ -34,6 +34,8 @@ class ReportMetricsRepository(Protocol):
         threshold_days: int,
         service: str | None,
         filters: dict[str, list[str]],
+        dimension: str,
+        bucket: str | None,
         limit: int,
     ) -> list[dict[str, Any]]: ...
 

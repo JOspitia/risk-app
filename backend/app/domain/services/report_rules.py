@@ -197,6 +197,28 @@ def validate_filters(filters: tuple[tuple[str, tuple[str, ...]], ...]) -> None:
                 )
 
 
+def validate_bucket(dimension: str, bucket: str | None) -> None:
+    """Reject a group the dimension of the widget cannot produce (ADR-93).
+
+    A drill-down asks for the rows of one group of a chart. The group only
+    exists when the widget groups its findings, and the buckets of `age` are a
+    fixed sequence, so a group outside that sequence is a request that could
+    never match a row.
+    """
+    if bucket is None:
+        return
+    if dimension == "none":
+        raise DomainValidationError("A group needs a widget that groups its findings")
+    if not bucket.strip():
+        raise DomainValidationError("The group is blank")
+    if len(bucket) > MAX_VALUE_LENGTH:
+        raise DomainValidationError(
+            f"The group is too long ({len(bucket)} characters): {bucket!r}"
+        )
+    if dimension == "age" and bucket not in AGE_BUCKETS:
+        raise DomainValidationError(f"Unknown age group: {bucket}")
+
+
 def validate_widget(widget: ReportWidget) -> None:
     """Reject a widget whose data, presentation, filters, sort, or grid size is invalid."""
     metric_rules.validate_widget(
