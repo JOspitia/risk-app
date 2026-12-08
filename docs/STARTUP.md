@@ -371,6 +371,19 @@ specified password. Users are created through the Supabase **administration API*
 (`service_role`), never with an `insert` into `auth.users`: for the same reason
 `supabase/seed.sql` does not include users.
 
+### Reuse local test accounts without resetting passwords
+
+For manual validation, reuse the appropriate test account from the table above. Use the
+administrator account for end-to-end checks and the analyst or auditor account when
+verifying role restrictions. Use these accounts only with the local Supabase instance.
+
+Store passwords in a password manager entry labeled **Risk-app — local test accounts**.
+This guide records account identifiers and roles only. Do not put current passwords in
+Markdown, task notes, pull requests, or chat. If the saved password is missing or no
+longer works, verify that the target is local, follow the test-user seeding procedure
+above, and update the password manager entry. The seeder can reset existing test
+accounts, so do not rerun it just to look up a password.
+
 ### Demo data for the risk portfolio
 
 The dashboard is empty until an analysis with findings exists. To walk through
