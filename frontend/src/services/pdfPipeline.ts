@@ -22,6 +22,22 @@ const WORKER_UNAVAILABLE =
   'The document could not be read in this browser.'
 
 /**
+ * Whether a message is the answer of the request with this identifier.
+ *
+ * A module worker also receives messages that are not answers: the dev server
+ * sends its own handshake to the worker before the first request is answered.
+ * Accepting one of them as an answer made the extraction resolve with no
+ * pages, and the analysis stopped as if the document were empty.
+ */
+function isAnswerTo(id: number, message: unknown): message is EtlResponse {
+  return (
+    typeof message === 'object' &&
+    message !== null &&
+    (message as { id?: unknown }).id === id
+  )
+}
+
+/**
  * Reads the pages of the document in the ETL worker.
  *
  * The worker is created for one document and terminated afterwards: a
@@ -31,20 +47,29 @@ async function extractInWorker(file: File): Promise<string[]> {
   const worker = new Worker(new URL('../workers/etl.worker.ts', import.meta.url), {
     type: 'module',
   })
+  const request: EtlRequest = { id: 1, file }
   try {
     return await new Promise<string[]>((resolve, reject) => {
-      worker.onmessage = (event: MessageEvent<EtlResponse>) => {
+      worker.onmessage = (event: MessageEvent<unknown>) => {
         const response = event.data
+        if (!isAnswerTo(request.id, response)) {
+          // Not the answer of this request: the worker is still working.
+          return
+        }
         if (response.error !== undefined) {
           reject(new Error(response.error))
           return
         }
-        resolve(response.pages ?? [])
+        if (response.pages === undefined) {
+          // An answer without pages and without a reason is not a result.
+          reject(new Error(WORKER_UNAVAILABLE))
+          return
+        }
+        resolve(response.pages)
       }
       worker.onerror = () => {
         reject(new Error(WORKER_UNAVAILABLE))
       }
-      const request: EtlRequest = { id: 1, file }
       worker.postMessage(request)
     })
   } finally {

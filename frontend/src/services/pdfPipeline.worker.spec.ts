@@ -36,6 +36,8 @@ class FakeWorker {
   static instances: FakeWorker[] = []
   /** The answer the worker sends back. */
   static answer: { id: number; pages?: string[]; error?: string } = { id: 1, pages: ['Page one'] }
+  /** Messages the worker sends before the answer, one per turn of the event loop. */
+  static prelude: unknown[] = []
   /** How many turns of the event loop the worker waits before answering. */
   static turns = 2
 
@@ -57,6 +59,12 @@ class FakeWorker {
     this.posted.push(message)
     let remaining = FakeWorker.turns
     const answer = (): void => {
+      const prelude = FakeWorker.prelude.shift()
+      if (prelude !== undefined) {
+        this.onmessage?.({ data: prelude } as MessageEvent)
+        setTimeout(answer, 0)
+        return
+      }
       remaining -= 1
       if (remaining > 0) {
         setTimeout(answer, 0)
@@ -94,6 +102,7 @@ describe('the ETL in a Web Worker', () => {
   beforeEach(() => {
     FakeWorker.instances = []
     FakeWorker.answer = { id: 1, pages: ['Page one'] }
+    FakeWorker.prelude = []
     FakeWorker.turns = 2
     vi.stubGlobal('Worker', FakeWorker)
     vi.mocked(getDocument).mockReset()
@@ -129,6 +138,29 @@ describe('the ETL in a Web Worker', () => {
     clearInterval(timer)
     // The extraction was pending and the interface thread kept working.
     expect(ticks).toBeGreaterThan(0)
+  })
+
+  it('ignores the messages that are not the answer of the request', async () => {
+    // The dev server sends its own handshake to a module worker, and another
+    // request may be in flight: neither is the answer of this extraction.
+    FakeWorker.prelude = [
+      { sourceName: 'worker', targetName: 'main', action: 'ready', data: {} },
+      { id: 99, pages: ['The answer of another request'] },
+      null,
+    ]
+
+    const pages = await extractPdfPages(FILE)
+
+    expect(pages).toEqual(['Page one'])
+  })
+
+  it('fails when the worker answers without pages and without a reason', async () => {
+    // Resolving with no pages would look like an empty document.
+    FakeWorker.answer = { id: 1 }
+
+    await expect(extractPdfPages(FILE)).rejects.toThrow(
+      'The document could not be read in this browser.',
+    )
   })
 
   it('answers with the pages the worker read', async () => {

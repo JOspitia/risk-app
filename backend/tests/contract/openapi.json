@@ -675,6 +675,53 @@
         "title": "ApiResponse[EngineConfigurationResource]",
         "type": "object"
       },
+      "ApiResponse_InferenceResult_": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InferenceResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "timestamp"
+        ],
+        "title": "ApiResponse[InferenceResult]",
+        "type": "object"
+      },
       "ApiResponse_JobResource_": {
         "properties": {
           "data": {
@@ -3590,6 +3637,42 @@
           "max_tokens"
         ],
         "title": "InferenceRequest",
+        "type": "object"
+      },
+      "InferenceResult": {
+        "description": "One completion and the metadata the client needs to read it.\n\n`finish_reason` and `completion_tokens` are metadata of the call: they carry\nno document text. Without them the client cannot tell a truncated answer\nfrom an invalid one, and a truncated answer is retried unchanged (ADR-94).",
+        "properties": {
+          "completion_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completion Tokens"
+          },
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "finish_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finish Reason"
+          }
+        },
+        "required": [
+          "content"
+        ],
+        "title": "InferenceResult",
         "type": "object"
       },
       "ManageRiskRequest": {
@@ -8006,7 +8089,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiResponse_dict_str__str__"
+                  "$ref": "#/components/schemas/ApiResponse_InferenceResult_"
                 }
               }
             },
