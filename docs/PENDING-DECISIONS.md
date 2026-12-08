@@ -519,7 +519,7 @@ working documents and not the source of truth.
 | PP-12 | The **duration of the signed download URL** | HU-09 parameter `signed_url_duration` | Low. Assumed to be 1 hour. Confirm with the customer |
 | PP-13 | The **specific risk fields** to be extracted | HU-07 section 4, HU-10 comparison of findings, `docs/VULNERABILITY-TRACKER-REFERENCE-ANALYSIS.md` §4, `docs/ANALYSIS-RESULT-CONTRACT.md` | **High.** Depends on the customer. Without this, the extraction template remains generic and the demo does not show its real value. **The prototype analysis provides the form, not the answer**. **Assumption applied in HU-10:** the comparison counts as *detected fields* keys other than `data` with a value other than `null` in at least one risk (ADR-49). With the current generic template the count is zero, and the "number of fields dropped" notice will appear only when the customer defines the fields. The synthetic PDF provides a provisional example of fields (page 3), not an approved template or rubric |
 | PP-16 | **Which permission each role-catalog operation requires**: writing currently requires `users.manage` and reading requires `organization.manage` | HU-02 (scope, section 2; criterion CA-09) | Low. **Assumption applied:** writing requires `users.manage` (the administration permission already in the matrix), and reading requires `organization.manage`, as named in HU-02 section 7.3. If the customer wants one permission for both, change it in a use case |
-| PP-17 | **Can an organization's administrator write the profile of a user from another organization** | HU-02 (implementation, migration 015), HU-03 (implementation) | Medium. **Reading** is already isolated by organization (migration 015). For **writing**, HU-03 writes the profile and membership **using the actor's JWT**, and the use case checks membership before writing, so the API does not touch anyone from another organization. The **`profiles_update` policy** remains open: it still lets anyone with `users.manage` write any profile through PostgREST, and it must be decided whether that should return 404 or 403 (see PP-18) |
+| PP-17 | **Organization isolation for administrative profile writes** | HU-03 and ADR-98 | **Closed** — migration 049 adds an explicit active-organization membership requirement to `profiles_update` |
 | PP-18 | **403 or 404 for a user from another organization**: reading responds 404 (ADR-30) and writing responds 403 (HU-03 SP-11) | HU-03 (implementation, section 11.2) | Half. Today the two coexist: 403 says "it exists, but it is not yours" and 404 confirms nothing. **Question for the client:** Is it unified in 404 (the policy of not confirming existence) or is it unified in 403 (the distinction that the HU-03 wants)? |
 | PP-19 | **Pagination of the user list**: currently returns the full list | HU-03 (implementation, section 11.5) | Low. `SKILL.md` 8 requires `(page, size)` with metadata, and the envelope (`success`, `message`, `data`, `errors`, `timestamp`) has nowhere to put it. With ~200 users per organization, the full list fits. Once the paginated envelope format is decided, apply it here and to the other lists |
 | PP-20 | **The SMTP port of the local stack** | HU-03 §4.1 | **Closed.** Supabase publishes Mailpit SMTP on `54325` and the inbox on `54324`. Verified a synthetic delivery from the API container via `host.docker.internal:54325`; integration tests continue to use a separate SMTP server |
@@ -681,33 +681,16 @@ who administers users, or someone else?
 
 ### PP-17 — Organization Isolation for `profiles`
 
-**What is being decided.** Whether an organization's administrator can view and modify the
-profile of a user in **another** organization.
+**Resolution (ADR-98).** Migration 049 makes the existing organization boundary
+explicit in `profiles_update`. In both `USING` and `WITH CHECK`, the administrative
+branch requires the target to be a member of the actor's active organization,
+in addition to the active-account and `users.manage` checks. Self updates remain
+subject to the existing privilege-column trigger and read policy.
 
-**What is already decided in HU-02.** **Reading** is isolated: migration 015 changes the
-`profiles_read` policy so that the `users.manage` branch only sees profiles in the
-actor's active organization. Previously, an administrator in organization A could read
-anyone's profile.
-
-**What remains open.** **Writing**: `profiles_update` still uses the same branch
-without an organization filter. PostgreSQL also applies the read policy to `UPDATE`, so the
-administrator currently **cannot** change another user's profile (the row is not visible),
-but the policy should state this explicitly instead of relying on that effect.
-
-**Why it was not closed here.** Changing a user's role, status, or organization is covered
-by **HU-03** (assigning roles and memberships), and HU-01 tests depended on an administrator
-being able to administer another user. HU-02 establishes read isolation, which its criteria
-require, and reports this gap instead of hiding it.
-
-**What HU-03 did (2026-11-28).** User administration writes the profile and membership
-**using the actor's JWT**, not the service key: RLS decides, and the use case checks the
-user's membership in the actor's organization **before** writing. Therefore, the API does
-not touch anyone from another organization, and the response is 403 (SP-11).
-
-The **`profiles_update` policy** remains open: through PostgREST, using the actor's
-JWT, an administrator with `users.manage` can still write any profile. This path does
-not exist in the application, but the policy should state this explicitly instead of relying
-on an incidental effect. The response to return must also be decided (PP-18).
+The HU-03 use case still checks membership and applies the existing public
+responses. The migration does not change `profiles_read`, role grants, membership
+writes, or PP-18's disclosure decision. Run `supabase/verification/profile_write_policy.sql`
+against a local database with migration 049 to check the policy clauses.
 
 ### PP-21 — Who Can Change the Team Engine Policy
 
