@@ -10,6 +10,10 @@
 - **Blocks:** HU-10 (reanalysis)
 - **Blocked by:** HU-01 (session), HU-02 (permissions), HU-07 (the result exists)
 
+**Browser acceptance (ADR-99):** A signed-in user with `documents.view` can open
+`/documents` and `/documents/:id`. Without it, both URLs redirect to Home before
+rendering the document view. The API still responds as specified in SP-03.
+
 ---
 
 ## 1. Title and description
