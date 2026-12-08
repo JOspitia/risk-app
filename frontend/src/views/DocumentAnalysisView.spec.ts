@@ -768,6 +768,46 @@ describe('DocumentAnalysisView', () => {
     expect(bar.attributes('aria-valuenow')).toBe('33')
   })
 
+  it('reports only the step labels the server accepts', async () => {
+    // The server answers 422 to any other step, the job loses its heartbeat,
+    // and the progress of the analysis is not recorded.
+    doubles.analyzePages.mockImplementation(
+      async (_pages: string[], options: AnalysisOptions) => {
+        options.onProgress?.({ stage: 'extraction', completed: 1, total: 1 })
+        options.onProgress?.({
+          stage: 'block',
+          completed: 2,
+          total: 5,
+          startPage: 1,
+          endPage: 3,
+        })
+        options.onProgress?.({ stage: 'reduce', completed: 1, total: 2 })
+        return RESULT
+      },
+    )
+
+    const wrapper = await mountView()
+
+    await pressAnalyze(wrapper)
+
+    const reports = doubles.post.mock.calls
+      .filter(([path]) => path === '/api/v1/jobs/{job_id}/progress')
+      .map(([, options]) => (options as {
+        body: { current_step: string; activities: { type: string }[] }
+      }).body)
+
+    expect(reports.map((body) => body.current_step))
+      .toContain('Block 2 of 5 analyzed. Pages 1-3.')
+    expect(reports.map((body) => body.current_step))
+      .toContain('Consolidating partial summaries: 1 of 2.')
+    expect(reports.some((body) => body.current_step.includes('Inference in progress'))).toBe(false)
+    expect(reports.some((body) => body.current_step.includes('page by page'))).toBe(false)
+    // The extraction stage is neither a block nor a consolidation: it is
+    // reported once, when the text is extracted.
+    const reduceReports = reports.filter((body) => body.activities[0]?.type === 'reduce')
+    expect(reduceReports).toHaveLength(1)
+  })
+
   it('reports a submission failure and allows retry without rerunning analysis', async () => {
     // SP-09: analysis is complete; only submission remains.
     doubles.post.mockImplementation(async (path: string) => {

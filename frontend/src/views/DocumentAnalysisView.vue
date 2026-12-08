@@ -691,6 +691,9 @@ async function analyze(): Promise<void> {
       errorTone.value = 'warning'
       error.value =
         'Analysis completed on this device, but the result could not be sent. Retry sending without running the analysis again.'
+      // The server says which part of the result it rejected: keep that reason
+      // visible instead of hiding it behind the generic notice.
+      logConsoleEvent(`The server rejected the result: ${messageOf(failure, 'unknown reason')}`)
     } else {
       if (jobId.value !== null) {
         void reportJob(
@@ -746,13 +749,21 @@ function recordProgress(event: AnalysisProgressEvent): void {
       : Math.floor(90 + (event.completed * 8) / event.total)
     : 0
   if (advance > percentage.value) percentage.value = advance
+  // The extraction stage is already reported when the text is extracted: it
+  // is not a block and not a consolidation.
+  if (event.stage !== 'block' && event.stage !== 'reduce') return
   const type = event.stage === 'block' ? 'block' : 'reduce'
   const message = event.stage === 'block'
      ? `Block ${event.completed} of ${event.total} completed.`
      : `Consolidation ${event.completed} of ${event.total}.`
+  // The server accepts a fixed list of step labels and rejects any other text
+  // with 422: the step reported here is the label, never what the screen shows.
+  const step = event.stage === 'block'
+    ? `Block ${event.completed} of ${event.total} analyzed. Pages ${event.startPage}-${event.endPage}.`
+    : `Consolidating partial summaries: ${event.completed} of ${event.total}.`
   reportQueue = reportQueue.then(() => reportJob(
     percentage.value,
-    progressDescription.value,
+    step,
     type,
     message,
     'in_progress',
