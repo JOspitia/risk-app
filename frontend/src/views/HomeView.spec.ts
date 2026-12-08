@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
   workspacePreview: vi.fn(async () => {}),
   workspaceSave: vi.fn(async () => true),
   workspaceReset: vi.fn(async () => true),
-  workspaceOpenRows: vi.fn(async () => {}),
+  workspaceOpenRows: vi.fn(async (_widget: ReportWidget, _bucket: string) => {}),
   workspaceCloseRows: vi.fn(),
   workspaceFailed: false,
   workspaceWidgets: [] as ReportWidget[],
@@ -44,6 +44,7 @@ vi.mock('@/stores/metricsWorkspace', () => ({
     failed: mocks.workspaceFailed,
     error: null,
     drilledKey: null,
+    drilledBucket: null,
     rows: [],
     rowsLoading: false,
     rowsTruncated: false,
@@ -326,7 +327,7 @@ describe('HomeView', () => {
     expect(wrapper.find('aside[aria-label="Widget inspector"]').exists()).toBe(false)
   })
 
-  it('opens the rows behind the number of a widget', async () => {
+  it('opens the rows behind the number of a widget, of the group that was pressed', async () => {
     const { wrapper } = await mountHome()
 
     const drills = wrapper.findAll('[data-testid="chart-drill"]')
@@ -334,5 +335,6 @@ describe('HomeView', () => {
     await drills[0]?.trigger('click')
 
     expect(mocks.workspaceOpenRows).toHaveBeenCalledTimes(1)
+    expect(mocks.workspaceOpenRows.mock.calls[0]?.[1]).toBe('API')
   })
 })

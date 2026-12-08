@@ -52,6 +52,8 @@ const props = defineProps<{
   editable: boolean
   /** The key of the widget whose rows are open. */
   drilledKey: string | null
+  /** The group of the drilled widget whose rows are open, when it has one. */
+  drilledBucket: string | null
   /** The rows behind the drilled number. */
   rows: WidgetRow[]
   /** Whether the rows are being loaded. */
@@ -65,8 +67,8 @@ const emit = defineEmits<{
   select: [key: string]
   /** The studio changed the order, the size, or the widgets of the canvas. */
   'update:widgets': [widgets: ReportWidget[]]
-  /** The user opens the rows behind the number of one widget. */
-  drill: [widget: ReportWidget]
+  /** The user opens the rows behind the number of one widget, of one group. */
+  drill: [widget: ReportWidget, bucket: string]
 }>()
 
 const draggedIndex = ref<number | null>(null)
@@ -172,7 +174,10 @@ const drilledTitle = computed(() => {
   if (props.drilledKey === null) return ''
   const index = props.widgets.findIndex((widget) => widgetKey(widget) === props.drilledKey)
   const widget = props.widgets[index]
-  return widget === undefined ? '' : regionLabel(widget, index)
+  if (widget === undefined) return ''
+  const title = regionLabel(widget, index)
+  const bucket = props.drilledBucket?.trim() ?? ''
+  return bucket === '' ? title : `${title} · ${bucket}`
 })
 
 function resultFor(widget: ReportWidget): WidgetResult | null {
@@ -304,13 +309,16 @@ function onDragEnd(): void {
           @select="emit('select', widgetKey(item.widget))"
           @menu="onMenu(item.index, $event)"
           @resize="resizeWidget(item.index, $event)"
-          @drill="emit('drill', item.widget)"
+          @drill="emit('drill', item.widget, $event)"
         />
         <p
           v-if="drilledKey !== null && widgetKey(item.widget) === drilledKey"
           class="mt-2 text-xs text-primary-text"
         >
           Underlying data open
+          <template v-if="drilledBucket !== null && drilledBucket.trim() !== ''">
+            · {{ drilledBucket }}
+          </template>
         </p>
       </div>
     </div>

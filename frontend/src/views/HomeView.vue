@@ -249,13 +249,14 @@ async function saveDraft(): Promise<void> {
   }
 }
 
-/** Open or close the rows behind the number of a widget. */
-function onDrill(widget: ReportWidget): void {
-  if (workspace.drilledKey === widgetKey(widget)) {
+/** Open or close the rows behind the number of a widget, of one of its groups. */
+function onDrill(widget: ReportWidget, bucket: string): void {
+  const group = bucket.trim() === '' ? null : bucket
+  if (workspace.drilledKey === widgetKey(widget) && workspace.drilledBucket === group) {
     workspace.closeRows()
     return
   }
-  void workspace.openRows(widget)
+  void workspace.openRows(widget, bucket)
 }
 
 onBeforeUnmount(() => {
@@ -355,6 +356,7 @@ onMounted(async () => {
               :selected-key="selectedKey"
               :editable="editing"
               :drilled-key="workspace.drilledKey"
+              :drilled-bucket="workspace.drilledBucket"
               :rows="workspace.rows"
               :rows-loading="workspace.rowsLoading"
               :rows-truncated="workspace.rowsTruncated"

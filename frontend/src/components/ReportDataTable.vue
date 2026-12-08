@@ -74,7 +74,6 @@ function readableScore(value: number | null): string {
     >
       <thead>
         <tr>
-          <TableColumn header>Key</TableColumn>
           <TableColumn header>Title</TableColumn>
           <TableColumn header>Status</TableColumn>
           <TableColumn header>Owner</TableColumn>
@@ -91,10 +90,7 @@ function readableScore(value: number | null): string {
           v-for="row in rows"
           :key="row.id"
         >
-          <TableColumn scope="row">
-            <span class="font-mono">{{ row.key }}</span>
-          </TableColumn>
-          <TableColumn>{{ row.title }}</TableColumn>
+          <TableColumn scope="row">{{ row.title }}</TableColumn>
           <TableColumn>
             <StatusBadge
               :text="statusLabel(row.status)"

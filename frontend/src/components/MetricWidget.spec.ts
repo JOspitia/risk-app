@@ -20,7 +20,7 @@ const MetricChartStub = defineComponent({
   },
   emits: ['drill'],
   template:
-    '<button type="button" data-testid="chart-drill" @click="$emit(\'drill\')">Open data</button>',
+    '<button type="button" data-testid="chart-drill" @click="$emit(\'drill\', \'API\')">Open data</button>',
 })
 
 function widget(overrides: Partial<ReportWidget> = {}, visual: Partial<WidgetVisual> = {}): ReportWidget {
@@ -217,12 +217,12 @@ describe('MetricWidget', () => {
     expect(studio.emitted('select')).toHaveLength(3)
   })
 
-  it('emits drill when the chart opens the underlying data', async () => {
+  it('emits drill with the group the chart pressed', async () => {
     const wrapper = mountWidget()
 
     await wrapper.get('[data-testid="chart-drill"]').trigger('click')
 
-    expect(wrapper.emitted('drill')).toHaveLength(1)
+    expect(wrapper.emitted('drill')).toEqual([['API']])
   })
 
   it('does not draw a value when the result is not available', () => {

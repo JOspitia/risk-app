@@ -3428,6 +3428,8 @@ export interface components {
          * @description The widget whose underlying data the user asks for.
          */
         WidgetDataRequest: {
+            /** Bucket */
+            bucket?: string | null;
             /**
              * Limit
              * @default 50

@@ -54,8 +54,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   /** The user selects the widget. */
   select: []
-  /** The user opens the rows behind the number. */
-  drill: []
+  /** The user opens the rows behind the number, with the group they pressed. */
+  drill: [bucket: string]
   /** The corner menu opened, closed, or one of its actions was chosen. */
   menu: [action: MenuAction]
   /** The user changes the size of the widget in the grid. */
@@ -277,7 +277,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
       :buckets="result.buckets"
       :total="result.total"
       :visual="visual"
-      @drill="emit('drill')"
+      @drill="emit('drill', $event)"
     />
     <p
       v-else

@@ -20,13 +20,19 @@ export async function queryMetrics(widgets: ReportWidgetInput[]): Promise<Widget
   return result.data?.data?.widgets ?? []
 }
 
-/** Ask the backend for the rows behind the number of a widget. */
+/**
+ * Ask the backend for the rows behind the number of a widget.
+ *
+ * `bucket` is the group of the chart the user pressed; without it the answer
+ * is every row the widget counts.
+ */
 export async function queryWidgetRows(
   widget: ReportWidgetInput,
   limit = 50,
+  bucket: string | null = null,
 ): Promise<WidgetRows> {
   const result = await apiClient.POST('/api/v1/dashboard/widgets/data', {
-    body: { widget, limit },
+    body: { widget, limit, bucket },
   })
   if (!result.response.ok) throw errorFromResponse(result.error, result.response.status)
   return (

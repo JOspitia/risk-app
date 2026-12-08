@@ -15,7 +15,7 @@ const MetricChartStub = defineComponent({
   },
   emits: ['drill'],
   template:
-    '<button type="button" data-testid="chart-drill" @click="$emit(\'drill\')">Open data</button>',
+    '<button type="button" data-testid="chart-drill" @click="$emit(\'drill\', \'API\')">Open data</button>',
 })
 
 const ReportDataTableStub = defineComponent({
@@ -55,6 +55,7 @@ function mountTemplate(options: {
   selectedKey?: string | null
   editable?: boolean
   drilledKey?: string | null
+  drilledBucket?: string | null
   rows?: WidgetRow[]
   rowsLoading?: boolean
   rowsTruncated?: boolean
@@ -68,6 +69,7 @@ function mountTemplate(options: {
       selectedKey: options.selectedKey ?? null,
       editable: options.editable ?? true,
       drilledKey: options.drilledKey ?? null,
+      drilledBucket: options.drilledBucket ?? null,
       rows: options.rows ?? [],
       rowsLoading: options.rowsLoading ?? false,
       rowsTruncated: options.rowsTruncated ?? false,
@@ -283,14 +285,14 @@ describe('AnalyticsTemplate', () => {
     expect(shorter[0]).toMatchObject({ width: 3, height: 1 })
   })
 
-  it('drills into the widget whose number was clicked', async () => {
+  it('drills into the widget and the group whose mark was clicked', async () => {
     const first = widget({ metric: 'open' })
     const second = widget({ metric: 'overdue' })
     const wrapper = mountTemplate({ widgets: [first, second], editable: false })
 
     await cell(wrapper, 1).get('[data-testid="chart-drill"]').trigger('click')
 
-    expect(wrapper.emitted('drill')).toEqual([[second]])
+    expect(wrapper.emitted('drill')).toEqual([[second, 'API']])
   })
 
   it('marks the drilled widget and shows its rows below the canvas', () => {
@@ -322,6 +324,19 @@ describe('AnalyticsTemplate', () => {
     expect(cell(wrapper, 1).attributes('data-drilled')).toBe('true')
     expect(cell(wrapper, 1).text()).toContain('Underlying data open')
     expect(wrapper.get('[data-testid="report-data-table"]').text()).toBe('Widget 2')
+  })
+
+  it('names the group whose rows are open', () => {
+    const first = widget({ metric: 'open', dimension: 'service' })
+    const wrapper = mountTemplate({
+      widgets: [first],
+      editable: false,
+      drilledKey: widgetKey(first),
+      drilledBucket: 'Web',
+    })
+
+    expect(cell(wrapper, 0).text().replace(/\s+/g, ' ')).toContain('Underlying data open · Web')
+    expect(wrapper.get('[data-testid="report-data-table"]').text()).toBe('Widget 1 · Web')
   })
 
   it('keeps the underlying rows closed when no widget is drilled into', () => {

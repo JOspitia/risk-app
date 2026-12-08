@@ -43,6 +43,8 @@ export const useMetricsWorkspaceStore = defineStore('metricsWorkspace', () => {
   const error = ref<string | null>(null)
   /** The widget whose rows are open, identified by its key. */
   const drilledKey = ref<string | null>(null)
+  /** The group of that widget whose rows are open, when the user pressed one. */
+  const drilledBucket = ref<string | null>(null)
   /** The rows behind the number of the widget the user drilled into. */
   const rows = ref<WidgetRows['rows']>([])
   /** Whether the rows are being loaded. */
@@ -144,18 +146,21 @@ export const useMetricsWorkspaceStore = defineStore('metricsWorkspace', () => {
   }
 
   /**
-   * Open the rows behind the number of a widget.
+   * Open the rows behind the number of a widget, of one of its groups.
    *
    * The drill-down is conservative: it opens the rows of the widget the user
-   * clicked, not a filter for the whole report.
+   * clicked, and only the rows of the group they pressed, never a filter for
+   * the whole report. A widget that groups nothing opens every row it counts.
    */
-  async function openRows(widget: ReportWidget): Promise<void> {
+  async function openRows(widget: ReportWidget, bucket = ''): Promise<void> {
+    const group = bucket.trim() === '' ? null : bucket
     drilledKey.value = widgetKey(widget)
+    drilledBucket.value = group
     rowsLoading.value = true
     rows.value = []
     rowsTruncated.value = false
     try {
-      const answer = await queryWidgetRows(toInput(widget), 50)
+      const answer = await queryWidgetRows(toInput(widget), 50, group)
       rows.value = answer.rows
       rowsTruncated.value = answer.truncated
     } catch (failure) {
@@ -169,6 +174,7 @@ export const useMetricsWorkspaceStore = defineStore('metricsWorkspace', () => {
   /** Close the rows behind a number. */
   function closeRows(): void {
     drilledKey.value = null
+    drilledBucket.value = null
     rows.value = []
     rowsTruncated.value = false
   }
@@ -182,6 +188,7 @@ export const useMetricsWorkspaceStore = defineStore('metricsWorkspace', () => {
     failed,
     error,
     drilledKey,
+    drilledBucket,
     rows,
     rowsLoading,
     rowsTruncated,

@@ -45,14 +45,16 @@ describe('ReportDataTable', () => {
 
     const rows = wrapper.findAll('tbody tr')
     expect(rows).toHaveLength(2)
-    expect(rows[0]?.text()).toContain('RISK-1')
     expect(rows[0]?.text()).toContain('Missing authorization check')
     expect(rows[0]?.text()).toContain('Open')
     expect(rows[0]?.text()).toContain('Ada Lovelace')
     expect(rows[0]?.text()).toContain('Payments API')
     expect(rows[0]?.text()).toContain('7.5')
 
-    // A raw key is never a label: the status reads as words.
+    // The key of the finding is an identifier of the application, not
+    // information the reader came for: the table does not show it (ADR-93).
+    expect(rows[0]?.text()).not.toContain('RISK-1')
+    // A raw status is never a label: the status reads as words.
     expect(rows[1]?.text()).toContain('Closed')
     expect(rows[1]?.text()).not.toContain('closed')
     // An absent value is an em dash, not an empty cell.
