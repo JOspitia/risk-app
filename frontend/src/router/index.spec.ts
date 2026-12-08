@@ -67,14 +67,29 @@ describe('navigation guard', () => {
     expect(router.currentRoute.value.name).toBe('login')
   })
 
-  it('allows access to a protected route with a session', async () => {
+  it.each([
+    ['/documents', 'documents'],
+    ['/documents/example-document', 'document-details'],
+  ])('opens %s with the document read permission', async (path, routeName) => {
     sessionMock.authenticated = true
+    permissions.has.mockImplementation((permission: string) => permission === 'documents.view')
     const router = createAppRouter(createMemoryHistory())
 
-    await router.push('/documents')
-
-    expect(router.currentRoute.value.name).toBe('documents')
+    await router.push(path)
+    expect(router.currentRoute.value.name).toBe(routeName)
   })
+
+  it.each(['/documents', '/documents/example-document'])(
+    'redirects %s to Home without the document read permission',
+    async (path) => {
+      sessionMock.authenticated = true
+      permissions.has.mockImplementation((permission: string) => permission === 'documents.analyze')
+      const router = createAppRouter(createMemoryHistory())
+
+      await router.push(path)
+      expect(router.currentRoute.value.name).toBe('home')
+    },
+  )
 
   it('registers the separate reports route with the read permission', async () => {
     sessionMock.authenticated = true
@@ -120,6 +135,7 @@ describe('navigation guard', () => {
   it('restores the session before making a decision', async () => {
     sessionMock.restored = false
     sessionMock.authenticated = true
+    permissions.has.mockImplementation((permission: string) => permission === 'documents.view')
     const router = createAppRouter(createMemoryHistory())
 
     await router.push('/documents')

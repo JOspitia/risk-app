@@ -105,6 +105,7 @@ export function createAppRouter(
         path: '/documents',
         name: 'documents',
         component: () => import('@/views/DocumentsView.vue'),
+        meta: { permission: 'documents.view' },
       },
       {
         // The portfolio breakdown is embedded in this screen, so the standalone
@@ -171,6 +172,7 @@ export function createAppRouter(
         path: '/documents/:id',
         name: 'document-details',
         component: () => import('@/views/DocumentDetailsView.vue'),
+        meta: { permission: 'documents.view' },
       },
       {
         path: '/model',

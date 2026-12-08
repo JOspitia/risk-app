@@ -38,7 +38,7 @@ When a question is closed, record the answer here, add it as an ADR in
 | PP-26 | Manual expiration date and follow-up grouping | Medium | **Closed** — optional/manual expiration; repeatable follow-ups without calculated periodicity |
 | PP-27 | Reusable email templates | Medium | **Closed** — organization-scoped; managed with `risks.manage`; the body is editable and the subject belongs to the base template (ADR-87) |
 | PP-28 | The name of the active organization in the profile contract | Low | **Closed** — session profile returns the name when visible (ADR-96) |
-| PP-29 | Whether `/documents` and `/documents/:id` declare `documents.view` in the router | Medium | **Open** — the screen map assigns the permission and the router does not declare it |
+| PP-29 | Whether `/documents` and `/documents/:id` declare `documents.view` in the router | Medium | **Closed** — both routes require the permission and redirect to Home when it is missing (ADR-99) |
 | PP-30 | Restore the missing upload-retry decision cited by HU-06 | Low | **Closed** — original ADR-76 restored from repository history; no behavior change |
 | PP-31 | **The scope of a widget**: only the findings of the organization, of the responsibility of the user, or of one service | ADR-88, `docs/INTERACTIVE-METRICS-WORKSPACE.md` | Medium — **Open**. The workspace ships the scope `organization` and the scope `mine`; the customer has to say whether a third scope is needed and what "my responsibility" covers for a user who owns documents and is assigned findings |
 | PP-32 | **The dimensions of the grouping**: status, service, version, owner, and age | ADR-88 | Medium — **Open**. The five dimensions are implemented; the customer has to say which ones answer a real question of the management and whether the severity or the score of the extracted data can be a dimension |
@@ -472,21 +472,11 @@ PP-01 remains open; organization selection and permissions are unchanged.
 
 ### PP-29 — Whether `/documents` and `/documents/:id` Declare `documents.view`
 
-**What is being decided.** Whether those two routes declare `meta.permission: 'documents.view'`
-in the router. The screen map assigns that permission to both; the router declares it only on
-the HU-13 routes.
+**Resolution (ADR-99).** Both routes declare `meta.permission: 'documents.view'`.
+The existing navigation guard redirects a signed-in user who lacks the permission
+to Home before the document view is rendered. Sign-in and required password changes
+still take precedence. Backend permission checks and organization isolation are unchanged.
 
-**Assumption until closed.** Nothing is changed. The router is not the authority: the backend
-use case denies a missing permission even when the route exists (AGENTS.md rule 2.2), so the
-current behavior is safe, only less clear. A route guard is a behavior change and the owner
-has not decided it.
-
-**Why it matters.** Without the guard, a user without `documents.view` opens the screen and
-reads an error from the API. With it, the same user is returned to the home page before
-seeing anything.
-
-**What to ask the owner.** Should the router redirect to the home page, or should the screen
-say that the portfolio is unavailable?
 
 ### PP-30 — Restore the Upload-Retry ADR Cited by HU-06
 
