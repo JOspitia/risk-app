@@ -39,6 +39,7 @@ from app.adapters.supabase.reports import (
 )
 from app.adapters.supabase.risks import RiskRepositorySupabase
 from app.adapters.supabase.role_catalog import RoleCatalogRepositorySupabase
+from app.adapters.supabase.saved_risk_views import SupabaseSavedRiskViewRepository
 from app.adapters.supabase.sessions import RevokedSessionRepositorySupabase
 from app.adapters.supabase.templates import TemplateRepositorySupabase
 from app.application.audit.context import AuditContext
@@ -118,6 +119,7 @@ from app.application.use_cases.risks import (
     UpdatePentest,
     UpdateRisk,
 )
+from app.application.use_cases.saved_risk_views import SavedRiskViews
 from app.application.use_cases.sign_out import SESSION_SIGNED_OUT_ACTION, SignOut
 from app.application.use_cases.templates import (
     ActivateTemplateVersion,
@@ -667,6 +669,13 @@ def case_query_report_metrics(request: Request) -> QueryReportMetrics:
 
 def case_query_widget_rows(request: Request) -> QueryWidgetRows:
     return QueryWidgetRows(ReportMetricsRepositorySupabase(data_client(request)))
+
+
+def saved_risk_views_case(request: Request) -> SavedRiskViews:
+    client = data_client(request)
+    return SavedRiskViews(
+        SupabaseSavedRiskViewRepository(client), ProfileRepositorySupabase(client)
+    )
 
 
 def case_get_report_layout(request: Request) -> GetReportLayout:

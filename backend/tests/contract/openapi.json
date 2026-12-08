@@ -1609,6 +1609,53 @@
         "title": "ApiResponse[RoleResource]",
         "type": "object"
       },
+      "ApiResponse_SavedRiskViewResource_": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SavedRiskViewResource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "timestamp"
+        ],
+        "title": "ApiResponse[SavedRiskViewResource]",
+        "type": "object"
+      },
       "ApiResponse_SessionSignOutResource_": {
         "properties": {
           "data": {
@@ -4025,6 +4072,87 @@
         "title": "PaginatedApiResponse[list[RiskResource]]",
         "type": "object"
       },
+      "PaginatedApiResponse_list_SavedRiskViewResource__": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SavedRiskViewResource"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "hasNext": {
+            "title": "Hasnext",
+            "type": "boolean"
+          },
+          "hasPrevious": {
+            "title": "Hasprevious",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "totalPages": {
+            "title": "Totalpages",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "timestamp",
+          "page",
+          "size",
+          "total",
+          "totalPages",
+          "hasNext",
+          "hasPrevious"
+        ],
+        "title": "PaginatedApiResponse[list[SavedRiskViewResource]]",
+        "type": "object"
+      },
       "PasswordChangeConfirmationResource": {
         "description": "Password-change confirmation.\n\nThe password is **never sent**: Supabase Auth owns the credential, and the\nbackend neither sees nor verifies it. This resource confirms that the\n`must_change_password` flag was cleared.",
         "properties": {
@@ -5791,6 +5919,72 @@
         "title": "SaveEngineConfigurationRequest",
         "type": "object"
       },
+      "SavedRiskViewFilters": {
+        "additionalProperties": false,
+        "properties": {
+          "finding_search": {
+            "maxLength": 256,
+            "pattern": "^[^\\x00]*$",
+            "title": "Finding Search",
+            "type": "string"
+          },
+          "finding_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "open",
+                  "in_remediation",
+                  "pending_retest",
+                  "pending_validation",
+                  "accepted",
+                  "closed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finding Status"
+          },
+          "report_search": {
+            "maxLength": 256,
+            "pattern": "^[^\\x00]*$",
+            "title": "Report Search",
+            "type": "string"
+          }
+        },
+        "required": [
+          "report_search",
+          "finding_search",
+          "finding_status"
+        ],
+        "title": "SavedRiskViewFilters",
+        "type": "object"
+      },
+      "SavedRiskViewResource": {
+        "properties": {
+          "filters": {
+            "$ref": "#/components/schemas/SavedRiskViewFilters"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "filters"
+        ],
+        "title": "SavedRiskViewResource",
+        "type": "object"
+      },
       "SessionSignOutResource": {
         "description": "Sign-out confirmation.",
         "properties": {
@@ -6792,6 +6986,27 @@
           "show_labels"
         ],
         "title": "WidgetVisualResource",
+        "type": "object"
+      },
+      "WriteSavedRiskViewRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "filters": {
+            "$ref": "#/components/schemas/SavedRiskViewFilters"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[^\\x00]+$",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "filters"
+        ],
+        "title": "WriteSavedRiskViewRequest",
         "type": "object"
       },
       "app__adapters__http__schemas__documents__JobResource": {
@@ -8819,6 +9034,157 @@
           }
         },
         "summary": "Generate Risk Report",
+        "tags": [
+          "risks"
+        ]
+      }
+    },
+    "/api/v1/risks/saved-views": {
+      "get": {
+        "description": "List the actor's saved views in their current organization.",
+        "operationId": "get_api_v1_risks_saved-views",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedApiResponse_list_SavedRiskViewResource__"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Saved Risk Views",
+        "tags": [
+          "risks"
+        ]
+      },
+      "post": {
+        "description": "Create a new named view without changing any existing view.",
+        "operationId": "post_api_v1_risks_saved-views",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriteSavedRiskViewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_SavedRiskViewResource_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Saved Risk View",
+        "tags": [
+          "risks"
+        ]
+      }
+    },
+    "/api/v1/risks/saved-views/{view_id}": {
+      "put": {
+        "description": "Replace one existing view's name and filters without changing its identity.",
+        "operationId": "put_api_v1_risks_saved-views_by_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "view_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "View Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriteSavedRiskViewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_SavedRiskViewResource_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Saved Risk View",
         "tags": [
           "risks"
         ]

@@ -520,6 +520,16 @@ separate permission: document visibility is sufficient.
 **And** a user with `risks.manage` can attach another PDF without leaving the inbox
 **PARTIAL** — the upstream frontend test verifies the acceptance PDF, its date, and the upload control in the row ("shows the acceptance PDF and offers to upload evidence without opening the detail"); its English counterpart in `frontend/src/components/RiskPortfolioList.spec.ts` is pending with the frontend upstream delta. The upload and the read use the existing private routes per vulnerability and the RLS of migration 035.
 
+### Personal saved risk views
+
+- Reopen a named view after signing out and signing back in; its report search, finding search,
+  and finding status remain available in the grouped `/risks` screen.
+- Reopen the view against current findings and permissions. A view stores criteria only, not
+  findings, extracted content, or document text. Another user (including an admin) or another
+  active organization cannot read or update it.
+- Editing filters for the current visit does not change the saved view unless explicitly updated.
+  Overdue and assignee filters, sharing, and Home changes are outside this slice.
+
 ### HU-13 audit gaps and closure conditions
 
 - **CA-14 transport verification:** response headers and content types are checked on the route's returned `Response`, but no test sends an HTTP request through `TestClient`/ASGI. Add this before claiming full HTTP-level export verification.
@@ -583,8 +593,46 @@ consistent with the shared design system rather than adding one-off equivalents.
 | GET | `/api/v1/risks/pentest/{document_id}/responses` | Lists vulnerability responses for a pentest |
 | GET / POST | `/api/v1/risks/pentest/{document_id}/response-files` | Lists or registers pentest response PDFs |
 
-> **Route order matters.** Declare `/summary`, `/follow-ups`, and `/acceptances`
+> **Route order matters.** Declare `/summary`, `/follow-ups`, `/acceptances`, and `/saved-views`
 > **before** `/{id}`; otherwise, the `id` route captures them.
+
+### Personal saved risk views API (ADR-95)
+
+All operations use the current user's bearer JWT, `documents.view`, and current organization
+membership. There is no owner or organization parameter.
+
+| Method and path | Request | Success |
+|---|---|---|
+| `GET /api/v1/risks/saved-views` | No body; optional `page` (default 1, minimum 1) and `size` (default 20, 1–100) | `200`; `data` is an array ordered by name then UUID, empty if none. The envelope also contains `page`, `size`, `total`, `totalPages`, `hasNext`, and `hasPrevious`. |
+| `POST /api/v1/risks/saved-views` | Full body below | `201`; `data` is the new view. Duplicate names are allowed; this never overwrites an existing ID. |
+| `PUT /api/v1/risks/saved-views/{view_id}` | UUID path parameter and full body below | `200`; `data` is the updated view with the same ID. A missing or out-of-scope ID returns `404` (`not_found`, `Saved risk view not found`). |
+
+Write body (all fields required; unknown fields rejected at both levels):
+
+```json
+{
+  "name": "Gateway review",
+  "filters": {
+    "report_search": "Gateway",
+    "finding_search": "TLS",
+    "finding_status": "open"
+  }
+}
+```
+
+The API trims the name and requires 1–120 characters. Each search is a string of 0–256
+characters saved as supplied; use an empty string for no search. Strings cannot contain a
+null character. Finding status is one of `open`, `in_remediation`, `pending_retest`,
+`pending_validation`, `accepted`, or `closed`, or `null` for all statuses. Each returned view
+is exactly the body shape plus an `id` UUID at the top level of that view. The standard
+success envelope is `{"success":true,"message":"OK","data":...,"errors":null,"timestamp":"<RFC 3339 UTC>"}`.
+Missing or invalid sessions return `401` (`unauthenticated`); missing permission or membership
+returns `403` (`forbidden`), and a session without a profile returns `403` (`profile_not_found`).
+Invalid bodies, path values, or pagination return `422` (`request_validation_error`) with
+`data: null` and `errors: [{code, detail}]`.
+
+T3 should apply the returned criteria through the existing grouped screen without calling a
+new findings endpoint or saving on filter changes. There is no delete or sharing endpoint.
 
 ### Implementation decisions (and where they are recorded)
 

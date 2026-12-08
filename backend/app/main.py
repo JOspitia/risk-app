@@ -33,6 +33,7 @@ from app.adapters.http.routers.permissions import router as permissions_router
 from app.adapters.http.routers.reanalysis import router as router_reanalysis
 from app.adapters.http.routers.risks import router as router_risks
 from app.adapters.http.routers.roles import router as router_roles
+from app.adapters.http.routers.saved_risk_views import router as router_saved_risk_views
 from app.adapters.http.routers.templates import router as router_templates
 from app.adapters.http.routers.users import router as router_users
 from app.adapters.supabase.client import create_http_client
@@ -133,6 +134,8 @@ def create_app(
     app.include_router(router_reanalysis)
     app.include_router(router_templates)
     app.include_router(router_jobs)
+    # Register the static saved-views path before the findings' /{risk_id} route.
+    app.include_router(router_saved_risk_views)
     app.include_router(router_risks)
     app.include_router(router_dashboard)
 

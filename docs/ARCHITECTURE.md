@@ -729,6 +729,16 @@ pending in Gate 13 to preserve ADR-57's complete deletion contract.
 > `job_activities`, `shared_documents`) are deleted in a cascade with their
 > parent: a chunk without a document has no meaning, and retaining it adds no value.
 
+### Personal saved risk views
+
+`public.saved_risk_views` (migration 048, ADR-95) stores a UUID, the owner profile and
+organization foreign keys, a name, two bounded search strings, and a nullable finding
+status. The index `(user_id, organization_id, name, id)` supports the scoped, ordered
+metadata list. RLS requires the owner, active organization, and `documents.view` for
+reads and writes; administrators cannot read or modify another user's views. The Data
+API grants update only on the name and criteria columns. No finding, document, or
+analysis rows are stored or read by this relation.
+
 ### 5.2 RLS
 
 `[DECIDED]` RLS is enabled on every table containing user data.
@@ -1718,6 +1728,11 @@ answer. That is why the JSON is stored with the template and page references.
 | POST | `/api/v1/users/{user_id}/credentials` | Generates a new temporary credential and resends it by email | Yes, admin |
 | GET | `/api/v1/roles` | Role catalog and permissions | Yes, `organization.manage` |
 | GET | `/api/v1/audit-log` | Paginated organization audit log | Yes, `audit_log.view` |
+| GET | `/api/v1/risks/saved-views` | Paginated personal filter criteria in the current organization | Yes, `documents.view` |
+| POST | `/api/v1/risks/saved-views` | Creates a named personal view | Yes, `documents.view` |
+| PUT | `/api/v1/risks/saved-views/{view_id}` | Replaces the name and criteria on one existing personal view | Yes, `documents.view` |
+
+See [HU-13](HU/HU-13-RISK-MANAGEMENT.md#personal-saved-risk-views-api-adr-95) for the saved-view request and response contract.
 
 **Why `GET /api/v1/auth/me` returns effective permissions.** The UI needs them to hide
 buttons and routes. If the frontend obtained them from `GET /api/v1/roles`, that endpoint
@@ -2147,6 +2162,8 @@ file, not a new project**.
 | ADR-88 | The indicators of the home become a workspace of widgets that the user arranges, and the attention list is not replaced | 2026-12-07 | Accepted | **It amends ADR-79.** The home answers one question — what requires a decision now — and its indicators are the same four for everybody, so a lead with twelve services leaves the home and filters by hand to answer a question about their own scope. The indicator block becomes a workspace: each widget has a metric, a dimension, a scope, a period, and a threshold, and the user arranges the widgets of their home. **The default layout is the four indicators of ADR-79 and two generic groupings (the open findings by status, and the open findings by service), and the attention list stays below it:** the inbox is not replaced, it is still the first thing the home answers. The default is generic in the sense of the generic system template: every widget of it answers something that matters to anybody who uses the platform, so it works for an organization that never configured anything. **The workspace is an addition to the home, never a requirement:** when it cannot be loaded, the home reads the four indicators from the summary and the screen is never blank. The counts happen in the database, in `public.risk_metrics`, so the API never receives the rows it counts; the answer is bounded to twenty buckets and carries the total and the flag of a truncated answer. The metric rules are the rules of the summary (`app/domain/services/risk_rules.py`) translated into SQL, and the integration test `backend/tests/integration/test_dashboard_metrics.py` pins that the home and the summary screen never disagree. The layout is kept per user in `public.dashboard_layouts`, isolated by the row level security: a user reads and writes their own layout, an administrator reads the layouts of the organization, and the payload is validated before it is persisted. The permission is `documents.view`, the same one the summary requires. No chart library is added: a grouped widget shows a bar and the count of every group, and the count is always visible, because the bar is an aid and never the value. The decisions the customer still owns — the scope of the widgets, the dimensions, the periods, the export, the sharing, and the retention — are recorded as PP-31 to PP-37. The API contract adds `POST /api/v1/dashboard/metrics`, `GET` and `PUT /api/v1/dashboard/layout`, and `POST /api/v1/dashboard/layout/reset`; nothing else changes |
 
 | ADR-94 | The DeepSeek proxy returns why a completion ended, and the browser adapter reports a truncated answer the way the local engine does | 2026-12-08 | Accepted | An analysis on the cloud test model failed with `Invalid JSON from DeepSeek (characters=6667)` after two retries. The answer was not invalid: it was **cut by the output limit** of the Map step (1536 tokens, about that many characters), and the client could not tell, because the proxy returned only the content and dropped the metadata of the completion. The pipeline already knows what to do with a truncated answer — it splits the block and infers again with less text — but it recognizes it by the message of the local engine (`Invalid JSON (finish_reason=length; ...)`), so with DeepSeek it retried the same truncated request three times and failed. **It amends ADR-63 and ADR-66.** The proxy now answers with `content`, `finish_reason` and `completion_tokens`; the last two are metadata of the call and carry no document text, so the privacy rule is untouched. The adapter removes a code fence before parsing and, when the JSON is invalid, reports the reason the provider sent with the same shape the local engine uses, so both engines take the same path. The error never includes the model output. The envelope, the status codes and the pagination metadata do not change; the OpenAPI contract and the frontend types are regenerated in the same commit |
+
+| ADR-95 | Named risk views are private, typed filter preferences rather than saved finding results | 2026-12-08 | Accepted | The grouped `/risks` screen needs to restore only report search, finding search, and finding status across sessions. A dedicated owner-and-organization relation with typed columns keeps the preferences separate from findings and disallows arbitrary payloads. The use case validates `documents.view` and current membership; RLS independently enforces the same scope using the request JWT. A create allocates a new ID, and only an explicit update addressed to that ID replaces its contents. The existing portfolio, findings, Home, and authorization contracts are unchanged. |
 
 ### 10.1 Recording a New Decision
 
