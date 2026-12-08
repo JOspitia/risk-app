@@ -18,6 +18,11 @@
 > This document keeps the proposal as it was written, with the places where the
 > implementation differs from it marked, so the reason of every decision stays readable.
 >
+> **What ADR-93 changed (2026-12-07):** the drill-down opens the rows of **the group
+> that was pressed**, not the rows of the whole widget: `public.risk_metric_rows`
+> (migration 047) takes the dimension and the group, and keeps only the rows of that
+> group. The table of the underlying data no longer shows the key of the finding.
+
 > **What ADR-92 changed (2026-12-07):** the board no longer opens with the four
 > indicators. It opens with **one chart over the whole width of the canvas** — the open
 > findings by age, drawn as an **area** — and **two charts at half the width** below it,
@@ -153,8 +158,8 @@ not a second one: a value the widget does not override keeps its token.
 
 **The interaction** — the **filters** (a fixed enumeration of fields: status, owner,
 service and version), the **sort** of the buckets, the **drill-down** (a click on a mark
-filters the widget that was clicked, not the whole report), and the **size** of the
-widget in the grid.
+opens the rows of that group of the widget that was clicked, never a filter for the whole
+report), and the **size** of the widget in the grid.
 
 > **What changed from the proposal:** the widget of section 4.1 had only the five data
 > parts. ADR-90 adds the visual and the interaction, because the customer asked for
@@ -290,8 +295,10 @@ Rules the endpoint must obey, from the contracts of the project:
 - The **underlying data** is the one answer that carries the rows behind a number, and
   it carries only what the user needs to recognise them: the key, the title, the
   status, the owner, the target date, the service, the version, the severity and the
-  score. The description, the evidence and the text of the document never leave the
-  database (ADR-89, and the privacy rule of `AGENTS.md`).
+  score. The table shows the title, the status, the owner, the target date, the service
+  and the score, and never the key of the finding, which is an identifier of the
+  application (ADR-93). The description, the evidence and the text of the document never
+  leave the database (ADR-89, and the privacy rule of `AGENTS.md`).
 
 ### 5.3 Where the layout is stored
 

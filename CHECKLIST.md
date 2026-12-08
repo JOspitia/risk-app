@@ -763,6 +763,17 @@ gate closes when **no items remain unchecked**.
       of the mode. Verified by `backend/tests/unit/test_report_template.py`,
       `backend/tests/integration/test_dashboard_metrics.py`,
       `frontend/src/shared/charts.spec.ts` and `frontend/src/components/MetricChart.spec.ts`
+- [x] The drill-down opens **the rows of the group that was pressed**, and the underlying
+      data shows no identifier of the application — ADR-93: the rows endpoint takes the
+      group, `public.risk_metric_rows` (migration 047) keeps only the rows of that group
+      with the expression the chart uses to build its buckets, and a group the dimension
+      cannot produce is rejected by the domain. The table shows the title, the status, the
+      owner, the target date, the service and the score. Verified by
+      `backend/tests/unit/test_report_template.py`,
+      `backend/tests/integration/test_report_template.py`,
+      `frontend/src/components/AnalyticsTemplate.spec.ts`,
+      `frontend/src/components/MetricWidget.spec.ts` and
+      `frontend/src/components/ReportDataTable.spec.ts`
 
 ## Gate 8 — Tests
 
