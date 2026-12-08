@@ -199,6 +199,17 @@ gate closes when **no items remain unchecked**.
         (HaveIBeenPwned), not a schema setting
 
 ---
+- [x] The report template adds a migration with a bounded aggregate, the filters of the widget,
+      the rows behind a number, and a per-user layout —
+      `supabase/migrations/045_metrics_workspace.sql` declares `public.risk_metrics`, a
+      `security definer` function with an explicit `search_path`, the organization filter
+      applied by hand, and twenty buckets at most; and `public.dashboard_layouts`, with the
+      row level security enabled. `supabase/migrations/046_report_widget_filters.sql` amends the
+      aggregate with the filters of the widget and declares `public.risk_metric_rows`, which
+      answers at most one hundred rows with the same isolation and the same filters, and takes
+      them as a `jsonb` parameter with a fixed enumeration of fields. Verified on 2026-12-07:
+      both migrations are applied to the local stack, `uv run pytest -q tests/integration/test_dashboard_metrics.py`
+      → 8 passed, and `uv run pytest -q tests/integration/test_report_template.py` → 8 passed
 
 ## Gate 2 — Security
 
@@ -264,6 +275,14 @@ gate closes when **no items remain unchecked**.
       with an explicit reason
 
 ---
+- [x] The layout of the workspace is isolated per user and per organization —
+      `supabase/migrations/045_metrics_workspace.sql` enables the row level security on
+      `public.dashboard_layouts`; the policies let a user read and write only their own
+      layout, and an administrator read the layouts of their organization. The aggregate
+      filters by the active organization inside the function. Verified on 2026-12-07:
+      `backend/tests/integration/test_dashboard_metrics.py`
+      `test_layout_is_not_shared_between_users` and
+      `test_metrics_do_not_count_the_findings_of_another_organization` → passed
 
 ## Gate 3 — Architecture (dependencies)
 
@@ -527,6 +546,13 @@ gate closes when **no items remain unchecked**.
       than rejected — the use case clamps the size
 
 ---
+- [x] The aggregate of the workspace is bounded and carries the standard envelope —
+      `public.risk_metrics` answers at most twenty buckets with the total and the flag
+      `truncated`; the use case checks the permission (`documents.view`) before any query and
+      returns a DTO, never the rows it counted. Verified on 2026-12-07:
+      `backend/tests/unit/test_metrics_workspace.py` → 12 passed, and
+      `backend/tests/integration/test_dashboard_metrics.py`
+      `test_metrics_reject_an_unknown_metric` → 400 with the standard error code
 
 ## Gate 6 — ETL and LLM
 
@@ -704,6 +730,50 @@ gate closes when **no items remain unchecked**.
       `npm run verify:components` → 22 components checked, 19 views reviewed, no violations
 
 ---
+- [x] The inventory of section 10 describes **every** component of `src/components/`, and not
+      only the documented ones — `frontend/scripts/verify-components.mjs` checks both
+      directions: every component of the document has its file, and every file of
+      `src/components/` is described by the document. Verified on 2026-12-07:
+      `npm run verify:components` → "Components checked: 37", no violations
+- [x] A grouped widget shows the **count of every group as text**, never the bar alone —
+      ADR-89, amended by ADR-90: `frontend/src/components/MetricChart.vue` draws every type of
+      the catalog and publishes every group with its count in a table that only a screen reader
+      sees, and the tooltip carries the exact count; the canvas is never the only carrier of the
+      value. Verified by `frontend/src/components/MetricChart.spec.ts` and
+      `frontend/src/components/MetricWidget.spec.ts`, and `npm run verify:design` → no violations
+- [x] The chart of the workspace obeys the design system — square corners, **no animation**,
+      the palette of the current mode, and a 1 px grid line; the rule is section 10.4 of
+      `docs/FRONTEND-ARCHITECTURE.md` and the decisions are ADR-89 and ADR-90.
+      Verified on 2026-12-07: `npm run build` → built, `npm run verify:design` → no
+      violations, `npm run verify:components` → the component is in the inventory
+- [x] The canvas of the studio stays inside its own block and follows the viewport —
+      the empty cells of the studio are cells of the same grid as the widgets, so the guide
+      cannot be taller than the canvas: measured in the running application on 2026-12-07 at
+      1440 px, the guide ends at the bottom of the canvas (2095 px) and the block
+      "Needs attention" starts below it (2136 px); at 390 px the canvas is one column of
+      350 px, the document does not overflow horizontally, and the inspector is a full-width
+      panel under the canvas with a visible way out. Verified by
+      `frontend/src/components/AnalyticsTemplate.spec.ts` and `frontend/src/shared/grid.spec.ts`
+- [x] The default board opens with **one chart over the whole width of the canvas and two
+      charts at half the width** — ADR-92: `default_layout()` of
+      `backend/app/application/use_cases/reports.py` returns the open findings by age as an
+      area of four columns, the open findings by status and by service at two columns each,
+      and then the four indicators of ADR-79 and one widget of every other chart type. The
+      catalog holds nine chart types, and the surface of the area is a solid token of the ramp
+      of the mode. Verified by `backend/tests/unit/test_report_template.py`,
+      `backend/tests/integration/test_dashboard_metrics.py`,
+      `frontend/src/shared/charts.spec.ts` and `frontend/src/components/MetricChart.spec.ts`
+- [x] The drill-down opens **the rows of the group that was pressed**, and the underlying
+      data shows no identifier of the application — ADR-93: the rows endpoint takes the
+      group, `public.risk_metric_rows` (migration 047) keeps only the rows of that group
+      with the expression the chart uses to build its buckets, and a group the dimension
+      cannot produce is rejected by the domain. The table shows the title, the status, the
+      owner, the target date, the service and the score. Verified by
+      `backend/tests/unit/test_report_template.py`,
+      `backend/tests/integration/test_report_template.py`,
+      `frontend/src/components/AnalyticsTemplate.spec.ts`,
+      `frontend/src/components/MetricWidget.spec.ts` and
+      `frontend/src/components/ReportDataTable.spec.ts`
 
 ## Gate 8 — Tests
 
@@ -747,6 +817,15 @@ gate closes when **no items remain unchecked**.
       `npm ci`, and all suites passing
 
 ---
+- [x] The report template is covered by unit, integration, and component tests —
+      `backend/tests/unit/test_report_rules.py` and `backend/tests/unit/test_report_template.py`
+      cover the rules of the widget, the chart types, the palettes, the style overrides, the
+      filters, and the validation of the layout; `backend/tests/integration/test_report_template.py`
+      covers the count with the filters, the underlying data, the isolation between
+      organizations, and the persistence of the layout; the component tests cover the canvas,
+      the widget, the chart catalog, the inspector, the toolbar, and the table of the underlying
+      data. Verified on 2026-12-07: `uv run pytest -q` → 704 passed (with the local stack), and
+      `npm run test` → 636 passed
 
 ## Gate 9 — Ready for the frontend
 
@@ -857,7 +936,10 @@ gate closes when **no items remain unchecked**.
       `docs/STARTUP.md` 7.8.1 and 7.8.2: the variables are set in the provider and no `.env`
       is versioned (`git check-ignore` covers the local ones)
 - [x] **Dependencies are exactly pinned** and match installed versions — ADR-27: a stack
-      that moves on its own silently breaks. Verified against `node_modules` and `.venv`
+      that moves on its own silently breaks. Verified against `node_modules` and `.venv`.
+      The chart library of the metrics workspace is pinned the same way (`chart.js`
+      4.6.3, `vue-chartjs` 5.3.7) and recorded in section 1.0 of
+      `docs/ARCHITECTURE.md` with ADR-89
 
 **Free-demo profile** (only when deployment uses free plans):
 

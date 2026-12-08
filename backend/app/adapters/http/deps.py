@@ -33,6 +33,10 @@ from app.adapters.supabase.memberships import MembershipRepositorySupabase
 from app.adapters.supabase.model_configuration import EngineConfigurationRepositorySupabase
 from app.adapters.supabase.profiles import ProfileRepositorySupabase
 from app.adapters.supabase.reanalysis import ReanalysisRepositorySupabase
+from app.adapters.supabase.reports import (
+    DashboardLayoutRepositorySupabase,
+    ReportMetricsRepositorySupabase,
+)
 from app.adapters.supabase.risks import RiskRepositorySupabase
 from app.adapters.supabase.role_catalog import RoleCatalogRepositorySupabase
 from app.adapters.supabase.sessions import RevokedSessionRepositorySupabase
@@ -84,6 +88,13 @@ from app.application.use_cases.reanalysis import (
     CompareDocumentAnalyses,
     OpenReanalysis,
     QueryReanalysisStatus,
+)
+from app.application.use_cases.reports import (
+    GetReportLayout,
+    QueryReportMetrics,
+    QueryWidgetRows,
+    ResetReportLayout,
+    SaveReportLayout,
 )
 from app.application.use_cases.resend_credential import (
     CREDENTIAL_RESENT_ACTION,
@@ -648,6 +659,26 @@ def case_list_risk_acceptances(request: Request) -> ListRiskAcceptances:
 
 def case_get_risk_summary(request: Request) -> GetRiskSummary:
     return GetRiskSummary(RiskRepositorySupabase(data_client(request)))
+
+
+def case_query_report_metrics(request: Request) -> QueryReportMetrics:
+    return QueryReportMetrics(ReportMetricsRepositorySupabase(data_client(request)))
+
+
+def case_query_widget_rows(request: Request) -> QueryWidgetRows:
+    return QueryWidgetRows(ReportMetricsRepositorySupabase(data_client(request)))
+
+
+def case_get_report_layout(request: Request) -> GetReportLayout:
+    return GetReportLayout(DashboardLayoutRepositorySupabase(data_client(request)))
+
+
+def case_save_report_layout(request: Request) -> SaveReportLayout:
+    return SaveReportLayout(DashboardLayoutRepositorySupabase(data_client(request)))
+
+
+def case_reset_report_layout(request: Request) -> ResetReportLayout:
+    return ResetReportLayout(DashboardLayoutRepositorySupabase(data_client(request)))
 
 
 def case_generate_risk_report(request: Request) -> GenerateRiskReport:

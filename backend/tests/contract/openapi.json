@@ -1186,6 +1186,100 @@
         "title": "ApiResponse[RegisteredDocumentResource]",
         "type": "object"
       },
+      "ApiResponse_ReportLayoutResource_": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportLayoutResource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "timestamp"
+        ],
+        "title": "ApiResponse[ReportLayoutResource]",
+        "type": "object"
+      },
+      "ApiResponse_ReportMetricsResource_": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportMetricsResource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "timestamp"
+        ],
+        "title": "ApiResponse[ReportMetricsResource]",
+        "type": "object"
+      },
       "ApiResponse_RiskDetailResource_": {
         "properties": {
           "data": {
@@ -1701,6 +1795,53 @@
           "timestamp"
         ],
         "title": "ApiResponse[VerifyRetryResource]",
+        "type": "object"
+      },
+      "ApiResponse_WidgetRowsResource_": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WidgetRowsResource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "timestamp"
+        ],
+        "title": "ApiResponse[WidgetRowsResource]",
         "type": "object"
       },
       "ApiResponse_dict_str__UUID__": {
@@ -3532,6 +3673,25 @@
         "title": "ManageRiskRequest",
         "type": "object"
       },
+      "MetricBucketResource": {
+        "description": "One bucket of a grouped metric.",
+        "properties": {
+          "bucket": {
+            "title": "Bucket",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "bucket",
+          "count"
+        ],
+        "title": "MetricBucketResource",
+        "type": "object"
+      },
       "OpenJobRequest": {
         "additionalProperties": false,
         "properties": {
@@ -4683,6 +4843,249 @@
           "progress"
         ],
         "title": "ReportJobRequest",
+        "type": "object"
+      },
+      "ReportLayoutRequest": {
+        "additionalProperties": false,
+        "description": "The layout the user wants to keep.",
+        "properties": {
+          "widgets": {
+            "items": {
+              "$ref": "#/components/schemas/ReportWidgetRequest"
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Widgets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "widgets"
+        ],
+        "title": "ReportLayoutRequest",
+        "type": "object"
+      },
+      "ReportLayoutResource": {
+        "description": "The layout of the report of the user.",
+        "properties": {
+          "is_default": {
+            "title": "Is Default",
+            "type": "boolean"
+          },
+          "widgets": {
+            "items": {
+              "$ref": "#/components/schemas/ReportWidgetResource"
+            },
+            "title": "Widgets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "widgets",
+          "is_default"
+        ],
+        "title": "ReportLayoutResource",
+        "type": "object"
+      },
+      "ReportMetricsRequest": {
+        "additionalProperties": false,
+        "description": "The batch of widgets whose value the report needs.",
+        "properties": {
+          "widgets": {
+            "items": {
+              "$ref": "#/components/schemas/ReportWidgetRequest"
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Widgets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "widgets"
+        ],
+        "title": "ReportMetricsRequest",
+        "type": "object"
+      },
+      "ReportMetricsResource": {
+        "description": "The values of the requested widgets.",
+        "properties": {
+          "widgets": {
+            "items": {
+              "$ref": "#/components/schemas/WidgetResultResource"
+            },
+            "title": "Widgets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "widgets"
+        ],
+        "title": "ReportMetricsResource",
+        "type": "object"
+      },
+      "ReportWidgetRequest": {
+        "additionalProperties": false,
+        "description": "One widget of the report, as the client asks for it.",
+        "properties": {
+          "dimension": {
+            "default": "none",
+            "maxLength": 40,
+            "title": "Dimension",
+            "type": "string"
+          },
+          "filters": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Filters",
+            "type": "object"
+          },
+          "height": {
+            "default": 2,
+            "maximum": 3.0,
+            "minimum": 1.0,
+            "title": "Height",
+            "type": "integer"
+          },
+          "metric": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Metric",
+            "type": "string"
+          },
+          "period_days": {
+            "default": 0,
+            "maximum": 365.0,
+            "minimum": 0.0,
+            "title": "Period Days",
+            "type": "integer"
+          },
+          "scope": {
+            "default": "organization",
+            "maxLength": 40,
+            "title": "Scope",
+            "type": "string"
+          },
+          "service": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service"
+          },
+          "sort": {
+            "default": "value_desc",
+            "maxLength": 40,
+            "title": "Sort",
+            "type": "string"
+          },
+          "threshold_days": {
+            "default": 0,
+            "maximum": 365.0,
+            "minimum": 0.0,
+            "title": "Threshold Days",
+            "type": "integer"
+          },
+          "visual": {
+            "$ref": "#/components/schemas/WidgetVisualRequest"
+          },
+          "width": {
+            "default": 2,
+            "maximum": 4.0,
+            "minimum": 1.0,
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "metric"
+        ],
+        "title": "ReportWidgetRequest",
+        "type": "object"
+      },
+      "ReportWidgetResource": {
+        "description": "One widget of the report, as the client receives it.",
+        "properties": {
+          "dimension": {
+            "title": "Dimension",
+            "type": "string"
+          },
+          "filters": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Filters",
+            "type": "object"
+          },
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "metric": {
+            "title": "Metric",
+            "type": "string"
+          },
+          "period_days": {
+            "title": "Period Days",
+            "type": "integer"
+          },
+          "scope": {
+            "title": "Scope",
+            "type": "string"
+          },
+          "service": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service"
+          },
+          "sort": {
+            "title": "Sort",
+            "type": "string"
+          },
+          "threshold_days": {
+            "title": "Threshold Days",
+            "type": "integer"
+          },
+          "visual": {
+            "$ref": "#/components/schemas/WidgetVisualResource"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "metric",
+          "dimension",
+          "scope",
+          "period_days",
+          "threshold_days",
+          "service",
+          "visual",
+          "filters",
+          "sort",
+          "width",
+          "height"
+        ],
+        "title": "ReportWidgetResource",
         "type": "object"
       },
       "RiskDetailResource": {
@@ -5873,6 +6276,441 @@
         "title": "VerifyRetryResource",
         "type": "object"
       },
+      "WidgetDataRequest": {
+        "additionalProperties": false,
+        "description": "The widget whose underlying data the user asks for.",
+        "properties": {
+          "bucket": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bucket"
+          },
+          "limit": {
+            "default": 50,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "widget": {
+            "$ref": "#/components/schemas/ReportWidgetRequest"
+          }
+        },
+        "required": [
+          "widget"
+        ],
+        "title": "WidgetDataRequest",
+        "type": "object"
+      },
+      "WidgetResultResource": {
+        "description": "The value of one widget.",
+        "properties": {
+          "buckets": {
+            "items": {
+              "$ref": "#/components/schemas/MetricBucketResource"
+            },
+            "title": "Buckets",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          },
+          "widget": {
+            "$ref": "#/components/schemas/ReportWidgetResource"
+          }
+        },
+        "required": [
+          "widget",
+          "total",
+          "truncated",
+          "buckets"
+        ],
+        "title": "WidgetResultResource",
+        "type": "object"
+      },
+      "WidgetRowResource": {
+        "description": "One row behind a number.",
+        "properties": {
+          "assignee": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "service": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service"
+          },
+          "service_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Version"
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Severity"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "target_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Date"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "title",
+          "status",
+          "assignee",
+          "target_date",
+          "service",
+          "service_version",
+          "severity",
+          "score"
+        ],
+        "title": "WidgetRowResource",
+        "type": "object"
+      },
+      "WidgetRowsResource": {
+        "description": "The rows behind a number, and whether the answer was cut.",
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/WidgetRowResource"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "rows",
+          "truncated"
+        ],
+        "title": "WidgetRowsResource",
+        "type": "object"
+      },
+      "WidgetVisualRequest": {
+        "additionalProperties": false,
+        "description": "How a widget is drawn, as the client asks for it.",
+        "properties": {
+          "background": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Background"
+          },
+          "border_color": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Border Color"
+          },
+          "border_radius": {
+            "anyOf": [
+              {
+                "maximum": 2.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Border Radius"
+          },
+          "border_sides": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 4,
+            "title": "Border Sides",
+            "type": "array"
+          },
+          "border_width": {
+            "anyOf": [
+              {
+                "maximum": 4.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Border Width"
+          },
+          "opacity": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opacity"
+          },
+          "palette": {
+            "default": "single",
+            "maxLength": 40,
+            "title": "Palette",
+            "type": "string"
+          },
+          "show_labels": {
+            "default": false,
+            "title": "Show Labels",
+            "type": "boolean"
+          },
+          "show_title": {
+            "default": true,
+            "title": "Show Title",
+            "type": "boolean"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "title_color": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Color"
+          },
+          "type": {
+            "default": "kpi",
+            "maxLength": 40,
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "title": "WidgetVisualRequest",
+        "type": "object"
+      },
+      "WidgetVisualResource": {
+        "description": "How a widget is drawn, as the client receives it.",
+        "properties": {
+          "background": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Background"
+          },
+          "border_color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Border Color"
+          },
+          "border_radius": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Border Radius"
+          },
+          "border_sides": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Border Sides",
+            "type": "array"
+          },
+          "border_width": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Border Width"
+          },
+          "opacity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opacity"
+          },
+          "palette": {
+            "title": "Palette",
+            "type": "string"
+          },
+          "show_labels": {
+            "title": "Show Labels",
+            "type": "boolean"
+          },
+          "show_title": {
+            "title": "Show Title",
+            "type": "boolean"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "title_color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Color"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "palette",
+          "title",
+          "show_title",
+          "background",
+          "opacity",
+          "border_color",
+          "border_width",
+          "border_sides",
+          "border_radius",
+          "title_color",
+          "show_labels"
+        ],
+        "title": "WidgetVisualResource",
+        "type": "object"
+      },
       "app__adapters__http__schemas__documents__JobResource": {
         "description": "The document's latest job and its progress.",
         "properties": {
@@ -6322,6 +7160,174 @@
         "summary": "Query Models",
         "tags": [
           "configuration"
+        ]
+      }
+    },
+    "/api/v1/dashboard/layout": {
+      "get": {
+        "description": "Return the layout of the report of the user, or the default one.",
+        "operationId": "get_api_v1_dashboard_layout",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_ReportLayoutResource_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Report Layout",
+        "tags": [
+          "dashboard"
+        ]
+      },
+      "put": {
+        "description": "Store the layout of the report of the user.",
+        "operationId": "put_api_v1_dashboard_layout",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportLayoutRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_ReportLayoutResource_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Report Layout",
+        "tags": [
+          "dashboard"
+        ]
+      }
+    },
+    "/api/v1/dashboard/layout/reset": {
+      "post": {
+        "description": "Restore the default layout of the report of the user.",
+        "operationId": "post_api_v1_dashboard_layout_reset",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_ReportLayoutResource_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Reset Report Layout",
+        "tags": [
+          "dashboard"
+        ]
+      }
+    },
+    "/api/v1/dashboard/metrics": {
+      "post": {
+        "description": "Return the value of every requested widget.",
+        "operationId": "post_api_v1_dashboard_metrics",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportMetricsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_ReportMetricsResource_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Query Metrics",
+        "tags": [
+          "dashboard"
+        ]
+      }
+    },
+    "/api/v1/dashboard/widgets/data": {
+      "post": {
+        "description": "Return the rows behind the number of a widget.",
+        "operationId": "post_api_v1_dashboard_widgets_data",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WidgetDataRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_WidgetRowsResource_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Query Widget Rows",
+        "tags": [
+          "dashboard"
         ]
       }
     },

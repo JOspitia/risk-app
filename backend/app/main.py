@@ -25,6 +25,7 @@ from app.adapters.http.health import router as health_router
 from app.adapters.http.middleware import AuditContextMiddleware
 from app.adapters.http.routers.auth import router as router_auth
 from app.adapters.http.routers.configuration import router as router_configuration
+from app.adapters.http.routers.dashboard import router as router_dashboard
 from app.adapters.http.routers.documents import router as router_documents
 from app.adapters.http.routers.inference import router as router_inference
 from app.adapters.http.routers.jobs import router as router_jobs
@@ -133,6 +134,7 @@ def create_app(
     app.include_router(router_templates)
     app.include_router(router_jobs)
     app.include_router(router_risks)
+    app.include_router(router_dashboard)
 
     return app
 
