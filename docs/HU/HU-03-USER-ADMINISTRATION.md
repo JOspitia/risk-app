@@ -74,8 +74,8 @@ The flow is: the administrator enters the person's basic information (first name
 |---|---|---|---|
 | `SUPABASE_SERVICE_ROLE_KEY` | local | to be defined | — (required, backend only) |
 | `EMAIL_FROM` | `risk-app@localhost` | to be defined | `risk-app@localhost` |
-| `EMAIL_SMTP_HOST` | `localhost` | to be defined | `localhost` |
-| `EMAIL_SMTP_PORT` | see note | to be defined | `1025` |
+| `EMAIL_SMTP_HOST` | `host.docker.internal` (Compose), `127.0.0.1` (host) | to be defined | `localhost` |
+| `EMAIL_SMTP_PORT` | `54325` | to be defined | `1025` |
 | `EMAIL_SMTP_USERNAME` | — | to be defined | — (empty = no authentication) |
 | `EMAIL_SMTP_PASSWORD` | — | to be defined | — (empty = no authentication) |
 | `EMAIL_SMTP_TLS` | `false` | to be defined | `false` |
@@ -87,14 +87,15 @@ The email adapter uses SMTP in every environment. Development and integration te
 
 `[DECIDED]` The email adapter speaks **SMTP** using `smtplib` (standard library), inside `asyncio.to_thread` so it does not block the event loop. No dependencies are added.
 
-**The local stack does not publish Mailpit's SMTP port.** Supabase CLI 3.4.0 publishes Mailpit's **HTTP** port (8025 inside the container) on host port **1025**, and its SMTP port (1025 inside the container) is not published. Verified on 2026-11-28 against the local stack:
+The local Supabase stack publishes two separate Mailpit ports (`supabase/config.toml`):
 
-```
-docker ps --format "{{.Names}}\t{{.Ports}}"
-supabase_inbucket_risk-app   0.0.0.0:1025->8025/tcp
-```
+- **SMTP:** `127.0.0.1:54325` from the host. Docker Compose configures the API
+  container to connect to `host.docker.internal:54325`.
+- **Inbox:** `http://127.0.0.1:54324` for viewing received messages in a browser.
 
-Therefore, `localhost:1025` is the **inbox** (`http://127.0.0.1:1025`), not the SMTP server. To send email locally, SMTP must be published and `EMAIL_SMTP_PORT` pointed to that port (a relay on the Supabase network that forwards to `supabase_inbucket_risk-app:1025`; the inbox remains Mailpit on host port 1025).
+Local verification: Mailpit returned HTTP 200 on port 54324 and accepted a synthetic
+SMTP message sent from the API container on port 54325. The message was found in
+Mailpit. This verifies local delivery, not user creation or production email.
 
 **Tests do not depend on this**: `tests/integration/test_smtp_server.py` starts a minimal SMTP server on an available port, and that is the session's inbox. The test checks the message that **arrived over SMTP**, not the one that was composed.
 
