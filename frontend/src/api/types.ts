@@ -665,6 +665,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/risks/saved-views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Saved Risk Views
+         * @description List the actor's saved views in their current organization.
+         */
+        get: operations["get_api_v1_risks_saved-views"];
+        put?: never;
+        /**
+         * Create Saved Risk View
+         * @description Create a new named view without changing any existing view.
+         */
+        post: operations["post_api_v1_risks_saved-views"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/risks/saved-views/{view_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Saved Risk View
+         * @description Replace one existing view's name and filters without changing its identity.
+         */
+        put: operations["put_api_v1_risks_saved-views_by_id"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/risks/summary": {
         parameters: {
             query?: never;
@@ -1573,6 +1617,18 @@ export interface components {
             /** Timestamp */
             timestamp: string;
         };
+        /** ApiResponse[SavedRiskViewResource] */
+        ApiResponse_SavedRiskViewResource_: {
+            data?: components["schemas"]["SavedRiskViewResource"] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
         /** ApiResponse[SessionProfileResource] */
         ApiResponse_SessionProfileResource_: {
             data?: components["schemas"]["SessionProfileResource"] | null;
@@ -2471,6 +2527,31 @@ export interface components {
             /** Totalpages */
             totalPages: number;
         };
+        /** PaginatedApiResponse[list[SavedRiskViewResource]] */
+        PaginatedApiResponse_list_SavedRiskViewResource__: {
+            /** Data */
+            data?: components["schemas"]["SavedRiskViewResource"][] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Hasnext */
+            hasNext: boolean;
+            /** Hasprevious */
+            hasPrevious: boolean;
+            /** Message */
+            message: string;
+            /** Page */
+            page: number;
+            /** Size */
+            size: number;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+            /** Total */
+            total: number;
+            /** Totalpages */
+            totalPages: number;
+        };
         /**
          * PasswordChangeConfirmationResource
          * @description Password-change confirmation.
@@ -3214,6 +3295,26 @@ export interface components {
              */
             temperature: number;
         };
+        /** SavedRiskViewFilters */
+        SavedRiskViewFilters: {
+            /** Finding Search */
+            finding_search: string;
+            /** Finding Status */
+            finding_status: ("open" | "in_remediation" | "pending_retest" | "pending_validation" | "accepted" | "closed") | null;
+            /** Report Search */
+            report_search: string;
+        };
+        /** SavedRiskViewResource */
+        SavedRiskViewResource: {
+            filters: components["schemas"]["SavedRiskViewFilters"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /**
          * SessionProfileResource
          * @description Session-only profile fields; the user administration response is unchanged.
@@ -3640,6 +3741,12 @@ export interface components {
             title_color: string | null;
             /** Type */
             type: string;
+        };
+        /** WriteSavedRiskViewRequest */
+        WriteSavedRiskViewRequest: {
+            filters: components["schemas"]["SavedRiskViewFilters"];
+            /** Name */
+            name: string;
         };
         /**
          * JobResource
@@ -4924,6 +5031,106 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "get_api_v1_risks_saved-views": {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedApiResponse_list_SavedRiskViewResource__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "post_api_v1_risks_saved-views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WriteSavedRiskViewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_SavedRiskViewResource_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    "put_api_v1_risks_saved-views_by_id": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                view_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WriteSavedRiskViewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_SavedRiskViewResource_"];
+                };
             };
             /** @description Validation Error */
             422: {

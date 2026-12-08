@@ -72,6 +72,63 @@ desk, and a metric built on ITSM vocabulary would answer questions nobody asks h
 
 ---
 
+### 1.1 Beyond the dashboard: from a metric to the work it represents
+
+**Recommendation `[PROPOSED]`: start with personal saved views in All vulnerabilities (`/risks`).** The home answers “what needs attention?” and already lets users inspect the rows behind a chart. A saved view answers “which findings should I work on again today?” without rebuilding the same filters. Keep the analytics canvas and attention list unchanged; reuse the existing findings and detail flow rather than creating a second inbox.
+
+| Freshservice pattern | Risk-app adaptation | Timing |
+|---|---|---|
+| [Saved ticket views](https://support.freshservice.com/support/solutions/articles/154774-filtering-tickets-using-views) | Save a named, personal set of finding filters. For example, save a report search together with the existing finding-status filter. | **Start here.** It adds a repeatable daily workflow without changing finding states or ownership. |
+| [Due times and SLA policies](https://support.freshservice.com/support/solutions/articles/156457-defining-your-default-sla-policy) | Use existing due dates to distinguish overdue findings from findings without a date. If the queue proves useful, consider one in-app reminder before a due date. | **Later.** No SLA engine, business-hours calendar, or escalation hierarchy. Reminder timing and recipients are `[OPEN]`. |
+| [Event, condition, action workflows](https://support.freshservice.com/support/solutions/articles/50000011845-manage-workflows-for-service-desk) | When an authorized user opens an unassigned finding, suggest its report's primary owner for review if that person is eligible. The user confirms through the existing management action; nothing is assigned automatically. | **Later.** Validate whether unassigned findings are a recurring problem before adding routing rules or a workflow builder. |
+
+### 1.2 Implementation checklist — personal saved views `[PROPOSED]`
+
+**Approved first slice:** Save and reopen the existing report search, finding search, and finding-status filters in `/risks`. Keep reports grouped by pentest and reuse the existing list and detail actions. Do not include an assignee or due-date filter, change the Home, share views, add dashboard shortcuts, or send notifications in this slice.
+
+Follow the steps in order. The **step** describes what to implement; its **gate** describes what to verify before moving on. Gate numbers below are local to this proposal. As in the [project checklist](../CHECKLIST.md#how-to-read-the-checkboxes), mark an item `[x]` only when evidence is recorded beside it, such as a story or ADR link for a decision, or a test result against the running application for behavior. Unchecked items are pending; this section does not approve implementation or change any contract.
+
+#### Step 0 — Define the story and scope
+
+- [ ] **Gate 0 · Scope:** Record the user story and its acceptance criteria. Confirm that supported filters are limited to report search, finding search, and finding status.
+- [ ] **Gate 0 · Decisions:** Document where personal views are stored and how changes are explicitly saved. Record an ADR if the choice changes the data model or API contract; record unresolved product decisions in [PENDING-DECISIONS.md](PENDING-DECISIONS.md).
+- [ ] **Gate 0 · Performance baseline:** Before writing code, use a production build and synthetic data to measure initial load on `/risks`, time from applying representative filters to visible results, and initial load on the Home (`/`). Record the dataset size, test device and network conditions, cache state, request count, transferred bytes, and timings. Use this baseline and any existing project budgets to set regression thresholds before implementation.
+
+#### Step 1 — Save a named filter combination
+
+- [ ] **Gate 1 · Persistence:** Apply supported filters on `/risks`, save a named view, sign out and back in, and confirm that the name and filter criteria are still available.
+- [ ] **Gate 1 · Privacy and isolation:** Verify that the view stores criteria, not finding rows or document text. With two users and two organizations, verify that one user cannot read or modify another user's personal view and that switching organizations does not expose views or findings from the previous one.
+
+#### Step 2 — Reopen a view and work on current findings
+
+- [ ] **Gate 2 · Live results:** Reopen a saved view after a matching finding changes. Confirm that the results reflect current data and permissions, not a snapshot. Repeat after the user loses access to a previously visible finding.
+- [ ] **Gate 2 · Existing filters and empty results:** Verify that reopening a view applies the same report search, finding search, and status behavior as setting those filters manually, and keeps the active filters visible when nothing matches.
+- [ ] **Gate 2 · Explicit changes:** Change filters for the current visit, leave, and reopen the saved view. Verify that temporary edits did not overwrite it. Confirm that an explicit save persists the changed criteria.
+
+#### Step 3 — Verify the existing workflow
+
+- [ ] **Gate 3 · Regression:** Verify that `/risks` still works without a saved view, matching findings open the existing detail flow, and the Home's analytics canvas and attention list are unchanged.
+
+#### Step 4 — Verify application performance before closing the story
+
+- [ ] **Gate 4 · Browser and network:** Compare initial loads of `/risks` and the Home with the baseline, and measure reopening a saved view against applying equivalent filters manually. Use the same production build settings, synthetic dataset, and test conditions. Verify that saved-view code and requests are not loaded on the Home and that opening a view does not trigger duplicate findings requests.
+- [ ] **Gate 4 · API and database:** Verify that reopening a view reuses the existing authorized portfolio and findings requests with the same pagination and filter behavior, rather than adding a fetch-all request. Compare response size and request count for representative filters. Inspect database query plans only if the measurements identify a query bottleneck, and repeat the comparison after any change.
+- [ ] **Gate 4 · Evidence and limits:** Attach before-and-after timings, request counts, transferred bytes, and query evidence. Resolve regressions outside the agreed thresholds before closing the story. Do not trade away current authorization, organization isolation, or pagination to meet a performance target.
+
+#### Step 5 — Close the story with evidence
+
+- [ ] **Gate 5 · Delivery evidence:** Run the focused saved-view tests and directly affected regressions, then record their results and the performance evidence. Keep authorization, organization isolation, and existing required merge checks blocking. Do not rerun the full repository suite during each local iteration or change CI requirements as part of this story. Update only affected project checklist items and attach evidence.
+
+### 1.3 Deferred follow-ups
+
+- **My overdue findings:** Defer the preset until the product defines how a finding's free-text assignee maps to an account and whether the preset includes all non-closed findings or only those in open status. This also needs portfolio-wide filters that the current grouped screen does not expose.
+- **Due-date reminders:** Revisit after saved views are in use. Define the need, timing, and recipients before drafting a separate story. An SLA engine and escalation hierarchy remain out of scope.
+- **Owner suggestions:** Revisit only if unassigned findings are a recurring problem. Define owner eligibility and verify that any assignment still requires explicit confirmation through the existing management action.
+
+These follow-ups are proposals, not steps required to close personal saved views. None introduces tickets, a requester portal, or a service desk.
+
+---
+
 ## 2. The need
 
 Today the home (`/`, `HomeView.vue`) is the **attention inbox**: four fixed indicators

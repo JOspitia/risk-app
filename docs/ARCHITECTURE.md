@@ -723,6 +723,16 @@ pending in Gate 13 to preserve ADR-57's complete deletion contract.
 > `job_activities`, `shared_documents`) are deleted in a cascade with their
 > parent: a chunk without a document has no meaning, and retaining it adds no value.
 
+### Personal saved risk views
+
+`public.saved_risk_views` (migration 048, ADR-95) stores a UUID, the owner profile and
+organization foreign keys, a name, two bounded search strings, and a nullable finding
+status. The index `(user_id, organization_id, name, id)` supports the scoped, ordered
+metadata list. RLS requires the owner, active organization, and `documents.view` for
+reads and writes; administrators cannot read or modify another user's views. The Data
+API grants update only on the name and criteria columns. No finding, document, or
+analysis rows are stored or read by this relation.
+
 ### 5.2 RLS
 
 `[DECIDED]` RLS is enabled on every table containing user data.
@@ -1712,6 +1722,11 @@ answer. That is why the JSON is stored with the template and page references.
 | POST | `/api/v1/users/{user_id}/credentials` | Generates a new temporary credential and resends it by email | Yes, admin |
 | GET | `/api/v1/roles` | Role catalog and permissions | Yes, `organization.manage` |
 | GET | `/api/v1/audit-log` | Paginated organization audit log | Yes, `audit_log.view` |
+| GET | `/api/v1/risks/saved-views` | Paginated personal filter criteria in the current organization | Yes, `documents.view` |
+| POST | `/api/v1/risks/saved-views` | Creates a named personal view | Yes, `documents.view` |
+| PUT | `/api/v1/risks/saved-views/{view_id}` | Replaces the name and criteria on one existing personal view | Yes, `documents.view` |
+
+See [HU-13](HU/HU-13-RISK-MANAGEMENT.md#personal-saved-risk-views-api-adr-95) for the saved-view request and response contract.
 
 **Why `GET /api/v1/auth/me` returns effective permissions.** The UI needs them to hide
 buttons and routes. If the frontend obtained them from `GET /api/v1/roles`, that endpoint
@@ -2144,6 +2159,8 @@ file, not a new project**.
 | ADR-96 | Expose the effective organization name in the session profile | 2026-12-08 | Accepted | `GET /api/v1/auth/me` adds nullable `organization_name` so the shell can identify the active organization. The lookup runs only for that endpoint with the actor JWT and existing organization row-level security, using the already resolved `organization_id`. It returns null when no visible row exists; membership selection, roles, permissions, and the user-administration profile response are unchanged. |
 | ADR-97 | Share the page-range contract through golden cases | 2026-12-08 | Accepted | Keep separate Python and TypeScript implementations with a shared fixture for inclusive, one-based page ranges on valid integer inputs. The function is small and pure; code generation and dual package publishing would add build and release dependencies without improving the current contract. Test behavior changes in both languages against a shared case. Validation errors and browser text processing remain local concerns. Closes PP-14. |
 | ADR-94 | The DeepSeek proxy returns why a completion ended, and the browser adapter reports a truncated answer the way the local engine does | 2026-12-08 | Accepted | An analysis on the cloud test model failed with `Invalid JSON from DeepSeek (characters=6667)` after two retries. The answer was not invalid: it was **cut by the output limit** of the Map step (1536 tokens, about that many characters), and the client could not tell, because the proxy returned only the content and dropped the metadata of the completion. The pipeline already knows what to do with a truncated answer — it splits the block and infers again with less text — but it recognizes it by the message of the local engine (`Invalid JSON (finish_reason=length; ...)`), so with DeepSeek it retried the same truncated request three times and failed. **It amends ADR-63 and ADR-66.** The proxy now answers with `content`, `finish_reason` and `completion_tokens`; the last two are metadata of the call and carry no document text, so the privacy rule is untouched. The adapter removes a code fence before parsing and, when the JSON is invalid, reports the reason the provider sent with the same shape the local engine uses, so both engines take the same path. The error never includes the model output. The envelope, the status codes and the pagination metadata do not change; the OpenAPI contract and the frontend types are regenerated in the same commit |
+
+| ADR-95 | Named risk views are private, typed filter preferences rather than saved finding results | 2026-12-08 | Accepted | The grouped `/risks` screen needs to restore only report search, finding search, and finding status across sessions. A dedicated owner-and-organization relation with typed columns keeps the preferences separate from findings and disallows arbitrary payloads. The use case validates `documents.view` and current membership; RLS independently enforces the same scope using the request JWT. A create allocates a new ID, and only an explicit update addressed to that ID replaces its contents. The existing portfolio, findings, Home, and authorization contracts are unchanged. |
 
 ### 10.1 Recording a New Decision
 

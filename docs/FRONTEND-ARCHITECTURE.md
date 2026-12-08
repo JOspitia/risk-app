@@ -546,6 +546,7 @@ twice; at three uses, it becomes part of the system.
 | `WebGpuNotice` | The notice that the browser does not offer WebGPU (Gate 7) | `InlineNotice` with the requirement, not a generic error |
 | `RiskDetailsDialog` | The detail of a finding, with its management actions | Dialog with the data of the finding and the follow-up action (ADR-79) |
 | `RiskPortfolioList` | The list of the findings of a report, with its filters | `Toolbar`, `Pagination`, and the detail dialog |
+| `SavedRiskViews` | Personal saved filters on the grouped pentest portfolio (ADR-95) | Labeled view selection and explicit open, create, and update actions; inline loading and request feedback |
 | `UserForm` | The form of the user administration | Fields of the user and the role of the membership |
 | `VulnerabilityNavigation` | The navigation between the sections of the vulnerability module | Links with the same appearance as `LinkButton` |
 | the analysis progress view | Live analysis progress | Activity list, progress bar, timestamps (HU-08) |

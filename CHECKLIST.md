@@ -827,6 +827,29 @@ gate closes when **no items remain unchecked**.
       data. Verified on 2026-12-07: `uv run pytest -q` → 704 passed (with the local stack), and
       `npm run test` → 636 passed
 
+### Gate 8 follow-up — Faster test feedback and CI `[PROPOSED]`
+
+Track this as a separate work unit. Keep the existing suites and required checks in
+place until the replacement workflow has been verified. Run these steps in order:
+
+- [ ] **Measure the baseline.** Record representative local and PR runs by job, separating
+      test execution from dependency installation, service startup, and queue time. Use
+      comparable before-and-after runs to identify which changes save time.
+- [ ] **Define a small, mandatory core suite.** Use existing tests where possible. Agree on
+      critical smoke coverage for sign-in, permissions and organization isolation, document
+      analysis and result persistence, and the findings workflow. Verify that a failing core
+      check prevents merge and the automatic deployment path from this repository.
+- [ ] **Run tests for the affected area.** Document focused local commands and use the same
+      scopes in PR checks. Verify representative frontend-only, backend-only, and shared or
+      cross-cutting changes select all relevant tests. When the impact cannot be determined,
+      run broader coverage rather than skipping it.
+- [ ] **Keep the complete suite runnable.** Provide scheduled and manual runs and document
+      how failures are reported, investigated, and resolved. Prove that the whole suite
+      still runs; do not remove tests just to reduce PR duration.
+- [ ] **Verify before changing required checks.** Compare PR durations with the baseline and
+      show that failures in both the core and affected checks still block merge. Attach CI
+      runs and local command evidence before updating the required-check policy.
+
 ## Gate 9 — Ready for the frontend
 
 - [x] `/health` returns 200 without querying the database (liveness probe); `/ready` reports

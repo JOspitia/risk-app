@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getActivePinia } from 'pinia'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -7,6 +8,7 @@ import Button from '@/components/Button.vue'
 import Loading from '@/components/Loading.vue'
 import InlineNotice from '@/components/InlineNotice.vue'
 import RiskPortfolioList from '@/components/RiskPortfolioList.vue'
+import SavedRiskViews from '@/components/SavedRiskViews.vue'
 import VulnerabilityNavigation from '@/components/VulnerabilityNavigation.vue'
 import TextAreaField from '@/components/TextAreaField.vue'
 import TextField from '@/components/TextField.vue'
@@ -21,6 +23,8 @@ import {
   uploadRiskResponse,
 } from '@/services/riskResponses'
 import type { RiskResponse } from '@/services/riskResponses'
+import type { SavedRiskViewFilters } from '@/services/savedRiskViews'
+import { useSessionStore } from '@/stores/session'
 
 type Pentest = {
   documentId: string
@@ -67,16 +71,18 @@ const inlineErrors = ref<Record<string, string>>({})
 const vulnerabilitySearch = ref('')
 const vulnerabilityStatusFilter = ref('')
 const pentestSearch = ref('')
+const inlineFindingSearch = ref('')
+const inlineFindingStatus = ref('')
 const responses = ref<Record<string, RiskResponse[]>>({})
 const responsesPentest = ref<RiskResponse[]>([])
 const selectedRiskIds = ref<string[]>([])
-const filteredVulnerabilities = computed(() => {
-  const query = vulnerabilitySearch.value.trim().toLocaleLowerCase()
-  return pentestRisks.value.filter((risk) =>
-    (!vulnerabilityStatusFilter.value || risk.status === vulnerabilityStatusFilter.value)
-    && (!query || [visibleCode(risk), risk.title, risk.description ?? '']
-      .some((value) => value.toLocaleLowerCase().includes(query))),
-  )
+const filteredVulnerabilities = computed(() => pentestRisks.value.filter(
+  matchesFinding(vulnerabilitySearch.value, vulnerabilityStatusFilter.value),
+))
+const filteredInlineRisks = computed(() => {
+  if (!inlineFindingSearch.value.trim() && !inlineFindingStatus.value) return inlineRisks.value
+  const matches = matchesFinding(inlineFindingSearch.value, inlineFindingStatus.value)
+  return Object.fromEntries(Object.entries(inlineRisks.value).map(([id, risks]) => [id, risks.filter(matches)]))
 })
 const followUpNote = ref('')
 const savingFollowUp = ref(false)
@@ -123,18 +129,53 @@ function visibleCode(risk: Risk): string {
   return /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(risk.key) ? 'Finding' : risk.key
 }
 
-const statusLabels: Record<string, string> = {
+const statusLabels = {
   open: 'Open',
   in_remediation: 'In remediation',
   pending_retest: 'Pending retest',
   pending_validation: 'Pending validation',
   accepted: 'Accepted',
   closed: 'Closed',
-}
+} satisfies Record<NonNullable<SavedRiskViewFilters['finding_status']>, string>
+const findingStatusOptions = (Object.keys(statusLabels) as (keyof typeof statusLabels)[])
+  .map((value) => ({ value, text: statusLabels[value] }))
 
 function visibleStatus(status: string): string {
-  return statusLabels[status] ?? status
+  return findingStatusOptions.find(({ value }) => value === status)?.text ?? status
 }
+
+function matchesFinding(search: string, status: string): (risk: Risk) => boolean {
+  const query = search.trim().toLocaleLowerCase()
+  return (risk) => (!status || risk.status === status)
+    && (!query || [visibleCode(risk), risk.title, risk.description ?? '']
+      .some((value) => value.toLocaleLowerCase().includes(query)))
+}
+
+const groupedFilters = computed<SavedRiskViewFilters>(() => ({
+  report_search: pentestSearch.value,
+  finding_search: inlineFindingSearch.value,
+  finding_status: findingStatusOptions.find(({ value }) => value === inlineFindingStatus.value)?.value ?? null,
+}))
+
+function applyGroupedFilters(filters: SavedRiskViewFilters): void {
+  pentestSearch.value = filters.report_search
+  inlineFindingSearch.value = filters.finding_search
+  inlineFindingStatus.value = filters.finding_status ?? ''
+}
+
+// The report list remains usable when embedded without the authenticated app
+// shell. Personal views are only available with an authenticated scope.
+const session = getActivePinia() ? useSessionStore() : null
+const accountId = computed(() => session?.session?.user.id)
+const organizationId = computed(() => session?.profile?.organization_id)
+const savedViewsScope = ref(0)
+let savedViewsController = new AbortController()
+watch([accountId, organizationId], () => {
+  savedViewsController.abort()
+  savedViewsController = new AbortController()
+  savedViewsScope.value += 1
+  applyGroupedFilters({ report_search: '', finding_search: '', finding_status: null })
+}, { flush: 'sync' })
 
 /** The findings ordered by their remediation target: overdue first. */
 function sortByTargetDate(risks: Risk[]): Risk[] {
@@ -397,6 +438,13 @@ async function saveFollowUp(sendEmail: boolean): Promise<void> {
       </p>
     </header>
     <VulnerabilityNavigation />
+    <SavedRiskViews
+      v-if="typeof route.query.document_id !== 'string' && accountId && organizationId"
+      :key="savedViewsScope"
+      :filters="groupedFilters"
+      :scope-signal="savedViewsController.signal"
+      @apply="applyGroupedFilters"
+    />
     <InlineNotice
       v-if="error"
       :message="error"
@@ -557,14 +605,7 @@ async function saveFollowUp(sendEmail: boolean): Promise<void> {
           <SelectField
             v-model="vulnerabilityStatusFilter"
             label="Filter by status"
-            :options="[
-              { value: 'open', text: 'Open' },
-              { value: 'in_remediation', text: 'In remediation' },
-              { value: 'pending_retest', text: 'Pending retest' },
-              { value: 'pending_validation', text: 'Pending validation' },
-              { value: 'accepted', text: 'Accepted' },
-              { value: 'closed', text: 'Closed' },
-            ]"
+            :options="findingStatusOptions"
             placeholder="All statuses"
           />
         </div>
@@ -701,12 +742,30 @@ async function saveFollowUp(sendEmail: boolean): Promise<void> {
       >
         No pentests have been uploaded yet.
       </p>
-      <TextField
-        v-else
-        v-model="pentestSearch"
-        label="Filter pentests"
-        placeholder="Search by service, version, report, or owner"
-      />
+      <div
+        v-if="pentests.length > 0 || (accountId && organizationId)"
+        class="grid gap-3 md:grid-cols-3"
+      >
+        <TextField
+          id="report-search"
+          v-model="pentestSearch"
+          label="Filter pentests"
+          placeholder="Search by service, version, report, or owner"
+        />
+        <TextField
+          id="finding-search"
+          v-model="inlineFindingSearch"
+          label="Find a vulnerability"
+          placeholder="Search by title or finding ID"
+        />
+        <SelectField
+          id="finding-status"
+          v-model="inlineFindingStatus"
+          label="Filter by status"
+          :options="findingStatusOptions"
+          placeholder="All statuses"
+        />
+      </div>
       <p
         v-if="pentests.length > 0 && groupedPentests.length === 0"
         class="text-sm text-text-3"
@@ -762,13 +821,19 @@ async function saveFollowUp(sendEmail: boolean): Promise<void> {
                   >
                     No vulnerabilities are available for this pentest.
                   </p>
+                  <p
+                    v-else-if="filteredInlineRisks[pentest.documentId]?.length === 0"
+                    class="text-sm text-text-3"
+                  >
+                    No vulnerabilities match these filters.
+                  </p>
                   <ul
-                    v-else-if="inlineRisks[pentest.documentId]"
+                    v-else-if="filteredInlineRisks[pentest.documentId]"
                     class="divide-y divide-border"
                     aria-label="Vulnerabilities ordered by target date"
                   >
                     <li
-                      v-for="risk in inlineRisks[pentest.documentId]"
+                      v-for="risk in filteredInlineRisks[pentest.documentId]"
                       :key="risk.id"
                       class="border-l-2 py-2 pl-3"
                       :class="risk.overdue ? 'border-error' : 'border-border'"
