@@ -39,7 +39,7 @@ When a question is closed, record the answer here, add it as an ADR in
 | PP-27 | Reusable email templates | Medium | **Closed** — organization-scoped; managed with `risks.manage`; the body is editable and the subject belongs to the base template (ADR-87) |
 | PP-28 | The name of the active organization in the profile contract | Low | **Open** — the top bar draws nothing until the contract provides it |
 | PP-29 | Whether `/documents` and `/documents/:id` declare `documents.view` in the router | Medium | **Open** — the screen map assigns the permission and the router does not declare it |
-| PP-30 | ADR-76, cited by HU-06, does not exist in the ADR table | Low | **Open** — documentation gap; the decision must be identified, not reconstructed |
+| PP-30 | Restore the missing upload-retry decision cited by HU-06 | Low | **Closed** — original ADR-76 restored from repository history; no behavior change |
 | PP-31 | **The scope of a widget**: only the findings of the organization, of the responsibility of the user, or of one service | ADR-88, `docs/INTERACTIVE-METRICS-WORKSPACE.md` | Medium — **Open**. The workspace ships the scope `organization` and the scope `mine`; the customer has to say whether a third scope is needed and what "my responsibility" covers for a user who owns documents and is assigned findings |
 | PP-32 | **The dimensions of the grouping**: status, service, version, owner, and age | ADR-88 | Medium — **Open**. The five dimensions are implemented; the customer has to say which ones answer a real question of the management and whether the severity or the score of the extracted data can be a dimension |
 | PP-33 | **The periods a widget can count** | ADR-88 | Low — **Open**. The workspace offers the whole history, 30, 90, and 365 days; the customer has to say which periods the management asks for |
@@ -497,19 +497,12 @@ seeing anything.
 **What to ask the owner.** Should the router redirect to the home page, or should the screen
 say that the portfolio is unavailable?
 
-### PP-30 — ADR-76 Is Cited by HU-06 and Does Not Exist
+### PP-30 — Restore the Upload-Retry ADR Cited by HU-06
 
-**What is being decided.** Which decision ADR-76 recorded. The ADR table jumps from ADR-75 to
-ADR-77, and `docs/HU/HU-06-UPLOAD-AND-ARCHIVING.md` cites ADR-76.
-
-**Assumption until closed.** Nothing is reconstructed. The gap was reported as a known gap in
-the pull request that merged the English migration, and inventing a decision would be worse
-than leaving the citation dangling.
-
-**Why it matters.** Traceability: a reader who follows the citation from HU-06 finds nothing.
-
-**What to ask the owner.** What did ADR-76 decide? If the decision is still valid, it is
-recorded with its real date; if it was never made, the citation is removed from HU-06.
+**Resolution.** Restored the original accepted ADR-76 in `docs/ARCHITECTURE.md`
+from commit `c7e65cd`, retaining its decision date of 2026-12-01. Commit
+`196fce7` removed the row without changing HU-06's retry contract. The
+restored record resolves the citation without changing upload behavior.
 
 ---
 
