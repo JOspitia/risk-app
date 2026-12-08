@@ -182,18 +182,12 @@ tokens on the main thread would block the interface: the app would stop respondi
 analysis, directly violating the requirement that the application remain responsive. Vite 8
 bundles WebAssembly modules natively, so the worker can be imported directly.
 
-**Chunking is tested with shared golden cases.** Python and TypeScript cannot import the
-same code file, so the algorithm exists on both sides and is verified against the **same
-dataset**:
-
-```
-the shared chunking golden fixture
-```
-
-The file contains expected inputs and outputs. `pytest` runs them in Python, and `vitest`
-runs them in TypeScript. If the two sides diverge, one of them fails: this catches exactly
-the kind of conflicting data between chunks that would be difficult to diagnose in the
-browser.
+**Page ranges are tested with shared golden cases (ADR-97).** Python and
+TypeScript implement the same inclusive, one-based page-range contract for
+valid integer inputs. `shared/chunking-cases.json` defines the expected ranges
+for both pytest and Vitest. Update the fixture when valid range behavior changes.
+The fixture does not require identical validation errors or cover browser text
+processing.
 
 ---
 
@@ -2148,6 +2142,7 @@ file, not a new project**.
 | ADR-88 | The indicators of the home become a workspace of widgets that the user arranges, and the attention list is not replaced | 2026-12-07 | Accepted | **It amends ADR-79.** The home answers one question — what requires a decision now — and its indicators are the same four for everybody, so a lead with twelve services leaves the home and filters by hand to answer a question about their own scope. The indicator block becomes a workspace: each widget has a metric, a dimension, a scope, a period, and a threshold, and the user arranges the widgets of their home. **The default layout is the four indicators of ADR-79 and two generic groupings (the open findings by status, and the open findings by service), and the attention list stays below it:** the inbox is not replaced, it is still the first thing the home answers. The default is generic in the sense of the generic system template: every widget of it answers something that matters to anybody who uses the platform, so it works for an organization that never configured anything. **The workspace is an addition to the home, never a requirement:** when it cannot be loaded, the home reads the four indicators from the summary and the screen is never blank. The counts happen in the database, in `public.risk_metrics`, so the API never receives the rows it counts; the answer is bounded to twenty buckets and carries the total and the flag of a truncated answer. The metric rules are the rules of the summary (`app/domain/services/risk_rules.py`) translated into SQL, and the integration test `backend/tests/integration/test_dashboard_metrics.py` pins that the home and the summary screen never disagree. The layout is kept per user in `public.dashboard_layouts`, isolated by the row level security: a user reads and writes their own layout, an administrator reads the layouts of the organization, and the payload is validated before it is persisted. The permission is `documents.view`, the same one the summary requires. No chart library is added: a grouped widget shows a bar and the count of every group, and the count is always visible, because the bar is an aid and never the value. The decisions the customer still owns — the scope of the widgets, the dimensions, the periods, the export, the sharing, and the retention — are recorded as PP-31 to PP-37. The API contract adds `POST /api/v1/dashboard/metrics`, `GET` and `PUT /api/v1/dashboard/layout`, and `POST /api/v1/dashboard/layout/reset`; nothing else changes |
 
 | ADR-96 | Expose the effective organization name in the session profile | 2026-12-08 | Accepted | `GET /api/v1/auth/me` adds nullable `organization_name` so the shell can identify the active organization. The lookup runs only for that endpoint with the actor JWT and existing organization row-level security, using the already resolved `organization_id`. It returns null when no visible row exists; membership selection, roles, permissions, and the user-administration profile response are unchanged. |
+| ADR-97 | Share the page-range contract through golden cases | 2026-12-08 | Accepted | Keep separate Python and TypeScript implementations with a shared fixture for inclusive, one-based page ranges on valid integer inputs. The function is small and pure; code generation and dual package publishing would add build and release dependencies without improving the current contract. Test behavior changes in both languages against a shared case. Validation errors and browser text processing remain local concerns. Closes PP-14. |
 | ADR-94 | The DeepSeek proxy returns why a completion ended, and the browser adapter reports a truncated answer the way the local engine does | 2026-12-08 | Accepted | An analysis on the cloud test model failed with `Invalid JSON from DeepSeek (characters=6667)` after two retries. The answer was not invalid: it was **cut by the output limit** of the Map step (1536 tokens, about that many characters), and the client could not tell, because the proxy returned only the content and dropped the metadata of the completion. The pipeline already knows what to do with a truncated answer — it splits the block and infers again with less text — but it recognizes it by the message of the local engine (`Invalid JSON (finish_reason=length; ...)`), so with DeepSeek it retried the same truncated request three times and failed. **It amends ADR-63 and ADR-66.** The proxy now answers with `content`, `finish_reason` and `completion_tokens`; the last two are metadata of the call and carry no document text, so the privacy rule is untouched. The adapter removes a code fence before parsing and, when the JSON is invalid, reports the reason the provider sent with the same shape the local engine uses, so both engines take the same path. The error never includes the model output. The envelope, the status codes and the pagination metadata do not change; the OpenAPI contract and the frontend types are regenerated in the same commit |
 
 ### 10.1 Recording a New Decision

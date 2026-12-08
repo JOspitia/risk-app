@@ -525,48 +525,20 @@ working documents and not the source of truth.
 | PP-20 | **The SMTP port of the local stack** | HU-03 §4.1 | **Closed.** Supabase publishes Mailpit SMTP on `54325` and the inbox on `54324`. Verified a synthetic delivery from the API container via `host.docker.internal:54325`; integration tests continue to use a separate SMTP server |
 | PP-22 | **The timing of `jobs` creation and the `job_id` returned by upload** | HU-06 §7.2, HU-08 §7.1, ARCHITECTURE.md §7.0 | **Closed — ADR-47:** registration creates only the document; the job is created when starting an analysis |
 | PP-21 | **Who can change the organization's engine configuration**: under the SP-01 rule, `model_configuration.edit` grants organization scope, and migration 003 also grants it to the `analyst` role | HU-04 (implementation, section 11.2) | Medium. The `ARCHITECTURE.md` 5.5 matrix says "yes (own)" for the analyst, but under the SP-01 rule the analyst can change **the team's policy**. If only the administrator should be able to do so, change the **matrix** (stored in data): `delete from role_permissions where role = 'analyst' and permission = 'model_configuration.edit'` |
-| PP-14 | **How the chunking algorithm is shared** between Python and TypeScript | ARCHITECTURE.md 1.2 and the shared chunking golden fixture | Medium. The folder structure is already decided; the mechanism remains open |
+| PP-14 | **How Python and TypeScript share the page-range contract** | ARCHITECTURE.md §1.2 and `shared/chunking-cases.json` | **Closed** — separate implementations verified by shared golden cases (ADR-97) |
 | PP-15 | Whether the **analysis result has a lifecycle** (status, owner, date, decision) or is only a query | Reference analysis §6.2, `docs/ANALYSIS-RESULT-CONTRACT.md` | **Closed (2026-11-29).** The result **has a lifecycle**: the customer decided this and **HU-13** implements it. This changes the data model (the risk is no longer a `jsonb` and gets its own tables) and requires an ADR |
 
 ### PP-14 — How Chunking Is Shared Between the Two Sides
 
-**What is being decided.** The chunking algorithm exists on both sides: Python calculates
-the chunk size from the model window, and TypeScript chunks the PDF in the browser. Python
-and TypeScript cannot import the same file.
+**Resolution.** Keep the Python and TypeScript implementations independent and
+verify their inclusive, one-based page ranges against `shared/chunking-cases.json`
+(ADR-97). Add or update a shared case when valid range behavior changes. Input
+validation, error types, and browser text processing are local contracts, not
+outputs of the shared fixture.
 
-**Why it matters.** If the two sides diverge, the symptom is not "the chunk is different":
-a chunk the backend expects to contain 3 pages arrives with 4, Reduce mixes pages that do
-not belong to the same context, and the analysis produces contradictory data between
-chunks. This is very difficult to diagnose in the browser.
-
-**What is already decided** (`[DECIDED]`, not part of this question):
-
-- The algorithm runs on both sides, in each side's own code.
-- **Verification** is shared: the shared chunking golden fixture contains inputs and expected
-  outputs, tested by `pytest` in Python and `vitest` in TypeScript. If the two sides diverge,
-  one of them fails. That is exactly the error we want to detect.
-
-**What remains to be decided.** The **mechanism** for sharing the code, with three options:
-
-| Option | How it works | Pros | Cons |
-|---|---|---|---|
-| **A. Duplicated code + golden cases** | Each side has its own implementation; the shared chunking golden fixture requires them to behave identically | Simple, no dependencies, no build step | Two implementations to maintain; a golden case detects divergence only if someone **adds** the case |
-| B. Generate TypeScript from Python | A script generates `.ts` from `.py` | Single source of truth | A build step that can become stale; couples the frontend to Python |
-| C. Published shared package | An npm package and a PyPI package with the same source | Single source of truth, no build step | Two artifacts to publish and version; overkill for a pure function |
-
-**Assumption until closed:** **A**, because it is already documented in
-`ARCHITECTURE.md` 1.2 and `SKILL.md` 10.2, and because the function is pure and small: about
-60 lines. The risk of A is that golden cases do not explore on their own: the discipline of
-**adding a case for each change to the formula** mitigates it. If the function grows or the
-golden cases become numerous, reconsider option B.
-
-**What it blocks.** Nothing critical: option A works from day one. It only blocks a future
-move to B or C, which would be a small migration.
-
-**What to ask the customer when relevant.** Nothing: this is an internal technical
-decision. The only relevant question is whether the project will have multiple consumers
-of the algorithm (for example, a Node script for the worker), which is determined by the
-workload, not the customer.
+The function is small and pure, and using a code generator or publishing a
+package in each ecosystem would add build and release work. Revisit only if
+more consumers or a substantially larger shared algorithm justify it.
 
 **Assumption until these are closed:** implement only what the v1 user stories require.
 PP-01 is the only one that affects the data model, and the decision is already made in the
