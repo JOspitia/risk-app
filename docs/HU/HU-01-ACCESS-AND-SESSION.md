@@ -194,6 +194,7 @@ user administration (HU-03).
     "display_name": "Ana Restrepo Duque",
     "role": "analyst",
     "organization_id": "c41a...",
+    "organization_name": "Synthetic team",
     "must_change_password": false
   },
   "errors": null,
@@ -201,7 +202,10 @@ user administration (HU-03).
 }
 ```
 
-3. **The resource does not expose** `auth.users`, the password hash, or the refresh token.
+3. `organization_name` is the effective organization's display name, or `null`
+   when there is no visible organization. The lookup uses the actor's JWT and
+   does not change the effective organization or role (ADR-96).
+4. **The resource does not expose** `auth.users`, the password hash, or the refresh token.
 
 ### 7.4 Sign out
 

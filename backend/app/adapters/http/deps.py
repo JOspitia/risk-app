@@ -31,6 +31,7 @@ from app.adapters.supabase.documents import (
 from app.adapters.supabase.jobs import SupabaseJobRepository
 from app.adapters.supabase.memberships import MembershipRepositorySupabase
 from app.adapters.supabase.model_configuration import EngineConfigurationRepositorySupabase
+from app.adapters.supabase.organizations import OrganizationNameReaderSupabase
 from app.adapters.supabase.profiles import ProfileRepositorySupabase
 from app.adapters.supabase.reanalysis import ReanalysisRepositorySupabase
 from app.adapters.supabase.reports import (
@@ -60,6 +61,7 @@ from app.application.use_cases.documents import (
     RegisterDocument,
     VerifyDocumentRetry,
 )
+from app.application.use_cases.get_active_organization_name import GetActiveOrganizationName
 from app.application.use_cases.get_member import GetMember
 from app.application.use_cases.jobs import (
     GetJob,
@@ -167,6 +169,10 @@ def require_profile(request: Request) -> ProfileDTO:
     if profile is None:
         raise ProfileNotFoundError()
     return profile
+
+
+def get_active_organization_name_use_case(request: Request) -> GetActiveOrganizationName:
+    return GetActiveOrganizationName(OrganizationNameReaderSupabase(data_client(request)))
 
 
 def data_client(request: Request) -> DataClient:

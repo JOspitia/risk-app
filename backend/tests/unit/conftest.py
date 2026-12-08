@@ -78,6 +78,7 @@ class FakeDatabase:
 
     profile: dict[str, Any] | None = field(default_factory=lambda: dict(TEST_PROFILE))
     membership: dict[str, Any] | None = field(default_factory=lambda: dict(TEST_MEMBERSHIP))
+    organizations: dict[str, str] = field(default_factory=dict)
     # Effective permissions resolved by the database for the test user.
     permissions: list[str] = field(default_factory=lambda: list(TEST_PERMISSIONS))
     revoked_sessions: list[dict[str, Any]] = field(default_factory=list)
@@ -115,6 +116,10 @@ class FakeDatabase:
             return _json([self.profile] if self.profile else [])
         if path.endswith("/organization_members"):
             return _json([self.membership] if self.membership else [])
+        if path.endswith("/organizations"):
+            organization_id = request.url.params.get("id", "").removeprefix("eq.")
+            name = self.organizations.get(organization_id)
+            return _json([{"name": name}] if name is not None else [])
         if path.endswith("/revoked_sessions"):
             return _json(self.revoked_sessions)
         if path.endswith("/health"):

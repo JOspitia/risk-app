@@ -100,6 +100,28 @@ class TestValidToken:
         assert body["data"]["organization_id"] == "c41a0000-0000-4000-8000-000000000001"
         assert body["data"]["must_change_password"] is False
 
+    @pytest.mark.parametrize("visible", [True, False])
+    def test_returns_name_only_for_the_selected_organization(
+        self, client: TestClient, test_token: Any, database: FakeDatabase, visible: bool
+    ) -> None:
+        selected_id = "c41a0000-0000-4000-8000-000000000002"
+        assert database.membership is not None
+        database.membership["organization_id"] = selected_id
+        database.organizations["c41a0000-0000-4000-8000-000000000001"] = "Other team"
+        if visible:
+            database.organizations[selected_id] = "Synthetic team"
+        token = test_token()
+        response = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
+        assert response.status_code == 200
+        assert response.json()["data"]["organization_id"] == selected_id
+        assert response.json()["data"]["organization_name"] == (
+            "Synthetic team" if visible else None
+        )
+        assert "Other team" not in response.text
+        [lookup] = [r for r in database.requests if r.url.path.endswith("/organizations")]
+        assert lookup.url.params["id"] == f"eq.{selected_id}"
+        assert lookup.headers["authorization"] == f"Bearer {token}"
+
     def test_response_envelope_has_five_fields(
         self,
         client: TestClient,
@@ -132,6 +154,7 @@ class TestValidToken:
             "display_name",
             "role",
             "organization_id",
+            "organization_name",
             "must_change_password",
         }
 

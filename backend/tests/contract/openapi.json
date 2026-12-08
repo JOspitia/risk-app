@@ -1609,6 +1609,53 @@
         "title": "ApiResponse[RoleResource]",
         "type": "object"
       },
+      "ApiResponse_SessionProfileResource_": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionProfileResource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "timestamp"
+        ],
+        "title": "ApiResponse[SessionProfileResource]",
+        "type": "object"
+      },
       "ApiResponse_SessionSignOutResource_": {
         "properties": {
           "data": {
@@ -5791,6 +5838,90 @@
         "title": "SaveEngineConfigurationRequest",
         "type": "object"
       },
+      "SessionProfileResource": {
+        "description": "Session-only profile fields; the user administration response is unchanged.",
+        "properties": {
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "first_name": {
+            "title": "First Name",
+            "type": "string"
+          },
+          "id": {
+            "description": "User identifier",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_name": {
+            "title": "Last Name",
+            "type": "string"
+          },
+          "must_change_password": {
+            "default": false,
+            "title": "Must Change Password",
+            "type": "boolean"
+          },
+          "organization_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The user's effective organization, or null if they belong to none.",
+            "title": "Organization Id"
+          },
+          "organization_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The effective organization's name when visible to the user.",
+            "title": "Organization Name"
+          },
+          "role": {
+            "description": "The user's effective role",
+            "title": "Role",
+            "type": "string"
+          },
+          "second_last_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Second Last Name"
+          }
+        },
+        "required": [
+          "id",
+          "first_name",
+          "last_name",
+          "role"
+        ],
+        "title": "SessionProfileResource",
+        "type": "object"
+      },
       "SessionSignOutResource": {
         "description": "Sign-out confirmation.",
         "properties": {
@@ -7102,7 +7233,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiResponse_ProfileResource_"
+                  "$ref": "#/components/schemas/ApiResponse_SessionProfileResource_"
                 }
               }
             },

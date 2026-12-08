@@ -15,6 +15,7 @@ const sessionMock = vi.hoisted(() => ({
     display_name: 'Carlos Gomez',
     role: 'admin',
     organization_id: 'c41a0000-0000-0000-0000-000000000000',
+    organization_name: null as string | null,
     must_change_password: false,
   },
   signOut: vi.fn(),
@@ -72,6 +73,7 @@ async function mountShell(currentPath = '/') {
 
 describe('AppShell', () => {
   beforeEach(() => {
+    sessionMock.profile.organization_name = null
     sessionMock.signOut.mockReset()
     sessionMock.signOut.mockResolvedValue(undefined)
     permissions.has.mockReset()
@@ -106,9 +108,14 @@ describe('AppShell', () => {
     expect(role.every((span) => !span.classes().includes('font-mono'))).toBe(true)
   })
 
+  it('renders the active organization name from the profile', async () => {
+    sessionMock.profile.organization_name = 'Synthetic team'
+    const { wrapper } = await mountShell()
+    expect(wrapper.get('header').text()).toContain('Synthetic team')
+    expect(wrapper.get('header').text()).not.toContain(sessionMock.profile.organization_id)
+  })
+
   it('does not draw a placeholder for the active organization', async () => {
-    // The profile carries `organization_id` and no name, so nothing is drawn in
-    // its place: a literal placeholder tells the reader nothing (ADR-79, PP-28).
     const { wrapper } = await mountShell()
 
     expect(wrapper.text()).not.toContain('Active organization')

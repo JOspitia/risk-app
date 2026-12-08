@@ -37,7 +37,7 @@ When a question is closed, record the answer here, add it as an ADR in
 | PP-25 | Report and pentest cardinality | High | **Closed** — one PDF per version/report; cloning creates the next report and links its source |
 | PP-26 | Manual expiration date and follow-up grouping | Medium | **Closed** — optional/manual expiration; repeatable follow-ups without calculated periodicity |
 | PP-27 | Reusable email templates | Medium | **Closed** — organization-scoped; managed with `risks.manage`; the body is editable and the subject belongs to the base template (ADR-87) |
-| PP-28 | The name of the active organization in the profile contract | Low | **Open** — the top bar draws nothing until the contract provides it |
+| PP-28 | The name of the active organization in the profile contract | Low | **Closed** — session profile returns the name when visible (ADR-96) |
 | PP-29 | Whether `/documents` and `/documents/:id` declare `documents.view` in the router | Medium | **Open** — the screen map assigns the permission and the router does not declare it |
 | PP-30 | Restore the missing upload-retry decision cited by HU-06 | Low | **Closed** — original ADR-76 restored from repository history; no behavior change |
 | PP-31 | **The scope of a widget**: only the findings of the organization, of the responsibility of the user, or of one service | ADR-88, `docs/INTERACTIVE-METRICS-WORKSPACE.md` | Medium — **Open**. The workspace ships the scope `organization` and the scope `mine`; the customer has to say whether a third scope is needed and what "my responsibility" covers for a user who owns documents and is assigned findings |
@@ -465,19 +465,10 @@ architecture. The configuration questions that need customer data are listed aft
 
 ### PP-28 — The Name of the Active Organization in the Profile Contract
 
-**What is being decided.** Whether `ProfileResource` exposes the **name** of the active
-organization, and not only its `organization_id`.
-
-**Assumption until closed.** The top bar draws no organization label. `ProfileResource`
-carries `organization_id` only, and a literal placeholder such as "Active organization" tells
-the reader nothing (ADR-79).
-
-**Why it matters.** A person who works in a single organization does not need the name; a
-person who belongs to several does, and PP-01 already leaves open how the active organization
-is chosen. The change is additive in the contract: one field in the schema, one regenerated
-`openapi.json`, and one regenerated `frontend/src/api/types.ts`.
-
-**What it blocks.** Nothing. The top bar simply says less until the field exists.
+**Resolution.** `GET /api/v1/auth/me` returns the nullable `organization_name`
+(ADR-96). The API looks up only the already selected organization using the
+actor's JWT and existing row-level security. The shell omits unavailable names.
+PP-01 remains open; organization selection and permissions are unchanged.
 
 ### PP-29 — Whether `/documents` and `/documents/:id` Declare `documents.view`
 
