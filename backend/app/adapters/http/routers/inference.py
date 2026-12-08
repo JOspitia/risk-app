@@ -32,13 +32,26 @@ class InferenceRequest(BaseModel):
     max_tokens: int = Field(ge=1, le=8192)
 
 
-@router.post("/deepseek", response_model=ApiResponse[dict[str, str]])
+class InferenceResult(BaseModel):
+    """One completion and the metadata the client needs to read it.
+
+    `finish_reason` and `completion_tokens` are metadata of the call: they carry
+    no document text. Without them the client cannot tell a truncated answer
+    from an invalid one, and a truncated answer is retried unchanged (ADR-94).
+    """
+
+    content: str
+    finish_reason: str | None = None
+    completion_tokens: int | None = None
+
+
+@router.post("/deepseek", response_model=ApiResponse[InferenceResult])
 async def infer_with_deepseek(
     body: InferenceRequest,
     request: Request,
     profile: ProfileDTO = Depends(require_profile),
     ctx: AuditContext = Depends(audit_context),
-) -> ApiResponse[dict[str, str]]:
+) -> ApiResponse[InferenceResult]:
     """Forward one inference request. Requires login and `documents.analyze`."""
     ctx.require("documents.analyze")
     config = request.app.state.config
@@ -60,13 +73,31 @@ async def infer_with_deepseek(
                 },
             )
             response.raise_for_status()
-            content = response.json()["choices"][0]["message"]["content"]
+            payload = response.json()
+            if not isinstance(payload, dict):
+                raise ValueError("unexpected completion payload")
+            choice = payload["choices"][0]
+            content = choice["message"]["content"]
             if not isinstance(content, str) or not content:
                 raise ValueError("empty completion")
+            finish_reason = choice.get("finish_reason")
+            if finish_reason is not None and not isinstance(finish_reason, str):
+                raise ValueError("invalid finish reason")
+            usage = payload.get("usage")
+            completion_tokens = usage.get("completion_tokens") if isinstance(usage, dict) else None
+            if completion_tokens is not None and not isinstance(completion_tokens, int):
+                raise ValueError("invalid completion tokens")
     except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as exc:
         # Never log full error URLs, payloads, keys, or analyzed text.
         raise ServiceUnavailableError(
             f"DeepSeek inference failed ({type(exc).__name__})",
         ) from exc
 
-    return ApiResponse.ok(data={"content": content}, message="Inference completed")
+    return ApiResponse.ok(
+        data=InferenceResult(
+            content=content,
+            finish_reason=finish_reason,
+            completion_tokens=completion_tokens,
+        ),
+        message="Inference completed",
+    )

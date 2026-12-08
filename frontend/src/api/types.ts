@@ -1332,6 +1332,18 @@ export interface components {
             /** Timestamp */
             timestamp: string;
         };
+        /** ApiResponse[InferenceResult] */
+        ApiResponse_InferenceResult_: {
+            data?: components["schemas"]["InferenceResult"] | null;
+            /** Errors */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /** Message */
+            message: string;
+            /** Success */
+            success: boolean;
+            /** Timestamp */
+            timestamp: string;
+        };
         /** ApiResponse[JobResource] */
         ApiResponse_JobResource_: {
             data?: components["schemas"]["app__adapters__http__schemas__jobs__JobResource"] | null;
@@ -2322,6 +2334,22 @@ export interface components {
             model: string;
             /** Temperature */
             temperature: number;
+        };
+        /**
+         * InferenceResult
+         * @description One completion and the metadata the client needs to read it.
+         *
+         *     `finish_reason` and `completion_tokens` are metadata of the call: they carry
+         *     no document text. Without them the client cannot tell a truncated answer
+         *     from an invalid one, and a truncated answer is retried unchanged (ADR-94).
+         */
+        InferenceResult: {
+            /** Completion Tokens */
+            completion_tokens?: number | null;
+            /** Content */
+            content: string;
+            /** Finish Reason */
+            finish_reason?: string | null;
         };
         /** ManageRiskRequest */
         ManageRiskRequest: {
@@ -4389,7 +4417,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiResponse_dict_str__str__"];
+                    "application/json": components["schemas"]["ApiResponse_InferenceResult_"];
                 };
             };
             /** @description Validation Error */
