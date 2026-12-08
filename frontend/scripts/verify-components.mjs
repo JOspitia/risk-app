@@ -119,6 +119,7 @@ const IMPLEMENTATION = {
   WebGpuNotice: 'WebGpuNotice.vue',
   RiskDetailsDialog: 'RiskDetailsDialog.vue',
   RiskPortfolioList: 'RiskPortfolioList.vue',
+  SavedRiskViews: 'SavedRiskViews.vue',
   UserForm: 'UserForm.vue',
   VulnerabilityNavigation: 'VulnerabilityNavigation.vue',
   'the analysis progress view': 'AnalysisProgress.vue',
